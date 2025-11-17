@@ -1,1 +1,0 @@
-Model artifacts will be stored here

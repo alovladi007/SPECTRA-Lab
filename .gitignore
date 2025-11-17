@@ -51,3 +51,6 @@ coverage/
 # Misc
 *.pem
 .cache/
+
+# Archive (old development sessions)
+.archive/
