@@ -10,6 +10,9 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "shared"))
 
+# Add project root to path for spectra imports
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
+
 # Import ML routers
 from app.api.v1 import automl_router, explainability_router, ab_testing_router, monitoring_router
 from app.api.v1.simulation import simulation_router
@@ -34,6 +37,9 @@ from app.routers.calibration import router as calibration_router
 
 # Import Predictive Maintenance router
 from app.routers.predictive_maintenance import router as predictive_maintenance_router
+
+# Import PVD router (Physical Vapor Deposition)
+from spectra.modules.pvd.routers import router as pvd_router
 
 # Import database initialization
 from sqlalchemy import create_engine
@@ -68,6 +74,7 @@ async def init_database():
         from app.models import oxidation  # Import Oxidation models
         from app.models import calibration  # Import Calibration models
         from app.models import predictive_maintenance  # Import Predictive Maintenance models
+        from spectra.modules.pvd import models as pvd_models  # Import PVD models
 
         # Use environment variable or default for Docker access
         database_url = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5433/spectra")
@@ -115,6 +122,9 @@ app.include_router(calibration_router)
 # Register Predictive Maintenance router (already has /api/v1/predictive-maintenance prefix)
 app.include_router(predictive_maintenance_router)
 
+# Register PVD router (already has /api/pvd prefix)
+app.include_router(pvd_router)
+
 @app.get("/")
 async def root():
     return {
@@ -140,7 +150,9 @@ async def root():
             "calibration": "/api/v1/calibration",
             "calibration_docs": "/api/v1/calibration/docs (See /docs for full API)",
             "predictive_maintenance": "/api/v1/predictive-maintenance",
-            "predictive_maintenance_docs": "/api/v1/predictive-maintenance/docs (See /docs for full API)"
+            "predictive_maintenance_docs": "/api/v1/predictive-maintenance/docs (See /docs for full API)",
+            "pvd": "/api/pvd",
+            "pvd_docs": "/api/pvd/docs (See /docs for full API - Physical Vapor Deposition Analytics)"
         }
     }
 
