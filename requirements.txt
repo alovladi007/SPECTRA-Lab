@@ -71,3 +71,7 @@ tqdm>=4.66.4
 # Report Generation
 reportlab>=4.0.0
 pillow>=10.0.0
+
+# Rate Limiting
+redis>=5.0.0
+hiredis>=2.2.0  # C parser for Redis (performance)

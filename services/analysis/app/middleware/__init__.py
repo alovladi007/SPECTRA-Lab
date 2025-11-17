@@ -9,10 +9,22 @@ from .logging import (
     UserActionTracker,
     AuditLogQuery,
 )
+from .rate_limiting import (
+    RateLimitMiddleware,
+    TokenBucket,
+    SlidingWindowRateLimiter,
+    RedisRateLimiter,
+    rate_limit,
+)
 
 __all__ = [
     "RequestLoggingMiddleware",
     "PerformanceMonitoringMiddleware",
     "UserActionTracker",
     "AuditLogQuery",
+    "RateLimitMiddleware",
+    "TokenBucket",
+    "SlidingWindowRateLimiter",
+    "RedisRateLimiter",
+    "rate_limit",
 ]
