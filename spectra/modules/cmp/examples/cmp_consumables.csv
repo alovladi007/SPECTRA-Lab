@@ -1,0 +1,13 @@
+consumable_type,name,vendor,product_name,type_detail,lot_id,manufacture_date,expiration_date,pH,nominal_flow_sccm,hardness_shore_d,thickness_mm,groove_pattern,disk_type,grit_size,installed_on_platen,installation_date,total_wafer_count,notes
+slurry,Cabot_7102,Cabot,SS-25,oxide,BATCH2024001,2024-01-01,2025-01-01,10.5,150,,,,,,,,,ILD oxide slurry with colloidal silica
+slurry,Fujimi_PL7102,Fujimi,PL-7102,metal,BATCH2024002,2024-01-05,2025-01-05,6.8,180,,,,,,,,,Cu metal slurry with alumina abrasive
+slurry,Cabot_5350,Cabot,iCue 5350,oxide,BATCH2024003,2024-01-01,2025-01-01,11.2,140,,,,,,,,,STI oxide slurry optimized for shallow trench
+slurry,Cabot_8462,Cabot,Epic 8462,barrier,BATCH2024004,2024-01-03,2025-01-03,4.5,125,,,,,,,,,Barrier slurry for TaN/Ta films
+pad,IC1000_P1,Dow,IC1000,hard,,,,,,,62,1.27,K-groove,,,Reflexion-01_P1,2023-12-15,1250,Standard hard pad for oxide CMP
+pad,IC1010_P2,Dow,IC1010,hard,,,,,,,58,1.32,XY-groove,,,Reflexion-01_P2,2024-01-08,450,Cu bulk polish pad
+pad,VL3200_P2,Fujibo,VL3200,soft,,,,,,,48,1.02,concentric,,,Reflexion-01_P2,2024-01-10,120,Barrier soft pad
+pad,IC1000_R2P1,Dow,IC1000,hard,,,,,,,61,1.30,K-groove,,,Reflexion-02_P1,2024-01-05,350,STI oxide pad
+conditioner,CVD_Diamond_P1,3M,CVD Diamond,CVD diamond,,120/140,,,,,,,,,Reflexion-01_P1,2023-12-15,125.5,CVD diamond 120/140 mesh
+conditioner,Brazed_Dia_P2,Kinik,Brazed Type-A,brazed diamond,,100/120,,,,,,,,,Reflexion-01_P2,2024-01-08,45.2,Brazed diamond 100/120 mesh
+conditioner,CVD_Diamond_P2,3M,CVD Diamond,CVD diamond,,120/140,,,,,,,,,Reflexion-01_P2,2024-01-10,12.8,CVD diamond for barrier
+conditioner,CVD_Diamond_R2P1,3M,CVD Diamond,CVD diamond,,120/140,,,,,,,,,Reflexion-02_P1,2024-01-05,35.0,STI conditioner
