@@ -417,6 +417,272 @@ Both models coexist independently without conflicts, serving different organizat
 - ✅ **20+ REST API Endpoints** - Complete safety and calibration management
 - ✅ **Consistent Error Codes** - CALIBRATION_EXPIRED, APPROVAL_REQUIRED, etc.
 
+## 🏭 Process Control & Manufacturing Platform Architecture
+
+The SPECTRA-Lab platform provides two complementary interfaces for each manufacturing process module (CVD, PVD, CMP, Diffusion): **Process Control Platforms** for engineering and **Manufacturing Execution Systems (MES)** for production management.
+
+### 🔧 Process Control Platforms
+
+**Purpose:** Real-time equipment control and process engineering
+
+**Core Capabilities Across All Modules:**
+- **Equipment Operation** - Direct control of individual tools/machines
+- **Recipe Management** - Creating and tuning process recipes with version control
+- **Real-time Monitoring** - Live telemetry, chamber conditions, process parameters
+- **Process Development** - R&D and recipe optimization with A/B testing
+- **Immediate Control** - Start/stop runs, adjust parameters during processing
+- **Engineering View** - Detailed process physics and equipment behavior
+- **SPC Integration** - Real-time statistical process control with Western Electric rules
+- **Virtual Metrology** - Predict process outcomes from equipment sensors
+
+**Typical Users:**
+- Process Engineers
+- Equipment Engineers
+- R&D Scientists
+- Process Integration Engineers
+
+#### Available Process Control Modules:
+
+##### 1. CVD Platform (`/cvd/workspace`) 🆕
+- **4 Process Variants:** LPCVD, PECVD, MOCVD, AACVD
+- **Chamber Control:** Multi-zone temperature, pressure, gas flow management
+- **Film Deposition:** Silicon nitride, silicon dioxide, gallium nitride, zinc oxide
+- **Recipe Editor:** Gas flow profiles, pressure ramps, temperature zones
+- **Live Telemetry:** Real-time streaming of T, P, flow rates, RF power
+- **Equipment Types:** Hot-wall, cold-wall, plasma-enhanced, metal-organic
+- **40+ REST Endpoints:** Complete CRUD for reactors, recipes, runs, results
+
+##### 2. PVD Platform (`/process-control/pvd`) 🆕
+- **Deposition Methods:** Sputtering, evaporation, pulsed laser deposition
+- **Film Control:** Thickness uniformity, deposition rate, film stress monitoring
+- **Target Management:** Target lifetime tracking, replacement scheduling
+- **Power Control:** RF/DC power monitoring with closed-loop feedback
+- **Pressure Monitoring:** Base and process pressure with leak detection
+- **Chamber Types:** Magnetron sputtering, e-beam, thermal evaporation
+- **API Endpoint:** `http://localhost:8001/api/v1/pvd/`
+
+##### 3. CMP Platform (`/process-control/cmp`) 🆕
+- **Planarization Control:** Material removal rate, uniformity monitoring
+- **Pad Management:** Pad conditioning cycles, wear tracking
+- **Slurry Control:** Flow rate, chemistry monitoring, temperature control
+- **Pressure Monitoring:** Down force, carrier pressure, back pressure
+- **Endpoint Detection:** Real-time thickness measurement, optical monitoring
+- **Polisher Types:** Rotary, orbital, linear planarization
+- **API Endpoint:** `http://localhost:8001/api/v1/cmp/`
+
+##### 4. Diffusion Platform (Integrated with MES) 🆕
+- **Furnace Types:** Horizontal tube, vertical, batch, lamp-heated
+- **Dopant Sources:** Boron, phosphorus, arsenic (solid/liquid/gas)
+- **Temperature Zones:** Multi-zone control with independent setpoints
+- **Ambient Control:** N₂, O₂, Ar atmosphere with flow regulation
+- **Profile Management:** Time-temperature profiles with ramp rates
+- **Batch Processing:** Multi-wafer lot processing with load tracking
+
+##### 5. Ion Implantation Platform (`/process-control/ion-implant`)
+- **Beam Control:** Energy, dose, beam current real-time adjustment
+- **Species:** B, P, As, Sb with automatic mass selection
+- **Uniformity:** Scan patterns for dose uniformity <1%
+- **Safety:** Radiation monitoring, vacuum interlocks, beam dumps
+
+##### 6. RTP Platform (`/process-control/rtp`)
+- **Thermal Control:** Multi-zone heating with <1°C accuracy
+- **Ramp Rates:** Up to 200°C/s with controlled cooling
+- **Ambient:** N₂, Ar, forming gas with oxygen control
+- **Recipe Types:** Spike anneal, soak anneal, multi-step sequences
+
+---
+
+### 🏭 Manufacturing Execution Systems (MES)
+
+**Purpose:** Production management and manufacturing operations
+
+**Core Capabilities Across All Modules:**
+- **Production Tracking** - Monitor lots, batches, and work orders
+- **Yield & Quality** - Track overall process performance metrics
+- **Production Planning** - Schedule runs across multiple tools
+- **Lot Genealogy** - Track materials through the production flow
+- **KPI Dashboards** - Production metrics, throughput, cycle times
+- **Manufacturing View** - Production efficiency and output quality
+- **OEE Monitoring** - Overall Equipment Effectiveness tracking
+- **Consumables Tracking** - Materials usage and inventory management
+
+**Typical Users:**
+- Manufacturing/Production Managers
+- Operations Supervisors
+- Quality Engineers
+- Production Planners
+- Supply Chain Coordinators
+
+#### Available MES Modules:
+
+##### 1. CVD MES (`/dashboard/manufacturing/cvd`) 🆕
+- **Multi-Tool Dashboard:** Production summary across all CVD reactors
+- **Work Order Management:** Lot scheduling and priority management
+- **Yield Tracking:** Film quality, thickness uniformity, defect density
+- **Equipment Utilization:** Tool uptime, throughput, maintenance windows
+- **Production KPIs:** Wafers per hour, cycle time, first-pass yield
+- **Gas Consumption:** Flow totalizers, cylinder inventory tracking
+
+##### 2. PVD MES (`/dashboard/manufacturing/pvd`) 🆕
+- **Production Monitoring:** Daily/weekly/monthly deposition summaries
+- **Film Quality Metrics:** Thickness, stress, adhesion failure rates
+- **Target Consumption:** Wafer count per target, replacement forecasting
+- **Chamber Matching:** Cross-tool uniformity and recipe transfer
+- **Throughput Analysis:** Wafers per day, chamber loading efficiency
+- **Defectivity Tracking:** Particle counts, film defects, rework rates
+
+##### 3. CMP MES (`/dashboard/manufacturing/cmp`) 🆕
+- **Production Tracking:** Polish runs, lot completion, cycle times
+- **Removal Rate Monitoring:** Within-wafer and wafer-to-wafer uniformity
+- **Consumables Management:** Pad life, slurry usage, cost per wafer
+- **Defect Analysis:** Scratch density, dishing, erosion tracking
+- **OEE Dashboard:** Availability, performance, quality metrics
+- **Cost Analytics:** Materials cost, labor, yield loss
+
+##### 4. Diffusion MES (`/dashboard/manufacturing/diffusion`) 🆕
+- **Furnace Utilization:** Load capacity, thermal budget optimization
+- **Batch Tracking:** Multi-wafer lots, furnace loading schedules
+- **Dopant Inventory:** Source consumption, replenishment alerts
+- **Junction Depth Control:** Sheet resistance, depth uniformity
+- **Thermal Budget:** Cumulative thermal exposure tracking
+- **Energy Monitoring:** kWh per run, cost optimization
+
+##### 5. Oxidation MES (`/dashboard/manufacturing/oxidation`)
+- **Oxide Growth:** Thickness uniformity, growth rate consistency
+- **Thermal Processes:** Wet/dry oxidation, anneal cycles
+- **Batch Operations:** Multi-zone furnace loading strategies
+- **Film Quality:** Interface charge, breakdown voltage, TDDB
+
+##### 6. SPC MES (`/dashboard/manufacturing/spc`)
+- **Cross-Process SPC:** Unified control charts for all processes
+- **Violation Dashboard:** Western Electric rules, severity classification
+- **Trend Analysis:** Long-term drift detection, seasonality
+- **Root Cause:** AI-assisted suggestions for out-of-control conditions
+
+---
+
+### 📊 Process Control vs MES - Side-by-Side Comparison
+
+| Aspect | Process Control Platform | Manufacturing Execution System |
+|--------|-------------------------|-------------------------------|
+| **Scope** | Single tool/equipment | Entire production line |
+| **Time Horizon** | Real-time, per-run | Daily/weekly production |
+| **Primary Metric** | Process parameters (T, P, flow) | Production throughput/yield |
+| **User Focus** | "Is this tool working correctly?" | "How much did we produce today?" |
+| **Data Granularity** | High-frequency telemetry (10-1000 Hz) | Aggregated production data |
+| **Decision Making** | Process tuning, troubleshooting | Production scheduling, capacity planning |
+| **Integration** | Equipment interfaces (SECS/GEM) | ERP, WMS, Quality systems |
+| **Typical Access** | Engineering teams during development | Operations teams during production |
+| **Data Volume** | GB per run (telemetry) | MB per shift (summaries) |
+| **Response Time** | <100ms (real-time control) | Minutes to hours (batch reporting) |
+
+---
+
+### 🎯 Example Workflows
+
+#### Process Control Workflow (Engineer's Day):
+1. Engineer opens **PVD Platform**
+2. Selects chamber #3 for aluminum deposition
+3. Reviews last run's telemetry → thickness uniformity was 2.5%
+4. Adjusts recipe parameters:
+   - Increases power from 500W to 550W
+   - Reduces pressure from 5 mTorr to 4 mTorr
+   - Extends deposition time by 10 seconds
+5. Runs test wafer with new recipe
+6. Analyzes film thickness map → uniformity improved to 1.2%
+7. Optimizes recipe further and saves new version
+8. Hands off qualified recipe to production
+
+#### MES Workflow (Manager's Day):
+1. Manager opens **PVD MES**
+2. Reviews daily production summary → 45 lots completed across 4 tools
+3. Checks KPI dashboard:
+   - Tool #1: 98% uptime, 52 wafers
+   - Tool #2: 95% uptime, 48 wafers
+   - Tool #3: **72% uptime**, 35 wafers ⚠️
+   - Tool #4: 97% uptime, 50 wafers
+4. Identifies Tool #3 has lower yield (78% vs. 95% average)
+5. Reviews SPC charts → control limit violations detected
+6. Assigns maintenance team to investigate chamber matching
+7. Reschedules pending lots from Tool #3 to Tools #1, #2, #4
+8. Updates production forecast and notifies planning team
+9. Tracks overall fab efficiency metrics for monthly report
+
+#### Integrated Workflow (New Process Introduction):
+1. **R&D Phase** - Use Process Control Platform
+   - Develop recipe on development tool
+   - Optimize parameters through DOE
+   - Validate process window and capability
+2. **Process Transfer** - Handoff to Manufacturing
+   - Export qualified recipe to production tools
+   - Train operators on process control procedures
+   - Set SPC limits based on development data
+3. **Production Ramp** - Use MES Platform
+   - Monitor yield and throughput on MES dashboard
+   - Track lot genealogy and materials consumption
+   - Identify chamber matching issues across fleet
+4. **Continuous Improvement** - Use Both Platforms
+   - Engineers troubleshoot issues on Process Control
+   - Managers track improvement metrics on MES
+   - Cross-functional teams optimize for cost and yield
+
+---
+
+### 🔄 Data Flow Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    SPECTRA-Lab Platform                         │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  ┌────────────────────────┐     ┌────────────────────────┐    │
+│  │  Process Control       │     │  Manufacturing         │    │
+│  │  Platform              │────▶│  Execution System      │    │
+│  │  (Tool Level)          │     │  (Factory Level)       │    │
+│  └────────────────────────┘     └────────────────────────┘    │
+│           │                                    │                │
+│           │  High-freq telemetry               │  Aggregated   │
+│           │  (10-1000 Hz)                      │  summaries    │
+│           ▼                                    ▼                │
+│  ┌─────────────────────────────────────────────────────────┐  │
+│  │           PostgreSQL Database (Port 5435)                │  │
+│  │  • Run-level data (CVD, PVD, CMP, Diffusion)            │  │
+│  │  • Telemetry time-series (JSONB compressed)             │  │
+│  │  • SPC control charts and violations                    │  │
+│  │  • Production lots and genealogy                        │  │
+│  └─────────────────────────────────────────────────────────┘  │
+│           │                                                     │
+│           ▼                                                     │
+│  ┌─────────────────────────────────────────────────────────┐  │
+│  │        FastAPI Backend (Port 8001)                       │  │
+│  │  • REST APIs for all modules                             │  │
+│  │  • WebSocket telemetry streaming                         │  │
+│  │  • Celery background jobs                                │  │
+│  │  • JWT authentication & RBAC                             │  │
+│  └─────────────────────────────────────────────────────────┘  │
+│           │                                                     │
+│           ▼                                                     │
+│  ┌─────────────────────────────────────────────────────────┐  │
+│  │     Next.js Frontend (Port 3002)                         │  │
+│  │  • Process Control dashboards                            │  │
+│  │  • MES production dashboards                             │  │
+│  │  • Real-time charts and analytics                        │  │
+│  └─────────────────────────────────────────────────────────┘  │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Equipment Integration:**
+- SECS/GEM interface for production tools
+- Mock simulators for development/testing
+- Hardware-in-the-loop (HIL) physics models
+
+**External Systems:**
+- ERP integration for work orders and inventory
+- WMS integration for material handling
+- QMS integration for quality data
+- LIMS integration for metrology results
+
 ### Production Hardening & Security (Session 16)
 - ✅ **Performance Optimization** - Redis caching, database indexes, materialized views
 - ✅ **Security Hardening** - OWASP Top 10 compliance, vulnerability scanning
