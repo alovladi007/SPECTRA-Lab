@@ -9,5 +9,19 @@ Provides export functionality for:
 """
 
 from .pdf_generator import CVDRunReportGenerator
+from .fair_export import (
+    FAIRMetadata,
+    ProvenanceRecord,
+    DataCiteMetadata,
+    FAIRDataPackage,
+    FAIRExportService,
+)
 
-__all__ = ['CVDRunReportGenerator']
+__all__ = [
+    'CVDRunReportGenerator',
+    'FAIRMetadata',
+    'ProvenanceRecord',
+    'DataCiteMetadata',
+    'FAIRDataPackage',
+    'FAIRExportService',
+]
