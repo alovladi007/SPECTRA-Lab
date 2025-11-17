@@ -9,8 +9,8 @@ from kombu import Queue
 import os
 
 # Celery configuration
-CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
-CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6381/0")
+CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6381/0")
 
 # Create Celery app
 celery_app = Celery(
@@ -78,6 +78,10 @@ celery_app.autodiscover_tasks([
     "app.tasks.monitoring",
     "app.tasks.analytics",
 ])
+
+
+# Export as 'app' for compatibility with different import patterns
+app = celery_app
 
 
 def get_celery_app():

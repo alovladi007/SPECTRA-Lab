@@ -152,6 +152,20 @@ class PVDRunResponse(PVDRunBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class RunListItem(BaseModel):
+    """Compact run item for list views"""
+    id: int
+    lot_id: str
+    chamber_id: int
+    recipe_id: int
+    wafer_count: int
+    start_time: datetime
+    end_time: Optional[datetime] = None
+    status: RunStatus
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ============================================================================
 # Run Step Schemas
 # ============================================================================
@@ -368,3 +382,49 @@ class TrainingResponse(BaseModel):
     metrics: Dict[str, float]
     training_size: int
     feature_importance: Optional[Dict[str, float]] = None
+
+
+# ============================================================================
+# Additional Response Schemas
+# ============================================================================
+
+class SPCConfigCreate(PVDSPCConfigCreate):
+    """Alias for compatibility"""
+    pass
+
+
+class SPCConfigResponse(PVDSPCConfigResponse):
+    """Alias for compatibility"""
+    pass
+
+
+class IngestionStatsResponse(BaseModel):
+    """Statistics from data ingestion"""
+    runs_created: int
+    measurements_created: int
+    errors: List[str] = []
+    warnings: List[str] = []
+    processing_time_seconds: float
+
+
+class FaultClassifierTrainingResponse(BaseModel):
+    """Response from fault classifier training"""
+    success: bool
+    model_path: str
+    accuracy: float
+    precision: float
+    recall: float
+    f1_score: float
+    training_samples: int
+    validation_samples: int
+    feature_importance: Optional[Dict[str, float]] = None
+
+
+class FaultLikelihoodResponse(BaseModel):
+    """Fault likelihood prediction response"""
+    run_id: int
+    fault_probability: float
+    prediction: str  # "in_control" or "fault"
+    confidence: float
+    contributing_features: Dict[str, float]
+    timestamp: datetime
