@@ -41,6 +41,7 @@ from ..models.cvd import (
     CVDSPCPoint,
 )
 from ..tasks.cvd_tasks import execute_cvd_run
+from ..drivers.hil_simulator import HILCVDSimulator
 from ..schemas.cvd import (
     CVDProcessModeCreate,
     CVDProcessModeUpdate,
@@ -665,32 +666,66 @@ async def websocket_telemetry_stream(
     websocket: WebSocket,
     run_id: UUID,
 ):
-    """WebSocket endpoint for real-time telemetry streaming"""
+    """WebSocket endpoint for real-time telemetry streaming from HIL simulator"""
     await websocket.accept()
 
     logger.info(f"WebSocket connection established for run {run_id}")
 
-    try:
-        # TODO: Connect to actual telemetry stream from tool/simulator
-        # For now, simulate with periodic updates
+    # Create simulator instance
+    simulator = HILCVDSimulator(
+        tool_id="HIL-CVD-SIMULATOR-001",
+        name="HIL CVD Simulator"
+    )
 
-        while True:
-            # Simulate telemetry data
+    try:
+        # Connect to HIL simulator telemetry stream
+        # The simulator should be running in the Celery task
+        # For now, we'll use a lightweight simulation mode for WebSocket streaming
+
+        # Start the simulator with default recipe parameters
+        # TODO: Load actual recipe from database
+        await simulator.start_deposition(
+            cvd_run_id=run_id,
+            recipe_params={
+                "temperature_c": 650.0,
+                "pressure_torr": 100.0,
+                "gas_flows_sccm": {"SiH4": 50.0, "N2": 1000.0},
+                "rf_power_w": 500.0,
+                "duration_min": 60.0,
+            }
+        )
+
+        logger.info(f"HIL simulator started for run {run_id}")
+
+        # Stream telemetry from simulator
+        async for telemetry in simulator.stream_telemetry(run_id, interval_sec=1.0):
+            # Convert telemetry object to JSON-serializable dict
             data = {
                 "run_id": str(run_id),
-                "timestamp": datetime.utcnow().isoformat(),
-                "temperatures": {"zone_1": 650.0, "zone_2": 649.5},
-                "pressures": {"chamber": 100.0},
-                "gas_flows": {"SiH4": 50.0, "N2": 1000.0},
+                "timestamp": telemetry.timestamp.isoformat() if telemetry.timestamp else datetime.utcnow().isoformat(),
+                "temperatures": telemetry.temperatures or {},
+                "pressures": telemetry.pressures or {},
+                "gas_flows": telemetry.gas_flows or {},
+                "rf_power_w": telemetry.rf_power_w,
+                "deposition_rate_nm_min": getattr(telemetry, 'deposition_rate_nm_min', None),
+                "thickness_nm": getattr(telemetry, 'deposited_thickness_nm', None),
             }
 
             await websocket.send_json(data)
-            await asyncio.sleep(1.0)  # 1 Hz
 
     except WebSocketDisconnect:
         logger.info(f"WebSocket disconnected for run {run_id}")
+        # Stop the simulator
+        try:
+            await simulator.stop_deposition()
+        except:
+            pass
     except Exception as e:
         logger.exception(f"WebSocket error: {e}")
+        try:
+            await simulator.stop_deposition()
+        except:
+            pass
         await websocket.close()
 
 
