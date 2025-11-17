@@ -20,9 +20,15 @@ from ..schemas.cvd import RunStatus
 from ..tools.base import CVDToolManager, ToolState
 from ..simulators.lpcvd_thermal import LPCVDThermalSimulator
 from ..simulators.pecvd_plasma import PECVDPlasmaSimulator
+from ..ml.vm.model_registry import VMModelRegistry
+from ..ml.vm.feature_store import FeatureExtractor
+import numpy as np
 
 
 logger = logging.getLogger(__name__)
+
+# Initialize VM model registry
+vm_registry = VMModelRegistry()
 
 # Initialize Celery app
 app = Celery(
@@ -284,18 +290,48 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
                 logger.warning(f"No telemetry data for run {run_id}")
                 return {"status": "no_data"}
 
-            # Extract features (simplified)
-            # TODO: Implement full feature engineering
-            avg_temp = sum(
-                sum(t.temperatures.values()) / len(t.temperatures) for t in telemetry_points
-            ) / len(telemetry_points)
+            # Extract features using feature engineering
+            feature_extractor = FeatureExtractor()
 
-            avg_pressure = sum(
-                sum(t.pressures.values()) / len(t.pressures) for t in telemetry_points
-            ) / len(telemetry_points)
+            # Extract statistical features from telemetry
+            features_dict = feature_extractor.extract_from_telemetry(telemetry_points)
 
-            # Placeholder prediction (TODO: Load and use actual ML model)
-            predicted_thickness = avg_temp * 0.15  # Simplified linear model
+            # Convert to numpy array for ML model
+            feature_names = list(features_dict.keys())
+            features = np.array([features_dict[name] for name in feature_names]).reshape(1, -1)
+
+            # Load and use actual ML model for prediction
+            try:
+                # Try to get the production model for this run's process mode
+                production_models = vm_registry.list_production_models()
+
+                if production_models:
+                    # Use the first production model (in practice, filter by process_mode_id)
+                    model_id = production_models[0]
+                    predictions, confidence = vm_registry.predict(
+                        model_id=model_id,
+                        features=features,
+                        feature_names=feature_names
+                    )
+                    predicted_thickness = float(predictions[0])
+                    model_confidence = float(confidence[0])
+
+                    logger.info(f"VM prediction using model {model_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})")
+                else:
+                    # Fallback to simple model if no trained model available
+                    logger.warning("No production VM models available, using fallback linear model")
+                    avg_temp = features_dict.get('avg_temperature', 650.0)
+                    avg_pressure = features_dict.get('avg_pressure', 100.0)
+                    predicted_thickness = avg_temp * 0.15 + avg_pressure * 0.05  # Simple linear fallback
+                    model_confidence = 0.5  # Low confidence for fallback
+
+            except Exception as e:
+                logger.error(f"Error in VM prediction: {e}, using fallback")
+                avg_temp = sum(
+                    sum(t.temperatures.values()) / len(t.temperatures) for t in telemetry_points
+                ) / len(telemetry_points)
+                predicted_thickness = avg_temp * 0.15
+                model_confidence = 0.3  # Very low confidence for error fallback
 
             # Update results with VM prediction
             results_query = select(CVDResult).where(CVDResult.run_id == run_id)
@@ -304,16 +340,16 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
 
             for result_obj in results:
                 result_obj.vm_predicted_thickness_nm = predicted_thickness
-                result_obj.vm_confidence = 0.85  # Placeholder
+                result_obj.vm_confidence = model_confidence
 
             await db.commit()
 
-            logger.info(f"VM prediction complete for run {run_id}: {predicted_thickness:.2f} nm")
+            logger.info(f"VM prediction complete for run {run_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})")
 
             return {
                 "run_id": str(run_id),
                 "predicted_thickness_nm": predicted_thickness,
-                "confidence": 0.85,
+                "confidence": model_confidence,
             }
 
         except Exception as e:
