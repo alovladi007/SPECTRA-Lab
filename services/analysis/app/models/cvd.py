@@ -482,3 +482,41 @@ class CVDSPCPoint(Base):
 
     def __repr__(self):
         return f"<CVDSPCPoint series={self.series_id} value={self.value} violation={self.violation}>"
+
+
+class CVDControlAction(Base):
+    """Run-to-Run (R2R) control action records"""
+    __tablename__ = "cvd_control_actions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id'), nullable=False, index=True)
+    cvd_recipe_id = Column(UUID(as_uuid=True), ForeignKey('cvd_recipes.id'), nullable=False, index=True)
+
+    # Control metadata
+    controller_type = Column(String(50), nullable=False, comment="e.g., 'R2R_EWMA', 'MPC', 'PID'")
+    action_type = Column(String(50), nullable=False, comment="e.g., 'adjust_temperature', 'adjust_time'")
+
+    # Measurement and target
+    target_value = Column(Float, nullable=False)
+    measured_value = Column(Float, nullable=False)
+    error = Column(Float, nullable=False)
+
+    # Control adjustment details
+    adjustment = Column(JSONB, nullable=False, comment="Adjustment parameters with old/new values")
+
+    # Application status
+    applied = Column(Boolean, nullable=False, default=False)
+    applied_at = Column(DateTime(timezone=True), nullable=True)
+    applied_to_run_id = Column(UUID(as_uuid=True), nullable=True, comment="Run where adjustment was applied")
+
+    # Timestamps
+    timestamp = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # Relationships
+    run = relationship("CVDRun", foreign_keys=[run_id])
+    recipe = relationship("CVDRecipe", foreign_keys=[cvd_recipe_id])
+
+    def __repr__(self):
+        return f"<CVDControlAction run={self.run_id} type={self.controller_type} applied={self.applied}>"

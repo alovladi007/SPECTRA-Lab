@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-from ..models.cvd import CVDRun, CVDRecipe, CVDResult, CVDTelemetry, CVDSPCPoint, CVDSPCSeries
+from ..models.cvd import CVDRun, CVDRecipe, CVDResult, CVDTelemetry, CVDSPCPoint, CVDSPCSeries, CVDControlAction
 from ..schemas.cvd import RunStatus
 from ..tools.base import CVDToolManager, ToolState
 from ..simulators.lpcvd_thermal import LPCVDThermalSimulator
@@ -552,20 +552,136 @@ async def _calculate_r2r_async(run_id: UUID) -> Dict[str, Any]:
                 f"New time={new_process_time:.1f}s"
             )
 
-            # TODO: Apply adjustment to recipe or create control action record
+            # Create control action record
+            control_action = CVDControlAction(
+                org_id=run.org_id,
+                run_id=run_id,
+                cvd_recipe_id=run.recipe_id,
+                controller_type="R2R_EWMA",
+                action_type="adjust_time",
+                target_value=target_thickness,
+                measured_value=measured_thickness,
+                error=error,
+                adjustment={
+                    "parameter": "process_time_s",
+                    "old_value": recipe.process_time_s,
+                    "new_value": new_process_time,
+                    "delta": time_adjustment_s,
+                    "error_nm": error,
+                    "error_pct": error_pct,
+                    "gain": gain,
+                    "lambda_ewma": lambda_ewma,
+                },
+                applied=False,  # Will be applied to next run automatically
+                timestamp=datetime.utcnow(),
+            )
+
+            db.add(control_action)
+            await db.commit()
+            await db.refresh(control_action)
+
+            logger.info(
+                f"Created R2R control action {control_action.id} for run {run_id}: "
+                f"adjust process_time from {recipe.process_time_s}s to {new_process_time}s"
+            )
 
             return {
                 "run_id": str(run_id),
+                "control_action_id": str(control_action.id),
                 "target_thickness_nm": target_thickness,
                 "measured_thickness_nm": measured_thickness,
                 "error_nm": error,
                 "error_pct": error_pct,
                 "time_adjustment_s": time_adjustment_s,
                 "new_process_time_s": new_process_time,
+                "applied": False,
             }
 
         except Exception as e:
             logger.exception(f"Error in R2R control for run {run_id}: {e}")
+            raise
+
+
+@app.task(base=CVDTask, bind=True)
+async def apply_r2r_control_action(self, recipe_id: UUID) -> Dict[str, Any]:
+    """
+    Apply the latest unapplied R2R control action to a recipe.
+    Called automatically before starting a new run.
+
+    Args:
+        recipe_id: UUID of the recipe
+
+    Returns:
+        Dict with action details or status
+    """
+    async with AsyncSessionLocal() as db:
+        try:
+            # Get the latest unapplied control action for this recipe
+            query = (
+                select(CVDControlAction)
+                .where(
+                    CVDControlAction.cvd_recipe_id == recipe_id,
+                    CVDControlAction.applied == False
+                )
+                .order_by(CVDControlAction.created_at.desc())
+                .limit(1)
+            )
+            result = await db.execute(query)
+            control_action = result.scalar_one_or_none()
+
+            if not control_action:
+                logger.info(f"No pending R2R control actions for recipe {recipe_id}")
+                return {"status": "no_action", "recipe_id": str(recipe_id)}
+
+            # Get the recipe
+            recipe_query = select(CVDRecipe).where(CVDRecipe.id == recipe_id)
+            recipe_result = await db.execute(recipe_query)
+            recipe = recipe_result.scalar_one_or_none()
+
+            if not recipe:
+                logger.error(f"Recipe {recipe_id} not found")
+                return {"status": "recipe_not_found"}
+
+            # Apply the adjustment
+            adjustment = control_action.adjustment
+            parameter = adjustment.get("parameter")
+            new_value = adjustment.get("new_value")
+
+            if parameter == "process_time_s":
+                old_value = recipe.process_time_s
+                recipe.process_time_s = new_value
+            elif parameter == "temperature_c":
+                old_value = recipe.temperature_c
+                recipe.temperature_c = new_value
+            elif parameter == "pressure_torr":
+                old_value = recipe.pressure_torr
+                recipe.pressure_torr = new_value
+            else:
+                logger.warning(f"Unknown R2R parameter: {parameter}")
+                return {"status": "unknown_parameter", "parameter": parameter}
+
+            # Mark action as applied
+            control_action.applied = True
+            control_action.applied_at = datetime.utcnow()
+
+            await db.commit()
+
+            logger.info(
+                f"Applied R2R control action {control_action.id}: "
+                f"{parameter} changed from {old_value} to {new_value}"
+            )
+
+            return {
+                "status": "applied",
+                "recipe_id": str(recipe_id),
+                "control_action_id": str(control_action.id),
+                "parameter": parameter,
+                "old_value": old_value,
+                "new_value": new_value,
+            }
+
+        except Exception as e:
+            logger.exception(f"Error applying R2R control action for recipe {recipe_id}: {e}")
             raise
 
 
