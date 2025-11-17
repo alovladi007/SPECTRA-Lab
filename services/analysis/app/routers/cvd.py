@@ -21,7 +21,16 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from db.deps import (
+    get_db,
+    get_current_user,
+    get_org_session,
+    require_admin,
+    require_engineer_or_above,
+    require_technician_or_above,
+    OrgSession,
+)
+from db.models import User
 from ..models.cvd import (
     CVDProcessMode,
     CVDRecipe,
@@ -31,6 +40,7 @@ from ..models.cvd import (
     CVDSPCSeries,
     CVDSPCPoint,
 )
+from ..tasks.cvd_tasks import execute_cvd_run
 from ..schemas.cvd import (
     CVDProcessModeCreate,
     CVDProcessModeUpdate,
@@ -74,12 +84,13 @@ router = APIRouter(prefix="/api/v1/cvd", tags=["CVD Platform"])
 
 
 # ============================================================================
-# Dependency Injection
+# Authentication & Authorization
 # ============================================================================
-
-# TODO: Add authentication/authorization dependencies
-# async def get_current_user() -> User:
-#     ...
+# Authentication dependencies are imported from services.shared.db.deps:
+# - get_current_user: Require valid JWT token
+# - require_engineer_or_above: Require engineer, PI, or admin role
+# - require_admin: Require admin role only
+# - get_org_session: Automatic organization-level data filtering
 
 
 # ============================================================================
@@ -90,15 +101,20 @@ router = APIRouter(prefix="/api/v1/cvd", tags=["CVD Platform"])
 def create_process_mode(
     process_mode: CVDProcessModeCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a new CVD process mode"""
+    """Create a new CVD process mode (requires engineer role or above)"""
     try:
-        db_process_mode = CVDProcessMode(**process_mode.model_dump())
+        # Create process mode with user's organization
+        db_process_mode = CVDProcessMode(
+            **process_mode.model_dump(),
+            org_id=current_user.organization_id
+        )
         db.add(db_process_mode)
         db.commit()
         db.refresh(db_process_mode)
 
-        logger.info(f"Created process mode: {db_process_mode.id}")
+        logger.info(f"User {current_user.email} created process mode: {db_process_mode.id}")
         return db_process_mode
 
     except Exception as e:
@@ -109,34 +125,33 @@ def create_process_mode(
 
 @router.get("/process-modes", response_model=List[CVDProcessModeSchema])
 def list_process_modes(
-    org_id: Optional[UUID] = None,
     pressure_mode: Optional[str] = None,
     energy_mode: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List CVD process modes with filters"""
+    """List CVD process modes with filters (filtered by user's organization)"""
     try:
         query = select(CVDProcessMode)
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(CVDProcessMode.org_id == org_id)
+        # Apply organization filter (enforced)
+        filters = [CVDProcessMode.org_id == current_user.organization_id]
+
+        # Apply optional filters
         if pressure_mode:
             filters.append(CVDProcessMode.pressure_mode == pressure_mode)
         if energy_mode:
             filters.append(CVDProcessMode.energy_mode == energy_mode)
 
-        if filters:
-            query = query.where(and_(*filters))
-
+        query = query.where(and_(*filters))
         query = query.offset(skip).limit(limit).order_by(CVDProcessMode.created_at.desc())
 
         result = db.execute(query)
         process_modes = result.scalars().all()
 
+        logger.info(f"User {current_user.email} listed {len(process_modes)} process modes")
         return process_modes
 
     except Exception as e:
@@ -359,23 +374,34 @@ def update_recipe(
 def create_run(
     run: CVDRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a new CVD run"""
+    """Create a new CVD run and enqueue for background execution (requires engineer role or above)"""
     try:
-        # Verify recipe exists
-        recipe_query = select(CVDRecipe).where(CVDRecipe.id == run.cvd_recipe_id)
+        # Verify recipe exists and belongs to user's organization
+        recipe_query = select(CVDRecipe).where(
+            CVDRecipe.id == run.cvd_recipe_id,
+            CVDRecipe.org_id == current_user.organization_id
+        )
         recipe_result = db.execute(recipe_query)
-        if not recipe_result.scalar_one_or_none():
-            raise HTTPException(status_code=404, detail="Recipe not found")
+        recipe = recipe_result.scalar_one_or_none()
+        if not recipe:
+            raise HTTPException(status_code=404, detail="Recipe not found or access denied")
 
-        db_run = CVDRun(**run.model_dump(), status=RunStatus.QUEUED)
+        # Create run with user's organization
+        db_run = CVDRun(
+            **run.model_dump(),
+            org_id=current_user.organization_id,
+            status=RunStatus.QUEUED
+        )
         db.add(db_run)
         db.commit()
         db.refresh(db_run)
 
-        # TODO: Enqueue run for execution via Celery
+        # Enqueue run for execution via Celery
+        task = execute_cvd_run.delay(str(db_run.id))
 
-        logger.info(f"Created run: {db_run.id}")
+        logger.info(f"User {current_user.email} created CVD run {db_run.id}, enqueued as task {task.id}")
         return db_run
 
     except HTTPException:
@@ -390,29 +416,43 @@ def create_run(
 def create_batch_runs(
     batch: CVDBatchRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create multiple runs for a batch of wafers"""
+    """Create multiple runs for a batch of wafers and enqueue for execution (requires engineer role or above)"""
     try:
         run_ids = []
+        task_ids = []
 
         for wafer_id in batch.wafer_ids:
             run_data = CVDRunCreate(
                 recipe_id=batch.cvd_recipe_id,
                 process_mode_id=batch.process_mode_id,
                 tool_id=batch.instrument_id,
-                organization_id=batch.org_id,
+                organization_id=current_user.organization_id,  # Use user's org
                 lot_id=batch.lot_id,
                 wafer_ids=[wafer_id],
-                operator_id=batch.operator_id,
+                operator_id=current_user.id,  # Use current user as operator
             )
 
-            db_run = CVDRun(**run_data.model_dump(), status=RunStatus.QUEUED)
+            db_run = CVDRun(
+                **run_data.model_dump(),
+                org_id=current_user.organization_id,
+                status=RunStatus.QUEUED
+            )
             db.add(db_run)
+            db.flush()  # Get the ID before commit
             run_ids.append(db_run.id)
+
+            # Enqueue each run
+            task = execute_cvd_run.delay(str(db_run.id))
+            task_ids.append(task.id)
 
         db.commit()
 
-        logger.info(f"Created batch of {len(run_ids)} runs for lot {batch.lot_id}")
+        logger.info(
+            f"User {current_user.email} created batch of {len(run_ids)} runs for lot {batch.lot_id}, "
+            f"enqueued {len(task_ids)} tasks"
+        )
 
         return CVDBatchRunResponse(
             run_ids=run_ids,
