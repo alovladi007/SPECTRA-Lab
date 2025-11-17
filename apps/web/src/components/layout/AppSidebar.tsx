@@ -131,6 +131,8 @@ const navigation: NavItem[] = [
       { name: 'Ion Implantation', href: '/process-control/ion-implant' },
       { name: 'Rapid Thermal Processing', href: '/process-control/rtp' },
       { name: 'CVD Platform', href: '/cvd/workspace', badge: 'NEW' },
+      { name: 'PVD Platform', href: '/process-control/pvd', badge: 'NEW' },
+      { name: 'CMP Platform', href: '/process-control/cmp', badge: 'NEW' },
       { name: 'Statistical Process Control', href: '/process-control/spc' },
       { name: 'Virtual Metrology', href: '/process-control/vm' },
     ],
@@ -146,6 +148,8 @@ const navigation: NavItem[] = [
           { name: 'Oxidation MES', href: '/dashboard/manufacturing/oxidation' },
           { name: 'CVD MES', href: '/dashboard/manufacturing/cvd' },
           { name: 'Diffusion MES', href: '/dashboard/manufacturing/diffusion' },
+          { name: 'PVD MES', href: '/dashboard/manufacturing/pvd', badge: 'NEW' },
+          { name: 'CMP MES', href: '/dashboard/manufacturing/cmp', badge: 'NEW' },
         ]
       },
       {
