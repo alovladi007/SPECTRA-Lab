@@ -1,0 +1,32 @@
+{
+  "ILD_removal_nm": {
+    "target": 500.0,
+    "tolerance_percent": 4.5,
+    "warning_percent": 2.5,
+    "window_size": 60
+  },
+  "ILD_wiwnu_percent": {
+    "target": 2.0,
+    "ucl": 4.5,
+    "warning_high": 3.5,
+    "window_size": 50
+  },
+  "Cu_bulk_removal_nm": {
+    "target": 800.0,
+    "tolerance_percent": 6.5,
+    "warning_percent": 4.0,
+    "window_size": 40
+  },
+  "Cu_bulk_dishing_nm": {
+    "target": 50.0,
+    "ucl": 120.0,
+    "warning_high": 90.0,
+    "window_size": 50
+  },
+  "STI_removal_nm": {
+    "target": 400.0,
+    "tolerance_percent": 5.5,
+    "warning_percent": 3.5,
+    "window_size": 55
+  }
+}

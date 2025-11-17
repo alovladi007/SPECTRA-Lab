@@ -1,0 +1,333 @@
+"""
+CMP Module - FastAPI Routers
+REST API endpoints for CMP process analytics
+"""
+from typing import List, Optional, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+import logging
+
+from spectra.core.database import get_db
+from spectra.modules.cmp import services, schemas
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/cmp", tags=["CMP Analytics"])
+
+
+# ============================================================================
+# Ingestion Endpoints
+# ============================================================================
+
+@router.post("/ingest/run-logs", response_model=schemas.IngestionStatsResponse)
+async def ingest_run_logs(
+    request: schemas.CMPRunLogIngestionRequest,
+    db: Session = Depends(get_db)
+):
+    """Ingest CMP run logs from CSV"""
+    try:
+        stats = services.ingest_run_log_csv(request.file_path, db)
+        return schemas.IngestionStatsResponse(**stats)
+    except Exception as e:
+        logger.error(f"Error ingesting run logs: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/ingest/metrology-pre", response_model=schemas.IngestionStatsResponse)
+async def ingest_metrology_pre(
+    request: schemas.CMPMetrologyIngestionRequest,
+    db: Session = Depends(get_db)
+):
+    """Ingest pre-CMP metrology data"""
+    try:
+        stats = services.ingest_metrology_pre_csv(request.file_path, db)
+        return schemas.IngestionStatsResponse(**stats)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/ingest/metrology-post", response_model=schemas.IngestionStatsResponse)
+async def ingest_metrology_post(
+    request: schemas.CMPMetrologyIngestionRequest,
+    db: Session = Depends(get_db)
+):
+    """Ingest post-CMP metrology data"""
+    try:
+        stats = services.ingest_metrology_post_csv(request.file_path, db)
+        return schemas.IngestionStatsResponse(**stats)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/ingest/consumables", response_model=schemas.IngestionStatsResponse)
+async def ingest_consumables(
+    request: schemas.CMPConsumablesIngestionRequest,
+    db: Session = Depends(get_db)
+):
+    """Ingest consumables data"""
+    try:
+        stats = services.ingest_consumables_csv(request.file_path, db)
+        return schemas.IngestionStatsResponse(**stats)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/ingest/fdc", response_model=schemas.IngestionStatsResponse)
+async def ingest_fdc(
+    request: schemas.CMPFdcIngestionRequest,
+    db: Session = Depends(get_db)
+):
+    """Ingest FDC trace data"""
+    try:
+        stats = services.ingest_fdc_csv(request.file_path, db)
+        return schemas.IngestionStatsResponse(**stats)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Run Analytics Endpoints
+# ============================================================================
+
+@router.get("/runs/{run_id}/summary", response_model=schemas.RunSummaryResponse)
+async def get_run_summary(
+    run_id: int,
+    db: Session = Depends(get_db)
+):
+    """Get comprehensive run summary"""
+    try:
+        summary = services.get_cmp_run_summary(run_id, db)
+        return schemas.RunSummaryResponse(**summary)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting run summary: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/layers/{layer_type}/dashboard", response_model=schemas.LayerDashboardResponse)
+async def get_layer_dashboard(
+    layer_type: str,
+    last_n: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db)
+):
+    """Get dashboard data for a layer"""
+    try:
+        dashboard = services.get_layer_dashboard(layer_type, db, last_n)
+        return schemas.LayerDashboardResponse(**dashboard)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/runs/{run_id}/anomaly-score", response_model=schemas.AnomalyScoreResponse)
+async def get_run_anomaly_score(
+    run_id: int,
+    db: Session = Depends(get_db)
+):
+    """Get anomaly score for a run"""
+    try:
+        result = services.predict_anomaly(run_id, db)
+        return schemas.AnomalyScoreResponse(**result)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail="Anomaly model not found. Train model first.")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# SPC Endpoints
+# ============================================================================
+
+@router.post("/spc/config", response_model=schemas.CMPSPCConfigResponse)
+async def create_spc_config(
+    config: schemas.CMPSPCConfigCreate,
+    db: Session = Depends(get_db)
+):
+    """Create or update SPC configuration"""
+    try:
+        config_params = config.model_dump(exclude={"tool_id", "platen_id", "metric_name", "layer_type", "nominal_value"})
+        spc_config = services.create_or_update_cmp_spc_config(
+            db, config.tool_id, config.platen_id, config.metric_name,
+            config.layer_type, config_params, config.nominal_value
+        )
+        return schemas.CMPSPCConfigResponse(
+            id=spc_config.id, tool_id=spc_config.tool_id, platen_id=spc_config.platen_id,
+            metric_name=spc_config.metric_name, layer_type=spc_config.layer_type.value,
+            target_value=spc_config.target_value, ucl=spc_config.ucl, lcl=spc_config.lcl,
+            warning_high=spc_config.warning_high, warning_low=spc_config.warning_low,
+            window_size=spc_config.window_size, ruleset=spc_config.ruleset,
+            is_active=spc_config.is_active, created_at=spc_config.created_at,
+            updated_at=spc_config.updated_at
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/spc/config/{tool_id}/{platen_id}/{layer_type}/{metric_name}",
+            response_model=schemas.CMPSPCConfigResponse)
+async def get_spc_config(
+    tool_id: int,
+    platen_id: int,
+    layer_type: str,
+    metric_name: str,
+    db: Session = Depends(get_db)
+):
+    """Get SPC configuration"""
+    config = services.get_cmp_spc_config(db, tool_id, platen_id, metric_name, layer_type)
+    if not config:
+        raise HTTPException(status_code=404, detail="SPC config not found")
+    return schemas.CMPSPCConfigResponse(**config)
+
+
+@router.get("/spc/{tool_id}/{platen_id}/{layer_type}/{metric_name}",
+            response_model=schemas.SPCChartResponse)
+async def get_spc_chart(
+    tool_id: int,
+    platen_id: int,
+    layer_type: str,
+    metric_name: str,
+    window: int = Query(50, ge=10, le=200),
+    db: Session = Depends(get_db)
+):
+    """Get SPC control chart"""
+    try:
+        spc_data = services.get_spc_chart(
+            metric_name, tool_id, platen_id, layer_type, db, window
+        )
+        return schemas.SPCChartResponse(**spc_data)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Modeling Endpoints
+# ============================================================================
+
+@router.post("/models/preston/train", response_model=schemas.CMPPrestonModelResponse)
+async def train_preston_model(
+    request: schemas.CMPPrestonModelTrainRequest,
+    db: Session = Depends(get_db)
+):
+    """Train Preston model"""
+    try:
+        result = services.train_preston_model(
+            request.tool_id, request.platen_id, request.layer_type, db, request.pad_id
+        )
+        return schemas.CMPPrestonModelResponse(**result, fit_date=result.get("fit_date", None))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/models/response-surface/train", response_model=schemas.CMPResponseSurfaceModelResponse)
+async def train_response_surface(
+    request: schemas.CMPResponseSurfaceTrainRequest,
+    db: Session = Depends(get_db)
+):
+    """Train response surface model"""
+    try:
+        result = services.train_response_surface(
+            request.doe_plan_id, request.target_metric, db,
+            request.model_type, request.test_size
+        )
+        return schemas.CMPResponseSurfaceModelResponse(**result, train_date=result.get("train_date", None))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/models/anomaly/train", response_model=schemas.AnomalyTrainResponse)
+async def train_anomaly_detector(
+    request: schemas.AnomalyTrainRequest,
+    db: Session = Depends(get_db)
+):
+    """Train anomaly detector"""
+    try:
+        result = services.train_anomaly_model(db, request.min_samples, request.contamination)
+        return schemas.AnomalyTrainResponse(**result)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/models/mrr/predict", response_model=schemas.MRRPredictionResponse)
+async def predict_mrr(
+    request: schemas.MRRPredictionRequest,
+    db: Session = Depends(get_db)
+):
+    """Predict MRR from recipe"""
+    try:
+        result = services.predict_mrr(request.recipe_id, db)
+        return schemas.MRRPredictionResponse(**result, zone_predictions=[])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Optimization Endpoints
+# ============================================================================
+
+@router.post("/optimize/recipe", response_model=schemas.CMPRecipeOptimizationResponse)
+async def optimize_recipe(
+    request: schemas.CMPRecipeOptimizationRequest,
+    db: Session = Depends(get_db)
+):
+    """Optimize recipe for target"""
+    try:
+        result = services.optimize_recipe(
+            request.layer_type, request.target_removal_nm, request.constraints,
+            db, request.tool_id, request.platen_id
+        )
+        return schemas.CMPRecipeOptimizationResponse(**result)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/optimize/zone-pressures", response_model=schemas.CMPZoneOptimizationResponse)
+async def optimize_zone_pressures(
+    request: schemas.CMPZoneOptimizationRequest,
+    db: Session = Depends(get_db)
+):
+    """Optimize zone pressures"""
+    try:
+        result = services.optimize_zones(
+            request.recipe_id, db, request.max_iterations, request.target_wiwnu_percent
+        )
+        return schemas.CMPZoneOptimizationResponse(**result)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# DOE Endpoints
+# ============================================================================
+
+@router.post("/doe/plan", response_model=schemas.CMPDoePlanResponse)
+async def create_doe_plan(
+    request: schemas.CMPDoePlanCreate,
+    db: Session = Depends(get_db)
+):
+    """Create DOE plan"""
+    try:
+        result = services.create_doe_plan(
+            request.name, request.layer_type, request.factors,
+            request.design_type, db
+        )
+        return schemas.CMPDoePlanResponse(
+            **result, id=result.get("doe_plan_id", 0),
+            created_at=None, is_active=True, n_runs_planned=result.get("n_runs_planned", 0),
+            n_runs_executed=0
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Health Check
+# ============================================================================
+
+@router.get("/health")
+async def health_check():
+    """Health check"""
+    return {"status": "healthy", "module": "cmp"}

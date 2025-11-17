@@ -41,6 +41,9 @@ from app.routers.predictive_maintenance import router as predictive_maintenance_
 # Import PVD router (Physical Vapor Deposition)
 from spectra.modules.pvd.routers import router as pvd_router
 
+# Import CMP router (Chemical Mechanical Planarization)
+from spectra.modules.cmp.routers import router as cmp_router
+
 # Import database initialization
 from sqlalchemy import create_engine
 import os
@@ -75,6 +78,7 @@ async def init_database():
         from app.models import calibration  # Import Calibration models
         from app.models import predictive_maintenance  # Import Predictive Maintenance models
         from spectra.modules.pvd import models as pvd_models  # Import PVD models
+        from spectra.modules.cmp import models as cmp_models  # Import CMP models
 
         # Use environment variable or default for Docker access
         database_url = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5433/spectra")
@@ -125,6 +129,9 @@ app.include_router(predictive_maintenance_router)
 # Register PVD router (already has /api/pvd prefix)
 app.include_router(pvd_router)
 
+# Register CMP router (already has /api/cmp prefix)
+app.include_router(cmp_router)
+
 @app.get("/")
 async def root():
     return {
@@ -152,7 +159,9 @@ async def root():
             "predictive_maintenance": "/api/v1/predictive-maintenance",
             "predictive_maintenance_docs": "/api/v1/predictive-maintenance/docs (See /docs for full API)",
             "pvd": "/api/pvd",
-            "pvd_docs": "/api/pvd/docs (See /docs for full API - Physical Vapor Deposition Analytics)"
+            "pvd_docs": "/api/pvd/docs (See /docs for full API - Physical Vapor Deposition Analytics)",
+            "cmp": "/api/cmp",
+            "cmp_docs": "/api/cmp/docs (See /docs for full API - Chemical Mechanical Planarization Analytics)"
         }
     }
 
