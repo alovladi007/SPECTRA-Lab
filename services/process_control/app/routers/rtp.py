@@ -601,5 +601,378 @@ async def cancel_rtp_run(
     }
 
 
+@router.get(
+    "/profiles/{profile_id}",
+    summary="Get RTP profile details",
+    description="""
+    Get detailed RTP profile data for a specific run.
+
+    **Required permission**: `rtp:view_run`
+
+    **Returns**:
+    - Temperature recipe curve (ramp/soak segments)
+    - Peak temperature and thermal budget
+    - Process parameters (gas, pressure, emissivity)
+    - Multi-zone control data
+    - Uniformity metrics
+    """,
+)
+async def get_rtp_profile(
+    profile_id: str,
+    user: User = Depends(require_permission(Permission.RTP_VIEW_RUN)),
+) -> dict:
+    """Get RTP profile details."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import RTPProfile
+
+    db = next(get_db())
+
+    try:
+        profile = db.query(RTPProfile).filter(
+            RTPProfile.id == UUID(profile_id),
+            RTPProfile.is_deleted == False
+        ).first()
+
+        if not profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"RTP profile {profile_id} not found",
+            )
+
+        # Check org access
+        require_org_access(profile.organization_id, user)
+
+        # Audit log
+        AuditLogger.log_access(
+            user=user,
+            resource_type="rtp_profile",
+            resource_id=profile_id,
+            action="view",
+            success=True,
+        )
+
+        return {
+            "id": str(profile.id),
+            "run_id": str(profile.run_id),
+            "organization_id": str(profile.organization_id),
+            "recipe_curve": profile.recipe_curve,
+            "peak_T_C": profile.peak_T_C,
+            "ambient_gas": profile.ambient_gas,
+            "pressure_Torr": profile.pressure_Torr,
+            "emissivity": profile.emissivity,
+            "pyrometer_cal_id": str(profile.pyrometer_cal_id) if profile.pyrometer_cal_id else None,
+            "zone_setpoints": profile.zone_setpoints,
+            "uniformity_metrics": profile.uniformity_metrics,
+            "wafer_rotation_rpm": profile.wafer_rotation_rpm,
+            "created_at": profile.created_at,
+            "updated_at": profile.updated_at,
+        }
+
+    finally:
+        db.close()
+
+
+@router.get(
+    "/profiles",
+    summary="List RTP profiles",
+    description="""
+    List RTP profiles with filtering options.
+
+    **Required permission**: `rtp:view_run`
+
+    **Query parameters**:
+    - `min_peak_temp_C`: Minimum peak temperature filter
+    - `max_peak_temp_C`: Maximum peak temperature filter
+    - `ambient_gas`: Filter by ambient gas (N2, O2, NH3, etc.)
+    - `limit`: Maximum number of results (default: 50, max: 100)
+    - `offset`: Number of results to skip (default: 0)
+    """,
+)
+async def list_rtp_profiles(
+    min_peak_temp_C: Optional[float] = Query(None, description="Minimum peak temperature"),
+    max_peak_temp_C: Optional[float] = Query(None, description="Maximum peak temperature"),
+    ambient_gas: Optional[str] = Query(None, description="Filter by ambient gas"),
+    limit: int = Query(50, ge=1, le=100, description="Results per page"),
+    offset: int = Query(0, ge=0, description="Results to skip"),
+    user: User = Depends(require_permission(Permission.RTP_VIEW_RUN)),
+) -> List[dict]:
+    """List RTP profiles for user's organization."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import RTPProfile
+
+    db = next(get_db())
+
+    try:
+        query = db.query(RTPProfile).filter(
+            RTPProfile.organization_id == user.org_id,
+            RTPProfile.is_deleted == False
+        )
+
+        # Apply filters
+        if min_peak_temp_C is not None:
+            query = query.filter(RTPProfile.peak_T_C >= min_peak_temp_C)
+
+        if max_peak_temp_C is not None:
+            query = query.filter(RTPProfile.peak_T_C <= max_peak_temp_C)
+
+        if ambient_gas:
+            query = query.filter(RTPProfile.ambient_gas == ambient_gas.upper())
+
+        # Apply pagination
+        profiles = query.order_by(RTPProfile.created_at.desc()).limit(limit).offset(offset).all()
+
+        results = []
+        for profile in profiles:
+            results.append({
+                "id": str(profile.id),
+                "run_id": str(profile.run_id),
+                "peak_T_C": profile.peak_T_C,
+                "ambient_gas": profile.ambient_gas,
+                "pressure_Torr": profile.pressure_Torr,
+                "recipe_curve": profile.recipe_curve,
+                "created_at": profile.created_at,
+            })
+
+        return results
+
+    finally:
+        db.close()
+
+
+@router.get(
+    "/runs/{run_id}/telemetry",
+    summary="Get run telemetry data",
+    description="""
+    Get real-time telemetry data for an RTP run.
+
+    **Required permission**: `rtp:view_run`
+
+    **Returns**:
+    - Time-series temperature data (setpoint, pyrometer, thermocouples)
+    - Lamp power control signals
+    - Process parameters (pressure, gas flows, emissivity)
+    - PID/MPC controller states
+
+    **Query parameters**:
+    - `start_time`: Filter telemetry after this timestamp (ISO format)
+    - `end_time`: Filter telemetry before this timestamp (ISO format)
+    - `limit`: Maximum number of points (default: 1000, max: 10000)
+    """,
+)
+async def get_rtp_telemetry(
+    run_id: str,
+    start_time: Optional[datetime] = Query(None, description="Start time filter"),
+    end_time: Optional[datetime] = Query(None, description="End time filter"),
+    limit: int = Query(1000, ge=1, le=10000, description="Max data points"),
+    user: User = Depends(require_permission(Permission.RTP_VIEW_RUN)),
+) -> dict:
+    """Get telemetry data for an RTP run."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import RTPTelemetry, RTPProfile
+
+    db = next(get_db())
+
+    try:
+        # Find profile by run_id
+        profile = db.query(RTPProfile).filter(
+            RTPProfile.run_id == UUID(run_id),
+            RTPProfile.is_deleted == False
+        ).first()
+
+        if not profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No RTP profile found for run {run_id}",
+            )
+
+        # Check org access
+        require_org_access(profile.organization_id, user)
+
+        # Query telemetry
+        query = db.query(RTPTelemetry).filter(
+            RTPTelemetry.run_id == UUID(run_id)
+        )
+
+        if start_time:
+            query = query.filter(RTPTelemetry.ts >= start_time)
+
+        if end_time:
+            query = query.filter(RTPTelemetry.ts <= end_time)
+
+        telemetry = query.order_by(RTPTelemetry.ts).limit(limit).all()
+
+        # Audit log
+        AuditLogger.log_access(
+            user=user,
+            resource_type="rtp_telemetry",
+            resource_id=run_id,
+            action="view",
+            success=True,
+        )
+
+        # Convert to time series
+        data = {
+            "run_id": run_id,
+            "profile_id": str(profile.id),
+            "count": len(telemetry),
+            "data": [
+                {
+                    "timestamp": t.ts.isoformat(),
+                    "setpoint_T_C": t.setpoint_T_C,
+                    "pyrometer_T_C": t.pyrometer_T_C,
+                    "tc_T_C": t.tc_T_C,
+                    "lamp_power_pct": t.lamp_power_pct,
+                    "emissivity_used": t.emissivity_used,
+                    "chamber_pressure_Torr": t.chamber_pressure_Torr,
+                    "flow_sccm": t.flow_sccm,
+                    "pid_state": t.pid_state,
+                    "mpc_state": t.mpc_state,
+                }
+                for t in telemetry
+            ]
+        }
+
+        return data
+
+    finally:
+        db.close()
+
+
+@router.get(
+    "/spc/alerts",
+    summary="Get SPC alerts for RTP",
+    description="""
+    Get Statistical Process Control alerts for RTP processes.
+
+    **Required permission**: `rtp:view_run`
+
+    **Query parameters**:
+    - `start_date`: Filter alerts after this date
+    - `end_date`: Filter alerts before this date
+    - `acknowledged`: Filter by acknowledgement status (true/false)
+    - `limit`: Maximum number of alerts (default: 50, max: 200)
+
+    **Returns**:
+    - SPC alerts with violation details
+    - Alert type and severity
+    - Acknowledgement status
+    """,
+)
+async def get_rtp_spc_alerts(
+    start_date: Optional[datetime] = Query(None, description="Start date filter"),
+    end_date: Optional[datetime] = Query(None, description="End date filter"),
+    acknowledged: Optional[bool] = Query(None, description="Acknowledgement filter"),
+    limit: int = Query(50, ge=1, le=200, description="Max alerts"),
+    user: User = Depends(require_permission(Permission.RTP_VIEW_RUN)),
+) -> List[dict]:
+    """Get SPC alerts for RTP."""
+    from app.models.job import get_db
+    from services.shared.db.models import SPCAlert
+
+    db = next(get_db())
+
+    try:
+        # Query SPC alerts for RTP
+        query = db.query(SPCAlert).join(SPCAlert.series).filter(
+            SPCAlert.series.has(organization_id=user.org_id),
+            SPCAlert.series.has(process_type="rtp")
+        )
+
+        # Apply filters
+        if start_date:
+            query = query.filter(SPCAlert.timestamp >= start_date)
+
+        if end_date:
+            query = query.filter(SPCAlert.timestamp <= end_date)
+
+        if acknowledged is not None:
+            query = query.filter(SPCAlert.acknowledged == acknowledged)
+
+        alerts = query.order_by(SPCAlert.timestamp.desc()).limit(limit).all()
+
+        results = []
+        for alert in alerts:
+            results.append({
+                "id": str(alert.id),
+                "series_id": str(alert.series_id),
+                "timestamp": alert.timestamp,
+                "alert_type": alert.alert_type,
+                "rule_violated": alert.rule_violated,
+                "description": alert.description,
+                "severity": alert.severity,
+                "acknowledged": alert.acknowledged,
+                "acknowledged_by": str(alert.acknowledged_by) if alert.acknowledged_by else None,
+                "acknowledged_at": alert.acknowledged_at,
+                "resolution_notes": alert.resolution_notes,
+            })
+
+        return results
+
+    finally:
+        db.close()
+
+
+@router.post(
+    "/spc/alerts/{alert_id}/acknowledge",
+    summary="Acknowledge SPC alert",
+    description="""
+    Acknowledge an SPC alert with optional resolution notes.
+
+    **Required permission**: `rtp:manage_spc`
+    """,
+)
+async def acknowledge_rtp_spc_alert(
+    alert_id: str,
+    resolution_notes: Optional[str] = None,
+    user: User = Depends(require_permission(Permission.RTP_MANAGE_SPC)),
+) -> dict:
+    """Acknowledge an RTP SPC alert."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import SPCAlert
+
+    db = next(get_db())
+
+    try:
+        alert = db.query(SPCAlert).filter(SPCAlert.id == UUID(alert_id)).first()
+
+        if not alert:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Alert {alert_id} not found",
+            )
+
+        # Update alert
+        alert.acknowledged = True
+        alert.acknowledged_by = user.user_id
+        alert.acknowledged_at = datetime.utcnow()
+        if resolution_notes:
+            alert.resolution_notes = resolution_notes
+
+        db.commit()
+
+        # Audit log
+        AuditLogger.log_access(
+            user=user,
+            resource_type="spc_alert",
+            resource_id=alert_id,
+            action="acknowledge",
+            success=True,
+        )
+
+        return {
+            "alert_id": alert_id,
+            "status": "acknowledged",
+            "acknowledged_by": str(user.user_id),
+            "acknowledged_at": alert.acknowledged_at.isoformat(),
+        }
+
+    finally:
+        db.close()
+
+
 # Export
 __all__ = ["router"]
