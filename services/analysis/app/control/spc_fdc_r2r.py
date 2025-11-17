@@ -987,3 +987,235 @@ class DriftDetector:
         compensated_param = current_param + compensation
 
         return compensated_param
+
+
+# ============================================================================
+# Adaptive SPC Limits
+# ============================================================================
+
+@dataclass
+class AdaptiveLimitHistory:
+    """Record of adaptive limit adjustment"""
+    timestamp: datetime
+    old_limits: ControlLimits
+    new_limits: ControlLimits
+    reason: str
+    drift_info: Optional[Dict[str, Any]] = None
+
+
+class AdaptiveSPCController:
+    """
+    Adaptive SPC controller that automatically adjusts control limits
+    based on process drift and statistical significance testing.
+
+    Features:
+    - Moving window limit calculation
+    - Drift detection and compensation
+    - Automatic limit recalculation
+    - Audit trail of limit changes
+    - Configurable adaptation triggers
+    """
+
+    def __init__(
+        self,
+        spc_chart: SPCChart,
+        window_size: int = 30,
+        min_samples_for_update: int = 20,
+        drift_confidence: float = 0.95,
+        adaptation_threshold: float = 0.7,
+    ):
+        """
+        Initialize adaptive SPC controller.
+
+        Args:
+            spc_chart: Underlying SPC chart
+            window_size: Size of moving window for limit calculation
+            min_samples_for_update: Minimum samples before updating limits
+            drift_confidence: Confidence level for drift detection
+            adaptation_threshold: Threshold for triggering limit update (R² value)
+        """
+        self.spc_chart = spc_chart
+        self.window_size = window_size
+        self.min_samples_for_update = min_samples_for_update
+        self.drift_confidence = drift_confidence
+        self.adaptation_threshold = adaptation_threshold
+
+        self.data_history: List[float] = []
+        self.timestamp_history: List[datetime] = []
+        self.limit_history: List[AdaptiveLimitHistory] = []
+
+        self.current_limits: Optional[ControlLimits] = None
+        self.limits_last_updated: Optional[datetime] = None
+
+    def add_datapoint(
+        self,
+        value: float,
+        timestamp: Optional[datetime] = None,
+    ) -> Tuple[bool, Optional[Dict[str, Any]]]:
+        """
+        Add new datapoint and check if limits need updating.
+
+        Args:
+            value: New measurement value
+            timestamp: Timestamp of measurement (default: now)
+
+        Returns:
+            Tuple of (limits_updated, drift_info)
+        """
+        if timestamp is None:
+            timestamp = datetime.utcnow()
+
+        # Add to history
+        self.data_history.append(value)
+        self.timestamp_history.append(timestamp)
+
+        # Trim to window size
+        if len(self.data_history) > self.window_size:
+            self.data_history = self.data_history[-self.window_size:]
+            self.timestamp_history = self.timestamp_history[-self.window_size:]
+
+        # Check if we should update limits
+        should_update, drift_info = self._should_update_limits()
+
+        if should_update:
+            self._update_limits(drift_info)
+            return True, drift_info
+
+        return False, None
+
+    def _should_update_limits(self) -> Tuple[bool, Optional[Dict[str, Any]]]:
+        """
+        Determine if limits should be updated based on drift detection.
+
+        Returns:
+            Tuple of (should_update, drift_info)
+        """
+        # Need minimum samples
+        if len(self.data_history) < self.min_samples_for_update:
+            return False, None
+
+        # If no limits set yet, initialize
+        if self.current_limits is None:
+            return True, None
+
+        # Check for drift
+        timestamps_array = np.array([
+            (ts - self.timestamp_history[0]).total_seconds()
+            for ts in self.timestamp_history
+        ])
+        values_array = np.array(self.data_history)
+
+        drift_info = DriftDetector.detect_linear_drift(
+            timestamps_array,
+            values_array,
+            confidence=self.drift_confidence,
+        )
+
+        # Update if significant drift detected
+        if drift_info["is_drifting"] and drift_info["r_squared"] > self.adaptation_threshold:
+            logger.info(
+                f"Significant drift detected: rate={drift_info['drift_rate_per_hour']:.4f}/hr, "
+                f"R²={drift_info['r_squared']:.3f}"
+            )
+            return True, drift_info
+
+        return False, None
+
+    def _update_limits(self, drift_info: Optional[Dict[str, Any]] = None):
+        """
+        Recalculate and update control limits using recent data window.
+
+        Args:
+            drift_info: Drift detection information
+        """
+        old_limits = self.current_limits
+
+        # Calculate new limits from windowed data
+        data_array = np.array(self.data_history)
+        new_limits = self.spc_chart.calculate_limits(data_array)
+
+        # Store in history
+        if old_limits is not None:
+            reason = "drift_detected" if drift_info else "initial_calculation"
+            history_entry = AdaptiveLimitHistory(
+                timestamp=datetime.utcnow(),
+                old_limits=old_limits,
+                new_limits=new_limits,
+                reason=reason,
+                drift_info=drift_info,
+            )
+            self.limit_history.append(history_entry)
+
+            logger.info(
+                f"Adaptive SPC limits updated: "
+                f"UCL: {old_limits.ucl:.3f} → {new_limits.ucl:.3f}, "
+                f"CL: {old_limits.center_line:.3f} → {new_limits.center_line:.3f}, "
+                f"LCL: {old_limits.lcl:.3f} → {new_limits.lcl:.3f}"
+            )
+
+        # Update current limits
+        self.current_limits = new_limits
+        self.limits_last_updated = datetime.utcnow()
+
+        # Update the underlying SPC chart
+        self.spc_chart.limits = new_limits
+
+    def get_current_limits(self) -> Optional[ControlLimits]:
+        """Get current control limits"""
+        return self.current_limits
+
+    def get_limit_history(self) -> List[AdaptiveLimitHistory]:
+        """Get history of limit adjustments"""
+        return self.limit_history
+
+    def force_update(self):
+        """Force immediate limit recalculation"""
+        if len(self.data_history) >= self.min_samples_for_update:
+            self._update_limits()
+            logger.info("Forced adaptive SPC limit update")
+        else:
+            logger.warning(
+                f"Cannot force update: insufficient data "
+                f"({len(self.data_history)}/{self.min_samples_for_update})"
+            )
+
+    def reset(self):
+        """Reset adaptive controller and history"""
+        self.data_history = []
+        self.timestamp_history = []
+        self.current_limits = None
+        self.limits_last_updated = None
+        logger.info("Adaptive SPC controller reset")
+
+    def get_statistics(self) -> Dict[str, Any]:
+        """
+        Get current statistics and status.
+
+        Returns:
+            Dictionary with controller statistics
+        """
+        if len(self.data_history) == 0:
+            return {"status": "no_data"}
+
+        data_array = np.array(self.data_history)
+
+        stats_dict = {
+            "status": "active",
+            "window_size": self.window_size,
+            "current_data_points": len(self.data_history),
+            "data_mean": float(np.mean(data_array)),
+            "data_std": float(np.std(data_array)),
+            "data_min": float(np.min(data_array)),
+            "data_max": float(np.max(data_array)),
+            "limits_updated_count": len(self.limit_history),
+            "limits_last_updated": self.limits_last_updated.isoformat() if self.limits_last_updated else None,
+        }
+
+        if self.current_limits:
+            stats_dict["current_limits"] = {
+                "ucl": self.current_limits.ucl,
+                "center_line": self.current_limits.center_line,
+                "lcl": self.current_limits.lcl,
+            }
+
+        return stats_dict
