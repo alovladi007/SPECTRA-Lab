@@ -47,14 +47,16 @@ class ControlMode(str, Enum):
 @dataclass
 class ToolCapabilities:
     """Describes tool capabilities and constraints"""
-    # Pressure capabilities
+    # Pressure capabilities (required)
     min_pressure_pa: float
     max_pressure_pa: float
-    pressure_control_resolution_pa: float = 0.1
 
-    # Temperature capabilities
+    # Temperature capabilities (required)
     min_temperature_c: float
     max_temperature_c: float
+
+    # Optional capabilities with defaults
+    pressure_control_resolution_pa: float = 0.1
     temperature_zones: int = 1
     max_ramp_rate_c_per_min: float = 50.0
 
