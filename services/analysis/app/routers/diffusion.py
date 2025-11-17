@@ -21,7 +21,9 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.models import User
+from ..tasks.diffusion_tasks import execute_diffusion_run
 from ..models.diffusion import (
     DiffusionFurnace,
     DiffusionRecipe,
@@ -390,9 +392,10 @@ def create_run(
         db.commit()
         db.refresh(db_run)
 
-        # TODO: Enqueue run for execution via Celery
+        # Enqueue run for execution via Celery
+        task = execute_diffusion_run.delay(str(db_run.id))
 
-        logger.info(f"Created run: {db_run.id} - {db_run.run_number}")
+        logger.info(f"Created diffusion run {db_run.id} - {db_run.run_number}, enqueued as task {task.id}")
         return db_run
 
     except HTTPException:

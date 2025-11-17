@@ -8,13 +8,20 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 import logging
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler, RobustScaler
 from sklearn.decomposition import PCA
 import joblib
+from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_
 
+# Add services/shared to path for database imports
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent.parent / "shared"))
+from db.base import SessionLocal
 
 logger = logging.getLogger(__name__)
 
@@ -459,16 +466,18 @@ class CVDFeatureEngineer:
 
 class FeatureStore:
     """
-    Feature store for managing and versioning VM features.
+    Feature store for managing and versioning VM features with database persistence.
     """
 
-    def __init__(self, storage_path: str = "./feature_store"):
+    def __init__(self, db: Optional[Session] = None, storage_path: str = "./feature_store"):
         """
         Initialize feature store.
 
         Args:
-            storage_path: Path to store features
+            db: Database session for persistence
+            storage_path: Path to store features (fallback)
         """
+        self.db = db
         self.storage_path = storage_path
         self.feature_cache: Dict[str, pd.DataFrame] = {}
 
@@ -477,79 +486,205 @@ class FeatureStore:
         run_id: UUID,
         features: pd.DataFrame,
         metadata: Optional[Dict[str, Any]] = None,
+        org_id: Optional[UUID] = None,
+        instrument_id: Optional[UUID] = None,
+        name: Optional[str] = None,
     ) -> str:
         """
-        Store features for a run.
+        Store features for a run with database persistence.
 
         Args:
             run_id: Run ID
             features: Feature DataFrame
             metadata: Optional metadata
+            org_id: Organization ID (required for DB persistence)
+            instrument_id: Instrument ID (optional)
+            name: Feature set name (optional)
 
         Returns:
             Feature set ID
         """
-        feature_id = str(uuid4())
+        feature_id = uuid4()
 
-        # Store features
-        feature_data = {
-            "id": feature_id,
-            "run_id": str(run_id),
-            "features": features,
-            "metadata": metadata or {},
-            "created_at": datetime.utcnow().isoformat(),
-        }
+        # Convert features DataFrame to dict for JSONB storage
+        features_dict = features.to_dict(orient='records')[0] if len(features) > 0 else {}
+
+        # Prepare target metrics from metadata
+        target_metrics = metadata.get('target_metrics', {}) if metadata else {}
 
         # Cache in memory
-        self.feature_cache[feature_id] = features
+        self.feature_cache[str(feature_id)] = features
 
-        # TODO: Persist to database or file storage
+        # Persist to database if session provided
+        if self.db and org_id:
+            try:
+                from services.shared.db.models import VMFeatureSet
 
-        logger.info(f"Stored features for run {run_id}: {feature_id}")
+                # Store run_id in preprocessing metadata for linking
+                preprocessing_data = metadata.get('preprocessing', {}) if metadata else {}
+                preprocessing_data['run_id'] = str(run_id)  # Store run_id for retrieval
 
-        return feature_id
+                # Create feature set record
+                feature_set = VMFeatureSet(
+                    id=feature_id,
+                    organization_id=org_id,
+                    name=name or f"feature_set_{run_id}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",
+                    instrument_id=instrument_id,
+                    features=features_dict,
+                    target_metrics=target_metrics,
+                    preprocessing=preprocessing_data,
+                    active=True,
+                )
+
+                self.db.add(feature_set)
+                self.db.commit()
+
+                logger.info(f"Stored features for run {run_id} to database: {feature_id}")
+
+            except Exception as e:
+                logger.error(f"Failed to persist features to database: {e}")
+                if self.db:
+                    self.db.rollback()
+                # Continue - features are cached in memory
+        else:
+            logger.warning(f"No database session or org_id provided, features only cached in memory")
+
+        return str(feature_id)
 
     def retrieve_features(
         self,
         run_id: Optional[UUID] = None,
         feature_id: Optional[str] = None,
+        org_id: Optional[UUID] = None,
     ) -> Optional[pd.DataFrame]:
         """
-        Retrieve features.
+        Retrieve features from cache or database.
 
         Args:
             run_id: Run ID
             feature_id: Feature set ID
+            org_id: Organization ID (for database query)
 
         Returns:
             Features DataFrame or None
         """
+        # Try cache first
         if feature_id and feature_id in self.feature_cache:
             return self.feature_cache[feature_id]
 
-        # TODO: Query from database
+        # Query from database
+        if self.db:
+            try:
+                from services.shared.db.models import VMFeatureSet
+
+                query = self.db.query(VMFeatureSet)
+
+                if feature_id:
+                    query = query.filter(VMFeatureSet.id == UUID(feature_id))
+                elif run_id:
+                    # Query by run_id stored in preprocessing JSONB field
+                    query = query.filter(
+                        VMFeatureSet.preprocessing['run_id'].astext == str(run_id)
+                    )
+                else:
+                    return None
+
+                if org_id:
+                    query = query.filter(VMFeatureSet.organization_id == org_id)
+
+                feature_set = query.first()
+
+                if feature_set:
+                    # Convert JSONB features back to DataFrame
+                    features_df = pd.DataFrame([feature_set.features])
+
+                    # Cache for future retrieval
+                    self.feature_cache[str(feature_set.id)] = features_df
+
+                    logger.info(f"Retrieved features from database: {feature_set.id}")
+                    return features_df
+
+            except Exception as e:
+                logger.error(f"Failed to retrieve features from database: {e}")
+                return None
 
         return None
 
     def list_features(
         self,
-        process_mode_id: Optional[UUID] = None,
-        recipe_id: Optional[UUID] = None,
+        org_id: Optional[UUID] = None,
+        instrument_id: Optional[UUID] = None,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
+        active_only: bool = True,
     ) -> List[Dict[str, Any]]:
         """
-        List available feature sets.
+        List available feature sets from database.
 
         Args:
-            process_mode_id: Filter by process mode
-            recipe_id: Filter by recipe
+            org_id: Organization ID filter
+            instrument_id: Instrument ID filter
             start_date: Start date filter
             end_date: End date filter
+            active_only: Only return active feature sets
 
         Returns:
             List of feature set metadata
         """
-        # TODO: Implement database query
+        if not self.db:
+            logger.warning("No database session, returning empty list")
+            return []
 
-        return []
+        try:
+            from services.shared.db.models import VMFeatureSet
+
+            query = self.db.query(VMFeatureSet)
+
+            # Apply filters
+            if org_id:
+                query = query.filter(VMFeatureSet.organization_id == org_id)
+
+            if instrument_id:
+                query = query.filter(VMFeatureSet.instrument_id == instrument_id)
+
+            if active_only:
+                query = query.filter(VMFeatureSet.active == True)
+
+            if start_date:
+                query = query.filter(VMFeatureSet.created_at >= start_date)
+
+            if end_date:
+                query = query.filter(VMFeatureSet.created_at <= end_date)
+
+            # Execute query and convert to list of dicts
+            feature_sets = query.order_by(VMFeatureSet.created_at.desc()).all()
+
+            result = []
+            for fs in feature_sets:
+                result.append({
+                    "id": str(fs.id),
+                    "name": fs.name,
+                    "organization_id": str(fs.organization_id),
+                    "instrument_id": str(fs.instrument_id) if fs.instrument_id else None,
+                    "features": fs.features,
+                    "target_metrics": fs.target_metrics,
+                    "preprocessing": fs.preprocessing,
+                    "active": fs.active,
+                    "created_at": fs.created_at.isoformat() if fs.created_at else None,
+                    "updated_at": fs.updated_at.isoformat() if fs.updated_at else None,
+                })
+
+            logger.info(f"Listed {len(result)} feature sets from database")
+            return result
+
+        except Exception as e:
+            logger.error(f"Failed to list features from database: {e}")
+            return []
+
+
+# ============================================================================
+# Convenience Aliases
+# ============================================================================
+
+# Alias for backward compatibility
+FeatureExtractor = CVDFeatureEngineer

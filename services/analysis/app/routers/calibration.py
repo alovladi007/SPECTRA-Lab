@@ -18,7 +18,8 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.models import User
 from ..models.calibration import EquipmentCalibration, CalibrationStatus
 from ..schemas.calibration import (
     CalibrationCreate,
@@ -51,6 +52,7 @@ def update_calibration_status(calibration: EquipmentCalibration):
 def create_calibration(
     calibration: CalibrationCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new calibration record"""
     try:
@@ -86,6 +88,7 @@ def list_calibrations(
     sort_by: str = Query("next_calibration_date", description="Field to sort by"),
     sort_desc: bool = Query(False, description="Sort in descending order"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     List calibration records with filters and pagination

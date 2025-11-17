@@ -857,3 +857,47 @@ class MLModel(Base, UUIDMixin, TimestampMixin):
     
     def __repr__(self):
         return f"<MLModel(name='{self.name}', version='{self.version}')>"
+
+
+# ============================================================================
+# Audit Trail
+# ============================================================================
+
+class AuditLog(Base, UUIDMixin, TimestampMixin):
+    """Audit trail for API requests and user actions"""
+    __tablename__ = "audit_logs"
+
+    organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    # Action details
+    action = Column(String(255), nullable=False, index=True)
+    resource_type = Column(String(100), nullable=True, index=True)
+    resource_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+
+    # HTTP request details
+    method = Column(String(10), nullable=True)
+    path = Column(String(500), nullable=True)
+    query_params = Column(JSONB, nullable=True)
+    request_body = Column(Text, nullable=True)
+    response_body = Column(Text, nullable=True)
+
+    # Response details
+    status_code = Column(Integer, nullable=True, index=True)
+    duration_ms = Column(Float, nullable=True)
+    error_message = Column(Text, nullable=True)
+
+    # User context
+    ip_address = Column(String(50), nullable=True)
+    user_agent = Column(String(500), nullable=True)
+    headers = Column(JSONB, nullable=True)
+
+    # Additional metadata
+    details = Column(JSONB, nullable=True)
+    timestamp = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), index=True)
+
+    # Relationships
+    user = relationship("User")
+
+    def __repr__(self):
+        return f"<AuditLog(action='{self.action}', user_id='{self.user_id}')>"

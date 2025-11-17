@@ -21,7 +21,16 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from db.deps import (
+    get_db,
+    get_current_user,
+    get_org_session,
+    require_admin,
+    require_engineer_or_above,
+    require_technician_or_above,
+    OrgSession,
+)
+from db.models import User
 from ..models.cvd import (
     CVDProcessMode,
     CVDRecipe,
@@ -31,6 +40,8 @@ from ..models.cvd import (
     CVDSPCSeries,
     CVDSPCPoint,
 )
+from ..tasks.cvd_tasks import execute_cvd_run
+from ..drivers.hil_simulator import HILCVDSimulator
 from ..schemas.cvd import (
     CVDProcessModeCreate,
     CVDProcessModeUpdate,
@@ -74,12 +85,13 @@ router = APIRouter(prefix="/api/v1/cvd", tags=["CVD Platform"])
 
 
 # ============================================================================
-# Dependency Injection
+# Authentication & Authorization
 # ============================================================================
-
-# TODO: Add authentication/authorization dependencies
-# async def get_current_user() -> User:
-#     ...
+# Authentication dependencies are imported from services.shared.db.deps:
+# - get_current_user: Require valid JWT token
+# - require_engineer_or_above: Require engineer, PI, or admin role
+# - require_admin: Require admin role only
+# - get_org_session: Automatic organization-level data filtering
 
 
 # ============================================================================
@@ -90,15 +102,20 @@ router = APIRouter(prefix="/api/v1/cvd", tags=["CVD Platform"])
 def create_process_mode(
     process_mode: CVDProcessModeCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a new CVD process mode"""
+    """Create a new CVD process mode (requires engineer role or above)"""
     try:
-        db_process_mode = CVDProcessMode(**process_mode.model_dump())
+        # Create process mode with user's organization
+        db_process_mode = CVDProcessMode(
+            **process_mode.model_dump(),
+            org_id=current_user.organization_id
+        )
         db.add(db_process_mode)
         db.commit()
         db.refresh(db_process_mode)
 
-        logger.info(f"Created process mode: {db_process_mode.id}")
+        logger.info(f"User {current_user.email} created process mode: {db_process_mode.id}")
         return db_process_mode
 
     except Exception as e:
@@ -109,34 +126,33 @@ def create_process_mode(
 
 @router.get("/process-modes", response_model=List[CVDProcessModeSchema])
 def list_process_modes(
-    org_id: Optional[UUID] = None,
     pressure_mode: Optional[str] = None,
     energy_mode: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List CVD process modes with filters"""
+    """List CVD process modes with filters (filtered by user's organization)"""
     try:
         query = select(CVDProcessMode)
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(CVDProcessMode.org_id == org_id)
+        # Apply organization filter (enforced)
+        filters = [CVDProcessMode.org_id == current_user.organization_id]
+
+        # Apply optional filters
         if pressure_mode:
             filters.append(CVDProcessMode.pressure_mode == pressure_mode)
         if energy_mode:
             filters.append(CVDProcessMode.energy_mode == energy_mode)
 
-        if filters:
-            query = query.where(and_(*filters))
-
+        query = query.where(and_(*filters))
         query = query.offset(skip).limit(limit).order_by(CVDProcessMode.created_at.desc())
 
         result = db.execute(query)
         process_modes = result.scalars().all()
 
+        logger.info(f"User {current_user.email} listed {len(process_modes)} process modes")
         return process_modes
 
     except Exception as e:
@@ -359,23 +375,34 @@ def update_recipe(
 def create_run(
     run: CVDRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a new CVD run"""
+    """Create a new CVD run and enqueue for background execution (requires engineer role or above)"""
     try:
-        # Verify recipe exists
-        recipe_query = select(CVDRecipe).where(CVDRecipe.id == run.cvd_recipe_id)
+        # Verify recipe exists and belongs to user's organization
+        recipe_query = select(CVDRecipe).where(
+            CVDRecipe.id == run.cvd_recipe_id,
+            CVDRecipe.org_id == current_user.organization_id
+        )
         recipe_result = db.execute(recipe_query)
-        if not recipe_result.scalar_one_or_none():
-            raise HTTPException(status_code=404, detail="Recipe not found")
+        recipe = recipe_result.scalar_one_or_none()
+        if not recipe:
+            raise HTTPException(status_code=404, detail="Recipe not found or access denied")
 
-        db_run = CVDRun(**run.model_dump(), status=RunStatus.QUEUED)
+        # Create run with user's organization
+        db_run = CVDRun(
+            **run.model_dump(),
+            org_id=current_user.organization_id,
+            status=RunStatus.QUEUED
+        )
         db.add(db_run)
         db.commit()
         db.refresh(db_run)
 
-        # TODO: Enqueue run for execution via Celery
+        # Enqueue run for execution via Celery
+        task = execute_cvd_run.delay(str(db_run.id))
 
-        logger.info(f"Created run: {db_run.id}")
+        logger.info(f"User {current_user.email} created CVD run {db_run.id}, enqueued as task {task.id}")
         return db_run
 
     except HTTPException:
@@ -390,29 +417,43 @@ def create_run(
 def create_batch_runs(
     batch: CVDBatchRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create multiple runs for a batch of wafers"""
+    """Create multiple runs for a batch of wafers and enqueue for execution (requires engineer role or above)"""
     try:
         run_ids = []
+        task_ids = []
 
         for wafer_id in batch.wafer_ids:
             run_data = CVDRunCreate(
                 recipe_id=batch.cvd_recipe_id,
                 process_mode_id=batch.process_mode_id,
                 tool_id=batch.instrument_id,
-                organization_id=batch.org_id,
+                organization_id=current_user.organization_id,  # Use user's org
                 lot_id=batch.lot_id,
                 wafer_ids=[wafer_id],
-                operator_id=batch.operator_id,
+                operator_id=current_user.id,  # Use current user as operator
             )
 
-            db_run = CVDRun(**run_data.model_dump(), status=RunStatus.QUEUED)
+            db_run = CVDRun(
+                **run_data.model_dump(),
+                org_id=current_user.organization_id,
+                status=RunStatus.QUEUED
+            )
             db.add(db_run)
+            db.flush()  # Get the ID before commit
             run_ids.append(db_run.id)
+
+            # Enqueue each run
+            task = execute_cvd_run.delay(str(db_run.id))
+            task_ids.append(task.id)
 
         db.commit()
 
-        logger.info(f"Created batch of {len(run_ids)} runs for lot {batch.lot_id}")
+        logger.info(
+            f"User {current_user.email} created batch of {len(run_ids)} runs for lot {batch.lot_id}, "
+            f"enqueued {len(task_ids)} tasks"
+        )
 
         return CVDBatchRunResponse(
             run_ids=run_ids,
@@ -625,32 +666,66 @@ async def websocket_telemetry_stream(
     websocket: WebSocket,
     run_id: UUID,
 ):
-    """WebSocket endpoint for real-time telemetry streaming"""
+    """WebSocket endpoint for real-time telemetry streaming from HIL simulator"""
     await websocket.accept()
 
     logger.info(f"WebSocket connection established for run {run_id}")
 
-    try:
-        # TODO: Connect to actual telemetry stream from tool/simulator
-        # For now, simulate with periodic updates
+    # Create simulator instance
+    simulator = HILCVDSimulator(
+        tool_id="HIL-CVD-SIMULATOR-001",
+        name="HIL CVD Simulator"
+    )
 
-        while True:
-            # Simulate telemetry data
+    try:
+        # Connect to HIL simulator telemetry stream
+        # The simulator should be running in the Celery task
+        # For now, we'll use a lightweight simulation mode for WebSocket streaming
+
+        # Start the simulator with default recipe parameters
+        # TODO: Load actual recipe from database
+        await simulator.start_deposition(
+            cvd_run_id=run_id,
+            recipe_params={
+                "temperature_c": 650.0,
+                "pressure_torr": 100.0,
+                "gas_flows_sccm": {"SiH4": 50.0, "N2": 1000.0},
+                "rf_power_w": 500.0,
+                "duration_min": 60.0,
+            }
+        )
+
+        logger.info(f"HIL simulator started for run {run_id}")
+
+        # Stream telemetry from simulator
+        async for telemetry in simulator.stream_telemetry(run_id, interval_sec=1.0):
+            # Convert telemetry object to JSON-serializable dict
             data = {
                 "run_id": str(run_id),
-                "timestamp": datetime.utcnow().isoformat(),
-                "temperatures": {"zone_1": 650.0, "zone_2": 649.5},
-                "pressures": {"chamber": 100.0},
-                "gas_flows": {"SiH4": 50.0, "N2": 1000.0},
+                "timestamp": telemetry.timestamp.isoformat() if telemetry.timestamp else datetime.utcnow().isoformat(),
+                "temperatures": telemetry.temperatures or {},
+                "pressures": telemetry.pressures or {},
+                "gas_flows": telemetry.gas_flows or {},
+                "rf_power_w": telemetry.rf_power_w,
+                "deposition_rate_nm_min": getattr(telemetry, 'deposition_rate_nm_min', None),
+                "thickness_nm": getattr(telemetry, 'deposited_thickness_nm', None),
             }
 
             await websocket.send_json(data)
-            await asyncio.sleep(1.0)  # 1 Hz
 
     except WebSocketDisconnect:
         logger.info(f"WebSocket disconnected for run {run_id}")
+        # Stop the simulator
+        try:
+            await simulator.stop_deposition()
+        except:
+            pass
     except Exception as e:
         logger.exception(f"WebSocket error: {e}")
+        try:
+            await simulator.stop_deposition()
+        except:
+            pass
         await websocket.close()
 
 

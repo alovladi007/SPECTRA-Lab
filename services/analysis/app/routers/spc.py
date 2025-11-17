@@ -20,7 +20,8 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.models import User
 
 # Import SPC models from different processes
 from ..models.diffusion import (
@@ -259,6 +260,7 @@ async def get_all_spc_series(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get all SPC series across all manufacturing processes
@@ -266,6 +268,13 @@ async def get_all_spc_series(
     Returns unified list of SPC series from Diffusion, CVD, Oxidation, Ion, and RTP processes
     with control status, violation counts, and process capability metrics.
     """
+    # Verify user has access to the requested organization
+    if current_user.organization_id != org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Cannot view SPC data for other organizations"
+        )
+
     try:
         all_series = []
 
@@ -338,6 +347,7 @@ async def get_spc_points(
     start_date: Optional[datetime] = Query(None, description="Filter points after this date"),
     end_date: Optional[datetime] = Query(None, description="Filter points before this date"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get SPC points for a specific series
@@ -443,6 +453,7 @@ async def get_spc_violations(
     ),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get all SPC violations across all processes
@@ -450,6 +461,13 @@ async def get_spc_violations(
     Returns aggregated violation data for OUT_OF_CONTROL and WARNING series,
     sorted by violation count (descending).
     """
+    # Verify user has access to the requested organization
+    if current_user.organization_id != org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Cannot view SPC data for other organizations"
+        )
+
     try:
         violations = []
 
@@ -557,6 +575,7 @@ async def get_spc_violations(
 async def get_spc_dashboard(
     org_id: UUID = Query(..., description="Organization ID"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get SPC dashboard summary
@@ -568,6 +587,13 @@ async def get_spc_dashboard(
     - Top violating parameters
     - Process capability summary
     """
+    # Verify user has access to the requested organization
+    if current_user.organization_id != org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Cannot view SPC data for other organizations"
+        )
+
     try:
         # Get all series data
         diffusion_series = await get_diffusion_series_with_counts(db, org_id)
@@ -705,12 +731,20 @@ async def get_available_parameters(
     org_id: UUID = Query(..., description="Organization ID"),
     process_type: Optional[str] = Query(None, description="Filter by process type"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get list of all parameters being tracked across all processes
 
     Returns unique parameter names with their associated process types and series counts.
     """
+    # Verify user has access to the requested organization
+    if current_user.organization_id != org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Cannot view SPC data for other organizations"
+        )
+
     try:
         parameters = {}
 

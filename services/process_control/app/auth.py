@@ -49,6 +49,7 @@ class Permission(str, PyEnum):
     ION_VIEW_TELEMETRY = "ion:view_telemetry"
     ION_SIMULATE = "ion:simulate"
     ION_CALIBRATE = "ion:calibrate"
+    ION_MANAGE_SPC = "ion:manage_spc"
 
     # RTP
     RTP_CREATE_RUN = "rtp:create_run"
@@ -56,6 +57,7 @@ class Permission(str, PyEnum):
     RTP_CANCEL_RUN = "rtp:cancel_run"
     RTP_VIEW_TELEMETRY = "rtp:view_telemetry"
     RTP_TUNE_CONTROLLER = "rtp:tune_controller"
+    RTP_MANAGE_SPC = "rtp:manage_spc"
 
     # Jobs
     JOB_VIEW_STATUS = "job:view_status"
@@ -83,11 +85,13 @@ ROLE_PERMISSIONS: Dict[Role, List[Permission]] = {
         Permission.ION_VIEW_TELEMETRY,
         Permission.ION_SIMULATE,
         Permission.ION_CALIBRATE,
+        Permission.ION_MANAGE_SPC,
         Permission.RTP_CREATE_RUN,
         Permission.RTP_VIEW_RUN,
         Permission.RTP_CANCEL_RUN,
         Permission.RTP_VIEW_TELEMETRY,
         Permission.RTP_TUNE_CONTROLLER,
+        Permission.RTP_MANAGE_SPC,
         Permission.JOB_VIEW_STATUS,
         Permission.JOB_VIEW_LOGS,
         Permission.JOB_CANCEL,
@@ -105,11 +109,13 @@ ROLE_PERMISSIONS: Dict[Role, List[Permission]] = {
         Permission.ION_CANCEL_RUN,
         Permission.ION_VIEW_TELEMETRY,
         Permission.ION_SIMULATE,
+        Permission.ION_MANAGE_SPC,
         Permission.RTP_CREATE_RUN,
         Permission.RTP_VIEW_RUN,
         Permission.RTP_CANCEL_RUN,
         Permission.RTP_VIEW_TELEMETRY,
         Permission.RTP_TUNE_CONTROLLER,
+        Permission.RTP_MANAGE_SPC,
         Permission.JOB_VIEW_STATUS,
         Permission.JOB_VIEW_LOGS,
         Permission.JOB_CANCEL,

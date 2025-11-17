@@ -549,5 +549,445 @@ async def cancel_ion_run(
     }
 
 
+@router.get(
+    "/dose-profiles/{profile_id}",
+    summary="Get dose profile details",
+    description="""
+    Get detailed dose profile data for a specific implant.
+
+    **Required permission**: `ion:view_run`
+
+    **Returns**:
+    - Ion beam parameters (species, energy, dose, tilt/twist)
+    - SRIM simulation results (projected range, straggle)
+    - Damage metrics
+    - Beam uniformity data
+    - Wafer map and SIMS profile URIs
+    """,
+)
+async def get_dose_profile(
+    profile_id: str,
+    user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
+) -> dict:
+    """Get dose profile details."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import ImplantDoseProfile
+
+    db = next(get_db())
+
+    try:
+        profile = db.query(ImplantDoseProfile).filter(
+            ImplantDoseProfile.id == UUID(profile_id),
+            ImplantDoseProfile.is_deleted == False
+        ).first()
+
+        if not profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Dose profile {profile_id} not found",
+            )
+
+        # Check org access
+        require_org_access(profile.organization_id, user)
+
+        # Audit log
+        AuditLogger.log_access(
+            user=user,
+            resource_type="dose_profile",
+            resource_id=profile_id,
+            action="view",
+            success=True,
+        )
+
+        return {
+            "id": str(profile.id),
+            "run_id": str(profile.run_id),
+            "organization_id": str(profile.organization_id),
+            "ion_species": profile.ion_species,
+            "isotope": profile.isotope,
+            "energy_keV": profile.energy_keV,
+            "tilt_deg": profile.tilt_deg,
+            "twist_deg": profile.twist_deg,
+            "dose_cm2": profile.dose_cm2,
+            "projected_range_nm": profile.projected_range_nm,
+            "straggle_nm": profile.straggle_nm,
+            "channeling_metric": profile.channeling_metric,
+            "damage_metrics": profile.damage_metrics,
+            "beam_uniformity": profile.beam_uniformity,
+            "wafer_map_uri": profile.wafer_map_uri,
+            "sims_profile_uri": profile.sims_profile_uri,
+            "created_at": profile.created_at,
+            "updated_at": profile.updated_at,
+        }
+
+    finally:
+        db.close()
+
+
+@router.get(
+    "/dose-profiles",
+    summary="List dose profiles",
+    description="""
+    List dose profiles with filtering options.
+
+    **Required permission**: `ion:view_run`
+
+    **Query parameters**:
+    - `species`: Filter by ion species (B, P, As, BF2, etc.)
+    - `min_energy_keV`: Minimum energy filter
+    - `max_energy_keV`: Maximum energy filter
+    - `limit`: Maximum number of results (default: 50, max: 100)
+    - `offset`: Number of results to skip (default: 0)
+    """,
+)
+async def list_dose_profiles(
+    species: Optional[str] = Query(None, description="Filter by ion species"),
+    min_energy_keV: Optional[float] = Query(None, description="Minimum energy"),
+    max_energy_keV: Optional[float] = Query(None, description="Maximum energy"),
+    limit: int = Query(50, ge=1, le=100, description="Results per page"),
+    offset: int = Query(0, ge=0, description="Results to skip"),
+    user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
+) -> List[dict]:
+    """List dose profiles for user's organization."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import ImplantDoseProfile
+
+    db = next(get_db())
+
+    try:
+        query = db.query(ImplantDoseProfile).filter(
+            ImplantDoseProfile.organization_id == user.org_id,
+            ImplantDoseProfile.is_deleted == False
+        )
+
+        # Apply filters
+        if species:
+            query = query.filter(ImplantDoseProfile.ion_species == species.upper())
+
+        if min_energy_keV is not None:
+            query = query.filter(ImplantDoseProfile.energy_keV >= min_energy_keV)
+
+        if max_energy_keV is not None:
+            query = query.filter(ImplantDoseProfile.energy_keV <= max_energy_keV)
+
+        # Apply pagination
+        profiles = query.order_by(ImplantDoseProfile.created_at.desc()).limit(limit).offset(offset).all()
+
+        results = []
+        for profile in profiles:
+            results.append({
+                "id": str(profile.id),
+                "run_id": str(profile.run_id),
+                "ion_species": profile.ion_species,
+                "energy_keV": profile.energy_keV,
+                "dose_cm2": profile.dose_cm2,
+                "projected_range_nm": profile.projected_range_nm,
+                "straggle_nm": profile.straggle_nm,
+                "created_at": profile.created_at,
+            })
+
+        return results
+
+    finally:
+        db.close()
+
+
+@router.get(
+    "/runs/{run_id}/telemetry",
+    summary="Get run telemetry data",
+    description="""
+    Get real-time telemetry data for an ion implantation run.
+
+    **Required permission**: `ion:view_run`
+
+    **Returns**:
+    - Time-series beam current, pressure, acceleration voltage
+    - Beam steering data
+    - Dose accumulation over time
+    - Faraday cup measurements
+    - Gas flow data
+
+    **Query parameters**:
+    - `start_time`: Filter telemetry after this timestamp (ISO format)
+    - `end_time`: Filter telemetry before this timestamp (ISO format)
+    - `limit`: Maximum number of points (default: 1000, max: 10000)
+    """,
+)
+async def get_run_telemetry(
+    run_id: str,
+    start_time: Optional[datetime] = Query(None, description="Start time filter"),
+    end_time: Optional[datetime] = Query(None, description="End time filter"),
+    limit: int = Query(1000, ge=1, le=10000, description="Max data points"),
+    user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
+) -> dict:
+    """Get telemetry data for an ion run."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import ImplantTelemetry, ImplantDoseProfile
+
+    db = next(get_db())
+
+    try:
+        # Find profile by run_id
+        profile = db.query(ImplantDoseProfile).filter(
+            ImplantDoseProfile.run_id == UUID(run_id),
+            ImplantDoseProfile.is_deleted == False
+        ).first()
+
+        if not profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No dose profile found for run {run_id}",
+            )
+
+        # Check org access
+        require_org_access(profile.organization_id, user)
+
+        # Query telemetry
+        query = db.query(ImplantTelemetry).filter(
+            ImplantTelemetry.run_id == UUID(run_id)
+        )
+
+        if start_time:
+            query = query.filter(ImplantTelemetry.ts >= start_time)
+
+        if end_time:
+            query = query.filter(ImplantTelemetry.ts <= end_time)
+
+        telemetry = query.order_by(ImplantTelemetry.ts).limit(limit).all()
+
+        # Audit log
+        AuditLogger.log_access(
+            user=user,
+            resource_type="ion_telemetry",
+            resource_id=run_id,
+            action="view",
+            success=True,
+        )
+
+        # Convert to time series
+        data = {
+            "run_id": run_id,
+            "profile_id": str(profile.id),
+            "count": len(telemetry),
+            "data": [
+                {
+                    "timestamp": t.ts.isoformat(),
+                    "beam_current_mA": t.beam_current_mA,
+                    "pressure_mTorr": t.pressure_mTorr,
+                    "accel_voltage_kV": t.accel_voltage_kV,
+                    "analyzer_magnet_T": t.analyzer_magnet_T,
+                    "steering_X": t.steering_X,
+                    "steering_Y": t.steering_Y,
+                    "dose_count_C_cm2": t.dose_count_C_cm2,
+                    "beam_profile_uri": t.beam_profile_uri,
+                    "faraday_currents": t.faraday_currents,
+                    "gas_flows": t.gas_flows,
+                }
+                for t in telemetry
+            ]
+        }
+
+        return data
+
+    finally:
+        db.close()
+
+
+@router.post(
+    "/calculate-range",
+    summary="Calculate projected range and straggle",
+    description="""
+    Calculate ion implantation projected range (Rp) and straggle (ΔRp) using LSS theory.
+
+    This is a fast physics-based calculation for quick estimation.
+    For production, consider using full SRIM/TRIM Monte Carlo simulations.
+
+    **Required permission**: `ion:simulate`
+
+    **Returns**:
+    - Projected range (Rp) in nanometers
+    - Longitudinal straggle (ΔRp) in nanometers
+    - Lateral straggle in nanometers
+    - Estimated peak concentration (atoms/cm³)
+
+    **Note**: Results are approximations based on LSS theory and empirical tables.
+    Accuracy is typically ±10-20% compared to SRIM.
+    """,
+)
+async def calculate_range(
+    species: str = Query(..., description="Ion species (B, P, As, BF2, Sb, In)"),
+    energy_keV: float = Query(..., ge=1, le=200, description="Implant energy (keV)"),
+    target_material: str = Query("Si", description="Target material (Si, SiO2, Si3N4)"),
+    user: User = Depends(require_permission(Permission.ION_SIMULATE)),
+) -> dict:
+    """Calculate projected range and straggle using LSS theory."""
+    from app.models.ion_range import calculate_projected_range
+
+    try:
+        result = calculate_projected_range(
+            species=species.upper(),
+            energy_keV=energy_keV,
+            target_material=target_material,
+        )
+
+        # Audit log
+        AuditLogger.log_access(
+            user=user,
+            resource_type="range_calculation",
+            resource_id=f"{species}_{energy_keV}keV",
+            action="calculate",
+            success=True,
+            metadata={
+                "species": species,
+                "energy_keV": energy_keV,
+                "target_material": target_material,
+            },
+        )
+
+        return result
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+
+
+@router.get(
+    "/spc/alerts",
+    summary="Get SPC alerts for ion implantation",
+    description="""
+    Get Statistical Process Control alerts for ion implantation processes.
+
+    **Required permission**: `ion:view_run`
+
+    **Query parameters**:
+    - `start_date`: Filter alerts after this date
+    - `end_date`: Filter alerts before this date
+    - `acknowledged`: Filter by acknowledgement status (true/false)
+    - `limit`: Maximum number of alerts (default: 50, max: 200)
+
+    **Returns**:
+    - SPC alerts with violation details
+    - Alert type and severity
+    - Acknowledgement status
+    """,
+)
+async def get_spc_alerts(
+    start_date: Optional[datetime] = Query(None, description="Start date filter"),
+    end_date: Optional[datetime] = Query(None, description="End date filter"),
+    acknowledged: Optional[bool] = Query(None, description="Acknowledgement filter"),
+    limit: int = Query(50, ge=1, le=200, description="Max alerts"),
+    user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
+) -> List[dict]:
+    """Get SPC alerts for ion implantation."""
+    from app.models.job import get_db
+    from services.shared.db.models import SPCAlert
+
+    db = next(get_db())
+
+    try:
+        # Query SPC alerts for ion implantation
+        query = db.query(SPCAlert).join(SPCAlert.series).filter(
+            SPCAlert.series.has(organization_id=user.org_id),
+            SPCAlert.series.has(process_type="ion_implant")
+        )
+
+        # Apply filters
+        if start_date:
+            query = query.filter(SPCAlert.timestamp >= start_date)
+
+        if end_date:
+            query = query.filter(SPCAlert.timestamp <= end_date)
+
+        if acknowledged is not None:
+            query = query.filter(SPCAlert.acknowledged == acknowledged)
+
+        alerts = query.order_by(SPCAlert.timestamp.desc()).limit(limit).all()
+
+        results = []
+        for alert in alerts:
+            results.append({
+                "id": str(alert.id),
+                "series_id": str(alert.series_id),
+                "timestamp": alert.timestamp,
+                "alert_type": alert.alert_type,
+                "rule_violated": alert.rule_violated,
+                "description": alert.description,
+                "severity": alert.severity,
+                "acknowledged": alert.acknowledged,
+                "acknowledged_by": str(alert.acknowledged_by) if alert.acknowledged_by else None,
+                "acknowledged_at": alert.acknowledged_at,
+                "resolution_notes": alert.resolution_notes,
+            })
+
+        return results
+
+    finally:
+        db.close()
+
+
+@router.post(
+    "/spc/alerts/{alert_id}/acknowledge",
+    summary="Acknowledge SPC alert",
+    description="""
+    Acknowledge an SPC alert with optional resolution notes.
+
+    **Required permission**: `ion:manage_spc`
+    """,
+)
+async def acknowledge_spc_alert(
+    alert_id: str,
+    resolution_notes: Optional[str] = None,
+    user: User = Depends(require_permission(Permission.ION_MANAGE_SPC)),
+) -> dict:
+    """Acknowledge an SPC alert."""
+    from uuid import UUID
+    from app.models.job import get_db
+    from services.shared.db.models import SPCAlert
+
+    db = next(get_db())
+
+    try:
+        alert = db.query(SPCAlert).filter(SPCAlert.id == UUID(alert_id)).first()
+
+        if not alert:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Alert {alert_id} not found",
+            )
+
+        # Update alert
+        alert.acknowledged = True
+        alert.acknowledged_by = user.user_id
+        alert.acknowledged_at = datetime.utcnow()
+        if resolution_notes:
+            alert.resolution_notes = resolution_notes
+
+        db.commit()
+
+        # Audit log
+        AuditLogger.log_access(
+            user=user,
+            resource_type="spc_alert",
+            resource_id=alert_id,
+            action="acknowledge",
+            success=True,
+        )
+
+        return {
+            "alert_id": alert_id,
+            "status": "acknowledged",
+            "acknowledged_by": str(user.user_id),
+            "acknowledged_at": alert.acknowledged_at.isoformat(),
+        }
+
+    finally:
+        db.close()
+
+
 # Export
 __all__ = ["router"]

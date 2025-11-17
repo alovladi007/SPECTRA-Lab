@@ -15,14 +15,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-from ..models.cvd import CVDRun, CVDRecipe, CVDResult, CVDTelemetry, CVDSPCPoint, CVDSPCSeries
+from ..models.cvd import CVDRun, CVDRecipe, CVDResult, CVDTelemetry, CVDSPCPoint, CVDSPCSeries, CVDControlAction
 from ..schemas.cvd import RunStatus
 from ..tools.base import CVDToolManager, ToolState
 from ..simulators.lpcvd_thermal import LPCVDThermalSimulator
 from ..simulators.pecvd_plasma import PECVDPlasmaSimulator
+from ..ml.vm.model_registry import VMModelRegistry
+from ..ml.vm.feature_store import FeatureExtractor
+from ..export.pdf_generator import CVDRunReportGenerator
+import numpy as np
+import pandas as pd
+import json
 
 
 logger = logging.getLogger(__name__)
+
+# Initialize VM model registry
+vm_registry = VMModelRegistry()
 
 # Initialize Celery app
 app = Celery(
@@ -284,18 +293,48 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
                 logger.warning(f"No telemetry data for run {run_id}")
                 return {"status": "no_data"}
 
-            # Extract features (simplified)
-            # TODO: Implement full feature engineering
-            avg_temp = sum(
-                sum(t.temperatures.values()) / len(t.temperatures) for t in telemetry_points
-            ) / len(telemetry_points)
+            # Extract features using feature engineering
+            feature_extractor = FeatureExtractor()
 
-            avg_pressure = sum(
-                sum(t.pressures.values()) / len(t.pressures) for t in telemetry_points
-            ) / len(telemetry_points)
+            # Extract statistical features from telemetry
+            features_dict = feature_extractor.extract_from_telemetry(telemetry_points)
 
-            # Placeholder prediction (TODO: Load and use actual ML model)
-            predicted_thickness = avg_temp * 0.15  # Simplified linear model
+            # Convert to numpy array for ML model
+            feature_names = list(features_dict.keys())
+            features = np.array([features_dict[name] for name in feature_names]).reshape(1, -1)
+
+            # Load and use actual ML model for prediction
+            try:
+                # Try to get the production model for this run's process mode
+                production_models = vm_registry.list_production_models()
+
+                if production_models:
+                    # Use the first production model (in practice, filter by process_mode_id)
+                    model_id = production_models[0]
+                    predictions, confidence = vm_registry.predict(
+                        model_id=model_id,
+                        features=features,
+                        feature_names=feature_names
+                    )
+                    predicted_thickness = float(predictions[0])
+                    model_confidence = float(confidence[0])
+
+                    logger.info(f"VM prediction using model {model_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})")
+                else:
+                    # Fallback to simple model if no trained model available
+                    logger.warning("No production VM models available, using fallback linear model")
+                    avg_temp = features_dict.get('avg_temperature', 650.0)
+                    avg_pressure = features_dict.get('avg_pressure', 100.0)
+                    predicted_thickness = avg_temp * 0.15 + avg_pressure * 0.05  # Simple linear fallback
+                    model_confidence = 0.5  # Low confidence for fallback
+
+            except Exception as e:
+                logger.error(f"Error in VM prediction: {e}, using fallback")
+                avg_temp = sum(
+                    sum(t.temperatures.values()) / len(t.temperatures) for t in telemetry_points
+                ) / len(telemetry_points)
+                predicted_thickness = avg_temp * 0.15
+                model_confidence = 0.3  # Very low confidence for error fallback
 
             # Update results with VM prediction
             results_query = select(CVDResult).where(CVDResult.run_id == run_id)
@@ -304,16 +343,16 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
 
             for result_obj in results:
                 result_obj.vm_predicted_thickness_nm = predicted_thickness
-                result_obj.vm_confidence = 0.85  # Placeholder
+                result_obj.vm_confidence = model_confidence
 
             await db.commit()
 
-            logger.info(f"VM prediction complete for run {run_id}: {predicted_thickness:.2f} nm")
+            logger.info(f"VM prediction complete for run {run_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})")
 
             return {
                 "run_id": str(run_id),
                 "predicted_thickness_nm": predicted_thickness,
-                "confidence": 0.85,
+                "confidence": model_confidence,
             }
 
         except Exception as e:
@@ -516,20 +555,136 @@ async def _calculate_r2r_async(run_id: UUID) -> Dict[str, Any]:
                 f"New time={new_process_time:.1f}s"
             )
 
-            # TODO: Apply adjustment to recipe or create control action record
+            # Create control action record
+            control_action = CVDControlAction(
+                org_id=run.org_id,
+                run_id=run_id,
+                cvd_recipe_id=run.recipe_id,
+                controller_type="R2R_EWMA",
+                action_type="adjust_time",
+                target_value=target_thickness,
+                measured_value=measured_thickness,
+                error=error,
+                adjustment={
+                    "parameter": "process_time_s",
+                    "old_value": recipe.process_time_s,
+                    "new_value": new_process_time,
+                    "delta": time_adjustment_s,
+                    "error_nm": error,
+                    "error_pct": error_pct,
+                    "gain": gain,
+                    "lambda_ewma": lambda_ewma,
+                },
+                applied=False,  # Will be applied to next run automatically
+                timestamp=datetime.utcnow(),
+            )
+
+            db.add(control_action)
+            await db.commit()
+            await db.refresh(control_action)
+
+            logger.info(
+                f"Created R2R control action {control_action.id} for run {run_id}: "
+                f"adjust process_time from {recipe.process_time_s}s to {new_process_time}s"
+            )
 
             return {
                 "run_id": str(run_id),
+                "control_action_id": str(control_action.id),
                 "target_thickness_nm": target_thickness,
                 "measured_thickness_nm": measured_thickness,
                 "error_nm": error,
                 "error_pct": error_pct,
                 "time_adjustment_s": time_adjustment_s,
                 "new_process_time_s": new_process_time,
+                "applied": False,
             }
 
         except Exception as e:
             logger.exception(f"Error in R2R control for run {run_id}: {e}")
+            raise
+
+
+@app.task(base=CVDTask, bind=True)
+async def apply_r2r_control_action(self, recipe_id: UUID) -> Dict[str, Any]:
+    """
+    Apply the latest unapplied R2R control action to a recipe.
+    Called automatically before starting a new run.
+
+    Args:
+        recipe_id: UUID of the recipe
+
+    Returns:
+        Dict with action details or status
+    """
+    async with AsyncSessionLocal() as db:
+        try:
+            # Get the latest unapplied control action for this recipe
+            query = (
+                select(CVDControlAction)
+                .where(
+                    CVDControlAction.cvd_recipe_id == recipe_id,
+                    CVDControlAction.applied == False
+                )
+                .order_by(CVDControlAction.created_at.desc())
+                .limit(1)
+            )
+            result = await db.execute(query)
+            control_action = result.scalar_one_or_none()
+
+            if not control_action:
+                logger.info(f"No pending R2R control actions for recipe {recipe_id}")
+                return {"status": "no_action", "recipe_id": str(recipe_id)}
+
+            # Get the recipe
+            recipe_query = select(CVDRecipe).where(CVDRecipe.id == recipe_id)
+            recipe_result = await db.execute(recipe_query)
+            recipe = recipe_result.scalar_one_or_none()
+
+            if not recipe:
+                logger.error(f"Recipe {recipe_id} not found")
+                return {"status": "recipe_not_found"}
+
+            # Apply the adjustment
+            adjustment = control_action.adjustment
+            parameter = adjustment.get("parameter")
+            new_value = adjustment.get("new_value")
+
+            if parameter == "process_time_s":
+                old_value = recipe.process_time_s
+                recipe.process_time_s = new_value
+            elif parameter == "temperature_c":
+                old_value = recipe.temperature_c
+                recipe.temperature_c = new_value
+            elif parameter == "pressure_torr":
+                old_value = recipe.pressure_torr
+                recipe.pressure_torr = new_value
+            else:
+                logger.warning(f"Unknown R2R parameter: {parameter}")
+                return {"status": "unknown_parameter", "parameter": parameter}
+
+            # Mark action as applied
+            control_action.applied = True
+            control_action.applied_at = datetime.utcnow()
+
+            await db.commit()
+
+            logger.info(
+                f"Applied R2R control action {control_action.id}: "
+                f"{parameter} changed from {old_value} to {new_value}"
+            )
+
+            return {
+                "status": "applied",
+                "recipe_id": str(recipe_id),
+                "control_action_id": str(control_action.id),
+                "parameter": parameter,
+                "old_value": old_value,
+                "new_value": new_value,
+            }
+
+        except Exception as e:
+            logger.exception(f"Error applying R2R control action for recipe {recipe_id}: {e}")
             raise
 
 
@@ -538,27 +693,225 @@ async def _calculate_r2r_async(run_id: UUID) -> Dict[str, Any]:
 # ============================================================================
 
 @app.task(base=CVDTask, bind=True)
-def export_run_data(self, run_id: str, export_format: str = "csv"):
+def export_run_data(self, run_id: str, export_format: str = "pdf"):
     """
-    Export run data to file.
+    Export run data to file (PDF or CSV).
 
     Args:
         run_id: UUID of the run
-        export_format: Export format (csv, json, parquet)
+        export_format: Export format ('pdf', 'csv', 'json')
+
+    Returns:
+        Dict with export status and file path
     """
     logger.info(f"Exporting run {run_id} to {export_format}")
 
-    # TODO: Implement full export logic
-    # - Query all data (run, recipe, telemetry, results)
-    # - Format as requested
-    # - Save to file storage (S3/MinIO)
-    # - Return download URL
+    try:
+        # Import here to avoid circular dependencies
+        from sqlalchemy.orm import Session
+        from services.shared.db.base import SessionLocal
 
-    return {
-        "run_id": run_id,
-        "format": export_format,
-        "status": "pending_implementation",
-    }
+        db: Session = SessionLocal()
+
+        try:
+            # Query run data
+            run = db.query(CVDRun).filter(CVDRun.id == UUID(run_id)).first()
+            if not run:
+                return {"status": "error", "message": "Run not found"}
+
+            # Query recipe
+            recipe = db.query(CVDRecipe).filter(CVDRecipe.id == run.recipe_id).first() if run.recipe_id else None
+
+            # Query telemetry
+            telemetry_points = db.query(CVDTelemetry).filter(
+                CVDTelemetry.run_id == UUID(run_id)
+            ).order_by(CVDTelemetry.timestamp.asc()).all()
+
+            # Query results
+            results = db.query(CVDResult).filter(CVDResult.cvd_run_id == UUID(run_id)).all()
+
+            # Query SPC data
+            spc_points = db.query(CVDSPCPoint).filter(CVDSPCPoint.cvd_run_id == UUID(run_id)).all()
+
+            if export_format.lower() == "pdf":
+                # Generate PDF report
+                pdf_generator = CVDRunReportGenerator(output_dir="/tmp/reports")
+
+                # Prepare data structures
+                run_data = {
+                    "id": str(run.id),
+                    "recipe_id": str(run.recipe_id) if run.recipe_id else None,
+                    "org_id": str(run.org_id),
+                    "process_mode": run.process_mode if hasattr(run, 'process_mode') else "LPCVD",
+                    "status": run.status.value if hasattr(run.status, 'value') else str(run.status),
+                    "started_at": run.started_at.isoformat() if run.started_at else None,
+                    "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+                    "recipe": {
+                        "temperature_c": recipe.temperature_c if recipe else None,
+                        "pressure_torr": recipe.pressure_torr if recipe else None,
+                        "process_time_s": recipe.process_time_s if recipe else None,
+                        "rf_power_w": recipe.rf_power_w if recipe else None,
+                        "gas_flows_sccm": recipe.gas_flows if recipe else {},
+                    }
+                }
+
+                telemetry_data = [
+                    {
+                        "timestamp": t.timestamp.isoformat() if t.timestamp else None,
+                        "temperatures": t.temperatures or {},
+                        "pressures": t.pressures or {},
+                        "gas_flows": t.gas_flows or {},
+                    }
+                    for t in telemetry_points
+                ]
+
+                results_data = None
+                if results:
+                    result = results[0]  # Take first result
+                    results_data = {
+                        "thickness_mean_nm": result.thickness_mean_nm,
+                        "thickness_target_nm": getattr(recipe, 'target_thickness_nm', None),
+                        "thickness_tolerance_nm": 10.0,  # Default tolerance
+                        "uniformity_pct": result.uniformity_pct,
+                        "uniformity_spec_pct": 5.0,
+                        "stress_mpa": result.stress_mpa,
+                        "adhesion_score": result.adhesion_score,
+                    }
+
+                spc_data = [
+                    {
+                        "value": pt.value,
+                        "timestamp": pt.ts.isoformat() if pt.ts else None,
+                        "violation": pt.violation,
+                    }
+                    for pt in spc_points
+                ]
+
+                # Generate PDF
+                pdf_path = pdf_generator.generate_report(
+                    run_data=run_data,
+                    telemetry_data=telemetry_data,
+                    results_data=results_data,
+                    spc_data=spc_data
+                )
+
+                logger.info(f"PDF report generated: {pdf_path}")
+
+                return {
+                    "status": "success",
+                    "run_id": run_id,
+                    "format": "pdf",
+                    "file_path": str(pdf_path),
+                    "message": f"PDF report generated successfully"
+                }
+
+            elif export_format.lower() == "csv":
+                # Export telemetry to CSV
+                if not telemetry_points:
+                    return {"status": "error", "message": "No telemetry data to export"}
+
+                # Convert to DataFrame
+                data_records = []
+                for t in telemetry_points:
+                    record = {
+                        "timestamp": t.timestamp,
+                        "run_id": str(run_id),
+                    }
+                    # Flatten temperatures
+                    if t.temperatures:
+                        for zone, temp in t.temperatures.items():
+                            record[f"temperature_{zone}"] = temp
+                    # Flatten pressures
+                    if t.pressures:
+                        for zone, pressure in t.pressures.items():
+                            record[f"pressure_{zone}"] = pressure
+                    # Flatten gas flows
+                    if t.gas_flows:
+                        for gas, flow in t.gas_flows.items():
+                            record[f"flow_{gas}"] = flow
+
+                    data_records.append(record)
+
+                df = pd.DataFrame(data_records)
+
+                # Save to CSV
+                csv_path = f"/tmp/reports/cvd_run_{run_id}_telemetry.csv"
+                df.to_csv(csv_path, index=False)
+
+                logger.info(f"CSV export completed: {csv_path}")
+
+                return {
+                    "status": "success",
+                    "run_id": run_id,
+                    "format": "csv",
+                    "file_path": csv_path,
+                    "num_records": len(df),
+                    "message": f"CSV export completed with {len(df)} records"
+                }
+
+            elif export_format.lower() == "json":
+                # Export to JSON
+                export_data = {
+                    "run": {
+                        "id": str(run.id),
+                        "status": run.status.value if hasattr(run.status, 'value') else str(run.status),
+                        "started_at": run.started_at.isoformat() if run.started_at else None,
+                        "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+                    },
+                    "recipe": {
+                        "temperature_c": recipe.temperature_c if recipe else None,
+                        "pressure_torr": recipe.pressure_torr if recipe else None,
+                        "process_time_s": recipe.process_time_s if recipe else None,
+                    } if recipe else None,
+                    "telemetry": [
+                        {
+                            "timestamp": t.timestamp.isoformat() if t.timestamp else None,
+                            "temperatures": t.temperatures,
+                            "pressures": t.pressures,
+                            "gas_flows": t.gas_flows,
+                        }
+                        for t in telemetry_points
+                    ],
+                    "results": [
+                        {
+                            "thickness_mean_nm": r.thickness_mean_nm,
+                            "uniformity_pct": r.uniformity_pct,
+                            "stress_mpa": r.stress_mpa,
+                        }
+                        for r in results
+                    ]
+                }
+
+                json_path = f"/tmp/reports/cvd_run_{run_id}_export.json"
+                with open(json_path, 'w') as f:
+                    json.dump(export_data, f, indent=2)
+
+                logger.info(f"JSON export completed: {json_path}")
+
+                return {
+                    "status": "success",
+                    "run_id": run_id,
+                    "format": "json",
+                    "file_path": json_path,
+                    "message": "JSON export completed"
+                }
+
+            else:
+                return {
+                    "status": "error",
+                    "message": f"Unsupported export format: {export_format}"
+                }
+
+        finally:
+            db.close()
+
+    except Exception as e:
+        logger.exception(f"Error exporting run {run_id}: {e}")
+        return {
+            "status": "error",
+            "run_id": run_id,
+            "message": str(e)
+        }
 
 
 # ============================================================================
