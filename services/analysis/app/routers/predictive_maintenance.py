@@ -18,7 +18,8 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.models import User
 from ..models.predictive_maintenance import (
     EquipmentHealth,
     MaintenanceEvent,
@@ -59,6 +60,7 @@ def update_equipment_status(equipment_health: EquipmentHealth):
 def create_equipment_health(
     health_record: EquipmentHealthCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new equipment health record"""
     try:
@@ -98,6 +100,7 @@ def list_equipment_health(
     sort_by: str = Query("health_score", description="Field to sort by"),
     sort_desc: bool = Query(True, description="Sort in descending order"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     List equipment health records with filters and pagination
