@@ -15,7 +15,7 @@ from spectra.modules.cmp.models import (
     CMPRun, CMPRunWafer, CMPRunSiteMeasurement, CMPPrestonModel, CMPSPCConfig
 )
 from spectra.modules.cmp.config import get_layer_targets, get_default_spc_config
-from spectra.core.spc import SPCEngine, SPCLimits
+from services.shared.spc import SPCEngine, SPCLimits
 
 logger = logging.getLogger(__name__)
 

@@ -23,7 +23,7 @@ from spectra.modules.pvd.config import (
     FAULT_CLASSIFIER_CONFIG,
     get_model_directory
 )
-from spectra.core.spc import SPCEngine, SPCLimits
+from services.shared.spc import SPCEngine, SPCLimits
 
 logger = logging.getLogger(__name__)
 

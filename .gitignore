@@ -47,6 +47,10 @@ yarn-error.log*
 # Testing
 coverage/
 .nyc_output/
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
 
 # Misc
 *.pem
