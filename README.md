@@ -233,9 +233,11 @@ Common CVD-specific issues and fixes:
 ## Documentation
 
 - [Master Roadmap](docs/ROADMAP.md)
+- [Build Plan](docs/BUILD_PLAN.md) — phased path from current state to production
 - [Data Model](docs/DATA_MODEL_SPECIFICATION.md)
 - [API Specification](docs/api/openapi_specification.yaml)
 - [Session Guides](docs/sessions/)
+- [Archived Status Reports](docs/archive/sessions/INDEX.md) — historical per-session deliverables (not authoritative)
 
 ## Characterization Capabilities
 
