@@ -9,8 +9,8 @@ import tempfile
 import os
 import logging
 
-from spectra.core.database import get_db
-from spectra.modules.pvd.schemas import (
+from services.shared.db.deps import get_db
+from app.modules.pvd.schemas import (
     RunAnalyticsResponse,
     RunListItem,
     SPCChartResponse,
@@ -20,7 +20,7 @@ from spectra.modules.pvd.schemas import (
     FaultClassifierTrainingResponse,
     FaultLikelihoodResponse
 )
-from spectra.modules.pvd.services import (
+from app.modules.pvd.services import (
     create_or_update_spc_config,
     get_spc_config,
     list_spc_configs,
@@ -34,7 +34,7 @@ from spectra.modules.pvd.services import (
     ingest_run_log_csv,
     ingest_measurements_csv
 )
-from spectra.core.auth import get_current_user
+from services.shared.db.deps import get_current_user
 
 logger = logging.getLogger(__name__)
 

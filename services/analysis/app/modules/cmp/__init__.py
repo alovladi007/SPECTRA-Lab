@@ -5,7 +5,7 @@ Complete analytics, optimization, and monitoring for CMP processes
 
 __version__ = "1.0.0"
 
-from spectra.modules.cmp import (
+from app.modules.cmp import (
     models,
     schemas,
     config,

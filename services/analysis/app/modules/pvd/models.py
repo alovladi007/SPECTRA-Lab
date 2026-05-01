@@ -10,7 +10,19 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 import enum
 
-from spectra.core.models_base import Base, TimestampMixin
+from services.shared.db.models import Base
+
+
+class TimestampMixin:
+    """Legacy timestamp mixin (naive datetime).
+
+    Kept inline rather than reusing services.shared.db.models.TimestampMixin
+    because the existing PVD tables in the database use naive DateTime
+    columns. Aligning with the timezone-aware shared mixin is scoped for
+    Phase 3 (schema audit) of docs/BUILD_PLAN.md.
+    """
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
 class ToolType(str, enum.Enum):

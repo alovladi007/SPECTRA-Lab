@@ -8,8 +8,8 @@ from scipy.optimize import minimize, differential_evolution
 import numpy as np
 import logging
 
-from spectra.modules.cmp.models import CMPRecipe, CMPRecipeZoneParam, CMPPrestonModel, LayerType
-from spectra.modules.cmp.config import get_layer_targets, get_optimization_bounds, OPTIMIZATION_CONFIG
+from app.modules.cmp.models import CMPRecipe, CMPRecipeZoneParam, CMPPrestonModel, LayerType
+from app.modules.cmp.config import get_layer_targets, get_optimization_bounds, OPTIMIZATION_CONFIG
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ def suggest_recipe_for_target(
         k = model.k_coeff
         intercept = model.intercept
     else:
-        from spectra.modules.cmp.config import get_preston_k_default
+        from app.modules.cmp.config import get_preston_k_default
         k = get_preston_k_default(layer_type)
         intercept = 0.0
 

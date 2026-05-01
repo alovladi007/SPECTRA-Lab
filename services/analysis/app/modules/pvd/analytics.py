@@ -15,10 +15,10 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 
-from spectra.modules.pvd.models import (
+from app.modules.pvd.models import (
     PVDRun, PVDRunStep, PVDFilmMeasurement, PVDSPCConfig
 )
-from spectra.modules.pvd.config import (
+from app.modules.pvd.config import (
     get_stress_classification,
     FAULT_CLASSIFIER_CONFIG,
     get_model_directory

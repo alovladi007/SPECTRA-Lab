@@ -12,17 +12,17 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from fastapi.testclient import TestClient
 
-from spectra.core.models_base import Base
-from spectra.modules.pvd.models import (
+from services.shared.db.models import Base
+from app.modules.pvd.models import (
     PVDTool, PVDChamber, PVDRecipe, PVDRun, PVDRunStep,
     PVDFilmMeasurement, PVDSPCConfig,
     ToolType, ChamberType, RunStatus, AdhesionResult
 )
-from spectra.modules.pvd.ingestion import (
+from app.modules.pvd.ingestion import (
     ingest_pvd_run_log_from_csv,
     ingest_pvd_measurements_from_csv
 )
-from spectra.modules.pvd.analytics import (
+from app.modules.pvd.analytics import (
     compute_run_thickness_summary,
     compute_run_sheet_res_summary,
     compute_run_stress_summary,
@@ -32,13 +32,13 @@ from spectra.modules.pvd.analytics import (
     train_simple_fault_classifier,
     predict_fault_likelihood_for_run
 )
-from spectra.modules.pvd.services import (
+from app.modules.pvd.services import (
     create_or_update_spc_config,
     get_spc_config,
     get_run_analytics,
     get_chamber_recent_spc
 )
-from spectra.modules.pvd.config import get_example_directory
+from app.modules.pvd.config import get_example_directory
 
 
 # ============================================================================

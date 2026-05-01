@@ -7,10 +7,10 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from spectra.core.models_base import Base
-from spectra.modules.cmp import services
-from spectra.modules.cmp.config import get_examples_directory
-from spectra.modules.cmp.models import CMPTool, CMPRun, CMPRunWafer
+from services.shared.db.models import Base
+from app.modules.cmp import services
+from app.modules.cmp.config import get_examples_directory
+from app.modules.cmp.models import CMPTool, CMPRun, CMPRunWafer
 
 
 @pytest.fixture(scope="function")
@@ -237,7 +237,7 @@ def test_zone_optimization(test_db: Session, example_files):
     # Ingest data to create recipe
     services.ingest_run_log_csv(example_files["run_logs"], test_db)
 
-    from spectra.modules.cmp.models import CMPRecipe
+    from app.modules.cmp.models import CMPRecipe
     recipe = test_db.query(CMPRecipe).first()
 
     if recipe:

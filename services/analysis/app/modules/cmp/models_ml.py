@@ -11,9 +11,9 @@ from pathlib import Path
 from datetime import datetime
 import logging
 
-from spectra.modules.cmp.models import CMPRun
-from spectra.modules.cmp.fdc_timeseries import extract_fdc_features_for_run
-from spectra.modules.cmp.config import get_models_directory, ML_CONFIG
+from app.modules.cmp.models import CMPRun
+from app.modules.cmp.fdc_timeseries import extract_fdc_features_for_run
+from app.modules.cmp.config import get_models_directory, ML_CONFIG
 
 logger = logging.getLogger(__name__)
 

@@ -39,10 +39,10 @@ from app.routers.calibration import router as calibration_router
 from app.routers.predictive_maintenance import router as predictive_maintenance_router
 
 # Import PVD router (Physical Vapor Deposition)
-from spectra.modules.pvd.routers import router as pvd_router
+from app.modules.pvd.routers import router as pvd_router
 
 # Import CMP router (Chemical Mechanical Planarization)
-from spectra.modules.cmp.routers import router as cmp_router
+from app.modules.cmp.routers import router as cmp_router
 
 # Import database initialization
 from sqlalchemy import create_engine
@@ -77,8 +77,8 @@ async def init_database():
         from app.models import oxidation  # Import Oxidation models
         from app.models import calibration  # Import Calibration models
         from app.models import predictive_maintenance  # Import Predictive Maintenance models
-        from spectra.modules.pvd import models as pvd_models  # Import PVD models
-        from spectra.modules.cmp import models as cmp_models  # Import CMP models
+        from app.modules.pvd import models as pvd_models  # Import PVD models
+        from app.modules.cmp import models as cmp_models  # Import CMP models
 
         # Use environment variable or default for Docker access
         database_url = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5433/spectra")

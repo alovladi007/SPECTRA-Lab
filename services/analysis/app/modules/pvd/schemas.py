@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field, ConfigDict
 
-from spectra.modules.pvd.models import (
+from app.modules.pvd.models import (
     ToolType, ChamberType, TargetStatus, RunStatus, AdhesionResult
 )
 

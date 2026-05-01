@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 import logging
 
-from spectra.core.database import get_db
-from spectra.modules.cmp import services, schemas
+from services.shared.db.deps import get_db
+from app.modules.cmp import services, schemas
 
 logger = logging.getLogger(__name__)
 

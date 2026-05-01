@@ -15,8 +15,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
 import logging
 
-from spectra.modules.cmp.models import CMPDoePlan, CMPDoeRun, CMPResponseSurfaceModel, LayerType
-from spectra.modules.cmp.config import get_models_directory
+from app.modules.cmp.models import CMPDoePlan, CMPDoeRun, CMPResponseSurfaceModel, LayerType
+from app.modules.cmp.config import get_models_directory
 
 logger = logging.getLogger(__name__)
 

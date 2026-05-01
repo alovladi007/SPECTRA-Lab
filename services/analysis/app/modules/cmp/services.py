@@ -7,39 +7,39 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_
 import logging
 
-from spectra.modules.cmp.models import (
+from app.modules.cmp.models import (
     CMPTool, CMPPlaten, CMPHead, CMPRecipe, CMPRun, CMPRunWafer,
     CMPSPCConfig, LayerType
 )
-from spectra.modules.cmp.ingestion import (
+from app.modules.cmp.ingestion import (
     ingest_cmp_run_logs_from_csv,
     ingest_cmp_metrology_pre_from_csv,
     ingest_cmp_metrology_post_from_csv,
     ingest_cmp_consumables_from_csv,
     ingest_cmp_fdc_traces_from_csv
 )
-from spectra.modules.cmp.analytics import (
+from app.modules.cmp.analytics import (
     compute_run_level_metrics,
     compute_layer_summary,
     fit_preston_model_for_layer,
     predict_mrr_from_recipe,
     compute_spc_for_metric
 )
-from spectra.modules.cmp.doe import (
+from app.modules.cmp.doe import (
     generate_doe_plan,
     attach_run_to_doe,
     fit_response_surface_model
 )
-from spectra.modules.cmp.models_ml import (
+from app.modules.cmp.models_ml import (
     train_cmp_anomaly_detector,
     score_run_anomaly
 )
-from spectra.modules.cmp.optimization import (
+from app.modules.cmp.optimization import (
     suggest_recipe_for_target,
     optimize_zone_pressures_for_uniformity
 )
-from spectra.modules.cmp.fdc_timeseries import extract_fdc_features_for_run
-from spectra.modules.cmp.config import get_default_spc_config, calculate_spc_limits_from_target
+from app.modules.cmp.fdc_timeseries import extract_fdc_features_for_run
+from app.modules.cmp.config import get_default_spc_config, calculate_spc_limits_from_target
 
 logger = logging.getLogger(__name__)
 
@@ -268,7 +268,7 @@ def get_layer_dashboard(layer_type: str, session: Session, last_n: int = 100) ->
     summary = compute_layer_summary(layer_type, session, last_n)
 
     # Get tool/platen breakdown
-    from spectra.modules.cmp.models import CMPRecipe
+    from app.modules.cmp.models import CMPRecipe
     runs = session.query(CMPRun).join(CMPRecipe).filter(
         CMPRecipe.layer_type == LayerType(layer_type)
     ).order_by(CMPRun.start_time.desc()).limit(last_n).all()

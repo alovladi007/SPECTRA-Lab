@@ -11,10 +11,10 @@ from sklearn.linear_model import LinearRegression
 from datetime import datetime
 import logging
 
-from spectra.modules.cmp.models import (
+from app.modules.cmp.models import (
     CMPRun, CMPRunWafer, CMPRunSiteMeasurement, CMPPrestonModel, CMPSPCConfig
 )
-from spectra.modules.cmp.config import get_layer_targets, get_default_spc_config
+from app.modules.cmp.config import get_layer_targets, get_default_spc_config
 from services.shared.spc import SPCEngine, SPCLimits
 
 logger = logging.getLogger(__name__)
@@ -164,7 +164,7 @@ def compute_layer_summary(layer_type: str, session: Session, last_n: int = 100) 
     Returns:
         Summary statistics dictionary
     """
-    from spectra.modules.cmp.models import CMPRecipe, LayerType
+    from app.modules.cmp.models import CMPRecipe, LayerType
 
     runs = session.query(CMPRun).join(CMPRecipe).filter(
         CMPRecipe.layer_type == LayerType(layer_type)
@@ -223,7 +223,7 @@ def fit_preston_model_for_layer(
     Returns:
         Model fit results
     """
-    from spectra.modules.cmp.models import CMPRecipe, CMPRecipeZoneParam, LayerType
+    from app.modules.cmp.models import CMPRecipe, CMPRecipeZoneParam, LayerType
 
     # Get runs for this tool/platen/layer
     runs = session.query(CMPRun).join(CMPRecipe).filter(
@@ -326,7 +326,7 @@ def predict_mrr_from_recipe(recipe_id: int, session: Session) -> Dict[str, Any]:
     Returns:
         Prediction results
     """
-    from spectra.modules.cmp.models import CMPRecipe, CMPRecipeZoneParam
+    from app.modules.cmp.models import CMPRecipe, CMPRecipeZoneParam
 
     recipe = session.query(CMPRecipe).filter_by(id=recipe_id).first()
     if not recipe:
@@ -341,7 +341,7 @@ def predict_mrr_from_recipe(recipe_id: int, session: Session) -> Dict[str, Any]:
     ).order_by(CMPPrestonModel.fit_date.desc()).first()
 
     if not model:
-        from spectra.modules.cmp.config import get_preston_k_default
+        from app.modules.cmp.config import get_preston_k_default
         k = get_preston_k_default(recipe.layer_type.value)
         intercept = 0.0
         model_used = f"Default k={k}"
@@ -395,7 +395,7 @@ def compute_spc_for_metric(
     Returns:
         SPC chart data
     """
-    from spectra.modules.cmp.models import CMPRecipe, LayerType
+    from app.modules.cmp.models import CMPRecipe, LayerType
 
     # Get recent runs
     runs = session.query(CMPRun).join(CMPRecipe).filter(

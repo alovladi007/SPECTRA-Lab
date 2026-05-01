@@ -8,10 +8,10 @@ from sqlalchemy import and_
 import logging
 from datetime import datetime
 
-from spectra.modules.pvd.models import (
+from app.modules.pvd.models import (
     PVDTool, PVDChamber, PVDRun, PVDSPCConfig
 )
-from spectra.modules.pvd.analytics import (
+from app.modules.pvd.analytics import (
     compute_run_thickness_summary,
     compute_run_sheet_res_summary,
     compute_run_stress_summary,
@@ -21,7 +21,7 @@ from spectra.modules.pvd.analytics import (
     train_simple_fault_classifier,
     predict_fault_likelihood_for_run
 )
-from spectra.modules.pvd.config import (
+from app.modules.pvd.config import (
     get_spc_config_for_metric,
     calculate_spc_limits_from_config,
     load_spc_overrides,
@@ -679,7 +679,7 @@ def ingest_run_log_csv(
         FileNotFoundError: If CSV file doesn't exist
         ValueError: If CSV schema is invalid
     """
-    from spectra.modules.pvd.ingestion import ingest_pvd_run_log_from_csv
+    from app.modules.pvd.ingestion import ingest_pvd_run_log_from_csv
 
     logger.info(f"Ingesting run log from: {csv_path}")
     try:
@@ -709,7 +709,7 @@ def ingest_measurements_csv(
         FileNotFoundError: If CSV file doesn't exist
         ValueError: If CSV schema is invalid
     """
-    from spectra.modules.pvd.ingestion import ingest_pvd_measurements_from_csv
+    from app.modules.pvd.ingestion import ingest_pvd_measurements_from_csv
 
     logger.info(f"Ingesting measurements from: {csv_path}")
     try:

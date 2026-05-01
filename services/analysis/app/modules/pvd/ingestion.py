@@ -9,11 +9,11 @@ from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
 import logging
 
-from spectra.modules.pvd.models import (
+from app.modules.pvd.models import (
     PVDTool, PVDChamber, PVDRecipe, PVDRun, PVDRunStep,
     PVDFilmMeasurement, ToolType, ChamberType, RunStatus, AdhesionResult
 )
-from spectra.modules.pvd.config import INGESTION_CONFIG
+from app.modules.pvd.config import INGESTION_CONFIG
 
 logger = logging.getLogger(__name__)
 

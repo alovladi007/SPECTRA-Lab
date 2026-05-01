@@ -9,7 +9,7 @@ from typing import Dict, Any
 from sqlalchemy.orm import Session
 import logging
 
-from spectra.modules.cmp.models import (
+from app.modules.cmp.models import (
     CMPTool, CMPPlaten, CMPHead, CMPHeadZone, CMPSlurry, CMPPad, CMPConditioner,
     CMPRecipe, CMPRecipeZoneParam, CMPRun, CMPRunWafer, CMPRunSiteMeasurement,
     CMPFdcTrace, ToolType, PlatenRole, CarrierType, ZoneType, SlurryType,

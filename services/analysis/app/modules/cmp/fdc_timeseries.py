@@ -8,7 +8,7 @@ import numpy as np
 from scipy import signal
 import logging
 
-from spectra.modules.cmp.models import CMPRun, CMPFdcTrace
+from app.modules.cmp.models import CMPRun, CMPFdcTrace
 
 logger = logging.getLogger(__name__)
 
