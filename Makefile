@@ -141,6 +141,82 @@ test-collect: ## Show what pytest will collect (debug discovery issues)
 	@python3 -m pytest --collect-only -q
 
 # ----------------------------------------------------------------------------
+# Smoke tests
+# ----------------------------------------------------------------------------
+#
+# Two targets:
+#
+#   smoke-test-build  — verifies the four blockers fixed in Session 1.5:
+#                       all images build, db/redis come up, analysis/lims/web
+#                       containers start and respond to /health. Does NOT
+#                       run alembic upgrade. This is the regression test
+#                       that 1.5 actually owns.
+#
+#   smoke-test        — the full target including `alembic upgrade head`.
+#                       Currently expected to FAIL on migration 0002 because
+#                       0001 already creates columns that 0002 tries to add
+#                       (genuine schema/migration drift). Phase 3 / Session
+#                       3.1 fixes this. Until then, this target is a
+#                       regression-test-in-waiting.
+#
+# Coverage gaps in both targets (deferred to later phases):
+#   - process_control (Session 2.2 adds it to compose)
+#   - celery-worker, celery-beat, flower
+#   - minio, prometheus, grafana
+
+.PHONY: smoke-test-build smoke-test
+smoke-test-build: ## Build images, boot db/redis/analysis/lims/web, ping /health (no migrations)
+	@printf "$(BLUE)=== SPECTRA-Lab build smoke test (no migrations) ===$(NC)\n"
+	@printf "Step 1/3: docker compose up -d (db, redis, analysis, lims, web)\n"
+	@$(COMPOSE) up -d db redis analysis lims web
+	@printf "Step 2/3: Waiting for Postgres health...\n"
+	@for i in 1 2 3 4 5 6 7 8 9 10 11 12; do \
+		if docker exec spectra-db pg_isready -U spectra >/dev/null 2>&1; then \
+			printf "  $(GREEN)db ready$(NC)\n"; break; \
+		fi; \
+		printf "  waiting (%s/12)...\n" "$$i"; sleep 2; \
+	done
+	@printf "Step 3/3: Probing service health endpoints (up to 60s each)...\n"
+	@for service in analysis:8001 lims:8002 web:3012; do \
+		name=$${service%:*}; port=$${service#*:}; \
+		printf "  Checking $$name on port $$port..."; \
+		ok=0; \
+		for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do \
+			if curl -sf "http://localhost:$$port/health" >/dev/null 2>&1 || \
+			   curl -sf "http://localhost:$$port/" >/dev/null 2>&1; then \
+				printf " $(GREEN)OK$(NC)\n"; ok=1; break; \
+			fi; \
+			sleep 3; \
+		done; \
+		if [ "$$ok" = "0" ]; then \
+			printf " $(RED)FAIL$(NC)\n"; \
+			printf "$(RED)Last 50 log lines from spectra-$$name:$(NC)\n"; \
+			docker logs --tail 50 spectra-$$name 2>&1 | sed 's/^/    /'; \
+			exit 1; \
+		fi; \
+	done
+	@printf "\n$(GREEN)Build smoke test passed.$(NC)\n"
+	@printf "Service URLs:\n"
+	@printf "  Web:      http://localhost:3012\n"
+	@printf "  Analysis: http://localhost:8001/docs\n"
+	@printf "  LIMS:     http://localhost:8002/docs\n"
+	@printf "  Postgres: localhost:5435\n"
+	@printf "  Redis:    localhost:6381\n"
+	@printf "\nNote: services started against an empty DB schema. Endpoints\n"
+	@printf "that touch DB will return errors until migrations land (Phase 3).\n"
+	@printf "Run 'make dev-down' to stop the stack.\n"
+
+smoke-test: ## Full smoke test incl. migrations (CURRENTLY EXPECTED TO FAIL — see Phase 3)
+	@printf "$(YELLOW)WARNING: this target is expected to fail on migration 0002\n"
+	@printf "until Phase 3 / Session 3.1 fixes the migration drift.\n"
+	@printf "Use 'make smoke-test-build' for the regression test that\n"
+	@printf "covers what Session 1.5 actually fixed.$(NC)\n\n"
+	@$(MAKE) smoke-test-build
+	@printf "\n$(BLUE)Applying migrations...$(NC)\n"
+	@DATABASE_URL=$(DB_URL) alembic upgrade head
+	@printf "$(GREEN)Full smoke test passed.$(NC)\n"
+
+# ----------------------------------------------------------------------------
 # Maintenance
 # ----------------------------------------------------------------------------
 

@@ -52,12 +52,79 @@ was removed in Session 1.3. Schema changes happen exclusively via Alembic
 migrations:
 
 ```bash
-make migrate-session17    # apply latest migrations
+make migrate    # apply latest migrations
 ```
 
 If a service starts and the schema is missing or stale, the service starts
 in **degraded mode** and the `/health` endpoint reports unhealthy — fix it
 by running migrations, not by restarting the service.
+
+## Bringing up the stack from a fresh checkout
+
+As of Session 1.5, image builds and service boot work from a clean clone.
+The four blockers that 1.5 owned are fixed (missing `apps/web/Dockerfile`,
+broken `services/lims/Dockerfile` build context, missing analysis
+dependencies, broken Alembic revision chain). Use the build-only smoke
+test:
+
+```bash
+export DATABASE_URL="postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
+make smoke-test-build
+```
+
+`make smoke-test-build` does:
+1. `docker compose up -d db redis analysis lims web`
+2. Waits for Postgres health.
+3. Probes `/health` on each service (60-second budget each). On failure,
+   dumps the last 50 lines of the failing container's logs.
+
+It does **not** run migrations — see "Migration drift" below.
+
+### Migration drift (blocks `make smoke-test` until Phase 3)
+
+`make smoke-test` is the eventual full target that includes
+`alembic upgrade head` after the build smoke test. As of 2026-05-01 it is
+expected to fail on migration `0002_process_control_tables`:
+
+```
+psycopg.errors.DuplicateColumn:
+column "chart_type" of relation "spc_series" already exists
+```
+
+Migration `0001_initial_schema` line 395 already creates `spc_series.chart_type`
+as `VARCHAR(50)`. Migration `0002` line 25 then tries to add the same
+column again as `VARCHAR(20)` with a `server_default`. There are ~18
+similar `add_column` calls in 0002 against tables that 0001 already
+created with most/all of those columns.
+
+This is genuine schema/migration drift — left over from when the analysis
+service used `Base.metadata.create_all` on startup, which got the schema
+ahead of where alembic thought it was. Phase 3 / Session 3.1 owns fixing
+this (it is the "schema audit" session of the build plan).
+
+Until 3.1 lands, do not run `alembic upgrade head` against a fresh DB.
+Use `make smoke-test-build` for regression testing.
+
+### Coverage gaps in both smoke tests
+
+- **`process_control`** — Session 2.2 will add it to docker-compose.yml.
+  For now, the service runs locally only.
+- **Celery workers and Flower** — peripheral to user-facing health.
+- **MinIO, Prometheus, Grafana** — provisioned but not yet integrated
+  with the application code (Phases 5 and 6).
+
+### Port collisions
+
+SPECTRA's needs: 5435, 6381, 8001, 8002, 3012, 9000, 9001, 9090, 3001,
+5555. The `synapse-medical-ai-platform` stack on this machine uses 8001
+and 8002; stop `synapse-imaging-svc` and `synapse-ml-svc` before running
+`make smoke-test-build`.
+
+### First-time build
+
+The `analysis` image installs ~250 packages including torch, transformers,
+prophet, and CUDA runtime — expect 2–3 minutes on a warm pip cache, longer
+on cold. The lims and web images build in seconds.
 
 ---
 

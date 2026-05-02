@@ -29,6 +29,7 @@ pyyaml>=6.0
 # ----------------------------------------------------------------------------
 sqlalchemy==2.0.23
 psycopg[binary]==3.1.13
+asyncpg>=0.29  # cvd_tasks.py uses sqlalchemy.ext.asyncio.create_async_engine
 alembic>=1.13.0
 
 # ----------------------------------------------------------------------------
