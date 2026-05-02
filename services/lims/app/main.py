@@ -1,33 +1,38 @@
 """
 SPECTRA-Lab LIMS API - Main application.
+
+All four resource routers (samples, recipes, sops, eln) are wired in below.
+The "temporarily disabled" note that was here through Session 1.x has been
+removed: the routers were always fully implemented, just unwired.
+
+Each router declares its own prefix (`/api/samples`, `/api/recipes`, etc.).
 """
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# For now, only import auth router (others require database setup)
-from .api.auth import router as auth_router
+from .api import auth_router, samples_router, recipes_router, sops_router, eln_router
 
 app = FastAPI(
     title="SPECTRA-Lab LIMS API",
     version="1.0.0",
-    description="Laboratory Information Management System API for SPECTRA-Lab Platform"
+    description="Laboratory Information Management System API for SPECTRA-Lab Platform",
 )
 
-# CORS middleware
+# CORS — wildcard remains for now; Session 4.2 will scope this to an allowlist.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify actual origins
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Include auth router
 app.include_router(auth_router)
-
-# Note: Other routers (samples, recipes, sops, eln) are temporarily disabled until database is initialized
-# They will be enabled once database connectivity is established
+app.include_router(samples_router)
+app.include_router(recipes_router)
+app.include_router(sops_router)
+app.include_router(eln_router)
 
 
 @app.get("/")
@@ -38,9 +43,18 @@ async def root():
         "status": "running",
         "endpoints": [
             "/api/auth/login",
-            "/health"
+            "/api/samples",
+            "/api/samples/{sample_id}/wafers",
+            "/api/recipes",
+            "/api/recipes/{recipe_id}/request-approval",
+            "/api/recipes/{recipe_id}/approve",
+            "/api/recipes/{recipe_id}/reject",
+            "/api/recipes/{recipe_id}/approvals",
+            "/api/sops",
+            "/api/eln",
+            "/api/eln/{entry_id}/sign",
+            "/health",
         ],
-        "note": "Database-dependent endpoints temporarily disabled pending DB initialization"
     }
 
 

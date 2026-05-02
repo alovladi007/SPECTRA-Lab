@@ -38,7 +38,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | # | Phase | Sessions | Goal |
 |---|---|---|---|
 | 1 | Hygiene & Consolidation | 5 | Clean the seams before adding anything; make `docker compose up` work |
-| 2 | LIMS & Process Control completion | 5 | Finish the half-built services |
+| 2 | LIMS & Process Control completion | 6 | Finish the half-built services (incl. 2.1b: fix JSONB-vs-SQLite test fixture) |
 | 3 | Data integrity & migrations | 3 | One migration system, no `create_all`, alembic in CI |
 | 4 | Auth, security, multi-tenancy | 4 | Real OIDC, scoped CORS, rate limiting, secrets management |
 | 5 | Observability | 3 | Structured logs, Prometheus metrics, Grafana dashboards, tracing |
@@ -47,7 +47,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | 8 | Testing, CI/CD, release engineering | 4 | Coverage gates, contract tests, GitHub Actions matrix, image registry |
 | 9 | Production deployment | 4 | Helm charts, staging env, blue/green, runbooks, go-live |
 
-Total: **35 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
+Total: **36 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
 
 ---
 
@@ -398,6 +398,64 @@ Acceptance:
   gone from main.py.
 - At least 4 new integration tests pass.
 - Output a list of any endpoints that are still stubbed.
+```
+
+## Session 2.1b — Fix the JSONB-vs-SQLite test fixture
+
+```
+Discovered while running the LIMS integration tests in Session 2.1:
+services/shared/tests/conftest.py:db_engine creates an in-memory
+SQLite engine and runs Base.metadata.create_all(engine), but the shared
+models use postgresql.JSONB extensively (Organization.settings,
+Sample.extra_metadata, Run.parameters, Telemetry blobs, ELNEntry tags,
+etc.). SQLite has no JSONB type, so create_all blows up:
+
+    sqlalchemy.exc.CompileError: column 'settings': Compiler
+    SQLiteTypeCompiler can't render element of type JSONB
+
+This breaks every test under services/shared/tests/ (~59 tests across
+test_auth.py, test_calibration.py, test_guards.py) and the 10 LIMS
+integration tests added in 2.1. None of those tests have ever been
+runnable end-to-end against the existing fixture.
+
+Pick one of two approaches:
+
+Option A (preferred for speed) — JSONB-as-JSON type decorator:
+  - Create services/shared/db/types.py with a JSONBCompat type that
+    behaves as postgresql.JSONB on Postgres and falls back to JSON on
+    SQLite via a TypeDecorator with `with_variant`.
+  - Replace `from sqlalchemy.dialects.postgresql import JSONB` in
+    services/shared/db/models.py with this compat type.
+  - Same in services/analysis/app/models/* if any of them import JSONB
+    directly (audit first).
+  - Verify Base.metadata.create_all against SQLite succeeds.
+  - Remove the pytest.mark.skip from
+    services/lims/tests/integration/test_lims_routers.py and confirm
+    all 10 tests pass.
+  - Run the full pytest suite — coverage should jump significantly
+    because services/shared/tests/ tests now actually execute.
+
+Option B (cleaner long-term) — testcontainers/Postgres for tests:
+  - Add testcontainers-postgres to dev dependencies.
+  - Update conftest.py:db_engine to spin up a real Postgres container
+    per test session (not per test).
+  - Faster than rebuilding the schema each test, but requires Docker
+    on the test runner.
+  - Strictly better fidelity (catches Postgres-specific bugs SQLite
+    would miss) but adds Docker as a hard dependency for `pytest`.
+
+Recommendation: Option A. It's a 1-2 hour change, doesn't add a
+dependency on Docker for unit tests, and unblocks 70+ tests
+immediately. Option B is a candidate for Phase 8 when CI matures.
+
+Acceptance:
+- services/shared/tests/test_auth.py and test_calibration.py and
+  test_guards.py all run (the ones that were valid before) without
+  CompileError.
+- services/lims/tests/integration/test_lims_routers.py runs with
+  the skip marker removed; all 10 tests pass.
+- A meaningful chunk of services/shared/db/models.py shows up in
+  coverage (currently 94% by inspection but ~0% executed by tests).
 ```
 
 ## Session 2.2 — Process Control: implement the 20+ TODO endpoints
