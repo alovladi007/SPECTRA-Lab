@@ -1,5 +1,28 @@
 """
 LIMS API - Recipes endpoints with approval workflow.
+
+Schema reconciliation note (Session 2.1c, 2026-05-02):
+
+    The earlier version of this router was authored against a planned
+    schema (Recipe.method, Recipe.description, Recipe.parameters,
+    RecipeStatus.PENDING_APPROVAL, RecipeApproval.approver_role,
+    RecipeApproval.approved_at). The actual model in
+    services/shared/db/models.py has none of those — its Recipe row is
+    just (name, version, status, owner_id, sop_id, params), with
+    method-name + measurement parameters all stored inside the JSON
+    `params` blob. RecipeStatus = {DRAFT, APPROVED, RETIRED}.
+
+    seed_demo.py writes the model schema; alembic migrations 0001-0005
+    produce it; the frontend uses `<any>`-typed payloads. So the router
+    was the only thing carrying the wrong shape, and we bend it to
+    match the model.
+
+    Behavioral consequence: the "pending approval" state is now
+    represented by an open RecipeApproval row (state=PENDING) attached
+    to a recipe whose own status is still DRAFT — not by a separate
+    PENDING_APPROVAL recipe state. This matches how RecipeApproval was
+    actually designed (`state` defaults to PENDING; it's the approval
+    that's pending, not the recipe).
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -10,7 +33,7 @@ from datetime import datetime
 
 from services.shared.db.deps import (
     get_db, get_current_user, require_engineer_or_above,
-    require_pi_or_admin, PaginationParams
+    require_pi_or_admin,
 )
 from services.shared.db.models import (
     Recipe, RecipeStatus, RecipeApproval, ApprovalState, User
@@ -25,10 +48,8 @@ router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 
 class RecipeBase(BaseModel):
     name: str
-    method: str
     version: str
-    description: Optional[str] = None
-    parameters: dict
+    params: dict
 
 
 class RecipeCreate(RecipeBase):
@@ -37,8 +58,7 @@ class RecipeCreate(RecipeBase):
 
 class RecipeUpdate(BaseModel):
     name: Optional[str] = None
-    description: Optional[str] = None
-    parameters: Optional[dict] = None
+    params: Optional[dict] = None
 
 
 class RecipeResponse(RecipeBase):
@@ -46,6 +66,7 @@ class RecipeResponse(RecipeBase):
     organization_id: UUID4
     status: RecipeStatus
     owner_id: UUID4
+    sop_id: Optional[UUID4] = None
     created_at: datetime
     updated_at: datetime
 
@@ -54,7 +75,7 @@ class RecipeResponse(RecipeBase):
 
 
 class ApprovalRequest(BaseModel):
-    comments: Optional[str] = None
+    comment: Optional[str] = None
 
 
 class ApprovalResponse(BaseModel):
@@ -62,8 +83,8 @@ class ApprovalResponse(BaseModel):
     recipe_id: UUID4
     approver_id: UUID4
     state: ApprovalState
-    comments: Optional[str]
-    approved_at: Optional[datetime]
+    comment: Optional[str] = None
+    signed_at: Optional[datetime] = None
     created_at: datetime
 
     class Config:
@@ -78,10 +99,9 @@ class ApprovalResponse(BaseModel):
 def create_recipe(
     recipe_in: RecipeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """
-    Create a new recipe (draft status).
+    """Create a new recipe (status=draft).
 
     **Permissions**: engineer, pi, admin
     """
@@ -89,7 +109,7 @@ def create_recipe(
         **recipe_in.dict(),
         organization_id=current_user.organization_id,
         owner_id=current_user.id,
-        status=RecipeStatus.DRAFT
+        status=RecipeStatus.DRAFT,
     )
     db.add(recipe)
     db.commit()
@@ -102,22 +122,14 @@ def list_recipes(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     status_filter: Optional[RecipeStatus] = None,
-    method: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    """
-    List recipes with filtering.
-
-    **Auto-scoped to user's organization**
-    """
+    """List recipes (auto-scoped to user's organization)."""
     query = db.query(Recipe).filter(Recipe.organization_id == current_user.organization_id)
 
     if status_filter:
         query = query.filter(Recipe.status == status_filter)
-
-    if method:
-        query = query.filter(Recipe.method.ilike(f"%{method}%"))
 
     recipes = query.order_by(Recipe.created_at.desc()).offset(skip).limit(limit).all()
     return recipes
@@ -127,12 +139,12 @@ def list_recipes(
 def get_recipe(
     recipe_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """Get recipe by ID."""
     recipe = db.query(Recipe).filter(
         Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id
+        Recipe.organization_id == current_user.organization_id,
     ).first()
 
     if not recipe:
@@ -146,30 +158,30 @@ def update_recipe(
     recipe_id: UUID4,
     recipe_in: RecipeUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """
-    Update recipe (only if draft or owned by user).
+    """Update a recipe.
 
-    **Permissions**: engineer, pi, admin (or owner)
+    Cannot edit an approved recipe (create a new version instead).
+
+    **Permissions**: engineer, pi, admin (and recipe must be owned by
+    the requester unless they are pi/admin).
     """
     recipe = db.query(Recipe).filter(
         Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id
+        Recipe.organization_id == current_user.organization_id,
     ).first()
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    # Can't edit approved recipes
     if recipe.status == RecipeStatus.APPROVED:
         raise HTTPException(
             status_code=400,
-            detail="Cannot edit approved recipe. Create a new version instead."
+            detail="Cannot edit approved recipe. Create a new version instead.",
         )
 
-    # Check ownership or admin/PI role
-    if recipe.owner_id != current_user.id and current_user.role.value not in ["admin", "pi"]:
+    if recipe.owner_id != current_user.id and current_user.role.value not in ("admin", "pi"):
         raise HTTPException(status_code=403, detail="Not authorized to edit this recipe")
 
     update_data = recipe_in.dict(exclude_unset=True)
@@ -185,26 +197,26 @@ def update_recipe(
 def delete_recipe(
     recipe_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_pi_or_admin)
+    current_user: User = Depends(require_pi_or_admin),
 ):
-    """
-    Delete recipe.
+    """Delete a recipe.
+
+    Cannot delete approved recipes (retire them via PUT instead).
 
     **Permissions**: pi, admin
     """
     recipe = db.query(Recipe).filter(
         Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id
+        Recipe.organization_id == current_user.organization_id,
     ).first()
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    # Can't delete approved recipes
     if recipe.status == RecipeStatus.APPROVED:
         raise HTTPException(
             status_code=400,
-            detail="Cannot delete approved recipe. Retire it instead."
+            detail="Cannot delete approved recipe. Retire it instead.",
         )
 
     db.delete(recipe)
@@ -212,139 +224,161 @@ def delete_recipe(
 
 
 # ============================================================================
-# Approval Workflow
+# Approval workflow
 # ============================================================================
 
-@router.post("/{recipe_id}/request-approval", status_code=status.HTTP_201_CREATED)
+@router.post("/{recipe_id}/request-approval", response_model=ApprovalResponse,
+             status_code=status.HTTP_201_CREATED)
 def request_approval(
     recipe_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """
-    Request approval for a recipe.
+    """Open a pending RecipeApproval against a draft recipe.
 
-    **Permissions**: engineer, pi, admin (or owner)
+    The recipe stays in DRAFT until a PI/admin approves the open
+    approval row. There can only be one open approval per recipe.
+
+    **Permissions**: engineer, pi, admin
     """
     recipe = db.query(Recipe).filter(
         Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id
+        Recipe.organization_id == current_user.organization_id,
     ).first()
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
     if recipe.status != RecipeStatus.DRAFT:
-        raise HTTPException(status_code=400, detail="Recipe is not in draft status")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Recipe is in status={recipe.status.value}; only draft recipes can request approval.",
+        )
 
-    # Change status to pending
-    recipe.status = RecipeStatus.PENDING_APPROVAL
+    # Reject duplicate open approvals
+    existing = db.query(RecipeApproval).filter(
+        RecipeApproval.recipe_id == recipe_id,
+        RecipeApproval.state == ApprovalState.PENDING,
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="An approval is already pending for this recipe.",
+        )
+
+    approval = RecipeApproval(
+        organization_id=current_user.organization_id,
+        recipe_id=recipe_id,
+        approver_id=current_user.id,  # placeholder; PI replaces this when they act
+        state=ApprovalState.PENDING,
+    )
+    db.add(approval)
     db.commit()
+    db.refresh(approval)
+    return approval
 
-    return {"message": "Approval requested", "recipe_id": recipe_id, "status": "pending_approval"}
 
-
-@router.post("/{recipe_id}/approve", response_model=ApprovalResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/{recipe_id}/approve", response_model=ApprovalResponse,
+             status_code=status.HTTP_201_CREATED)
 def approve_recipe(
     recipe_id: UUID4,
     approval_in: ApprovalRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_pi_or_admin)
+    current_user: User = Depends(require_pi_or_admin),
 ):
-    """
-    Approve a recipe.
+    """Approve a recipe (closes the open pending approval; flips recipe to APPROVED).
 
-    **Permissions**: pi, admin only
+    **Permissions**: pi, admin
     """
     recipe = db.query(Recipe).filter(
         Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id
+        Recipe.organization_id == current_user.organization_id,
     ).first()
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    if recipe.status != RecipeStatus.PENDING_APPROVAL:
-        raise HTTPException(status_code=400, detail="Recipe is not pending approval")
+    pending = db.query(RecipeApproval).filter(
+        RecipeApproval.recipe_id == recipe_id,
+        RecipeApproval.state == ApprovalState.PENDING,
+    ).first()
 
-    # Create approval record
-    approval = RecipeApproval(
-        recipe_id=recipe_id,
-        approver_id=current_user.id,
-        approver_role=current_user.role,
-        state=ApprovalState.APPROVED,
-        comments=approval_in.comments,
-        approved_at=datetime.utcnow()
-    )
-    db.add(approval)
+    if not pending:
+        raise HTTPException(
+            status_code=400,
+            detail="No pending approval for this recipe. Call /request-approval first.",
+        )
 
-    # Update recipe status
+    pending.state = ApprovalState.APPROVED
+    pending.approver_id = current_user.id
+    pending.comment = approval_in.comment
+    pending.signed_at = datetime.utcnow()
+
     recipe.status = RecipeStatus.APPROVED
+
     db.commit()
-    db.refresh(approval)
+    db.refresh(pending)
+    return pending
 
-    return approval
 
-
-@router.post("/{recipe_id}/reject", response_model=ApprovalResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/{recipe_id}/reject", response_model=ApprovalResponse,
+             status_code=status.HTTP_201_CREATED)
 def reject_recipe(
     recipe_id: UUID4,
     approval_in: ApprovalRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_pi_or_admin)
+    current_user: User = Depends(require_pi_or_admin),
 ):
-    """
-    Reject a recipe.
+    """Reject a recipe's pending approval. Recipe stays in DRAFT.
 
-    **Permissions**: pi, admin only
+    **Permissions**: pi, admin
     """
     recipe = db.query(Recipe).filter(
         Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id
+        Recipe.organization_id == current_user.organization_id,
     ).first()
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    if recipe.status != RecipeStatus.PENDING_APPROVAL:
-        raise HTTPException(status_code=400, detail="Recipe is not pending approval")
+    pending = db.query(RecipeApproval).filter(
+        RecipeApproval.recipe_id == recipe_id,
+        RecipeApproval.state == ApprovalState.PENDING,
+    ).first()
 
-    # Create rejection record
-    approval = RecipeApproval(
-        recipe_id=recipe_id,
-        approver_id=current_user.id,
-        approver_role=current_user.role,
-        state=ApprovalState.REJECTED,
-        comments=approval_in.comments or "Rejected"
-    )
-    db.add(approval)
+    if not pending:
+        raise HTTPException(
+            status_code=400,
+            detail="No pending approval for this recipe.",
+        )
 
-    # Revert recipe to draft
-    recipe.status = RecipeStatus.DRAFT
+    pending.state = ApprovalState.REJECTED
+    pending.approver_id = current_user.id
+    pending.comment = approval_in.comment or "Rejected"
+    pending.signed_at = datetime.utcnow()
+
     db.commit()
-    db.refresh(approval)
-
-    return approval
+    db.refresh(pending)
+    return pending
 
 
 @router.get("/{recipe_id}/approvals", response_model=List[ApprovalResponse])
 def get_recipe_approvals(
     recipe_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    """Get approval history for a recipe."""
-    # Verify recipe exists and belongs to user's org
+    """Get all approval rows (history) for a recipe."""
     recipe = db.query(Recipe).filter(
         Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id
+        Recipe.organization_id == current_user.organization_id,
     ).first()
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
     approvals = db.query(RecipeApproval).filter(
-        RecipeApproval.recipe_id == recipe_id
+        RecipeApproval.recipe_id == recipe_id,
     ).order_by(RecipeApproval.created_at.desc()).all()
 
     return approvals

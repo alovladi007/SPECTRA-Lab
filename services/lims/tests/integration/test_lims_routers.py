@@ -17,28 +17,9 @@ JSONBCompat / UUIDCompat / ArrayCompat TypeDecorators in
 services/shared/db/types.py (Session 2.1b), so SQLite can host the
 schema for in-memory tests.
 
-EXECUTION STATUS — 2026-05-02 (Session 2.1b):
-
-    5 of 10 tests pass (sample CRUD, SOPs, the unauth + health + root
-    smoke tests). The other 5 are marked xfail with strict=False
-    because they exercise a real schema mismatch between the LIMS
-    routers (Session 2.1) and the shared DB models
-    (services/shared/db/models.py):
-
-      - Recipe router uses `method`, `description`, `parameters`,
-        and a `PENDING_APPROVAL` status; the model has `params` only,
-        with RecipeStatus = {DRAFT, APPROVED, RETIRED}.
-      - ELNEntry router uses `tags`, `linked_runs`, `linked_samples`,
-        `is_signed`; the model has `linked_entities` (single JSON
-        column) and `signed`.
-      - Signature router writes `signature_hash`, `content_hash`;
-        the model has `method` and `signature_blob_uri`.
-      - Sample.deleted_at exists (good) but Sample router uses some
-        fields the test schema may not export.
-
-    Session 2.1c is scoped in BUILD_PLAN.md to reconcile the routers
-    with the actual model schema (or vice versa). Until then, these
-    xfails document what specifically needs to align.
+All 10 tests are expected to pass after Session 2.1c, which reconciled
+the routers with the shared DB model schema (the routers were authored
+against a planned schema; the models are the source of truth).
 """
 
 from __future__ import annotations
@@ -47,17 +28,6 @@ import pytest
 
 
 pytestmark = pytest.mark.integration
-
-
-# Per the docstring above: 7 tests xfail because of router/model
-# mismatch. strict=False because the schema may be patched in either
-# direction by 2.1c — we just want xfail to flip to pass once the
-# mismatch is resolved, without forcing the test to "newly fail".
-SCHEMA_MISMATCH_REASON = (
-    "Router/model schema mismatch — see module docstring and "
-    "BUILD_PLAN.md Session 2.1c."
-)
-xfail_schema = pytest.mark.xfail(reason=SCHEMA_MISMATCH_REASON, strict=False)
 
 
 # ----------------------------------------------------------------------------
@@ -109,82 +79,93 @@ class TestSamplesRouter:
 class TestRecipesRouter:
     """Happy paths for /api/recipes and the approval workflow."""
 
-    @xfail_schema
     def test_create_recipe_starts_in_draft(
         self, lims_client, auth_header, engineer_token
     ):
-        """A fresh recipe is created with status=draft."""
+        """A fresh recipe is created with status=draft.
+
+        Method name and arbitrary measurement parameters are stored
+        inside the JSON `params` blob — there's no top-level method
+        column on the model.
+        """
         response = lims_client.post(
             "/api/recipes/",
             json={
                 "name": "CVD-Si3N4-Std",
-                "method": "PECVD",
                 "version": "1.0",
-                "description": "Standard nitride deposition",
-                "parameters": {"temp_C": 300, "pressure_torr": 1.0},
+                "params": {
+                    "method": "PECVD",
+                    "description": "Standard nitride deposition",
+                    "temp_C": 300,
+                    "pressure_torr": 1.0,
+                },
             },
             headers=auth_header(engineer_token),
         )
         assert response.status_code == 201, response.text
         recipe = response.json()
         assert recipe["status"] == "draft"
-        assert recipe["method"] == "PECVD"
+        assert recipe["params"]["method"] == "PECVD"
 
-    @xfail_schema
     def test_approval_workflow_engineer_then_pi(
         self, lims_client, auth_header, engineer_token, pi_token
     ):
-        """Engineer creates -> requests approval -> PI approves."""
-        # Create
+        """Engineer creates -> requests approval -> PI approves.
+
+        The recipe stays in DRAFT while approval is pending; an open
+        RecipeApproval row (state=PENDING) carries the "awaiting
+        approval" semantics. Approval flips both: the approval row to
+        APPROVED, and the recipe's own status to APPROVED.
+        """
         create_resp = lims_client.post(
             "/api/recipes/",
             json={
                 "name": "Etch-A",
-                "method": "RIE",
                 "version": "1.0",
-                "parameters": {"power_W": 200},
+                "params": {"method": "RIE", "power_W": 200},
             },
             headers=auth_header(engineer_token),
         )
         recipe_id = create_resp.json()["id"]
 
-        # Engineer requests approval
+        # Engineer opens a pending approval row.
         req_resp = lims_client.post(
             f"/api/recipes/{recipe_id}/request-approval",
             headers=auth_header(engineer_token),
         )
-        assert req_resp.status_code == 201
-        assert req_resp.json()["status"] == "pending_approval"
+        assert req_resp.status_code == 201, req_resp.text
+        assert req_resp.json()["state"] == "pending"
 
-        # PI approves
+        # Recipe is still in DRAFT until a PI/admin acts on the approval.
+        get_after_request = lims_client.get(
+            f"/api/recipes/{recipe_id}", headers=auth_header(engineer_token)
+        )
+        assert get_after_request.json()["status"] == "draft"
+
+        # PI approves.
         approve_resp = lims_client.post(
             f"/api/recipes/{recipe_id}/approve",
-            json={"comments": "LGTM"},
+            json={"comment": "LGTM"},
             headers=auth_header(pi_token),
         )
-        assert approve_resp.status_code == 201
+        assert approve_resp.status_code == 201, approve_resp.text
         approval = approve_resp.json()
         assert approval["state"] == "approved"
+        assert approval["comment"] == "LGTM"
 
-        # Recipe is now approved
+        # Recipe flips to APPROVED.
         get_resp = lims_client.get(
             f"/api/recipes/{recipe_id}", headers=auth_header(engineer_token)
         )
         assert get_resp.json()["status"] == "approved"
 
-    @xfail_schema
     def test_engineer_cannot_approve(
         self, lims_client, auth_header, engineer_token
     ):
-        """Engineers can request but not approve."""
+        """Engineers can request approval but cannot perform it themselves."""
         create_resp = lims_client.post(
             "/api/recipes/",
-            json={
-                "name": "X",
-                "method": "Y",
-                "version": "1.0",
-                "parameters": {},
-            },
+            json={"name": "X", "version": "1.0", "params": {}},
             headers=auth_header(engineer_token),
         )
         recipe_id = create_resp.json()["id"]
@@ -194,10 +175,10 @@ class TestRecipesRouter:
             headers=auth_header(engineer_token),
         )
 
-        # Engineer tries to approve their own recipe — 403
+        # Engineer attempts to approve their own recipe — 403.
         approve_resp = lims_client.post(
             f"/api/recipes/{recipe_id}/approve",
-            json={"comments": "self-approve attempt"},
+            json={"comment": "self-approve attempt"},
             headers=auth_header(engineer_token),
         )
         assert approve_resp.status_code == 403
@@ -244,42 +225,51 @@ class TestSopsRouter:
 class TestElnRouter:
     """Happy paths for /api/eln (electronic lab notebook)."""
 
-    @xfail_schema
     def test_create_and_sign_entry(
         self, lims_client, auth_header, engineer_token
     ):
-        """Author creates an ELN entry, then signs it."""
+        """Author creates an ELN entry with linked entities, then signs it.
+
+        `linked_entities` is a free-form JSON dict. Convention is to
+        organize it as {"runs": [...], "samples": [...], "tags": [...]}
+        but the schema doesn't enforce structure.
+        """
         create_resp = lims_client.post(
             "/api/eln/",
             json={
                 "title": "Run #42 observations",
                 "body_markdown": "# Notes\n\nWafer 7 showed 12% yield drop.",
-                "tags": ["yield", "investigation"],
+                "linked_entities": {"tags": ["yield", "investigation"]},
             },
             headers=auth_header(engineer_token),
         )
         assert create_resp.status_code == 201, create_resp.text
         entry = create_resp.json()
         assert entry["title"] == "Run #42 observations"
-        assert entry["is_signed"] is False
+        assert entry["signed"] is False
+        assert entry["linked_entities"]["tags"] == ["yield", "investigation"]
 
-        # Sign it
+        # Sign it (default method=password; signature_blob_uri auto-set
+        # to the body's content hash if not provided).
         sign_resp = lims_client.post(
             f"/api/eln/{entry['id']}/sign",
-            json={"signature_hash": "sha256:abcdef0123456789"},
+            json={"method": "password"},
             headers=auth_header(engineer_token),
         )
         assert sign_resp.status_code == 201, sign_resp.text
         signature = sign_resp.json()
-        assert signature["eln_entry_id"] == entry["id"]
+        assert signature["entry_id"] == entry["id"]
+        assert signature["method"] == "password"
+        assert signature["signature_blob_uri"].startswith("sha256:")
 
-        # Entry now reads as signed
+        # Entry now reads as signed.
         get_resp = lims_client.get(
             f"/api/eln/{entry['id']}", headers=auth_header(engineer_token)
         )
-        assert get_resp.json()["is_signed"] is True
+        body = get_resp.json()
+        assert body["signed"] is True
+        assert body["signed_at"] is not None
 
-    @xfail_schema
     def test_double_sign_rejected(self, lims_client, auth_header, engineer_token):
         """Signing an already-signed entry returns 400."""
         create_resp = lims_client.post(
@@ -290,12 +280,12 @@ class TestElnRouter:
         entry_id = create_resp.json()["id"]
         lims_client.post(
             f"/api/eln/{entry_id}/sign",
-            json={"signature_hash": "sha256:first"},
+            json={"method": "password"},
             headers=auth_header(engineer_token),
         )
         second = lims_client.post(
             f"/api/eln/{entry_id}/sign",
-            json={"signature_hash": "sha256:second"},
+            json={"method": "password"},
             headers=auth_header(engineer_token),
         )
         assert second.status_code == 400
