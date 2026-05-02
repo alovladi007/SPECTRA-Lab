@@ -1,6 +1,25 @@
+# SPECTRA-Lab LIMS Service — runtime dependencies
+# Reconciled in Session 1.5 from a static import audit of services/lims/app/.
+
+# Web framework
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
-sqlalchemy==2.0.23
-psycopg[binary]==3.1.13
+python-multipart==0.0.6
+
+# Validation / config
 pydantic==2.5.0
 python-dotenv==1.0.0
+
+# Database
+sqlalchemy==2.0.23
+psycopg[binary]==3.1.13
+
+# Auth
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Reporting / labels
+jinja2>=3.1
+qrcode[pil]>=7.4
+python-barcode>=0.15
+reportlab>=4.0
