@@ -564,33 +564,96 @@ Acceptance:
 ## Session 3.1 — One migration system, alembic only
 
 ```
-Two migration systems coexist:
-  - alembic/versions/ — 5 Python migration files, the modern path
-  - db/ — raw SQL, parallel migrations
+Two structural problems with migrations need to be addressed in this
+session:
+
+  (A) Migration content drift discovered during Session 1.5 smoke-test.
+      Migration 0002 (process_control_tables) tries to add ~18 columns
+      to spc_series, spc_points, and spc_alerts, but migration 0001
+      (initial_schema) already creates most of those columns.
+      `alembic upgrade head` against a fresh DB fails on:
+        psycopg.errors.DuplicateColumn: column "chart_type" of
+        relation "spc_series" already exists
+      because 0001 line 395 creates spc_series.chart_type as
+      VARCHAR(50) and 0002 line 25 then tries to add it again as
+      VARCHAR(20) with a server_default.
+
+      Likely root cause: when the analysis service used to call
+      Base.metadata.create_all() on startup (removed in Session 1.3),
+      the live schema got ahead of where alembic thought it was. Each
+      session author wrote migrations for "what we still need to add"
+      from their perspective, not "what changed since the last
+      migration."
+
+  (B) Two migration systems coexist:
+        - alembic/versions/ — 5 Python migration files, the modern path
+        - db/ — raw SQL, parallel migrations
 
 Tasks:
-1. Read every file under db/. Compare against alembic/versions/. Are
-   they:
-     a) Equivalent (just different formats)?
-     b) Divergent (one has changes the other doesn't)?
-     c) db/ is older and should be deleted?
-2. Produce a diff report. STOP and show me before any destructive action.
-3. After confirmation:
-   - If equivalent: delete db/ and document in CHANGELOG.md.
-   - If divergent: generate a new alembic migration that captures any
-     schema in db/ that's missing from alembic, then delete db/.
-4. Add a CI check that fails the build if anyone adds a file to db/
-   in the future.
-5. Add `make migrate` and `make migrate-down` targets that wrap alembic
-   commands.
-6. Add an autogeneration helper: `make migration name=<desc>` that
-   runs `alembic revision --autogenerate -m "<desc>"`.
+
+PART 1 — Fix migration content drift (must precede everything else
+in this session, and also unblocks `make smoke-test`):
+
+  1. Stand up a fresh empty Postgres (e.g., `make db-reset`).
+  2. Run `alembic upgrade <each_revision>` one revision at a time.
+     Capture exactly which DDL operation fails. Build a complete list
+     of every (table, column) where 0002+ tries to add something that
+     0001 (or an earlier migration) already created.
+  3. For each conflict, resolve in the migration files:
+     - If the later migration's column type differs from the earlier
+       one (e.g., VARCHAR(20) vs VARCHAR(50)), the later migration
+       should `op.alter_column` instead of `op.add_column`. Pick the
+       semantically correct type (usually the more recent one).
+     - If the type is the same, simply delete the duplicate add_column.
+     - For server_default mismatches, use alter_column to set the
+       default explicitly.
+     - Document each resolution in the migration's docstring so the
+       next reviewer understands the intent.
+  4. Verify: against a fresh empty DB, `alembic upgrade head` runs
+     to completion with no errors.
+  5. Also verify: against a DB that's already at head, `alembic
+     downgrade base && alembic upgrade head` round-trips cleanly.
+  6. After this is done, `make smoke-test` (the full target with
+     migrations) should pass. Run it as final verification.
+
+PART 2 — Reconcile alembic/ vs db/:
+
+  7. Read every file under db/. Compare against alembic/versions/. Are
+     they:
+       a) Equivalent (just different formats)?
+       b) Divergent (one has changes the other doesn't)?
+       c) db/ is older and should be deleted?
+  8. Produce a diff report. STOP and show me before any destructive action.
+  9. After confirmation:
+     - If equivalent: delete db/ and document in CHANGELOG.md.
+     - If divergent: generate a new alembic migration that captures any
+       schema in db/ that's missing from alembic, then delete db/.
+  10. Add a CI check that fails the build if anyone adds a file to db/
+      in the future.
+
+PART 3 — Tooling polish:
+
+  11. Add `make migrate-down` (rollback last migration) — `make migrate`
+      already exists from Session 1.4.
+  12. Add an autogeneration helper: `make migration name=<desc>` that
+      runs `alembic revision --autogenerate -m "<desc>"`.
+
+Constraints:
+- Do not fix migration drift by squashing 0001-0005 into a single new
+  migration. That loses history and breaks any environment already
+  running an older revision. Fix in place.
+- If you discover that no environment ever ran 0002+ as standalone
+  alembic migrations (i.e., everything used create_all), confirm with
+  me before treating any migration as "rewrite-safe." Even then,
+  prefer in-place fixes over rewrites.
 
 Acceptance:
+- `alembic upgrade head` against a fresh DB succeeds.
+- `alembic downgrade base && alembic upgrade head` round-trips cleanly.
+- `make smoke-test` (the full target) passes.
 - db/ is gone or empty.
-- `alembic upgrade head` against a fresh DB produces the same schema
-  the running services expect.
 - CI rejects PRs that add files to db/.
+- `make migrate-down` and `make migration` work.
 ```
 
 ## Session 3.2 — Alembic in CI and on container boot
