@@ -1,7 +1,63 @@
-# SPECTRA-Lab Localhost Access Guide
+# SPECTRA-Lab Local Development Reference
 
-**Date:** November 17, 2025
-**Status:** ✅ FULLY OPERATIONAL - All Services Running
+> This file is being maintained incrementally. The bulk of the content below
+> is a snapshot from 2025-11-17 and may have drifted. The **Quick Reference**
+> and **DATABASE_URL is required** sections at the top of this file are
+> authoritative; the rest is scheduled for a full rewrite in a later session.
+
+---
+
+## Quick Reference
+
+**Canonical local-dev DATABASE_URL** (set this in your shell or `.env`):
+
+```
+postgresql+psycopg://spectra:spectra@localhost:5435/spectra
+```
+
+**Canonical ports** (per `docker-compose.yml`):
+
+| Service | Host port | URL |
+|---|---|---|
+| Postgres | 5435 | `localhost:5435` |
+| Redis | 6381 | `localhost:6381` |
+| Analysis API | 8001 | http://localhost:8001 |
+| LIMS API | 8002 | http://localhost:8002 |
+| Process Control API | 8003 | http://localhost:8003 (runs locally; not yet in compose) |
+| Web (Next.js) | 3012 | http://localhost:3012 |
+| MinIO | 9000 / 9001 | http://localhost:9000 / http://localhost:9001 |
+| Prometheus | 9090 | http://localhost:9090 |
+| Grafana | 3001 | http://localhost:3001 (admin / admin) |
+
+## DATABASE_URL is required
+
+As of Session 1.3, all backend services and Alembic migrations **require**
+`DATABASE_URL` to be set. The previous behavior — silently falling back to
+`localhost:5433` — has been removed because (a) the actual port is 5435, not
+5433, and (b) silent defaults cause connections to the wrong DB.
+
+**If you see `RuntimeError: DATABASE_URL is required`:**
+
+```bash
+export DATABASE_URL="postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
+```
+
+For Docker-compose, `DATABASE_URL` is wired in the compose env block —
+no manual export needed when running via `docker compose up`.
+
+## Schema is owned by Alembic, not by the application
+
+The `init_database` startup hook that called `Base.metadata.create_all()`
+was removed in Session 1.3. Schema changes happen exclusively via Alembic
+migrations:
+
+```bash
+make migrate-session17    # apply latest migrations
+```
+
+If a service starts and the schema is missing or stale, the service starts
+in **degraded mode** and the `/health` endpoint reports unhealthy — fix it
+by running migrations, not by restarting the service.
 
 ---
 

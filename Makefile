@@ -81,11 +81,14 @@ docker-compose -f infra/docker/docker-compose.yml exec $(SERVICE) /bin/bash
 
 # ============================================================================
 
-# Session 17 Database Commands (PostgreSQL on port 5433)
-DB_URL := postgresql+psycopg://spectra:spectra@localhost:5433/spectra
+# Database Commands (PostgreSQL on port 5435 per docker-compose.yml)
+# Note: target names retain the "-session17" suffix until the full Makefile
+# rewrite in Session 1.4. The rest of this file uses Unicode smart quotes
+# and does not parse as Make syntax — only this block is functional.
+DB_URL := postgresql+psycopg://spectra:spectra@localhost:5435/spectra
 DOCKER_COMPOSE_FILE := docker-compose.yml
 
-db-up-session17: ## Start Session 17 PostgreSQL database (port 5433)
+db-up-session17: ## Start PostgreSQL database (host port 5435)
 	@echo "$(BLUE)Starting Session 17 PostgreSQL database...$(NC)"
 	/usr/local/bin/docker compose -f $(DOCKER_COMPOSE_FILE) up -d db
 	@sleep 3

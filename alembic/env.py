@@ -18,8 +18,15 @@ from services.shared.db.models import *  # noqa: F401, F403
 # Alembic Config object
 config = context.config
 
-# Override sqlalchemy.url with environment variable
-database_url = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5433/spectra")
+# Override sqlalchemy.url with DATABASE_URL environment variable.
+# Fail fast if missing — running migrations without an explicit DB target is
+# operator error (could be staging, prod, or a colleague's local DB).
+database_url = os.getenv("DATABASE_URL")
+if not database_url:
+    raise RuntimeError(
+        "DATABASE_URL is required for Alembic migrations. "
+        "Local dev: postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
+    )
 config.set_main_option("sqlalchemy.url", database_url)
 
 # Interpret the config file for Python logging

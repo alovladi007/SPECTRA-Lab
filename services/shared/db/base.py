@@ -19,51 +19,94 @@ logger = logging.getLogger(__name__)
 # Configuration
 # ============================================================================
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql+psycopg://spectra:spectra@localhost:5433/spectra"
-)
-
-# Engine configuration
-ENGINE_CONFIG = {
-    "echo": os.getenv("SQL_ECHO", "false").lower() == "true",
-    "pool_pre_ping": True,  # Verify connections before using
-    "pool_recycle": 3600,   # Recycle connections after 1 hour
-}
-
-# Use QueuePool for production, NullPool for testing
-if os.getenv("TESTING", "false").lower() == "true":
-    ENGINE_CONFIG["poolclass"] = NullPool
-else:
-    ENGINE_CONFIG["pool_size"] = int(os.getenv("DB_POOL_SIZE", "20"))
-    ENGINE_CONFIG["max_overflow"] = int(os.getenv("DB_MAX_OVERFLOW", "40"))
-    ENGINE_CONFIG["poolclass"] = QueuePool
+# DATABASE_URL is required at runtime but resolved lazily so that importing
+# this module (e.g. for `Base` access in tests or migrations) does not require
+# a live database connection.
+#
+# Local dev: postgresql+psycopg://spectra:spectra@localhost:5435/spectra
 
 # ============================================================================
-# Engine & Session Factory
-# ============================================================================
-
-engine = create_engine(DATABASE_URL, **ENGINE_CONFIG)
-
-# Configure statement timeout (30 seconds default)
-@event.listens_for(engine, "connect")
-def set_postgres_pragmas(dbapi_connection, connection_record):
-    cursor = dbapi_connection.cursor()
-    cursor.execute("SET statement_timeout = 30000")  # 30 seconds
-    cursor.close()
-
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine,
-    expire_on_commit=False  # Prevent lazy-load errors after commit
-)
-
-# ============================================================================
-# Declarative Base
+# Declarative Base (always available)
 # ============================================================================
 
 Base = declarative_base()
+
+
+# ============================================================================
+# Engine & Session Factory (lazy)
+# ============================================================================
+
+_engine = None
+_session_factory = None
+
+
+def _build_engine_config() -> dict:
+    config = {
+        "echo": os.getenv("SQL_ECHO", "false").lower() == "true",
+        "pool_pre_ping": True,
+        "pool_recycle": 3600,
+    }
+    if os.getenv("TESTING", "false").lower() == "true":
+        config["poolclass"] = NullPool
+    else:
+        config["pool_size"] = int(os.getenv("DB_POOL_SIZE", "20"))
+        config["max_overflow"] = int(os.getenv("DB_MAX_OVERFLOW", "40"))
+        config["poolclass"] = QueuePool
+    return config
+
+
+def get_engine():
+    """Return the lazily-constructed SQLAlchemy engine.
+
+    Raises:
+        RuntimeError: if DATABASE_URL is not set when first called.
+    """
+    global _engine
+    if _engine is None:
+        database_url = os.getenv("DATABASE_URL")
+        if not database_url:
+            raise RuntimeError(
+                "DATABASE_URL is required. "
+                "Local dev: postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
+            )
+        _engine = create_engine(database_url, **_build_engine_config())
+
+        # Configure 30-second statement timeout for PostgreSQL connections only
+        if database_url.startswith("postgresql"):
+            @event.listens_for(_engine, "connect")
+            def _set_postgres_pragmas(dbapi_connection, connection_record):
+                cursor = dbapi_connection.cursor()
+                cursor.execute("SET statement_timeout = 30000")
+                cursor.close()
+
+    return _engine
+
+
+def _get_session_factory():
+    """Return the lazily-constructed session factory."""
+    global _session_factory
+    if _session_factory is None:
+        _session_factory = sessionmaker(
+            autocommit=False,
+            autoflush=False,
+            bind=get_engine(),
+            expire_on_commit=False,
+        )
+    return _session_factory
+
+
+class _SessionLocalProxy:
+    """Backward-compatible callable that defers to the lazy session factory.
+
+    Existing code does `db = SessionLocal()` — this proxy preserves that
+    pattern while letting the engine be created lazily on first use.
+    """
+
+    def __call__(self, *args, **kwargs):
+        return _get_session_factory()(*args, **kwargs)
+
+
+SessionLocal = _SessionLocalProxy()
 
 # ============================================================================
 # Session Management
@@ -155,12 +198,12 @@ def check_database_health() -> dict:
 
 def create_all_tables():
     """Create all tables (for testing only)."""
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=get_engine())
 
 
 def drop_all_tables():
     """Drop all tables (for testing only)."""
-    Base.metadata.drop_all(bind=engine)
+    Base.metadata.drop_all(bind=get_engine())
 
 
 # ============================================================================
@@ -168,6 +211,10 @@ def drop_all_tables():
 # ============================================================================
 
 def dispose_engine():
-    """Dispose of the engine connection pool."""
-    engine.dispose()
-    logger.info("Database engine disposed")
+    """Dispose of the engine connection pool (no-op if never built)."""
+    global _engine, _session_factory
+    if _engine is not None:
+        _engine.dispose()
+        _engine = None
+        _session_factory = None
+        logger.info("Database engine disposed")

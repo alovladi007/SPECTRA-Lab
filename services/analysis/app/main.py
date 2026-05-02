@@ -1,16 +1,23 @@
 """
 Analysis Service - Port 8001
 """
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import logging
+import os
 import sys
 from pathlib import Path
 
-# Add services/shared to path for imports
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
+
+# Add services/shared to path for `from db.base import Base` style imports
+# used across the rest of the analysis service. The full sys.path-hack
+# sweep is scoped for a follow-up session per docs/BUILD_PLAN.md.
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "shared"))
 
-# Add project root to path for spectra imports
+# Add repo root to path so `services.shared.*` imports resolve
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
 # Import ML routers
@@ -44,17 +51,60 @@ from app.modules.pvd.routers import router as pvd_router
 # Import CMP router (Chemical Mechanical Planarization)
 from app.modules.cmp.routers import router as cmp_router
 
-# Import database initialization
-from sqlalchemy import create_engine
-import os
-
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Verify database reachability at startup.
+
+    This used to call Base.metadata.create_all(), which silently bypassed
+    Alembic and caused schema drift. Schema is now owned exclusively by
+    Alembic migrations (run via the migrate-session17 Makefile target or
+    the deployment init container described in Phase 3 of BUILD_PLAN.md).
+
+    Behavior on missing/unreachable DB: log a warning and continue. The
+    /health endpoint (and Kubernetes readiness probes) will report the
+    service as unhealthy until the DB comes online.
+    """
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        logger.warning(
+            "DATABASE_URL not set; service starting in degraded mode. "
+            "Set DATABASE_URL=postgresql+psycopg://spectra:spectra@localhost:5435/spectra "
+            "for local development."
+        )
+    else:
+        try:
+            engine = create_engine(database_url, pool_pre_ping=True)
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            logger.info("Database reachable at %s", _redact_url(database_url))
+            engine.dispose()
+        except SQLAlchemyError as exc:
+            logger.warning(
+                "Database not reachable at startup (%s); service will start "
+                "in degraded mode and health checks will fail until DB is up.",
+                exc.__class__.__name__,
+            )
+    yield
+
+
+def _redact_url(url: str) -> str:
+    """Return URL with credentials masked for safe logging."""
+    if "@" not in url or "//" not in url:
+        return url
+    scheme, rest = url.split("//", 1)
+    creds, host = rest.split("@", 1)
+    return f"{scheme}//***@{host}"
+
 
 app = FastAPI(
     title="SPECTRA-Lab Analysis API",
     version="1.0.0",
-    description="Analysis and ML services for SPECTRA-Lab platform"
+    description="Analysis and ML services for SPECTRA-Lab platform",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -64,36 +114,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Database initialization on startup
-@app.on_event("startup")
-async def init_database():
-    """Create all database tables on startup"""
-    try:
-        from db.base import Base
-        from db import models  # Import all models
-        from app.models import cvd  # Import CVD models
-        from app.models import diffusion  # Import Diffusion models
-        from app.models import oxidation  # Import Oxidation models
-        from app.models import calibration  # Import Calibration models
-        from app.models import predictive_maintenance  # Import Predictive Maintenance models
-        from app.modules.pvd import models as pvd_models  # Import PVD models
-        from app.modules.cmp import models as cmp_models  # Import CMP models
-
-        # Use environment variable or default for Docker access
-        database_url = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5433/spectra")
-        logger.info(f"Initializing database with URL: {database_url.replace(database_url.split('@')[0].split('//')[1], '***')}")
-
-        engine = create_engine(database_url)
-        Base.metadata.create_all(bind=engine)
-
-        table_count = len(Base.metadata.tables)
-        logger.info(f"✓ Database initialized successfully! Created/verified {table_count} tables")
-
-    except Exception as e:
-        logger.error(f"Failed to initialize database: {e}")
-        # Don't crash the app - allow it to start even if DB init fails
-        logger.warning("Application starting without database initialization")
 
 # Register ML routers
 app.include_router(automl_router, prefix="/api/v1")

@@ -91,6 +91,7 @@ npm run dev
 **Important Configuration:**
 - **Frontend Environment**: Set `NEXT_PUBLIC_ANALYSIS_API_URL=http://localhost:3012/api/v1` in `apps/web/.env.local`
 - **Database**: PostgreSQL on port 5435 (requires Docker) - Start with `docker start spectra-db`
+- **`DATABASE_URL` is required** (no silent default as of Session 1.3). Local dev: `postgresql+psycopg://spectra:spectra@localhost:5435/spectra`. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for the full local-dev reference.
 - **CVD Organization ID**: Frontend uses `173cf517-1566-4906-a2db-0ce023d7b378` for demo data
 
 ## Repository Structure
