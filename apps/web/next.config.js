@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  output: 'standalone',
   async rewrites() {
     return [
       // Analysis Service (Port 8001) - CVD, Diffusion, Oxidation, Calibration, Predictive Maintenance

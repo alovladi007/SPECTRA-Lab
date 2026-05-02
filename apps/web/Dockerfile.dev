@@ -1,0 +1,19 @@
+# SPECTRA-Lab Web Frontend (Next.js 14) — Dev Dockerfile
+# Used by docker-compose.yml for local development only. Bind-mounts source
+# from the host and runs `next dev` for hot reload. The production image
+# is built from `apps/web/Dockerfile` (multi-stage, standalone output).
+
+FROM node:20-alpine
+WORKDIR /app
+
+RUN apk add --no-cache libc6-compat
+
+COPY package.json package-lock.json* ./
+RUN npm ci --no-audit --no-fund
+
+# Source is bind-mounted at runtime; this COPY is just so the image is
+# self-contained when run without a mount.
+COPY . .
+
+EXPOSE 3012
+CMD ["npm", "run", "dev:3012"]

@@ -43,8 +43,8 @@ services:
   # Analysis Service (FastAPI)
   analysis:
     build:
-      context: ./services
-      dockerfile: analysis/Dockerfile
+      context: .
+      dockerfile: services/analysis/Dockerfile
     container_name: spectra-analysis
     environment:
       - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
@@ -79,8 +79,8 @@ services:
   # Celery Worker (CVD Background Tasks)
   celery-worker:
     build:
-      context: ./services/analysis
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/analysis/Dockerfile
     container_name: spectra-celery-worker
     environment:
       - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
@@ -109,8 +109,8 @@ services:
   # Celery Beat (Scheduled Tasks)
   celery-beat:
     build:
-      context: ./services/analysis
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/analysis/Dockerfile
     container_name: spectra-celery-beat
     environment:
       - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
@@ -133,8 +133,8 @@ services:
   # Flower (Celery Monitoring)
   flower:
     build:
-      context: ./services/analysis
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/analysis/Dockerfile
     container_name: spectra-flower
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/2
@@ -153,8 +153,8 @@ services:
   # LIMS Service (FastAPI)
   lims:
     build:
-      context: ./services/lims
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/lims/Dockerfile
     container_name: spectra-lims
     environment:
       - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
@@ -184,11 +184,13 @@ services:
     networks:
       - spectra-network
 
-  # Web Frontend (Next.js)
+  # Web Frontend (Next.js) — dev mode with bind mounts and hot reload.
+  # The production image is built from apps/web/Dockerfile; this dev compose
+  # entry uses apps/web/Dockerfile.dev.
   web:
     build:
       context: ./apps/web
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     container_name: spectra-web
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8002
