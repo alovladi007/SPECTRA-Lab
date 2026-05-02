@@ -38,7 +38,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | # | Phase | Sessions | Goal |
 |---|---|---|---|
 | 1 | Hygiene & Consolidation | 5 | Clean the seams before adding anything; make `docker compose up` work |
-| 2 | LIMS & Process Control completion | 6 | Finish the half-built services (incl. 2.1b: fix JSONB-vs-SQLite test fixture) |
+| 2 | LIMS & Process Control completion | 7 | Finish the half-built services (incl. 2.1b: JSONB-SQLite fixture, 2.1c: router-model schema reconciliation) |
 | 3 | Data integrity & migrations | 3 | One migration system, no `create_all`, alembic in CI |
 | 4 | Auth, security, multi-tenancy | 4 | Real OIDC, scoped CORS, rate limiting, secrets management |
 | 5 | Observability | 3 | Structured logs, Prometheus metrics, Grafana dashboards, tracing |
@@ -47,7 +47,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | 8 | Testing, CI/CD, release engineering | 4 | Coverage gates, contract tests, GitHub Actions matrix, image registry |
 | 9 | Production deployment | 4 | Helm charts, staging env, blue/green, runbooks, go-live |
 
-Total: **36 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
+Total: **37 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
 
 ---
 
@@ -456,6 +456,102 @@ Acceptance:
   the skip marker removed; all 10 tests pass.
 - A meaningful chunk of services/shared/db/models.py shows up in
   coverage (currently 94% by inspection but ~0% executed by tests).
+```
+
+## Session 2.1c — Reconcile LIMS routers with shared DB models
+
+```
+Discovered while running the LIMS integration tests in Session 2.1b
+(after the JSONB-vs-SQLite fixture was unblocked). Five of ten tests
+xfail because the routers wired in Session 2.1 (samples, recipes,
+sops, eln) reference fields that don't exist on the shared DB models
+in services/shared/db/models.py. The routers were authored against a
+different schema than what's actually in the DB.
+
+Concrete mismatches (all in services/shared/db/models.py vs the
+matching router):
+
+  Recipe (model line 316):
+    Router uses:  method, description, parameters, status=PENDING_APPROVAL
+    Model has:    params; status enum = {DRAFT, APPROVED, RETIRED}
+                  (no PENDING_APPROVAL state, no method/description)
+
+  RecipeApproval (model line 339):
+    Router uses:  state, approver_role, approved_at
+    Model has:    state, comment, signed_at, signature_blob_uri
+                  (no approver_role denormalization, no approved_at —
+                   uses signed_at instead)
+
+  ELNEntry (model line 439):
+    Router uses:  tags, linked_runs, linked_samples, is_signed
+    Model has:    linked_entities (single JSON column), signed
+                  (different naming + structure)
+
+  Signature (model line 460):
+    Router uses:  signature_hash, content_hash
+    Model has:    method, signature_blob_uri
+                  (router treats signature as content-hash + sig-hash;
+                   model treats it as method-name + blob-pointer)
+
+  Sample (router writes lots of fields; model is largely compatible
+  but the test that exercises Sample passed in 2.1b — only 5 of 10
+  xfail. No drift here.)
+
+  SOP (router and model match — SOP test passes in 2.1b.)
+
+Decision needed at the start of this session: bend the router to fit
+the model, or bend the model to fit the router?
+
+Considerations:
+  - The current models in services/shared/db/models.py are what
+    Alembic migrations 0001-0005 produce. Changing them means a new
+    migration AND fixing migration drift (Phase 3 / Session 3.1
+    territory).
+  - The routers were authored speculatively. seed_demo.py and the
+    frontend (apps/web) may have been authored against either schema —
+    audit those before deciding.
+  - PENDING_APPROVAL status is a real LIMS concept — the model's
+    {DRAFT, APPROVED, RETIRED} is too thin. Adding it is real work.
+  - Router-side "tags + linked_runs + linked_samples" as separate
+    JSON columns vs model's single "linked_entities" is genuinely
+    cleaner UX on the router side, but the model is more flexible.
+
+Tasks:
+  1. Audit seed_demo.py and the frontend's API calls (apps/web/src) to
+     determine which schema is actually depended on in production.
+  2. Pick a direction (with the user). Document the decision in
+     services/lims/MIGRATION_NOTES.md or similar.
+  3. If the router bends to the model:
+       - Rewrite recipe Pydantic schemas to use `params` not
+         `parameters`; remove `method`/`description`; remove
+         `PENDING_APPROVAL` status (use `DRAFT` + state on
+         RecipeApproval instead).
+       - Rewrite ELN router to use `linked_entities` and `signed`
+         instead of separate `tags`/`linked_runs`/`linked_samples`/`is_signed`.
+       - Rewrite Signature schema to use `method` + `signature_blob_uri`.
+  4. If the model bends to the router:
+       - Add `Recipe.method`, `Recipe.description` columns + Alembic
+         migration.
+       - Add `RecipeStatus.PENDING_APPROVAL`.
+       - Add `RecipeApproval.approver_role`, `RecipeApproval.approved_at`.
+       - Refactor `ELNEntry.linked_entities` into separate `tags`,
+         `linked_runs`, `linked_samples` columns OR keep linked_entities
+         and have the router parse it into the three fields.
+       - Add `Signature.signature_hash`, `Signature.content_hash`.
+       - All require Alembic migrations and depend on Session 3.1
+         being clean.
+  5. Remove the @xfail_schema markers from
+     services/lims/tests/integration/test_lims_routers.py. All 10 tests
+     should pass.
+  6. Re-run services/shared/tests/test_guards.py and friends — many of
+     the 20 failures from 2.1b's run will share root causes; some may
+     resolve here.
+
+Acceptance:
+- All 10 tests in test_lims_routers.py pass without xfail.
+- A docs/architecture/lims_schema_decision.md (or similar) records
+  the direction chosen.
+- If model changes were made, an alembic migration captures them.
 ```
 
 ## Session 2.2 — Process Control: implement the 20+ TODO endpoints

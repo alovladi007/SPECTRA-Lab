@@ -24,11 +24,20 @@ TEST_DATABASE_URL = "sqlite:///:memory:"
 
 @pytest.fixture(scope="function")
 def db_engine():
-    """Create a fresh database engine for each test."""
+    """Create a fresh database engine for each test.
+
+    Uses StaticPool so every connection sees the same in-memory database.
+    Without it, SQLite gives each new connection its own empty DB and
+    tables created during fixture setup wouldn't be visible to the
+    request handler's connection.
+    """
+    from sqlalchemy.pool import StaticPool
+
     engine = create_engine(
         TEST_DATABASE_URL,
         connect_args={"check_same_thread": False},
-        echo=False
+        poolclass=StaticPool,
+        echo=False,
     )
     Base.metadata.create_all(bind=engine)
     yield engine
@@ -52,7 +61,6 @@ def org1(db_session: Session) -> Organization:
     org = Organization(
         name="Acme Semiconductors",
         slug="acme-semi",
-        is_active=True
     )
     db_session.add(org)
     db_session.commit()
@@ -66,7 +74,6 @@ def org2(db_session: Session) -> Organization:
     org = Organization(
         name="Beta Labs",
         slug="beta-labs",
-        is_active=True
     )
     db_session.add(org)
     db_session.commit()
@@ -80,7 +87,7 @@ def admin_user(db_session: Session, org1: Organization) -> User:
     user = User(
         organization_id=org1.id,
         email="admin@acme.com",
-        full_name="Admin User",
+        name="Admin User",
         role=UserRole.ADMIN,
         password_hash=hash_password("admin123"),
         is_active=True
@@ -97,7 +104,7 @@ def pi_user(db_session: Session, org1: Organization) -> User:
     user = User(
         organization_id=org1.id,
         email="pi@acme.com",
-        full_name="PI User",
+        name="PI User",
         role=UserRole.PI,
         password_hash=hash_password("pi123"),
         is_active=True
@@ -114,7 +121,7 @@ def engineer_user(db_session: Session, org1: Organization) -> User:
     user = User(
         organization_id=org1.id,
         email="engineer@acme.com",
-        full_name="Engineer User",
+        name="Engineer User",
         role=UserRole.ENGINEER,
         password_hash=hash_password("eng123"),
         is_active=True
@@ -131,7 +138,7 @@ def technician_user(db_session: Session, org1: Organization) -> User:
     user = User(
         organization_id=org1.id,
         email="tech@acme.com",
-        full_name="Tech User",
+        name="Tech User",
         role=UserRole.TECHNICIAN,
         password_hash=hash_password("tech123"),
         is_active=True
@@ -148,7 +155,7 @@ def viewer_user(db_session: Session, org1: Organization) -> User:
     user = User(
         organization_id=org1.id,
         email="viewer@acme.com",
-        full_name="Viewer User",
+        name="Viewer User",
         role=UserRole.VIEWER,
         password_hash=hash_password("view123"),
         is_active=True
@@ -165,7 +172,7 @@ def org2_engineer(db_session: Session, org2: Organization) -> User:
     user = User(
         organization_id=org2.id,
         email="engineer@beta.com",
-        full_name="Beta Engineer",
+        name="Beta Engineer",
         role=UserRole.ENGINEER,
         password_hash=hash_password("beta123"),
         is_active=True

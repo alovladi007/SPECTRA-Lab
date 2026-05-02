@@ -20,10 +20,14 @@ from datetime import datetime
 from typing import Optional
 from sqlalchemy import (
     Column, String, Integer, Float, Boolean, DateTime, Text,
-    ForeignKey, Enum, ARRAY, CheckConstraint, Index, BigInteger,
+    ForeignKey, Enum, CheckConstraint, Index, BigInteger,
     Numeric, TIMESTAMP, Table
 )
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from services.shared.db.types import (
+    JSONBCompat as JSONB,
+    UUIDCompat as UUID,
+    ArrayCompat as ARRAY,
+)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import uuid
