@@ -24,7 +24,10 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision = '0001'
+# Repaired in Session 1.5: was '0001', but downstream migrations 0002-0005
+# all reference '20251026_1200_0001' as their down_revision. Aligning on
+# the long format which matches the file naming convention.
+revision = '20251026_1200_0001'
 down_revision = None
 branch_labels = None
 depends_on = None
