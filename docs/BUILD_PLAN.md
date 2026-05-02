@@ -37,7 +37,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 
 | # | Phase | Sessions | Goal |
 |---|---|---|---|
-| 1 | Hygiene & Consolidation | 4 | Clean the seams before adding anything |
+| 1 | Hygiene & Consolidation | 5 | Clean the seams before adding anything; make `docker compose up` work |
 | 2 | LIMS & Process Control completion | 5 | Finish the half-built services |
 | 3 | Data integrity & migrations | 3 | One migration system, no `create_all`, alembic in CI |
 | 4 | Auth, security, multi-tenancy | 4 | Real OIDC, scoped CORS, rate limiting, secrets management |
@@ -47,7 +47,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | 8 | Testing, CI/CD, release engineering | 4 | Coverage gates, contract tests, GitHub Actions matrix, image registry |
 | 9 | Production deployment | 4 | Helm charts, staging env, blue/green, runbooks, go-live |
 
-Total: **34 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
+Total: **35 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
 
 ---
 
@@ -215,6 +215,143 @@ Acceptance:
 - scripts/README.md documents what's left.
 - Makefile has section headers and no dead targets.
 - `make help` (add this target if missing) prints the categorized list.
+```
+
+## Session 1.5 — Make `docker compose up` work from a clean checkout
+
+```
+Bringing the SPECTRA-Lab stack up from a fresh git clone currently
+fails for several independent reasons that were discovered while
+trying to smoke-test Sessions 1.1–1.4. None of these were caused by
+the hygiene phase; they are pre-existing bugs that block any
+verification of Phase 2 onwards. Fix them so future sessions can
+actually demonstrate end-to-end behavior.
+
+Concrete blockers (verified 2026-05-01 against commit 71662ae):
+
+1. apps/web/Dockerfile is missing. docker-compose.yml line ~191
+   references it (`build: { context: ./apps/web, dockerfile: Dockerfile }`),
+   but the file does not exist. The `web` container cannot be built.
+
+2. services/lims/Dockerfile uses repo-root paths but compose sets
+   build.context to ./services/lims:
+     COPY services/shared /app/services/shared       # path doesn't exist in context
+     COPY services/lims/app /app/app                 # path doesn't exist in context
+   Build fails immediately with "/services/shared: not found".
+
+3. services/analysis/requirements.txt contains only 9 packages
+   (fastapi, uvicorn, sqlalchemy, psycopg, pydantic, dotenv, jose,
+   passlib, multipart). The actual analysis code imports numpy,
+   scipy, scikit-learn, pandas, h5py, celery, redis,
+   prometheus-fastapi-instrumentator, and many others. Container
+   starts then crashes on `ModuleNotFoundError: No module named
+   'numpy'` before the lifespan handler is reached.
+
+4. Alembic migration chain is broken. Migration 0001 declares
+   `revision = '0001'`, but 0002's `down_revision = '20251026_1200_0001'`.
+   `alembic upgrade head` raises `KeyError: '20251026_1200_0001'`.
+   Even `alembic upgrade 0001` fails because the whole graph is
+   loaded and validated up front.
+
+Tasks:
+
+A. Author apps/web/Dockerfile (Next.js 14 multi-stage build).
+   Stage 1 (deps): node:20-alpine, copy package*.json, npm ci.
+   Stage 2 (builder): copy deps from stage 1, copy source, run
+   `npm run build`. Stage 3 (runner): node:20-alpine, copy
+   .next/standalone + .next/static + public, expose 3012, CMD
+   ["node", "server.js"]. Verify next.config.js has
+   `output: 'standalone'`; if missing, add it.
+
+B. Fix services/lims/Dockerfile build context.
+   Choose: (a) update docker-compose.yml to set
+   build.context: . (repo root) and dockerfile: services/lims/Dockerfile,
+   matching the analysis service pattern more loosely; or (b) rewrite
+   the Dockerfile to use paths relative to ./services/lims, copying
+   ../shared via an explicit relative reference. Option (a) is
+   simpler — pick that unless there's a compelling reason. Also
+   normalize services/analysis/Dockerfile to use the same convention
+   so both services are consistent.
+
+C. Reconcile services/analysis/requirements.txt.
+   Run `grep -rhE '^(import|from) [a-z]' services/analysis/app/ |
+   awk '{print $2}' | sort -u` to enumerate every imported
+   third-party module. Cross-reference against the current
+   requirements.txt. Add the missing packages with version pins
+   that match what's likely been working in the running
+   environment (numpy>=1.24, scipy>=1.10, scikit-learn>=1.3,
+   pandas>=2.0, h5py>=3.8, celery>=5.3, redis>=5.0,
+   prometheus-fastapi-instrumentator>=6.1). Also consolidate
+   any per-feature requirements files into one — services should
+   build from a single requirements.txt.
+
+   Same audit for services/lims/requirements.txt and
+   services/process_control/requirements.txt.
+
+D. Fix the Alembic migration chain.
+   Read every alembic/versions/*.py file. The 0001 file declares
+   revision = '0001' but other files reference it as
+   '20251026_1200_0001'. Either:
+     (i) Edit migration 0001 to declare revision = '20251026_1200_0001'
+         to match what later migrations expect, OR
+    (ii) Edit migrations 0002-0005 to reference '0001'.
+   Option (i) is preferred — the long format is consistent with the
+   filename pattern and what 0002-0005 use as their own revision IDs.
+   Verify the chain heals: `DATABASE_URL=postgresql+psycopg://...
+   alembic history` should print all 5 migrations in order with no
+   errors. Phase 3 will revisit alembic more comprehensively, but
+   leaving this broken makes 1.5's smoke test impossible.
+
+E. Add `make smoke-test`.
+   New Makefile target that:
+     1. `docker compose up -d`
+     2. Wait for db health (loop on `docker exec spectra-db pg_isready`).
+     3. Run migrations: `make migrate`.
+     4. Curl every service's /health endpoint:
+        - http://localhost:8001/health (analysis)
+        - http://localhost:8002/health (lims)
+        - http://localhost:3012/ (web — just check 200)
+        - (skip process_control until 2.2 puts it in compose)
+     5. If any check fails, dump that container's last 50 log lines
+        and exit 1.
+     6. On success, print a summary table of service URLs and exit 0.
+   Tear-down (compose down) is the user's job — keeping the stack
+   up after smoke is useful for further investigation.
+
+F. Document any limitations.
+   If process_control still isn't in compose (Session 2.2 owns
+   that), TROUBLESHOOTING.md should explicitly call out that
+   `make smoke-test` doesn't cover it yet.
+
+Constraints:
+- Do not pin Python dependencies to versions you can't confirm work.
+  Test the build before committing — `docker compose build analysis`
+  should succeed.
+- The web Dockerfile should produce a production-equivalent build
+  even though it's also used in dev. Don't ship `npm run dev` as the
+  prod CMD.
+- Don't create new tables, models, or endpoints. This session is
+  build-and-bring-up only.
+- If you encounter a new pre-existing bug while testing (e.g., a
+  service crashes on startup for a different reason than items 1-4),
+  document it as a new follow-up rather than expanding scope.
+
+Acceptance:
+- A fresh checkout + `make smoke-test` succeeds end-to-end (or
+  fails only on process_control which is documented as out of scope).
+- All four services boot and respond to /health.
+- The DB is migrated through revision 0005 cleanly.
+- The frontend at http://localhost:3012/ renders something (login
+  page or dashboard) without 500 errors.
+- The new make target is committed; output of a successful run is
+  pasted into the commit message body so reviewers know what to
+  expect.
+
+Estimated commits: 3-4.
+  1. Web Dockerfile + lims Dockerfile fix
+  2. Requirements reconciliation across the three services
+  3. Alembic chain repair
+  4. make smoke-test target + TROUBLESHOOTING update
 ```
 
 ---
