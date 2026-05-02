@@ -1,9 +1,26 @@
 name: CD - Continuous Deployment
 
+# DISABLED 2026-05-01 in Session 2.1.
+#
+# This workflow was triggering on every push to main and silently failing
+# (path mismatch: matrix references ./services/process-control with a
+# hyphen, but the directory is services/process_control with an
+# underscore). Some runs reached the Build & Push stage and started
+# attempting kubectl set image / alembic upgrade against secrets named
+# KUBECONFIG_STAGING, KUBECONFIG_PRODUCTION, PRODUCTION_DATABASE_URL —
+# which would touch real infrastructure if those secrets resolve.
+#
+# The push trigger has been removed. The workflow remains runnable via
+# workflow_dispatch for manual experimentation, but cannot fire
+# automatically.
+#
+# A revival session is scoped in docs/BUILD_PLAN.md (Phase 8 Session
+# 8.3 — "Build pipeline: per-service images, registry, signing"), which
+# will rebuild this workflow correctly: matching service paths, signed
+# images, SBOM generation, vulnerability scanning, and proper
+# environment gating before re-enabling automated triggers.
+
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       environment:
