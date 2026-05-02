@@ -37,7 +37,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 
 | # | Phase | Sessions | Goal |
 |---|---|---|---|
-| 1 | Hygiene & Consolidation | 5 | Clean the seams before adding anything; make `docker compose up` work |
+| 1 | Hygiene & Consolidation | 6 | Clean the seams before adding anything; make `docker compose up` work; native dev fallback |
 | 2 | LIMS & Process Control completion | 7 | Finish the half-built services (incl. 2.1b: JSONB-SQLite fixture, 2.1c: router-model schema reconciliation) |
 | 3 | Data integrity & migrations | 3 | One migration system, no `create_all`, alembic in CI |
 | 4 | Auth, security, multi-tenancy | 4 | Real OIDC, scoped CORS, rate limiting, secrets management |
@@ -47,7 +47,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | 8 | Testing, CI/CD, release engineering | 4 | Coverage gates, contract tests, GitHub Actions matrix, image registry |
 | 9 | Production deployment | 4 | Helm charts, staging env, blue/green, runbooks, go-live |
 
-Total: **37 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
+Total: **38 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
 
 ---
 
@@ -352,6 +352,103 @@ Estimated commits: 3-4.
   2. Requirements reconciliation across the three services
   3. Alembic chain repair
   4. make smoke-test target + TROUBLESHOOTING update
+```
+
+## Session 1.6 — Native dev environment as Docker fallback
+
+```
+On 2026-05-02 the user lost ~2 hours when Docker Desktop wedged on
+stuck OS-update snapshots that filled the disk and made the daemon
+unresponsive. The disk-pressure root cause was unrelated to Docker,
+but Docker Desktop's behavior under disk pressure (mnt1 mount stuck,
+unkillable docker rm processes, build-cache I/O errors) made it much
+worse. Having a native dev path ready would have been a 30-second
+ejection seat instead of a 2-hour debugging session.
+
+GOAL: Build a native (non-Docker) dev environment that's 100%
+ready to use as Plan B. NOT a Docker replacement. Docker stays as
+the primary path for parity with production deployment.
+
+Both paths must work side-by-side. Switching is just choosing a
+different make target.
+
+Tasks:
+
+1. Brewfile at the repo root capturing native dependencies:
+     - postgresql@15
+     - redis
+     - python@3.11
+     - node@20
+     - colima           # optional: lighter alternative to Docker Desktop
+     - docker, docker-compose
+     - uv               # fast pip+venv replacement
+
+   Document `brew bundle install` as the one-time setup.
+
+2. New Makefile section "Native development (Docker fallback)" with
+   targets:
+     - dev-native-up: brew services start postgresql@15 redis;
+       create 'spectra' DB if missing; run alembic upgrade head
+       (against postgres on port 5432, NOT 5435)
+     - dev-native-down: brew services stop postgresql@15 redis
+     - dev-native-status: print which services are running natively
+     - venv-analysis, venv-lims, venv-process_control:
+       create per-service .venv-<svc>/ using uv (each service has
+       conflicting deps — analysis pins starlette<0.28; can't share)
+     - serve-analysis, serve-lims, serve-process_control:
+       activate the right venv and run uvicorn against the native
+       postgres on localhost:5432 (NOT 5435)
+     - serve-web: cd apps/web && (npm install if needed) && npm run dev:3012
+
+3. New doc: docs/dev-native.md
+     - "When to use" — Docker is primary; use native when Docker is
+       broken or for fast iteration on a single service
+     - First-time setup (brew bundle install)
+     - Port mapping: native uses Postgres 5432 / Redis 6379;
+       Docker uses 5435 / 6381 to avoid collision
+     - Per-service venv pattern and why each service needs its own
+     - Known limitations of native mode:
+         * No Celery worker (use Docker if you need background jobs)
+         * No MinIO (use Docker if you need object storage)
+         * No Prometheus / Grafana (use Docker for observability)
+         * No process_control service in compose anyway (Session 2.2)
+     - Switching between modes: stop one before starting the other,
+       or change DATABASE_URL between 5432 and 5435
+
+4. Update TROUBLESHOOTING.md with a "Docker is broken? Try native"
+   section pointing at dev-native.md and the new make targets.
+
+5. Update README.md briefly — one sentence in Quick Start mentioning
+   the native fallback, with a link to dev-native.md.
+
+6. Optional but recommended in the same session: document switching
+   from Docker Desktop to colima as the daily Docker driver (one
+   subsection in dev-native.md). Colima is lighter, faster, and
+   doesn't have Docker Desktop's daemon-stuck-on-disk-pressure bug.
+
+Constraints:
+- Do NOT remove or change any existing Docker / make smoke-test-build
+  flow. Native is a fallback, not a replacement.
+- Keep per-service requirements.txt files honest. Don't aggregate
+  into one requirements-dev.txt — each service's deps differ
+  intentionally.
+- Native uses Postgres 5432 / Redis 6379 (Homebrew defaults). Docker
+  uses 5435 / 6381 (defined in docker-compose.yml). Document the
+  mapping clearly so the user doesn't fight DATABASE_URL between
+  modes.
+
+Acceptance:
+- Fresh checkout: `brew bundle install` succeeds.
+- `make dev-native-up && make serve-analysis` boots the analysis
+  service against native postgres on port 5432; /health responds.
+- `make dev-native-down` cleanly stops native services.
+- `make smoke-test-build` (the Docker path) still works unchanged
+  after this session.
+- docs/dev-native.md is reachable from README.md and TROUBLESHOOTING.md.
+
+Estimated commits: 2.
+  1. Brewfile + Makefile targets + dev-native.md
+  2. README + TROUBLESHOOTING updates linking to dev-native.md
 ```
 
 ---

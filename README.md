@@ -158,7 +158,7 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 
 | Phase | Sessions | Status |
 |---|---|---|
-| 1 — Hygiene & consolidation | 5 | ✅ done |
+| 1 — Hygiene & consolidation | 6 | 🟡 5 of 6 (1.6 native dev fallback pending) |
 | 2 — Finish half-built services | 7 | 🟡 3 of 7 (2.1, 2.1b, 2.1c) |
 | 3 — Data integrity & migrations | 3 | ⏳ |
 | 4 — Auth, security, multi-tenancy | 4 | ⏳ |
