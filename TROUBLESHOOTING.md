@@ -59,6 +59,23 @@ If a service starts and the schema is missing or stale, the service starts
 in **degraded mode** and the `/health` endpoint reports unhealthy — fix it
 by running migrations, not by restarting the service.
 
+## Docker is broken? Try the native fallback
+
+If Docker Desktop is wedged, the daemon is unresponsive, or you've hit a build-cache I/O error mid-session, you don't have to fight the container layer. The repo ships a complete native (Homebrew-based) dev path as Plan B. Bring it up in ~30 seconds:
+
+```bash
+brew bundle install        # one-time; reads the repo-root Brewfile
+make dev-native-up         # starts native Postgres (5432) + Redis (6379)
+make venv-analysis         # creates .venv-analysis with uv
+make serve-analysis        # uvicorn on http://localhost:8001
+```
+
+Same pattern for `lims` and `process_control`, plus `make serve-web` for the frontend. The native path uses Postgres on 5432 and Redis on 6379 (Homebrew defaults) so it doesn't collide with the Docker stack on 5435 / 6381 — both can be installed simultaneously.
+
+Full when/how-to-switch story: [`docs/dev-native.md`](docs/dev-native.md).
+
+What native mode does NOT cover: Celery worker, MinIO, Prometheus, Grafana. If your task touches any of those, fix Docker (or switch to colima — see `docs/dev-native.md`).
+
 ## Bringing up the stack from a fresh checkout
 
 As of Session 1.5, image builds and service boot work from a clean clone.

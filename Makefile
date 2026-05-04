@@ -21,10 +21,22 @@
 # ----------------------------------------------------------------------------
 
 # Canonical local-dev DATABASE_URL. Override via environment if needed.
+# Docker stack uses 5435 (avoids colliding with Homebrew Postgres on 5432).
 DB_URL ?= postgresql+psycopg://spectra:spectra@localhost:5435/spectra
+
+# Native (non-Docker) DATABASE_URL — Homebrew Postgres on its default port.
+# Used by the dev-native-* and serve-* targets. See docs/dev-native.md.
+DB_URL_NATIVE ?= postgresql+psycopg://spectra:spectra@localhost:5432/spectra
 
 # Repo-root docker-compose file (the only compose file).
 COMPOSE := docker compose -f docker-compose.yml
+
+# Per-service venv directories used by venv-* and serve-* native targets.
+# Each service has its own because requirements pin different starlette /
+# httpx versions and can't share a single venv.
+VENV_ANALYSIS := .venv-analysis
+VENV_LIMS := .venv-lims
+VENV_PROCESS_CONTROL := .venv-process_control
 
 # Colors (ASCII escapes; safe in Make).
 BLUE := \033[0;34m
@@ -42,8 +54,11 @@ help: ## Show this help message
 	@printf "$(BLUE)SPECTRA-Lab Platform — Developer Commands$(NC)\n\n"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(NC) %s\n", $$1, $$2}'
-	@printf "\nCanonical DATABASE_URL: $(DB_URL)\n"
+	@printf "\nCanonical DATABASE_URLs:\n"
+	@printf "  Docker stack:  $(DB_URL)\n"
+	@printf "  Native (brew): $(DB_URL_NATIVE)\n"
 	@printf "Override with: DATABASE_URL=... make <target>\n"
+	@printf "Native dev path (Docker fallback): see docs/dev-native.md\n"
 
 # ----------------------------------------------------------------------------
 # Development environment (Docker)
@@ -215,6 +230,214 @@ smoke-test: ## Full smoke test incl. migrations (CURRENTLY EXPECTED TO FAIL — 
 	@printf "\n$(BLUE)Applying migrations...$(NC)\n"
 	@DATABASE_URL=$(DB_URL) alembic upgrade head
 	@printf "$(GREEN)Full smoke test passed.$(NC)\n"
+
+# ----------------------------------------------------------------------------
+# Native development (Docker fallback)
+# ----------------------------------------------------------------------------
+#
+# This section provides a Docker-free path for running services on the host.
+# Docker remains the primary path; this is the documented fallback for when
+# Docker is broken (Docker Desktop wedged, disk pressure, etc.) or when you
+# want faster inner-loop iteration on a single service.
+#
+# Prerequisites (one-time):
+#   brew bundle install
+#
+# Quick start:
+#   make dev-native-up         # start Postgres + Redis on host (5432 / 6379)
+#   make venv-analysis         # create .venv-analysis with uv
+#   make serve-analysis        # run analysis service against native Postgres
+#
+# Port mapping:
+#   Native Postgres = 5432 (Homebrew default)
+#   Docker Postgres = 5435 (docker-compose.yml)
+#   Native Redis    = 6379 (Homebrew default)
+#   Docker Redis    = 6381 (docker-compose.yml)
+#
+# Limitations vs Docker:
+#   - No Celery worker / beat / Flower
+#   - No MinIO (object storage)
+#   - No Prometheus / Grafana
+#   - No process_control in compose either way (Session 2.2)
+#
+# See docs/dev-native.md for the full when/how-to-switch story.
+
+.PHONY: dev-native-up dev-native-down dev-native-status dev-native-reset
+dev-native-up: ## (Native fallback) Start Postgres+Redis via brew, ensure DB exists, migrate
+	@printf "$(BLUE)Starting native Postgres and Redis via Homebrew services...$(NC)\n"
+	@if ! command -v brew >/dev/null 2>&1; then \
+		printf "$(RED)Homebrew not found. Install from https://brew.sh first.$(NC)\n"; \
+		exit 1; \
+	fi
+	@brew services start postgresql@15 >/dev/null
+	@brew services start redis >/dev/null
+	@printf "$(BLUE)Waiting for Postgres to accept connections...$(NC)\n"
+	@for i in 1 2 3 4 5 6 7 8 9 10; do \
+		if /opt/homebrew/opt/postgresql@15/bin/pg_isready -h localhost -p 5432 >/dev/null 2>&1 || \
+		   pg_isready -h localhost -p 5432 >/dev/null 2>&1; then \
+			printf "  $(GREEN)Postgres ready on localhost:5432$(NC)\n"; break; \
+		fi; \
+		printf "  waiting (%s/10)...\n" "$$i"; sleep 1; \
+	done
+	@printf "$(BLUE)Ensuring spectra role + database exist...$(NC)\n"
+	@psql -h localhost -p 5432 -d postgres -tAc \
+		"SELECT 1 FROM pg_roles WHERE rolname='spectra'" 2>/dev/null | grep -q 1 || \
+		psql -h localhost -p 5432 -d postgres -c \
+			"CREATE ROLE spectra WITH LOGIN SUPERUSER PASSWORD 'spectra'" >/dev/null
+	@psql -h localhost -p 5432 -d postgres -tAc \
+		"SELECT 1 FROM pg_database WHERE datname='spectra'" 2>/dev/null | grep -q 1 || \
+		psql -h localhost -p 5432 -d postgres -c \
+			"CREATE DATABASE spectra OWNER spectra" >/dev/null
+	@printf "  $(GREEN)Role + database OK$(NC)\n"
+	@printf "$(BLUE)Applying Alembic migrations against native Postgres...$(NC)\n"
+	@printf "$(YELLOW)  NOTE: this will fail until Phase 3 / Session 3.1 fixes\n"
+	@printf "  the migration drift in 0002. Use 'make seed-db-native' AFTER\n"
+	@printf "  3.1 lands; for now, services boot against an empty schema.$(NC)\n"
+	@DATABASE_URL=$(DB_URL_NATIVE) alembic upgrade head 2>&1 | tail -5 || \
+		printf "$(YELLOW)  (migration failure expected; see above)$(NC)\n"
+	@printf "$(GREEN)Native dev environment ready.$(NC)\n"
+	@printf "  Postgres: postgresql://spectra:spectra@localhost:5432/spectra\n"
+	@printf "  Redis:    redis://localhost:6379\n"
+	@printf "Next: make venv-analysis && make serve-analysis\n"
+
+dev-native-down: ## (Native fallback) Stop native Postgres+Redis (data preserved)
+	@printf "$(YELLOW)Stopping native Postgres and Redis...$(NC)\n"
+	@brew services stop postgresql@15 >/dev/null 2>&1 || true
+	@brew services stop redis >/dev/null 2>&1 || true
+	@printf "$(GREEN)Native services stopped (data preserved in brew data dirs)$(NC)\n"
+
+dev-native-status: ## (Native fallback) Show status of native Postgres + Redis
+	@printf "$(BLUE)Native service status:$(NC)\n"
+	@printf "  Postgres: "
+	@if pg_isready -h localhost -p 5432 >/dev/null 2>&1; then \
+		printf "$(GREEN)running on localhost:5432$(NC)\n"; \
+	else \
+		printf "$(RED)not running$(NC)\n"; \
+	fi
+	@printf "  Redis:    "
+	@if redis-cli -h localhost -p 6379 ping >/dev/null 2>&1; then \
+		printf "$(GREEN)running on localhost:6379$(NC)\n"; \
+	else \
+		printf "$(RED)not running$(NC)\n"; \
+	fi
+	@printf "\n$(BLUE)brew services view:$(NC)\n"
+	@brew services list 2>/dev/null | grep -E "postgresql@15|redis" || \
+		printf "  (brew services list returned nothing for postgresql@15 / redis)\n"
+
+dev-native-reset: ## (Native fallback) DROP and recreate the spectra database (DESTROYS DATA)
+	@printf "$(RED)This will drop the native 'spectra' database and recreate it.$(NC)\n"
+	@read -p "Type 'yes' to confirm: " confirm; \
+		if [ "$$confirm" = "yes" ]; then \
+			psql -h localhost -p 5432 -d postgres -c "DROP DATABASE IF EXISTS spectra"; \
+			psql -h localhost -p 5432 -d postgres -c "CREATE DATABASE spectra OWNER spectra"; \
+			printf "$(GREEN)Database reset. Run 'make dev-native-up' to remigrate.$(NC)\n"; \
+		else \
+			printf "$(YELLOW)Cancelled$(NC)\n"; \
+		fi
+
+# ----------------------------------------------------------------------------
+# Per-service venvs (Native fallback)
+# ----------------------------------------------------------------------------
+#
+# Each service gets its own .venv-<name>/ because the requirements files
+# pin conflicting starlette / httpx versions. Sharing a single venv breaks
+# at least one service. uv (installed via Brewfile) handles the install
+# 10-100x faster than pip.
+
+.PHONY: venv-analysis venv-lims venv-process_control venv-all venv-clean
+venv-analysis: ## (Native fallback) Build .venv-analysis with uv from services/analysis/requirements.txt
+	@printf "$(BLUE)Creating $(VENV_ANALYSIS)...$(NC)\n"
+	@if ! command -v uv >/dev/null 2>&1; then \
+		printf "$(RED)uv not found. Run 'brew bundle install' first.$(NC)\n"; \
+		exit 1; \
+	fi
+	@uv venv $(VENV_ANALYSIS) --python 3.11
+	@uv pip install --python $(VENV_ANALYSIS)/bin/python \
+		-r services/analysis/requirements.txt
+	@printf "$(GREEN)$(VENV_ANALYSIS) ready$(NC)\n"
+
+venv-lims: ## (Native fallback) Build .venv-lims with uv from services/lims/requirements.txt
+	@printf "$(BLUE)Creating $(VENV_LIMS)...$(NC)\n"
+	@if ! command -v uv >/dev/null 2>&1; then \
+		printf "$(RED)uv not found. Run 'brew bundle install' first.$(NC)\n"; \
+		exit 1; \
+	fi
+	@uv venv $(VENV_LIMS) --python 3.11
+	@uv pip install --python $(VENV_LIMS)/bin/python \
+		-r services/lims/requirements.txt
+	@printf "$(GREEN)$(VENV_LIMS) ready$(NC)\n"
+
+venv-process_control: ## (Native fallback) Build .venv-process_control with uv
+	@printf "$(BLUE)Creating $(VENV_PROCESS_CONTROL)...$(NC)\n"
+	@if ! command -v uv >/dev/null 2>&1; then \
+		printf "$(RED)uv not found. Run 'brew bundle install' first.$(NC)\n"; \
+		exit 1; \
+	fi
+	@uv venv $(VENV_PROCESS_CONTROL) --python 3.11
+	@uv pip install --python $(VENV_PROCESS_CONTROL)/bin/python \
+		-r services/process_control/requirements.txt
+	@printf "$(GREEN)$(VENV_PROCESS_CONTROL) ready$(NC)\n"
+
+venv-all: venv-analysis venv-lims venv-process_control ## (Native fallback) Build all three per-service venvs
+	@printf "$(GREEN)All native venvs built.$(NC)\n"
+
+venv-clean: ## (Native fallback) Remove all .venv-* directories
+	@printf "$(YELLOW)Removing native venvs...$(NC)\n"
+	@rm -rf $(VENV_ANALYSIS) $(VENV_LIMS) $(VENV_PROCESS_CONTROL)
+	@printf "$(GREEN)Native venvs removed$(NC)\n"
+
+# ----------------------------------------------------------------------------
+# Service runners (Native fallback)
+# ----------------------------------------------------------------------------
+#
+# Each serve-* target activates the right venv and runs uvicorn with
+# --reload bound to the canonical port (8001 / 8002 / 8003). They expect
+# `make dev-native-up` to have started Postgres + Redis on host first.
+
+.PHONY: serve-analysis serve-lims serve-process_control serve-web
+serve-analysis: ## (Native fallback) Run the Analysis service on http://localhost:8001
+	@if [ ! -d "$(VENV_ANALYSIS)" ]; then \
+		printf "$(RED)$(VENV_ANALYSIS) not found. Run 'make venv-analysis' first.$(NC)\n"; \
+		exit 1; \
+	fi
+	@printf "$(BLUE)Starting analysis service on http://localhost:8001 (Ctrl-C to stop)$(NC)\n"
+	@DATABASE_URL=$(DB_URL_NATIVE) \
+		REDIS_URL=redis://localhost:6379 \
+		PYTHONPATH=. \
+		$(VENV_ANALYSIS)/bin/uvicorn services.analysis.app.main:app \
+			--reload --port 8001 --host 0.0.0.0
+
+serve-lims: ## (Native fallback) Run the LIMS service on http://localhost:8002
+	@if [ ! -d "$(VENV_LIMS)" ]; then \
+		printf "$(RED)$(VENV_LIMS) not found. Run 'make venv-lims' first.$(NC)\n"; \
+		exit 1; \
+	fi
+	@printf "$(BLUE)Starting LIMS service on http://localhost:8002 (Ctrl-C to stop)$(NC)\n"
+	@DATABASE_URL=$(DB_URL_NATIVE) \
+		REDIS_URL=redis://localhost:6379 \
+		PYTHONPATH=. \
+		$(VENV_LIMS)/bin/uvicorn services.lims.app.main:app \
+			--reload --port 8002 --host 0.0.0.0
+
+serve-process_control: ## (Native fallback) Run the Process Control service on http://localhost:8003
+	@if [ ! -d "$(VENV_PROCESS_CONTROL)" ]; then \
+		printf "$(RED)$(VENV_PROCESS_CONTROL) not found. Run 'make venv-process_control' first.$(NC)\n"; \
+		exit 1; \
+	fi
+	@printf "$(BLUE)Starting process_control service on http://localhost:8003 (Ctrl-C to stop)$(NC)\n"
+	@DATABASE_URL=$(DB_URL_NATIVE) \
+		REDIS_URL=redis://localhost:6379 \
+		PYTHONPATH=. \
+		$(VENV_PROCESS_CONTROL)/bin/uvicorn services.process_control.app.main:app \
+			--reload --port 8003 --host 0.0.0.0
+
+serve-web: ## (Native fallback) Run the Next.js frontend on http://localhost:3012
+	@printf "$(BLUE)Starting Next.js dev server on http://localhost:3012 (Ctrl-C to stop)$(NC)\n"
+	@if [ ! -d "apps/web/node_modules" ]; then \
+		printf "$(BLUE)Installing apps/web npm dependencies (first run)...$(NC)\n"; \
+		cd apps/web && npm install; \
+	fi
+	@cd apps/web && PORT=3012 npm run dev
 
 # ----------------------------------------------------------------------------
 # Maintenance

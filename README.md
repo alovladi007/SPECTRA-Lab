@@ -76,6 +76,10 @@ make test-collect    # show what pytest collects (debugging)
 
 For the canonical local-dev environment (ports, env vars, known issues), see [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 
+### Native dev (Docker fallback)
+
+If Docker is broken or you want faster inner-loop iteration, the repo ships a complete native (Homebrew-based) dev path: `brew bundle install && make dev-native-up && make venv-analysis && make serve-analysis`. Native uses Postgres on 5432 and Redis on 6379 so it doesn't collide with the Docker stack. Full story: [`docs/dev-native.md`](docs/dev-native.md).
+
 ## Repository layout
 
 ```
@@ -158,7 +162,7 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 
 | Phase | Sessions | Status |
 |---|---|---|
-| 1 — Hygiene & consolidation | 6 | 🟡 5 of 6 (1.6 native dev fallback pending) |
+| 1 — Hygiene & consolidation | 6 | ✅ done |
 | 2 — Finish half-built services | 7 | 🟡 3 of 7 (2.1, 2.1b, 2.1c) |
 | 3 — Data integrity & migrations | 3 | ⏳ |
 | 4 — Auth, security, multi-tenancy | 4 | ⏳ |
