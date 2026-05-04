@@ -327,12 +327,20 @@ def add_spc_point(
 
     # Evaluate Western Electric rules on the series-so-far. The engine
     # returns violations for every point in the window; we only persist
-    # alerts for the point we just added (i.e. index == len-1).
+    # alerts for the point we just added (i.e. index == len-1). The
+    # SPCEngine API is static — methods are called as classmethods, no
+    # instance is constructed.
     new_alerts: List[SPCAlert] = []
     if series.ctrl_lcl is not None and series.ctrl_ucl is not None and history_values:
         center_line = (series.ctrl_lcl + series.ctrl_ucl) / 2
         try:
             from services.shared.spc.engine import SPCLimits
+
+            # Derive 2σ warning limits from the 3σ control limits the
+            # series already has. Required by WE Rule 2 (the engine
+            # crashes if warning_high/low are None).
+            three_sigma = (series.ctrl_ucl - center_line)
+            two_sigma = three_sigma * (2.0 / 3.0)
 
             limits = SPCLimits(
                 center_line=center_line,
@@ -340,10 +348,12 @@ def add_spc_point(
                 lcl=series.ctrl_lcl,
                 usl=series.spec_ucl,
                 lsl=series.spec_lcl,
+                warning_high=center_line + two_sigma,
+                warning_low=center_line - two_sigma,
             )
-            engine = SPCEngine(limits=limits)
-            violations = engine.evaluate(history_values + [body.value])
-            current_index = len(history_values)
+            full_window = history_values + [body.value]
+            violations = SPCEngine.check_western_electric_rules(full_window, limits)
+            current_index = len(history_values)  # index of the just-appended point
             for v in violations:
                 if v.index == current_index:
                     alert = SPCAlert(
