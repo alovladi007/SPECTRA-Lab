@@ -21,18 +21,23 @@ celery_app = Celery(
 
 # Celery configuration
 celery_app.conf.update(
-    # Task routing
+    # Task routing — each module gets its own queue so production can
+    # run a dedicated worker per queue if isolation is required (the
+    # build plan recommends three workers in prod, one in dev).
     task_routes={
         "app.tasks.cvd_orchestration.*": {"queue": "cvd_runs"},
+        "app.tasks.cvd_tasks.*": {"queue": "cvd_runs"},
+        "app.tasks.diffusion_tasks.*": {"queue": "diffusion_runs"},
+        "app.tasks.oxidation_tasks.*": {"queue": "oxidation_runs"},
         "app.tasks.monitoring.*": {"queue": "monitoring"},
-        "app.tasks.analytics.*": {"queue": "analytics"},
     },
 
     # Task queues
     task_queues=(
         Queue("cvd_runs", routing_key="cvd_runs"),
+        Queue("diffusion_runs", routing_key="diffusion_runs"),
+        Queue("oxidation_runs", routing_key="oxidation_runs"),
         Queue("monitoring", routing_key="monitoring"),
-        Queue("analytics", routing_key="analytics"),
         Queue("default", routing_key="default"),
     ),
 
@@ -72,11 +77,17 @@ celery_app.conf.update(
     },
 )
 
-# Auto-discover tasks
+# Auto-discover tasks. Includes cvd_tasks / diffusion_tasks /
+# oxidation_tasks added in Sessions 2.3 and 2.4 — without these here,
+# the worker can be started with `-A app.tasks` but the per-module
+# tasks will not be loaded and `.delay()` calls from the API will
+# silently produce orphan jobs that nobody consumes.
 celery_app.autodiscover_tasks([
     "app.tasks.cvd_orchestration",
+    "app.tasks.cvd_tasks",
+    "app.tasks.diffusion_tasks",
+    "app.tasks.oxidation_tasks",
     "app.tasks.monitoring",
-    "app.tasks.analytics",
 ])
 
 
