@@ -6,8 +6,7 @@
 const API_BASE_URLS = {
   analysis: process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001',
   lims: process.env.NEXT_PUBLIC_LIMS_API_URL || 'http://localhost:8002',
-  instruments: process.env.NEXT_PUBLIC_INSTRUMENTS_API_URL || 'http://localhost:8003',
-  platform: process.env.NEXT_PUBLIC_PLATFORM_API_URL || 'http://localhost:8004',
+  process_control: process.env.NEXT_PUBLIC_PROCESS_CONTROL_API_URL || 'http://localhost:8003',
 }
 
 class APIError extends Error {
