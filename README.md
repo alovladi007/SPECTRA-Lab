@@ -56,6 +56,7 @@ make smoke-test-build
 | Web (Next.js) | http://localhost:3012 |
 | Analysis API + Swagger | http://localhost:8001/docs |
 | LIMS API + Swagger | http://localhost:8002/docs |
+| Process Control API + Swagger | http://localhost:8003/docs |
 | PostgreSQL | localhost:5435 (`spectra` / `spectra`) |
 | Redis | localhost:6381 |
 | Flower (Celery monitor) | http://localhost:5555 |
@@ -94,9 +95,8 @@ services/
                             explainability, monitoring); plus modules/
                             for PVD and CMP. (port 8001)
   lims/app/                 samples, recipes, SOPs, ELN  (port 8002)
-  process_control/app/      Ion Implant, RTP, Jobs, WebSocket telemetry
-                            (port 8003 — not yet in compose; see
-                             docs/BUILD_PLAN.md Session 2.2)
+  process_control/app/      Ion Implant, RTP, Jobs, WebSocket telemetry,
+                            SPC, Virtual Metrology  (port 8003)
   shared/                   SQLAlchemy models, JWT/RBAC, SPC engine,
                             test fixtures
 
@@ -163,7 +163,7 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 | Phase | Sessions | Status |
 |---|---|---|
 | 1 — Hygiene & consolidation | 6 | ✅ done |
-| 2 — Finish half-built services | 7 | 🟡 3 of 7 (2.1, 2.1b, 2.1c) |
+| 2 — Finish half-built services | 8 | 🟡 4 of 8 (2.1, 2.1b, 2.1c, 2.2) |
 | 3 — Data integrity & migrations | 3 | ⏳ |
 | 4 — Auth, security, multi-tenancy | 4 | ⏳ |
 | 5 — Observability | 3 | ⏳ |

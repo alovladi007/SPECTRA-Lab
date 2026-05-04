@@ -184,6 +184,41 @@ services:
     networks:
       - spectra-network
 
+  # Process Control Service (FastAPI) — Session 2.2
+  # RTP, Ion Implantation, SPC, and Virtual Metrology endpoints. Drivers
+  # operate in SIMULATION_MODE=true by default for local dev (real
+  # hardware paths are imported but not wired to the wire).
+  process_control:
+    build:
+      context: .
+      dockerfile: services/process_control/Dockerfile
+    container_name: spectra-process_control
+    environment:
+      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+      - REDIS_URL=redis://redis:6379/2
+      - JWT_SECRET_KEY=${JWT_SECRET:-dev-secret-change-in-production}
+      - SIMULATION_MODE=true
+      - LOG_LEVEL=INFO
+    ports:
+      - "8003:8003"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/process_control:/app
+      - ./services/shared:/app/services/shared
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8003 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - spectra-network
+
   # Web Frontend (Next.js) — dev mode with bind mounts and hot reload.
   # The production image is built from apps/web/Dockerfile; this dev compose
   # entry uses apps/web/Dockerfile.dev.

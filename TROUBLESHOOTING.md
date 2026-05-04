@@ -23,7 +23,7 @@ postgresql+psycopg://spectra:spectra@localhost:5435/spectra
 | Redis | 6381 | `localhost:6381` |
 | Analysis API | 8001 | http://localhost:8001 |
 | LIMS API | 8002 | http://localhost:8002 |
-| Process Control API | 8003 | http://localhost:8003 (runs locally; not yet in compose) |
+| Process Control API | 8003 | http://localhost:8003 |
 | Web (Next.js) | 3012 | http://localhost:3012 |
 | MinIO | 9000 / 9001 | http://localhost:9000 / http://localhost:9001 |
 | Prometheus | 9090 | http://localhost:9090 |

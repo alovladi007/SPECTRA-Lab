@@ -74,7 +74,7 @@ make serve-web              # cd apps/web && npm install && npm run dev (port 30
 | Redis | **6379** (Homebrew default) | 6381 |
 | Analysis API | 8001 | 8001 |
 | LIMS API | 8002 | 8002 |
-| Process Control API | 8003 | 8003 (not yet in compose) |
+| Process Control API | 8003 | 8003 |
 | Web | 3012 | 3012 |
 
 Native and Docker can both be installed simultaneously without colliding because the datastore ports differ. The `DATABASE_URL` env var that the make targets set automatically reflects which path you're on:
@@ -95,7 +95,7 @@ The Docker stack includes services that aren't in the native path:
 - **Celery worker / beat / Flower** — background job queue. Diffusion and oxidation runs depend on this in production. Use Docker if you need to test async run lifecycles.
 - **MinIO** — S3-compatible object storage for ELN signature blobs and SOP documents. Native mode falls back to filesystem stubs where the code allows it.
 - **Prometheus + Grafana** — observability scaffolding. Phase 5 wires the metrics; native mode skips them entirely.
-- **`process_control` in compose** — Session 2.2 adds the service to compose. Until then, native is actually the *only* easy way to run it.
+- (process_control was added to compose in Session 2.2 and is now part of the Docker stack.)
 
 If your task touches any of those, switch back to Docker:
 

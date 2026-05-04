@@ -1,386 +1,599 @@
-"""API endpoints for Process Control service."""
+"""SPC and Virtual Metrology endpoints for the Process Control service.
 
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, Depends
-from typing import List, Optional
+History (Session 2.2, 2026-05-02):
+
+    The previous version of this file contained 22 stub endpoints for
+    ion implantation and RTP profiles/telemetry/start/stop, all marked
+    `# TODO: Implement ...` and returning placeholder JSON. Those have
+    been removed. The full surface they were stubbing now lives in the
+    modern routers under app/routers/:
+
+        app/routers/ion.py        — ion implant runs, lifecycle, sims
+        app/routers/rtp.py        — RTP runs, recipe validation
+        app/routers/jobs.py       — Celery job status / cancellation
+        app/routers/websocket.py  — real-time telemetry streaming
+
+    Those routers have RBAC via app.auth, persistent JobStore, Celery
+    integration, and end-to-end streaming. They are registered by
+    app/main.py.
+
+    What stays in this file: SPC and VM endpoints. They were also stubs
+    before; they now write to the shared DB models (services/shared/db/models.py
+    SPCSeries / SPCPoint / SPCAlert / VMFeatureSet / VMModel) and use
+    the SPC engine in services/shared/spc/engine.py for control limits
+    and Western Electric rule checking.
+
+    The service-level Dockerfile (services/process_control/Dockerfile)
+    sets PYTHONPATH=/app:/app/services/shared so both `from app.X` and
+    `from services.shared.X` imports resolve.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 from uuid import UUID
-from pydantic import BaseModel
-import asyncio
-import json
-from datetime import datetime
 
-# Create routers
-implant_router = APIRouter(prefix="/api/v1/implant", tags=["Ion Implantation"])
-rtp_router = APIRouter(prefix="/api/v1/rtp", tags=["RTP"])
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from services.shared.db.deps import (
+    get_current_user,
+    get_db,
+    require_engineer_or_above,
+)
+from services.shared.db.models import (
+    SPCAlert,
+    SPCPoint,
+    SPCSeries,
+    User,
+    VMFeatureSet,
+    VMModel,
+)
+from services.shared.spc.engine import SPCEngine
+
+logger = logging.getLogger(__name__)
+
+
+# ============================================================================
+# Routers
+# ============================================================================
+
 spc_router = APIRouter(prefix="/api/v1/spc", tags=["SPC"])
 vm_router = APIRouter(prefix="/api/v1/vm", tags=["Virtual Metrology"])
 
-# WebSocket connection management
-active_connections: List[WebSocket] = []
-
 
 # ============================================================================
-# Pydantic Schemas
+# Pydantic Schemas — SPC
 # ============================================================================
-
-class ImplantDoseProfileCreate(BaseModel):
-    """Schema for creating ion implantation dose profile."""
-    run_id: UUID
-    ion_species: str
-    energy_keV: float
-    tilt_deg: float
-    twist_deg: float
-    dose_cm2: float
-    isotope: Optional[int] = None
-
-
-class ImplantTelemetryCreate(BaseModel):
-    """Schema for ion implantation telemetry."""
-    profile_id: UUID
-    run_id: UUID
-    beam_current_mA: float
-    pressure_mTorr: float
-    accel_voltage_kV: float
-    dose_count_C_cm2: float
-    analyzer_magnet_T: Optional[float] = None
-    steering_X: Optional[float] = None
-    steering_Y: Optional[float] = None
-
-
-class RTPProfileCreate(BaseModel):
-    """Schema for creating RTP profile."""
-    run_id: UUID
-    recipe_curve: dict
-    peak_T_C: float
-    ambient_gas: str
-    pressure_Torr: float
-    emissivity: float
-    pyrometer_cal_id: Optional[UUID] = None
-
-
-class RTPTelemetryCreate(BaseModel):
-    """Schema for RTP telemetry."""
-    profile_id: UUID
-    run_id: UUID
-    setpoint_T_C: float
-    pyrometer_T_C: float
-    lamp_power_pct: List[float]
-    emissivity_used: float
-    chamber_pressure_Torr: float
-    flow_sccm: dict
-
 
 class SPCSeriesCreate(BaseModel):
-    """Schema for creating SPC series."""
-    name: str
-    path: str
-    entity_type: str
-    metric: str
-    chart_type: str = "I-MR"
-    subgroup_size: int = 1
+    """Request body for creating an SPC series."""
+
+    name: str = Field(..., max_length=255)
+    path: str = Field(..., max_length=500, description="Hierarchical path 'project/method/metric'")
+    entity_type: str = Field(..., max_length=100, description="What kind of entity is being monitored (instrument, run, recipe, ...)")
+    metric: str = Field(..., max_length=255)
+    chart_type: str = Field("I-MR", max_length=20, description="One of I-MR, Xbar-R, EWMA, CUSUM")
+    subgroup_size: int = Field(1, ge=1)
     entity_id: Optional[UUID] = None
 
 
-class VMFeatureSetCreate(BaseModel):
-    """Schema for creating VM feature set."""
+class SPCSeriesResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
     name: str
-    features: dict
-    target_metrics: dict
+    path: str
+    entity_type: str
+    entity_id: Optional[UUID] = None
+    metric: str
+    chart_type: str
+    subgroup_size: int
+    ctrl_lcl: Optional[float] = None
+    ctrl_ucl: Optional[float] = None
+    spec_lcl: Optional[float] = None
+    spec_ucl: Optional[float] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class SPCPointCreate(BaseModel):
+    value: float
+    subgroup: Optional[str] = None
+
+
+class SPCPointResponse(BaseModel):
+    id: UUID
+    series_id: UUID
+    ts: datetime
+    value: float
+    subgroup: Optional[str] = None
+    moving_range: Optional[float] = None
+    violations: Dict[str, Any] = {}
+
+    class Config:
+        from_attributes = True
+
+
+class SPCPointResult(BaseModel):
+    """Wraps an SPCPoint plus any new alerts raised by adding it."""
+
+    point: SPCPointResponse
+    new_alerts: List["SPCAlertResponse"] = []
+
+
+class SPCAlertResponse(BaseModel):
+    id: UUID
+    series_id: UUID
+    point_id: UUID
+    rule: str
+    severity: str
+    summary: str
+    acknowledged: bool
+    opened_at: datetime
+    acknowledged_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+SPCPointResult.update_forward_refs()
+
+
+# ============================================================================
+# Pydantic Schemas — VM
+# ============================================================================
+
+class VMFeatureSetCreate(BaseModel):
+    name: str = Field(..., max_length=200)
+    features: Dict[str, Any]
+    target_metrics: Dict[str, Any]
     instrument_id: Optional[UUID] = None
-    preprocessing: Optional[dict] = None
+    preprocessing: Dict[str, Any] = {}
 
 
-# ============================================================================
-# Ion Implantation Endpoints
-# ============================================================================
+class VMFeatureSetResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
+    name: str
+    instrument_id: Optional[UUID] = None
+    features: Dict[str, Any]
+    target_metrics: Dict[str, Any]
+    preprocessing: Dict[str, Any] = {}
+    active: bool
+    created_at: datetime
 
-@implant_router.get("/profiles")
-async def list_implant_profiles(org_id: Optional[UUID] = None):
-    """List all ion implantation profiles."""
-    # TODO: Implement database query
-    return {
-        "profiles": [],
-        "count": 0
-    }
-
-
-@implant_router.post("/profiles")
-async def create_implant_profile(profile: ImplantDoseProfileCreate):
-    """Create a new ion implantation dose profile."""
-    # TODO: Implement database logic
-    return {
-        "id": "placeholder-uuid",
-        "message": "Ion implantation profile created",
-        **profile.dict()
-    }
+    class Config:
+        from_attributes = True
 
 
-@implant_router.get("/profiles/{profile_id}")
-async def get_implant_profile(profile_id: UUID):
-    """Get ion implantation profile by ID."""
-    # TODO: Implement database query
-    return {
-        "id": str(profile_id),
-        "message": "Profile retrieved"
-    }
+class VMPredictRequest(BaseModel):
+    """Telemetry blob to feed into a deployed VM model."""
+
+    telemetry: Dict[str, Any]
 
 
-@implant_router.post("/telemetry")
-async def create_implant_telemetry(telemetry: ImplantTelemetryCreate):
-    """Record ion implantation telemetry data."""
-    # TODO: Implement database insert and WebSocket broadcast
-    # await broadcast_telemetry("implant", telemetry.dict())
-    return {
-        "message": "Telemetry recorded",
-        "timestamp": datetime.now().isoformat()
-    }
+class VMPredictResponse(BaseModel):
+    model_id: UUID
+    predictions: Dict[str, Any]
+    timestamp: datetime
+    note: Optional[str] = None
 
 
-@implant_router.post("/start")
-async def start_implantation(run_id: UUID, parameters: dict):
-    """Start ion implantation process."""
-    # TODO: Initialize hardware/simulator
-    return {
-        "run_id": str(run_id),
-        "status": "started",
-        "message": "Ion implantation process started"
-    }
+class VMModelDeployRequest(BaseModel):
+    deploy: bool = True
 
 
-@implant_router.post("/stop")
-async def stop_implantation(run_id: UUID):
-    """Stop ion implantation process."""
-    # TODO: Stop hardware/simulator
-    return {
-        "run_id": str(run_id),
-        "status": "stopped",
-        "message": "Ion implantation process stopped"
-    }
+class VMModelResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
+    feature_set_id: UUID
+    name: str
+    version: str
+    model_type: str
+    deployed: bool
+    approved_by: Optional[UUID] = None
+    approved_at: Optional[datetime] = None
+    created_at: datetime
 
-
-# ============================================================================
-# RTP Endpoints
-# ============================================================================
-
-@rtp_router.get("/profiles")
-async def list_rtp_profiles(org_id: Optional[UUID] = None):
-    """List all RTP profiles."""
-    # TODO: Implement database query
-    return {
-        "profiles": [],
-        "count": 0
-    }
-
-
-@rtp_router.post("/profiles")
-async def create_rtp_profile(profile: RTPProfileCreate):
-    """Create a new RTP profile."""
-    # TODO: Implement database logic
-    return {
-        "id": "placeholder-uuid",
-        "message": "RTP profile created",
-        **profile.dict()
-    }
-
-
-@rtp_router.get("/profiles/{profile_id}")
-async def get_rtp_profile(profile_id: UUID):
-    """Get RTP profile by ID."""
-    # TODO: Implement database query
-    return {
-        "id": str(profile_id),
-        "message": "Profile retrieved"
-    }
-
-
-@rtp_router.post("/telemetry")
-async def create_rtp_telemetry(telemetry: RTPTelemetryCreate):
-    """Record RTP telemetry data."""
-    # TODO: Implement database insert and WebSocket broadcast
-    # await broadcast_telemetry("rtp", telemetry.dict())
-    return {
-        "message": "Telemetry recorded",
-        "timestamp": datetime.now().isoformat()
-    }
-
-
-@rtp_router.post("/start")
-async def start_rtp_process(run_id: UUID, recipe: dict):
-    """Start RTP process."""
-    # TODO: Initialize hardware/simulator with recipe
-    return {
-        "run_id": str(run_id),
-        "status": "started",
-        "message": "RTP process started"
-    }
-
-
-@rtp_router.post("/stop")
-async def stop_rtp_process(run_id: UUID):
-    """Stop RTP process."""
-    # TODO: Stop hardware/simulator
-    return {
-        "run_id": str(run_id),
-        "status": "stopped",
-        "message": "RTP process stopped"
-    }
+    class Config:
+        from_attributes = True
 
 
 # ============================================================================
 # SPC Endpoints
 # ============================================================================
 
-@spc_router.post("/series")
-async def create_spc_series(series: SPCSeriesCreate):
-    """Create a new SPC series."""
-    # TODO: Implement database logic
-    return {
-        "id": "placeholder-uuid",
-        "message": "SPC series created",
-        **series.dict()
-    }
+@spc_router.post(
+    "/series",
+    response_model=SPCSeriesResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_spc_series(
+    body: SPCSeriesCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
+    """Create a new SPC control chart series.
+
+    **Permissions**: engineer, pi, admin
+    """
+    series = SPCSeries(
+        organization_id=current_user.organization_id,
+        name=body.name,
+        path=body.path,
+        entity_type=body.entity_type,
+        entity_id=body.entity_id,
+        metric=body.metric,
+        chart_type=body.chart_type,
+        subgroup_size=body.subgroup_size,
+    )
+    db.add(series)
+    db.commit()
+    db.refresh(series)
+    logger.info("spc.series.created series_id=%s metric=%s by user_id=%s", series.id, series.metric, current_user.id)
+    return series
 
 
-@spc_router.get("/series")
-async def list_spc_series(org_id: Optional[UUID] = None):
-    """List all SPC series."""
-    # TODO: Implement database query
-    return {
-        "series": [],
-        "count": 0
-    }
+@spc_router.get("/series", response_model=List[SPCSeriesResponse])
+def list_spc_series(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    metric: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List SPC series in the caller's organization."""
+    query = db.query(SPCSeries).filter(
+        SPCSeries.organization_id == current_user.organization_id,
+    )
+    if metric:
+        query = query.filter(SPCSeries.metric == metric)
+    return (
+        query.order_by(SPCSeries.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 
-@spc_router.get("/series/{series_id}")
-async def get_spc_series(series_id: UUID):
-    """Get SPC series by ID."""
-    # TODO: Implement database query
-    return {
-        "id": str(series_id),
-        "message": "Series retrieved"
-    }
+@spc_router.get("/series/{series_id}", response_model=SPCSeriesResponse)
+def get_spc_series(
+    series_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    series = db.query(SPCSeries).filter(
+        SPCSeries.id == series_id,
+        SPCSeries.organization_id == current_user.organization_id,
+    ).first()
+    if not series:
+        raise HTTPException(status_code=404, detail="SPC series not found")
+    return series
 
 
-@spc_router.post("/series/{series_id}/points")
-async def add_spc_point(series_id: UUID, value: float, subgroup: Optional[str] = None):
-    """Add a point to SPC series."""
-    # TODO: Implement SPC calculation and rule checking
-    return {
-        "series_id": str(series_id),
-        "value": value,
-        "timestamp": datetime.now().isoformat(),
-        "violations": []
-    }
+@spc_router.post(
+    "/series/{series_id}/points",
+    response_model=SPCPointResult,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_spc_point(
+    series_id: UUID,
+    body: SPCPointCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
+    """Append a measurement to an SPC series.
 
+    Computes moving range, evaluates Western Electric rules against the
+    series's existing points, and persists alerts for any new violations.
 
-@spc_router.get("/alerts")
-async def list_spc_alerts(org_id: Optional[UUID] = None, acknowledged: Optional[bool] = None):
-    """List SPC alerts."""
-    # TODO: Implement database query
-    return {
-        "alerts": [],
-        "count": 0
-    }
+    **Permissions**: engineer, pi, admin
+    """
+    series = db.query(SPCSeries).filter(
+        SPCSeries.id == series_id,
+        SPCSeries.organization_id == current_user.organization_id,
+    ).first()
+    if not series:
+        raise HTTPException(status_code=404, detail="SPC series not found")
 
+    # Pull the recent history once so we can compute MR + run rules in
+    # one pass. 30 points covers every Western Electric window.
+    recent_points = (
+        db.query(SPCPoint)
+        .filter(SPCPoint.series_id == series_id)
+        .order_by(SPCPoint.ts.desc())
+        .limit(30)
+        .all()
+    )
+    history_values = [p.value for p in reversed(recent_points)]
+    moving_range = abs(body.value - history_values[-1]) if history_values else None
 
-@spc_router.post("/alerts/{alert_id}/acknowledge")
-async def acknowledge_alert(alert_id: UUID, notes: Optional[str] = None):
-    """Acknowledge an SPC alert."""
-    # TODO: Update database
-    return {
-        "alert_id": str(alert_id),
-        "acknowledged": True,
-        "timestamp": datetime.now().isoformat()
-    }
+    point = SPCPoint(
+        organization_id=current_user.organization_id,
+        series_id=series_id,
+        ts=datetime.now(timezone.utc),
+        value=body.value,
+        subgroup=body.subgroup,
+        moving_range=moving_range,
+        violations={},
+    )
+    db.add(point)
+    db.flush()  # need point.id before we can attach alerts
 
-
-# ============================================================================
-# Virtual Metrology Endpoints
-# ============================================================================
-
-@vm_router.post("/feature-sets")
-async def create_feature_set(feature_set: VMFeatureSetCreate):
-    """Create a new VM feature set."""
-    # TODO: Implement database logic
-    return {
-        "id": "placeholder-uuid",
-        "message": "Feature set created",
-        **feature_set.dict()
-    }
-
-
-@vm_router.get("/feature-sets")
-async def list_feature_sets(org_id: Optional[UUID] = None):
-    """List all VM feature sets."""
-    # TODO: Implement database query
-    return {
-        "feature_sets": [],
-        "count": 0
-    }
-
-
-@vm_router.post("/models/{model_id}/predict")
-async def predict_with_model(model_id: UUID, telemetry_data: dict):
-    """Make prediction using VM model."""
-    # TODO: Load model and make prediction
-    return {
-        "model_id": str(model_id),
-        "predictions": {},
-        "timestamp": datetime.now().isoformat()
-    }
-
-
-@vm_router.post("/models/{model_id}/deploy")
-async def deploy_model(model_id: UUID):
-    """Deploy a VM model for production use."""
-    # TODO: Update deployment status in database
-    return {
-        "model_id": str(model_id),
-        "deployed": True,
-        "timestamp": datetime.now().isoformat()
-    }
-
-
-# ============================================================================
-# WebSocket Endpoint
-# ============================================================================
-
-@implant_router.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
-    """WebSocket endpoint for real-time telemetry."""
-    await websocket.accept()
-    active_connections.append(websocket)
-    try:
-        while True:
-            # Keep connection alive
-            await asyncio.sleep(1)
-    except WebSocketDisconnect:
-        active_connections.remove(websocket)
-    except Exception as e:
-        if websocket in active_connections:
-            active_connections.remove(websocket)
-
-
-async def broadcast_telemetry(module: str, data: dict):
-    """Broadcast telemetry data to all connected WebSocket clients."""
-    message = json.dumps({
-        "module": module,
-        "type": "telemetry",
-        "data": data,
-        "timestamp": datetime.now().isoformat()
-    })
-
-    disconnected = []
-    for connection in active_connections:
+    # Evaluate Western Electric rules on the series-so-far. The engine
+    # returns violations for every point in the window; we only persist
+    # alerts for the point we just added (i.e. index == len-1).
+    new_alerts: List[SPCAlert] = []
+    if series.ctrl_lcl is not None and series.ctrl_ucl is not None and history_values:
+        center_line = (series.ctrl_lcl + series.ctrl_ucl) / 2
         try:
-            await connection.send_text(message)
-        except:
-            disconnected.append(connection)
+            from services.shared.spc.engine import SPCLimits
 
-    # Remove disconnected clients
-    for conn in disconnected:
-        if conn in active_connections:
-            active_connections.remove(conn)
+            limits = SPCLimits(
+                center_line=center_line,
+                ucl=series.ctrl_ucl,
+                lcl=series.ctrl_lcl,
+                usl=series.spec_ucl,
+                lsl=series.spec_lcl,
+            )
+            engine = SPCEngine(limits=limits)
+            violations = engine.evaluate(history_values + [body.value])
+            current_index = len(history_values)
+            for v in violations:
+                if v.index == current_index:
+                    alert = SPCAlert(
+                        organization_id=current_user.organization_id,
+                        series_id=series_id,
+                        point_id=point.id,
+                        rule=v.rule,
+                        severity=v.severity,
+                        alert_type="western_electric",
+                        rule_violated=v.rule,
+                        description=v.description,
+                        summary=f"{v.rule}: {v.description}",
+                        details={"value": body.value, "rule": v.rule},
+                    )
+                    db.add(alert)
+                    new_alerts.append(alert)
+            point.violations = {"rules": [v.rule for v in violations if v.index == current_index]}
+        except Exception as exc:
+            # SPC engine is best-effort here; a malformed series shouldn't
+            # block point ingestion. Log and continue with an empty
+            # violations record.
+            logger.warning(
+                "spc.point.rule_eval_failed series_id=%s err=%s; persisting point without rule check",
+                series_id, exc,
+            )
+
+    db.commit()
+    db.refresh(point)
+    for alert in new_alerts:
+        db.refresh(alert)
+
+    logger.info(
+        "spc.point.added series_id=%s value=%s violations=%s by user_id=%s",
+        series_id, body.value, len(new_alerts), current_user.id,
+    )
+
+    return SPCPointResult(
+        point=SPCPointResponse.from_orm(point),
+        new_alerts=[SPCAlertResponse.from_orm(a) for a in new_alerts],
+    )
 
 
-# Export routers
-__all__ = ["implant_router", "rtp_router", "spc_router", "vm_router"]
+@spc_router.get("/alerts", response_model=List[SPCAlertResponse])
+def list_spc_alerts(
+    acknowledged: Optional[bool] = None,
+    series_id: Optional[UUID] = None,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List SPC alerts for the caller's organization."""
+    query = db.query(SPCAlert).filter(
+        SPCAlert.organization_id == current_user.organization_id,
+    )
+    if acknowledged is not None:
+        query = query.filter(SPCAlert.acknowledged == acknowledged)
+    if series_id is not None:
+        query = query.filter(SPCAlert.series_id == series_id)
+    return (
+        query.order_by(SPCAlert.opened_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+@spc_router.post("/alerts/{alert_id}/acknowledge", response_model=SPCAlertResponse)
+def acknowledge_alert(
+    alert_id: UUID,
+    notes: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
+    """Acknowledge an SPC alert.
+
+    **Permissions**: engineer, pi, admin
+    """
+    alert = db.query(SPCAlert).filter(
+        SPCAlert.id == alert_id,
+        SPCAlert.organization_id == current_user.organization_id,
+    ).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="SPC alert not found")
+
+    if alert.acknowledged:
+        return alert  # idempotent
+
+    alert.acknowledged = True
+    alert.acknowledged_by = current_user.id
+    alert.acknowledged_at = datetime.now(timezone.utc)
+    if notes:
+        alert.resolution_notes = notes
+
+    db.commit()
+    db.refresh(alert)
+    logger.info(
+        "spc.alert.acknowledged alert_id=%s rule=%s by user_id=%s",
+        alert.id, alert.rule, current_user.id,
+    )
+    return alert
+
+
+# ============================================================================
+# VM Endpoints
+# ============================================================================
+
+@vm_router.post(
+    "/feature-sets",
+    response_model=VMFeatureSetResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_vm_feature_set(
+    body: VMFeatureSetCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
+    """Create a new VM feature engineering configuration."""
+    feature_set = VMFeatureSet(
+        organization_id=current_user.organization_id,
+        name=body.name,
+        instrument_id=body.instrument_id,
+        features=body.features,
+        target_metrics=body.target_metrics,
+        preprocessing=body.preprocessing,
+    )
+    db.add(feature_set)
+    db.commit()
+    db.refresh(feature_set)
+    logger.info(
+        "vm.feature_set.created id=%s name=%s by user_id=%s",
+        feature_set.id, feature_set.name, current_user.id,
+    )
+    return feature_set
+
+
+@vm_router.get("/feature-sets", response_model=List[VMFeatureSetResponse])
+def list_vm_feature_sets(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    active: Optional[bool] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List VM feature sets in the caller's organization."""
+    query = db.query(VMFeatureSet).filter(
+        VMFeatureSet.organization_id == current_user.organization_id,
+    )
+    if active is not None:
+        query = query.filter(VMFeatureSet.active == active)
+    return (
+        query.order_by(VMFeatureSet.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+@vm_router.get("/models/{model_id}", response_model=VMModelResponse)
+def get_vm_model(
+    model_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    model = db.query(VMModel).filter(
+        VMModel.id == model_id,
+        VMModel.organization_id == current_user.organization_id,
+    ).first()
+    if not model:
+        raise HTTPException(status_code=404, detail="VM model not found")
+    return model
+
+
+@vm_router.post("/models/{model_id}/predict", response_model=VMPredictResponse)
+def predict_with_model(
+    model_id: UUID,
+    body: VMPredictRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Run telemetry through a deployed VM model.
+
+    The model artifact is loaded from `model.model_uri` (S3/MinIO path)
+    in production. For local dev / Phase 2, the model store integration
+    is deferred to Phase 6 (storage & data lifecycle); this endpoint
+    currently echoes the telemetry alongside the model identifier and a
+    note. The signature is stable so Phase 6 can plug in the real
+    inference path without changing callers.
+    """
+    model = db.query(VMModel).filter(
+        VMModel.id == model_id,
+        VMModel.organization_id == current_user.organization_id,
+    ).first()
+    if not model:
+        raise HTTPException(status_code=404, detail="VM model not found")
+
+    if not model.deployed:
+        raise HTTPException(
+            status_code=409,
+            detail="Model is not deployed. POST /models/{id}/deploy first.",
+        )
+
+    # Phase 6 will replace this with: load model_uri -> deserialize ->
+    # run prediction against telemetry blob -> return shaped predictions.
+    return VMPredictResponse(
+        model_id=model_id,
+        predictions={},
+        timestamp=datetime.now(timezone.utc),
+        note=(
+            "Model inference path is deferred to Phase 6 (storage & data "
+            "lifecycle). This endpoint validates auth, model existence, "
+            "and deployment status; once MinIO + the model loader are "
+            "wired, predictions will return shaped output without API changes."
+        ),
+    )
+
+
+@vm_router.post("/models/{model_id}/deploy", response_model=VMModelResponse)
+def deploy_vm_model(
+    model_id: UUID,
+    body: VMModelDeployRequest = VMModelDeployRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
+    """Mark a VM model as deployed (or undeployed) for production use.
+
+    **Permissions**: engineer, pi, admin
+    """
+    model = db.query(VMModel).filter(
+        VMModel.id == model_id,
+        VMModel.organization_id == current_user.organization_id,
+    ).first()
+    if not model:
+        raise HTTPException(status_code=404, detail="VM model not found")
+
+    model.deployed = body.deploy
+    if body.deploy:
+        model.approved_by = current_user.id
+        model.approved_at = datetime.now(timezone.utc)
+    else:
+        model.approved_by = None
+        model.approved_at = None
+
+    db.commit()
+    db.refresh(model)
+    logger.info(
+        "vm.model.deploy model_id=%s deployed=%s by user_id=%s",
+        model.id, model.deployed, current_user.id,
+    )
+    return model
+
+
+__all__ = ["spc_router", "vm_router"]

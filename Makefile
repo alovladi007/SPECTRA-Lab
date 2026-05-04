@@ -175,15 +175,15 @@ test-collect: ## Show what pytest will collect (debug discovery issues)
 #                       regression-test-in-waiting.
 #
 # Coverage gaps in both targets (deferred to later phases):
-#   - process_control (Session 2.2 adds it to compose)
 #   - celery-worker, celery-beat, flower
 #   - minio, prometheus, grafana
+# (process_control was added to the smoke test in Session 2.2.)
 
 .PHONY: smoke-test-build smoke-test
-smoke-test-build: ## Build images, boot db/redis/analysis/lims/web, ping /health (no migrations)
+smoke-test-build: ## Build images, boot db/redis/analysis/lims/process_control/web, ping /health (no migrations)
 	@printf "$(BLUE)=== SPECTRA-Lab build smoke test (no migrations) ===$(NC)\n"
-	@printf "Step 1/3: docker compose up -d (db, redis, analysis, lims, web)\n"
-	@$(COMPOSE) up -d db redis analysis lims web
+	@printf "Step 1/3: docker compose up -d (db, redis, analysis, lims, process_control, web)\n"
+	@$(COMPOSE) up -d db redis analysis lims process_control web
 	@printf "Step 2/3: Waiting for Postgres health...\n"
 	@for i in 1 2 3 4 5 6 7 8 9 10 11 12; do \
 		if docker exec spectra-db pg_isready -U spectra >/dev/null 2>&1; then \
@@ -192,7 +192,7 @@ smoke-test-build: ## Build images, boot db/redis/analysis/lims/web, ping /health
 		printf "  waiting (%s/12)...\n" "$$i"; sleep 2; \
 	done
 	@printf "Step 3/3: Probing service health endpoints (up to 60s each)...\n"
-	@for service in analysis:8001 lims:8002 web:3012; do \
+	@for service in analysis:8001 lims:8002 process_control:8003 web:3012; do \
 		name=$${service%:*}; port=$${service#*:}; \
 		printf "  Checking $$name on port $$port..."; \
 		ok=0; \
@@ -212,11 +212,12 @@ smoke-test-build: ## Build images, boot db/redis/analysis/lims/web, ping /health
 	done
 	@printf "\n$(GREEN)Build smoke test passed.$(NC)\n"
 	@printf "Service URLs:\n"
-	@printf "  Web:      http://localhost:3012\n"
-	@printf "  Analysis: http://localhost:8001/docs\n"
-	@printf "  LIMS:     http://localhost:8002/docs\n"
-	@printf "  Postgres: localhost:5435\n"
-	@printf "  Redis:    localhost:6381\n"
+	@printf "  Web:             http://localhost:3012\n"
+	@printf "  Analysis:        http://localhost:8001/docs\n"
+	@printf "  LIMS:            http://localhost:8002/docs\n"
+	@printf "  Process Control: http://localhost:8003/docs\n"
+	@printf "  Postgres:        localhost:5435\n"
+	@printf "  Redis:           localhost:6381\n"
 	@printf "\nNote: services started against an empty DB schema. Endpoints\n"
 	@printf "that touch DB will return errors until migrations land (Phase 3).\n"
 	@printf "Run 'make dev-down' to stop the stack.\n"
@@ -425,10 +426,13 @@ serve-process_control: ## (Native fallback) Run the Process Control service on h
 		exit 1; \
 	fi
 	@printf "$(BLUE)Starting process_control service on http://localhost:8003 (Ctrl-C to stop)$(NC)\n"
+	@# process_control uses `from app.X` imports (Dockerfile sets WORKDIR
+	@# to .../services/process_control). Native mode mirrors that by
+	@# putting services/process_control on PYTHONPATH so `app` resolves.
 	@DATABASE_URL=$(DB_URL_NATIVE) \
 		REDIS_URL=redis://localhost:6379 \
-		PYTHONPATH=. \
-		$(VENV_PROCESS_CONTROL)/bin/uvicorn services.process_control.app.main:app \
+		PYTHONPATH=services/process_control \
+		$(VENV_PROCESS_CONTROL)/bin/uvicorn app.main:app \
 			--reload --port 8003 --host 0.0.0.0
 
 serve-web: ## (Native fallback) Run the Next.js frontend on http://localhost:3012

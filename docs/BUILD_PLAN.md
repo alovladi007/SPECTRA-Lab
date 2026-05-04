@@ -38,7 +38,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | # | Phase | Sessions | Goal |
 |---|---|---|---|
 | 1 | Hygiene & Consolidation | 6 | Clean the seams before adding anything; make `docker compose up` work; native dev fallback |
-| 2 | LIMS & Process Control completion | 7 | Finish the half-built services (incl. 2.1b: JSONB-SQLite fixture, 2.1c: router-model schema reconciliation) |
+| 2 | LIMS & Process Control completion | 8 | Finish the half-built services (incl. 2.1b/c: JSONB+router-model fixes, 2.2b: PC integration tests) |
 | 3 | Data integrity & migrations | 3 | One migration system, no `create_all`, alembic in CI |
 | 4 | Auth, security, multi-tenancy | 4 | Real OIDC, scoped CORS, rate limiting, secrets management |
 | 5 | Observability | 3 | Structured logs, Prometheus metrics, Grafana dashboards, tracing |
@@ -47,7 +47,7 @@ Before the phases, the specific gaps that drove this plan (verified against the 
 | 8 | Testing, CI/CD, release engineering | 4 | Coverage gates, contract tests, GitHub Actions matrix, image registry |
 | 9 | Production deployment | 4 | Helm charts, staging env, blue/green, runbooks, go-live |
 
-Total: **38 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
+Total: **39 sessions** end-to-end. Each session is sized to fit comfortably in a single Claude Code conversation (roughly 1–4 hours of agent work depending on complexity).
 
 ---
 
@@ -703,6 +703,61 @@ Acceptance:
 - SIMULATION_MODE=true is the default for local dev.
 - process_control service is added to docker-compose.yml on port 8003
   with the same env-var pattern as analysis/lims.
+```
+
+## Session 2.2b — Process Control integration tests
+
+```
+Discovered while wiring 2.2: services/process_control has zero
+integration tests for the routes it exposes (the existing
+tests/soak_tests/* are HIL-based long-running tests, not API tests).
+The 2.2 acceptance criterion "A run can be created → telemetry streamed
+via WebSocket → completed → results queryable, end-to-end, in a test"
+was not met because writing such a test against the shared-DB JSONB
+fixture from Session 2.1b runs into the same RBAC fixture issues that
+2.1c partially addressed.
+
+Tasks:
+  1. Author a process_control conftest.py that re-uses the shared
+     conftest's db_session + StaticPool fixture pattern from
+     services/shared/tests/conftest.py.
+  2. Add a TestClient fixture for the process_control FastAPI app,
+     overriding get_db with the test session.
+  3. Auth: process_control uses its own JWT validator
+     (services/process_control/app/auth.py) rather than the shared
+     one in services/shared/auth/. Either:
+       a. Generate test tokens with the PC service's secret, or
+       b. Refactor PC auth to delegate to services/shared/auth like
+          LIMS does (cleaner long-term; pulls in Phase 4 work).
+     Recommendation: (a) for 2.2b; (b) lands in Phase 4 / Session 4.1.
+  4. Write happy-path integration tests covering:
+       - SPC: POST /series, POST /series/{id}/points (verify alert
+         creation when value crosses control limit), POST
+         /alerts/{id}/acknowledge.
+       - VM: POST /feature-sets, POST /models/{id}/deploy, POST
+         /models/{id}/predict (verify 409 when undeployed,
+         deferred-Phase-6 note in body when deployed).
+       - Ion (modern router): POST /api/ion/runs (mock the Celery
+         task), GET /api/ion/runs/{id}.
+       - RTP (modern router): same shape.
+       - Jobs: GET /api/jobs (no jobs initially), POST
+         /api/jobs/{id}/cancel.
+  5. End-to-end "ion run lifecycle" test: create run → mock telemetry
+     events → expect job state transitions in JobStore → finalize.
+     This satisfies the acceptance criterion that 2.2 punted on.
+  6. Mark all of these with @pytest.mark.integration.
+
+Constraints:
+  - Use SIMULATION_MODE=true throughout. No HIL boot.
+  - Don't add Celery to the test stack. Stub the celery task entry
+    points with monkeypatch — testing Celery wiring is for Phase 5.
+  - Keep tests under services/process_control/tests/integration/
+    (mirror the LIMS layout from 2.1).
+
+Acceptance:
+  - At least 8 happy-path tests pass against the SQLite test DB.
+  - The "run lifecycle" e2e test passes (with Celery mocked).
+  - Coverage for services/process_control/app/api/endpoints.py >= 70%.
 ```
 
 ## Session 2.3 — CVD/Diffusion/Oxidation: clear hardcoded values
