@@ -132,20 +132,34 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
             tool = tool_manager.get_tool(run.tool_id)
 
             if not tool:
-                # Create simulator based on process mode
+                # Create simulator based on process mode. The film
+                # material comes from the recipe (CVDRecipe.film_material).
+                # Defaults are kept only as a fallback for legacy recipes
+                # authored before film_material was a column; new recipes
+                # require it.
                 process_mode = recipe.process_mode
+                film_material = recipe.film_material or (
+                    "Si" if process_mode.energy_mode.value == "THERMAL"
+                    else "SiO2" if process_mode.energy_mode.value == "PLASMA"
+                    else None
+                )
+                if not film_material:
+                    raise ValueError(
+                        f"Recipe {recipe.id} has no film_material and no default for "
+                        f"energy_mode={process_mode.energy_mode}; aborting run."
+                    )
 
                 if process_mode.energy_mode.value == "THERMAL":
                     tool = LPCVDThermalSimulator(
                         tool_id=run.tool_id,
                         tool_name=f"LPCVD-Sim-{run.tool_id}",
-                        material="Si",  # TODO: Get from recipe
+                        material=film_material,
                     )
                 elif process_mode.energy_mode.value == "PLASMA":
                     tool = PECVDPlasmaSimulator(
                         tool_id=run.tool_id,
                         tool_name=f"PECVD-Sim-{run.tool_id}",
-                        material="SiO2",  # TODO: Get from recipe
+                        material=film_material,
                     )
                 else:
                     raise ValueError(f"Unsupported energy mode: {process_mode.energy_mode}")
