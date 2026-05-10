@@ -1,0 +1,75 @@
+# Prometheus scrape configuration for SPECTRA-Lab — Phase 5.2.
+#
+# Each service exposes /metrics on its main HTTP port. Prometheus
+# scrapes them at 15s intervals. The targets here are the Docker
+# Compose service names; for k8s, the equivalent is a ServiceMonitor
+# CR (Phase 9 wiring).
+#
+# Reload Prometheus after editing:
+#   curl -X POST http://localhost:9090/-/reload
+# OR restart the container:
+#   docker compose restart prometheus
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: spectra-lab-dev
+
+# Alertmanager — Phase 5.3
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # ============================================================================
+  # SPECTRA-Lab application services
+  # ============================================================================
+
+  - job_name: spectra-analysis
+    metrics_path: /metrics
+    static_configs:
+      - targets: [analysis:8001]
+        labels:
+          service: analysis
+
+  - job_name: spectra-lims
+    metrics_path: /metrics
+    static_configs:
+      - targets: [lims:8002]
+        labels:
+          service: lims
+
+  - job_name: spectra-process_control
+    metrics_path: /metrics
+    static_configs:
+      - targets: [process_control:8003]
+        labels:
+          service: process_control
+
+  # ============================================================================
+  # Celery worker — instrumented via Celery signals (Phase 5.2).
+  # The worker doesn't expose its own /metrics endpoint by default; we
+  # rely on prometheus_client's multiprocess mode + a sidecar exporter
+  # to publish CELERY_TASK_DURATION_SECONDS. Wired in 5.3 alongside the
+  # celery-exporter container.
+  # ============================================================================
+
+  - job_name: spectra-celery-exporter
+    metrics_path: /metrics
+    static_configs:
+      - targets: [celery-exporter:9540]
+        labels:
+          service: celery-worker
+
+  # ============================================================================
+  # Prometheus self-scrape (basic health)
+  # ============================================================================
+
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]

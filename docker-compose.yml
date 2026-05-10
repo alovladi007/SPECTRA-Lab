@@ -322,6 +322,24 @@ services:
     networks:
       - spectra-network
 
+  # Celery exporter — Phase 5.2.
+  # Publishes Celery queue depth + task counters as Prometheus metrics
+  # on port 9540. Reads broker state directly from Redis. Sidesteps
+  # the need to expose /metrics from the worker container itself.
+  celery-exporter:
+    image: danihodovic/celery-exporter:latest
+    container_name: spectra-celery-exporter
+    environment:
+      - CE_BROKER_URL=redis://redis:6379/2
+      - CE_LOG_LEVEL=INFO
+    ports:
+      - "9540:9540"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - spectra-network
+
   # Prometheus (Metrics)
   prometheus:
     image: prom/prometheus:latest
@@ -330,10 +348,30 @@ services:
       - "9090:9090"
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    networks:
+      - spectra-network
+
+  # Alertmanager — Phase 5.3.
+  # Receives firing alerts from Prometheus, deduplicates them, and
+  # routes to webhook receivers (default: a no-op httpbin endpoint
+  # for local dev). Production wiring lives in
+  # docs/deployment/ALERTING.md.
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: spectra-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./infra/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
     networks:
       - spectra-network
 

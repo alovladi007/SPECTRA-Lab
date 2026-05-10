@@ -1,0 +1,100 @@
+# Prometheus alerting rules — Phase 5.3.
+#
+# Loaded by infra/prometheus/prometheus.yml's `rule_files` block.
+# Alertmanager wires the alert delivery (see docker-compose.yml +
+# infra/alertmanager/alertmanager.yml).
+#
+# Severity convention:
+#   critical — page someone now (service down, data loss possible)
+#   warning  — investigate within an hour
+#   info     — informational, no immediate action
+
+groups:
+  - name: service-health
+    interval: 30s
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"spectra-.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "{{ $labels.job }} has been unreachable for 2+ minutes. Check container logs and restart if needed."
+
+      - alert: HighErrorRate
+        expr: |
+          sum by (service) (rate(spectra_http_requests_total{status=~"5.."}[5m]))
+            /
+          sum by (service) (rate(spectra_http_requests_total[5m]))
+            > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} error rate >5%"
+          description: "5xx error rate has been above 5% for 5 minutes. Check service logs for stack traces."
+
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (service, le) (rate(spectra_http_request_duration_seconds_bucket[5m]))
+          ) > 2.0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} p95 latency >2s"
+          description: "95th-percentile request latency has exceeded 2s for 10 minutes."
+
+  - name: celery
+    interval: 30s
+    rules:
+      - alert: CeleryQueueBackedUp
+        expr: celery_queue_length > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Celery queue {{ $labels.queue_name }} has 100+ pending tasks"
+          description: "{{ $labels.queue_name }} depth has been >100 for 10 minutes. Workers may be stuck or under-provisioned."
+
+      - alert: CeleryHighFailureRate
+        expr: |
+          sum(rate(spectra_celery_task_duration_seconds_count{status="FAILURE"}[10m]))
+            /
+          sum(rate(spectra_celery_task_duration_seconds_count[10m]))
+            > 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Celery task failure rate >10%"
+          description: "More than 10% of Celery tasks have failed over the last 10 minutes."
+
+  - name: database
+    interval: 30s
+    rules:
+      - alert: DatabasePoolNearExhaustion
+        expr: spectra_db_pool_saturation > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} DB pool >80% saturated"
+          description: "DB pool saturation has been above 80% for 5 minutes. Risk of connection-pool starvation."
+
+  - name: spc
+    interval: 30s
+    rules:
+      - alert: SPCAlertSpike
+        expr: |
+          sum(rate(spectra_spc_alerts_total[5m]))
+            >
+          1.5 * avg_over_time(sum(rate(spectra_spc_alerts_total[1h]))[1d:5m])
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "SPC alert rate is 1.5× the daily average"
+          description: "Anomalous spike in SPC rule firings. Check the SPC dashboard for which rules are triggering."

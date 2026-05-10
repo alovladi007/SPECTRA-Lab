@@ -166,7 +166,7 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 | 2 — Finish half-built services | 8 | ✅ done |
 | 3 — Data integrity & migrations | 3 | ✅ done |
 | 4 — Auth, security, multi-tenancy | 4 | ✅ done |
-| 5 — Observability | 3 | ⏳ |
+| 5 — Observability | 3 | ✅ done |
 | 6 — Storage & data lifecycle | 3 | ⏳ |
 | 7 — Frontend hardening | 4 | ⏳ |
 | 8 — Testing, CI/CD, releases | 4 | ⏳ |

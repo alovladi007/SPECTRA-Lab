@@ -1,0 +1,51 @@
+{
+  "title": "SPECTRA-Lab — SPC Alerts",
+  "uid": "spectra-spc",
+  "tags": ["spectra-lab", "spc"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "version": 1,
+  "time": {"from": "now-24h", "to": "now"},
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "SPC alerts over time (by rule)",
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 0},
+      "targets": [{
+        "expr": "sum by (rule) (rate(spectra_spc_alerts_total[5m]))",
+        "legendFormat": "{{rule}}",
+        "refId": "A"
+      }]
+    },
+    {
+      "type": "stat",
+      "title": "Alerts in last hour",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 10},
+      "targets": [{
+        "expr": "sum(increase(spectra_spc_alerts_total[1h]))",
+        "refId": "A"
+      }]
+    },
+    {
+      "type": "stat",
+      "title": "Critical alerts (1h)",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 10},
+      "targets": [{
+        "expr": "sum(increase(spectra_spc_alerts_total{severity=\"critical\"}[1h]))",
+        "refId": "A"
+      }],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "type": "barchart",
+      "title": "Top rules triggered (24h)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 10},
+      "targets": [{
+        "expr": "topk(10, sum by (rule) (increase(spectra_spc_alerts_total[24h])))",
+        "legendFormat": "{{rule}}",
+        "refId": "A"
+      }]
+    }
+  ]
+}

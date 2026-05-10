@@ -97,6 +97,7 @@ from services.shared.middleware import (  # noqa: E402
     limiter,
     rate_limit_exception_handler,
 )
+from services.shared.observability import setup_metrics  # noqa: E402
 
 configure_logging(service_name="process_control")
 
@@ -133,6 +134,10 @@ from app.api.safety_endpoints import safety_router  # noqa: E402
 app.include_router(spc_router)
 app.include_router(vm_router)
 app.include_router(safety_router)
+
+# Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER
+# routers so the instrumentator sees the full route map.
+setup_metrics(app, service_name="process_control")
 
 
 @app.get("/health")

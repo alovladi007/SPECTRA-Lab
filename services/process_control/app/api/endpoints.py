@@ -370,6 +370,18 @@ def add_spc_point(
                     )
                     db.add(alert)
                     new_alerts.append(alert)
+                    # Phase 5.2: increment the SPC alert counter so
+                    # Grafana's spc dashboard sees rule firings in
+                    # near-real time.
+                    try:
+                        from services.shared.observability import SPC_ALERTS_TOTAL
+                        SPC_ALERTS_TOTAL.labels(
+                            service="process_control",
+                            rule=v.rule,
+                            severity=v.severity,
+                        ).inc()
+                    except Exception:  # pragma: no cover — defensive
+                        pass
             point.violations = {"rules": [v.rule for v in violations if v.index == current_index]}
         except Exception as exc:
             # SPC engine is best-effort here; a malformed series shouldn't

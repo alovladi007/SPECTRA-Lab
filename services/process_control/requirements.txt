@@ -29,6 +29,10 @@ itsdangerous>=2.1
 slowapi>=0.1.9
 structlog>=24.1
 
+# Phase 5.2 — Prometheus metrics
+prometheus-client>=0.20
+prometheus-fastapi-instrumentator>=7.0
+
 # Async / background jobs
 celery>=5.3,<6.0
 redis>=5.0,<6.0

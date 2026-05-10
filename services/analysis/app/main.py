@@ -110,6 +110,7 @@ from services.shared.middleware import (  # noqa: E402
     limiter,
     rate_limit_exception_handler,
 )
+from services.shared.observability import setup_metrics  # noqa: E402
 
 # structlog setup — Session 4.2
 configure_logging(service_name="analysis")
@@ -188,6 +189,11 @@ app.include_router(pvd_router)
 
 # Register CMP router (already has /api/cmp prefix)
 app.include_router(cmp_router)
+
+# Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER routers
+# so the instrumentator sees the full route map for path templating.
+setup_metrics(app, service_name="analysis")
+
 
 @app.get("/")
 async def root():

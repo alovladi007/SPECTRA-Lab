@@ -1,0 +1,51 @@
+{
+  "title": "SPECTRA-Lab — Database",
+  "uid": "spectra-database",
+  "tags": ["spectra-lab", "database"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "version": 1,
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Connection pool saturation (per service)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{
+        "expr": "spectra_db_pool_saturation",
+        "legendFormat": "{{service}}",
+        "refId": "A"
+      }],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "max": 1.0, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 0.7}, {"color": "red", "value": 0.85}]}}}
+    },
+    {
+      "type": "stat",
+      "title": "Active WebSocket connections",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "targets": [{
+        "expr": "sum(spectra_websocket_connections)",
+        "refId": "A"
+      }]
+    },
+    {
+      "type": "stat",
+      "title": "HTTP in-progress (all services)",
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "targets": [{
+        "expr": "sum(spectra_http_in_progress)",
+        "refId": "A"
+      }]
+    },
+    {
+      "type": "timeseries",
+      "title": "WebSocket connections over time",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "targets": [{
+        "expr": "spectra_websocket_connections",
+        "legendFormat": "{{service}} / {{endpoint}}",
+        "refId": "A"
+      }]
+    }
+  ]
+}

@@ -23,6 +23,24 @@ If you add a new task module:
 
 from .celery_app import celery_app, app, get_celery_app
 
+# Phase 5.1: route Celery worker logs through the shared structlog
+# config so task lines carry the same `service`, `request_id`, and
+# JSON-vs-human formatting choice as the FastAPI services.
+# Phase 5.2: register celery signal handlers so per-task duration
+# lands in CELERY_TASK_DURATION_SECONDS automatically — no
+# instrumentation inside individual @app.task functions required.
+try:
+    from services.shared.middleware import configure_logging
+    from services.shared.observability.celery_metrics import register_celery_signals
+    configure_logging(service_name="celery-worker")
+    register_celery_signals()
+except Exception:  # pragma: no cover — defensive on dev imports
+    # If services.shared isn't on sys.path (rare; only happens when
+    # this module is imported by a test harness that bypassed the
+    # service Dockerfile's PYTHONPATH wiring), fall back silently.
+    # Worker still starts; logs just lose the structlog formatting.
+    pass
+
 # Force-import every task module so its @app.task functions register
 # with the celery_app on worker startup. Order doesn't matter as long
 # as celery_app is imported first (above).

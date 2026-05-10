@@ -1,0 +1,19 @@
+# Grafana datasource provisioning — Phase 5.3.
+#
+# This file is auto-discovered by Grafana on startup (the volume mount
+# in docker-compose.yml puts it at /etc/grafana/provisioning/datasources/).
+# Wires Prometheus as the default datasource so the dashboard JSON
+# files don't need datasource UIDs hardcoded.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
