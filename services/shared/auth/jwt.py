@@ -20,8 +20,11 @@ logger = logging.getLogger(__name__)
 # Configuration
 # ============================================================================
 
-# JWT Settings
-JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-in-production")
+# JWT Settings — Phase 4.4 hardening: require_secret raises in
+# production if the env var is unset or holds a known-bad placeholder.
+from services.shared.config import require_secret
+
+JWT_SECRET = require_secret("JWT_SECRET")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")  # HS256 for dev, RS256 for prod
 JWT_ISSUER = os.getenv("JWT_ISSUER", "spectra-lab")
 JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "spectra-lab-api")

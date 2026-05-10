@@ -12,8 +12,12 @@ import os
 
 from services.shared.middleware.rate_limit import login_limit
 
-# JWT Configuration (copied from services/shared/auth/jwt.py to avoid import issues)
-JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-in-production")
+# JWT Configuration (copied from services/shared/auth/jwt.py to avoid import issues).
+# Phase 4.4: require_secret raises in production if the env var holds
+# a known-bad placeholder.
+from services.shared.config import require_secret
+
+JWT_SECRET = require_secret("JWT_SECRET")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 JWT_ISSUER = os.getenv("JWT_ISSUER", "spectra-lab")
 JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "spectra-lab-api")

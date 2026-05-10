@@ -10,7 +10,7 @@ services:
     container_name: spectra-db
     environment:
       POSTGRES_USER: spectra
-      POSTGRES_PASSWORD: spectra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD env var is required (see .env.example)}
       POSTGRES_DB: spectra
     ports:
       - "5435:5432"
@@ -73,7 +73,7 @@ services:
       dockerfile: services/analysis/Dockerfile
     container_name: spectra-migrate
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
     depends_on:
       db:
         condition: service_healthy
@@ -94,11 +94,11 @@ services:
       dockerfile: services/analysis/Dockerfile
     container_name: spectra-analysis
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - JWT_ALGORITHM=HS256
       - JWT_ISSUER=spectra-lab
       - OIDC_ENABLED=false
@@ -132,7 +132,7 @@ services:
       dockerfile: services/analysis/Dockerfile
     container_name: spectra-celery-worker
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -166,7 +166,7 @@ services:
       dockerfile: services/analysis/Dockerfile
     container_name: spectra-celery-beat
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -210,9 +210,9 @@ services:
       dockerfile: services/lims/Dockerfile
     container_name: spectra-lims
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/1
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - JWT_ALGORITHM=HS256
       - JWT_ISSUER=spectra-lab
       - OIDC_ENABLED=false
@@ -249,9 +249,9 @@ services:
       dockerfile: services/process_control/Dockerfile
     container_name: spectra-process_control
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/2
-      - JWT_SECRET_KEY=${JWT_SECRET:-dev-secret-change-in-production}
+      - JWT_SECRET_KEY=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - SIMULATION_MODE=true
       - LOG_LEVEL=INFO
     ports:
@@ -307,7 +307,7 @@ services:
     container_name: spectra-minio
     environment:
       - MINIO_ROOT_USER=spectra
-      - MINIO_ROOT_PASSWORD=spectra123
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required (see .env.example)}
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -345,7 +345,7 @@ services:
       - "3001:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?GF_SECURITY_ADMIN_PASSWORD env var is required (see .env.example)}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - grafana_data:/var/lib/grafana

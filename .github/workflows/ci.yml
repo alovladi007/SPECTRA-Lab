@@ -284,6 +284,22 @@ jobs:
           alembic upgrade head
 
   # ============================================================================
+  # Secrets guardrail — Session 4.4
+  # ============================================================================
+  # Fails any PR that re-introduces a known-bad secret literal in code,
+  # compose, or k8s manifests. Mirrors scripts/check_secrets.sh which
+  # is also wired into the pre-commit hook (.pre-commit-config.yaml).
+  secrets-guardrail:
+    name: secrets guardrail
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history so `git grep` sees everything
+      - name: Run check_secrets.sh
+        run: bash scripts/check_secrets.sh
+
+  # ============================================================================
   # db/ guardrail — Session 3.1 Part 2
   # ============================================================================
   # The repo previously had a parallel `db/migrations/*.sql` tree that
@@ -314,7 +330,7 @@ jobs:
   status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [lint, test, security, docker-build, migration-test, db-guardrail]
+    needs: [lint, test, security, docker-build, migration-test, db-guardrail, secrets-guardrail]
     if: always()
     steps:
       - name: Check CI status
@@ -322,7 +338,8 @@ jobs:
           if [[ "${{ needs.lint.result }}" == "failure" ]] || \
              [[ "${{ needs.test.result }}" == "failure" ]] || \
              [[ "${{ needs.migration-test.result }}" == "failure" ]] || \
-             [[ "${{ needs.db-guardrail.result }}" == "failure" ]]; then
+             [[ "${{ needs.db-guardrail.result }}" == "failure" ]] || \
+             [[ "${{ needs.secrets-guardrail.result }}" == "failure" ]]; then
             echo "❌ CI failed"
             exit 1
           fi

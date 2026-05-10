@@ -48,9 +48,11 @@ app.add_middleware(RequestIDMiddleware)
 # Sessions for the OIDC login flow (state + nonce storage). Uses
 # JWT_SECRET as the session-cookie signing key — same secret already
 # rotated in deployment, so no extra config burden.
+from services.shared.config import require_secret  # noqa: E402
+
 app.add_middleware(
     SessionMiddleware,
-    secret_key=os.getenv("JWT_SECRET", "dev-secret-change-in-production"),
+    secret_key=require_secret("JWT_SECRET"),  # 4.4: rejects placeholders in prod
     same_site="lax",
     https_only=os.getenv("ENVIRONMENT", "development") == "production",
 )

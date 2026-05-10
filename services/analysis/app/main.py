@@ -128,9 +128,11 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exception_handler)
 app.add_middleware(RequestIDMiddleware)
 
+from services.shared.config import require_secret  # noqa: E402
+
 app.add_middleware(
     SessionMiddleware,
-    secret_key=os.getenv("JWT_SECRET", "dev-secret-change-in-production"),
+    secret_key=require_secret("JWT_SECRET"),  # 4.4: rejects placeholders in prod
     same_site="lax",
     https_only=os.getenv("ENVIRONMENT", "development") == "production",
 )
