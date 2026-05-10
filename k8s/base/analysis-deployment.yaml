@@ -40,6 +40,45 @@ spec:
         seccompProfile:
           type: RuntimeDefault
 
+      # Run alembic migrations before any analysis pod accepts traffic.
+      # Re-uses the analysis image (alembic + migration files are baked
+      # in by services/analysis/Dockerfile). On migration failure the
+      # init container exits non-zero, the pod stays in Init:Error,
+      # and the rollout is held — exactly the behavior we want.
+      # See docs/deployment/MIGRATIONS.md for the full flow.
+      initContainers:
+        - name: migrate
+          image: ghcr.io/spectra-lab/analysis:latest
+          imagePullPolicy: Always
+          command:
+            - alembic
+            - upgrade
+            - head
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: postgres-url
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+
       containers:
         - name: analysis
           image: ghcr.io/spectra-lab/analysis:latest

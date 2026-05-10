@@ -203,10 +203,13 @@ test-collect: ## Show what pytest will collect (debug discovery issues)
 # (process_control was added to the smoke test in Session 2.2.)
 
 .PHONY: smoke-test-build smoke-test
-smoke-test-build: ## Build images, boot db/redis/analysis/lims/process_control/web, ping /health (no migrations)
-	@printf "$(BLUE)=== SPECTRA-Lab build smoke test (no migrations) ===$(NC)\n"
-	@printf "Step 1/3: docker compose up -d (db, redis, analysis, lims, process_control, web)\n"
-	@$(COMPOSE) up -d db redis analysis lims process_control web
+smoke-test-build: ## Build images, boot db/redis/analysis/lims/process_control/web, ping /health
+	@printf "$(BLUE)=== SPECTRA-Lab build smoke test ===$(NC)\n"
+	@printf "Step 1/3: docker compose up -d (db, redis, migrate, analysis, lims, process_control, web)\n"
+	@# `migrate` runs alembic upgrade head and exits; the app services
+	@# declare depends_on: migrate.service_completed_successfully so they
+	@# only boot after migrations succeed.
+	@$(COMPOSE) up -d db redis migrate analysis lims process_control web
 	@printf "Step 2/3: Waiting for Postgres health...\n"
 	@for i in 1 2 3 4 5 6 7 8 9 10 11 12; do \
 		if docker exec spectra-db pg_isready -U spectra >/dev/null 2>&1; then \
@@ -245,10 +248,8 @@ smoke-test-build: ## Build images, boot db/redis/analysis/lims/process_control/w
 	@printf "that touch DB will return errors until migrations land (Phase 3).\n"
 	@printf "Run 'make dev-down' to stop the stack.\n"
 
-smoke-test: ## Full smoke test incl. migrations (build smoke + alembic upgrade head)
+smoke-test: ## Full smoke test (alias for smoke-test-build now that migrations run via the migrate service)
 	@$(MAKE) smoke-test-build
-	@printf "\n$(BLUE)Applying migrations...$(NC)\n"
-	@DATABASE_URL=$(DB_URL) alembic upgrade head
 	@printf "$(GREEN)Full smoke test passed.$(NC)\n"
 
 # ----------------------------------------------------------------------------

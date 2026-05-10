@@ -40,6 +40,31 @@ services:
     networks:
       - spectra-network
 
+  # Migration runner — Session 3.2.
+  # One-shot service: runs `alembic upgrade head` and exits. Other
+  # services declare `depends_on: migrate: { condition: service_completed_successfully }`
+  # so they wait for migrations before booting. Mirrors the k8s init-container
+  # pattern in k8s/base/analysis-deployment.yaml. See docs/deployment/MIGRATIONS.md.
+  migrate:
+    build:
+      context: .
+      dockerfile: services/analysis/Dockerfile
+    container_name: spectra-migrate
+    environment:
+      - DATABASE_URL=postgresql+psycopg://spectra:spectra@db:5432/spectra
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./services/analysis:/app
+      - ./services/shared:/app/services/shared
+      - ./alembic:/app/alembic
+      - ./alembic.ini:/app/alembic.ini
+    command: alembic upgrade head
+    restart: "no"
+    networks:
+      - spectra-network
+
   # Analysis Service (FastAPI)
   analysis:
     build:
@@ -63,6 +88,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     volumes:
       - ./services/analysis:/app
       - ./services/shared:/app/services/shared
@@ -175,6 +202,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     volumes:
       - ./services/lims:/app
       - ./services/shared:/app/services/shared
@@ -210,6 +239,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     volumes:
       - ./services/process_control:/app
       - ./services/shared:/app/services/shared

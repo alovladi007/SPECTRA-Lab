@@ -245,18 +245,40 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install dependencies
+        # psycopg (3.x) is the runtime driver the application uses
+        # (services/shared/db/base.py). psycopg2-binary kept here as a
+        # fallback in case any migration uses psycopg2-specific APIs.
         run: |
-          pip install alembic psycopg2-binary sqlalchemy
+          pip install alembic 'psycopg[binary]' psycopg2-binary sqlalchemy
 
       - name: Test migrations (upgrade)
         env:
-          DATABASE_URL: postgresql://spectra:test@localhost:5432/spectra_test
+          DATABASE_URL: postgresql+psycopg://spectra:test@localhost:5432/spectra_test
         run: |
           alembic upgrade head
 
-      - name: Test migrations (downgrade)
+      - name: Capture schema snapshot
+        # Session 3.2 acceptance criterion — the post-migration schema
+        # is captured as a CI artifact so we can diff schemas across
+        # commits and review them in PRs.
         env:
-          DATABASE_URL: postgresql://spectra:test@localhost:5432/spectra_test
+          PGPASSWORD: test
+        run: |
+          pg_dump --host=localhost --port=5432 --username=spectra \
+            --schema-only --no-owner --no-privileges \
+            spectra_test > schema_snapshot.sql
+          echo "Schema snapshot lines: $(wc -l < schema_snapshot.sql)"
+
+      - name: Upload schema snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: schema-snapshot-${{ github.sha }}
+          path: schema_snapshot.sql
+          retention-days: 30
+
+      - name: Test migrations (downgrade + re-upgrade)
+        env:
+          DATABASE_URL: postgresql+psycopg://spectra:test@localhost:5432/spectra_test
         run: |
           alembic downgrade -1
           alembic upgrade head
