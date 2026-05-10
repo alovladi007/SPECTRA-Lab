@@ -56,12 +56,15 @@ def upgrade():
         sa.Column('updated_at', sa.DateTime(timezone=True), onupdate=sa.func.now()),
     )
 
-    # Create indexes for common query patterns
+    # Composite indexes for common query patterns. Single-column indexes
+    # on action / organization_id / user_id / resource_type / resource_id /
+    # status_code / timestamp are already auto-created by `index=True` on
+    # each column declaration above; declaring `ix_audit_logs_action` a
+    # second time here causes `relation already exists` (Session 3.1 fix).
     op.create_index('ix_audit_logs_org_timestamp', 'audit_logs', ['organization_id', 'timestamp'])
     op.create_index('ix_audit_logs_user_timestamp', 'audit_logs', ['user_id', 'timestamp'])
     op.create_index('ix_audit_logs_resource', 'audit_logs', ['resource_type', 'resource_id'])
     op.create_index('ix_audit_logs_status_timestamp', 'audit_logs', ['status_code', 'timestamp'])
-    op.create_index('ix_audit_logs_action', 'audit_logs', ['action'])
 
     # Create partial index for errors only (saves space)
     op.execute(
@@ -74,7 +77,6 @@ def downgrade():
     """Remove audit_logs table"""
 
     op.drop_index('ix_audit_logs_errors', 'audit_logs')
-    op.drop_index('ix_audit_logs_action', 'audit_logs')
     op.drop_index('ix_audit_logs_status_timestamp', 'audit_logs')
     op.drop_index('ix_audit_logs_resource', 'audit_logs')
     op.drop_index('ix_audit_logs_user_timestamp', 'audit_logs')

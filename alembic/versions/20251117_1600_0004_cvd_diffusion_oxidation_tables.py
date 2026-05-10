@@ -31,35 +31,35 @@ def upgrade():
     pressure_mode_enum = postgresql.ENUM(
         'APCVD', 'LPCVD', 'UHVCVD', 'PECVD', 'HDP_CVD', 'SACVD',
         name='pressure_mode_enum',
-        create_type=True
+        create_type=False
     )
     pressure_mode_enum.create(op.get_bind(), checkfirst=True)
 
     energy_mode_enum = postgresql.ENUM(
         'thermal', 'plasma', 'hot_wire', 'laser', 'photo', 'microwave', 'remote_plasma', 'combustion',
         name='energy_mode_enum',
-        create_type=True
+        create_type=False
     )
     energy_mode_enum.create(op.get_bind(), checkfirst=True)
 
     reactor_type_enum = postgresql.ENUM(
         'cold_wall', 'hot_wall', 'horizontal', 'vertical', 'pancake', 'showerhead', 'rotating_disk', 'cold_finger',
         name='reactor_type_enum',
-        create_type=True
+        create_type=False
     )
     reactor_type_enum.create(op.get_bind(), checkfirst=True)
 
     chemistry_type_enum = postgresql.ENUM(
         'MOCVD', 'OMCVD', 'HCVD', 'hydride', 'AACVD', 'standard', 'organometallic', 'halide',
         name='chemistry_type_enum',
-        create_type=True
+        create_type=False
     )
     chemistry_type_enum.create(op.get_bind(), checkfirst=True)
 
     run_status_enum = postgresql.ENUM(
         'queued', 'running', 'succeeded', 'failed', 'aborted', 'blocked', 'paused',
         name='run_status_enum',
-        create_type=True
+        create_type=False
     )
     run_status_enum.create(op.get_bind(), checkfirst=True)
 
@@ -67,35 +67,35 @@ def upgrade():
     furnace_type_enum = postgresql.ENUM(
         'horizontal', 'vertical', 'batch', 'rtp_hybrid', 'lamp_heated',
         name='furnace_type_enum',
-        create_type=True
+        create_type=False
     )
     furnace_type_enum.create(op.get_bind(), checkfirst=True)
 
     dopant_type_enum = postgresql.ENUM(
         'boron', 'phosphorus', 'arsenic', 'antimony', 'gallium', 'indium',
         name='dopant_type_enum',
-        create_type=True
+        create_type=False
     )
     dopant_type_enum.create(op.get_bind(), checkfirst=True)
 
     diffusion_type_enum = postgresql.ENUM(
         'predeposition', 'drive_in', 'two_step', 'co_diffusion', 'gettering',
         name='diffusion_type_enum',
-        create_type=True
+        create_type=False
     )
     diffusion_type_enum.create(op.get_bind(), checkfirst=True)
 
     dopant_source_enum = postgresql.ENUM(
         'solid_source', 'liquid_source', 'gas_source', 'spin_on', 'ion_implant_anneal',
         name='dopant_source_enum',
-        create_type=True
+        create_type=False
     )
     dopant_source_enum.create(op.get_bind(), checkfirst=True)
 
     ambient_gas_enum = postgresql.ENUM(
         'N2', 'O2', 'Ar', 'H2', 'N2_O2', 'forming_gas',
         name='ambient_gas_enum',
-        create_type=True
+        create_type=False
     )
     ambient_gas_enum.create(op.get_bind(), checkfirst=True)
 
@@ -103,28 +103,28 @@ def upgrade():
     oxidation_furnace_type_enum = postgresql.ENUM(
         'horizontal_tube', 'vertical_tube', 'batch', 'rapid_thermal',
         name='oxidation_furnace_type_enum',
-        create_type=True
+        create_type=False
     )
     oxidation_furnace_type_enum.create(op.get_bind(), checkfirst=True)
 
     oxidation_type_enum = postgresql.ENUM(
         'dry', 'wet', 'steam', 'pyrogenic', 'anodic',
         name='oxidation_type_enum',
-        create_type=True
+        create_type=False
     )
     oxidation_type_enum.create(op.get_bind(), checkfirst=True)
 
     oxide_application_enum = postgresql.ENUM(
         'gate_oxide', 'field_oxide', 'mask_oxide', 'passivation', 'tunnel_oxide',
         name='oxide_application_enum',
-        create_type=True
+        create_type=False
     )
     oxide_application_enum.create(op.get_bind(), checkfirst=True)
 
     oxidation_run_status_enum = postgresql.ENUM(
         'queued', 'running', 'completed', 'failed', 'aborted',
         name='oxidation_run_status_enum',
-        create_type=True
+        create_type=False
     )
     oxidation_run_status_enum.create(op.get_bind(), checkfirst=True)
 
@@ -165,8 +165,11 @@ def upgrade():
         sa.Column('thickness_target_nm', sa.Float, nullable=False),
         sa.Column('uniformity_target_pct', sa.Float, nullable=False),
         sa.Column('target_stress_mpa', sa.Float, nullable=True),
-        sa.Column('target_stress_type', sa.Enum('TENSILE', 'COMPRESSIVE', 'MIXED', 'NEUTRAL', name='stress_type_enum'), nullable=True),
-        sa.Column('target_adhesion_class', sa.Enum('POOR', 'MARGINAL', 'GOOD', 'EXCELLENT', name='adhesion_class_enum'), nullable=True),
+        # stress_type_enum and adhesion_class_enum are created by 0003;
+        # use postgresql.ENUM (not sa.Enum) with create_type=False so
+        # create_table doesn't try to recreate the existing types.
+        sa.Column('target_stress_type', postgresql.ENUM('TENSILE', 'COMPRESSIVE', 'MIXED', 'NEUTRAL', name='stress_type_enum', create_type=False), nullable=True),
+        sa.Column('target_adhesion_class', postgresql.ENUM('POOR', 'MARGINAL', 'GOOD', 'EXCELLENT', name='adhesion_class_enum', create_type=False), nullable=True),
         sa.Column('target_adhesion_score', sa.Float, nullable=True),
         sa.Column('temperature_profile', postgresql.JSONB, nullable=False),
         sa.Column('pressure_setpoints', postgresql.JSONB, nullable=False),
@@ -273,12 +276,12 @@ def upgrade():
         sa.Column('stress_mpa_std', sa.Float, nullable=True),
         sa.Column('stress_mpa_min', sa.Float, nullable=True),
         sa.Column('stress_mpa_max', sa.Float, nullable=True),
-        sa.Column('stress_type', sa.Enum('TENSILE', 'COMPRESSIVE', 'MIXED', 'NEUTRAL', name='stress_type_enum'), nullable=True, index=True),
+        sa.Column('stress_type', postgresql.ENUM('TENSILE', 'COMPRESSIVE', 'MIXED', 'NEUTRAL', name='stress_type_enum', create_type=False), nullable=True, index=True),
         sa.Column('stress_measurement_method', sa.String(100), nullable=True),
         sa.Column('stress_distribution_uri', sa.String(500), nullable=True),
         sa.Column('stress_gradient_mpa_per_nm', sa.Float, nullable=True),
         sa.Column('adhesion_score', sa.Float, nullable=True),
-        sa.Column('adhesion_class', sa.Enum('POOR', 'MARGINAL', 'GOOD', 'EXCELLENT', name='adhesion_class_enum'), nullable=True, index=True),
+        sa.Column('adhesion_class', postgresql.ENUM('POOR', 'MARGINAL', 'GOOD', 'EXCELLENT', name='adhesion_class_enum', create_type=False), nullable=True, index=True),
         sa.Column('adhesion_test_method', sa.String(100), nullable=True),
         sa.Column('adhesion_critical_load_n', sa.Float, nullable=True),
         sa.Column('adhesion_failure_mode', sa.String(50), nullable=True),

@@ -4,6 +4,41 @@ Revision ID: 20251109_1500_0002
 Revises: 20251026_1200_0001
 Create Date: 2025-11-09 15:00:00.000000
 
+Drift fix (Session 3.1, 2026-05-02):
+    Several add_column calls in this migration duplicated columns that
+    0001 already creates on spc_series, spc_points, and spc_alerts.
+    Cause: when the analysis service used Base.metadata.create_all() on
+    startup (removed in Session 1.3), the live schema got ahead of the
+    migration history; this migration was authored against a DB that
+    already had what 0001 produced.
+
+    Resolution per (table, column):
+      spc_series.chart_type      — 0001: VARCHAR(50) NOT NULL.
+                                   0002 wanted VARCHAR(20) + default 'I-MR'.
+                                   Kept 0001's VARCHAR(50) (chart names
+                                   "I-MR"/"Xbar-R"/"EWMA"/"CUSUM" all fit);
+                                   0002 now alter_column'd to add the default.
+      spc_series.control_limits  — 0001: JSONB NOT NULL.
+                                   0002 wanted server_default='{}'.
+                                   alter_column to set the default.
+      spc_series.rules           — 0001: JSONB NULL.
+                                   0002 wanted default '{}'.
+                                   alter_column to set the default.
+      spc_points.run_id          — 0001 already has it with FK to runs.id.
+                                   0002 add_column + FK removed.
+                                   Index ix_spc_points_run is new — kept.
+      spc_alerts.alert_type      — 0001: VARCHAR(100) NOT NULL.
+                                   0002 wanted VARCHAR(50) + default 'violation'.
+                                   Kept 0001's VARCHAR(100); 0002 alter_column'd
+                                   to set the default.
+      spc_alerts.acknowledged_by — 0001 already has it with FK to users.id.
+                                   0002 add_column + FK removed.
+      spc_alerts.acknowledged_at — 0001 already has it.
+                                   0002 add_column removed.
+
+    Net behavior is identical to what 0002 originally intended; only
+    the add-vs-alter mechanics changed. No schema dropped, no data
+    loss. Downgrade adjusted to mirror.
 """
 from alembic import op
 import sqlalchemy as sa
@@ -20,41 +55,53 @@ def upgrade() -> None:
     # ========================================================================
     # Update SPC Tables
     # ========================================================================
+    # NOTE: chart_type, control_limits, rules already exist in 0001 and
+    # are altered (not added) here. spec_limits, window_size, ewma_lambda
+    # are genuinely new and added with add_column. See module docstring
+    # for the full drift-resolution table.
 
-    # Add new columns to spc_series
-    op.add_column('spc_series', sa.Column('chart_type', sa.String(20), server_default='I-MR'))
-    op.add_column('spc_series', sa.Column('control_limits', postgresql.JSONB, server_default='{}'))
-    op.add_column('spc_series', sa.Column('spec_limits', postgresql.JSONB, server_default='{}'))
-    op.add_column('spc_series', sa.Column('rules', postgresql.JSONB, server_default='{}'))
+    # spc_series — alter existing, add new
+    op.alter_column('spc_series', 'control_limits',
+                    existing_type=postgresql.JSONB,
+                    server_default=sa.text("'{}'::jsonb"))
+    op.alter_column('spc_series', 'rules',
+                    existing_type=postgresql.JSONB,
+                    server_default=sa.text("'{}'::jsonb"))
+    # chart_type: 0001 declared NOT NULL with no default; backfill any
+    # existing rows in case the runtime got ahead with create_all (was
+    # the original cause of this drift) before adding a default.
+    op.execute("UPDATE spc_series SET chart_type = 'I-MR' WHERE chart_type IS NULL")
+    op.alter_column('spc_series', 'chart_type',
+                    existing_type=sa.String(50),
+                    server_default=sa.text("'I-MR'"))
+    op.add_column('spc_series', sa.Column('spec_limits', postgresql.JSONB, server_default=sa.text("'{}'::jsonb")))
     op.add_column('spc_series', sa.Column('window_size', sa.Integer, nullable=True))
     op.add_column('spc_series', sa.Column('ewma_lambda', sa.Float, nullable=True))
 
-    # Add new columns to spc_points
-    op.add_column('spc_points', sa.Column('run_id', postgresql.UUID(as_uuid=True), nullable=True))
+    # spc_points — run_id already exists with FK in 0001; add only the
+    # genuinely-new columns. Index on run_id is new.
     op.add_column('spc_points', sa.Column('subgroup_values', postgresql.ARRAY(sa.Float), nullable=True))
     op.add_column('spc_points', sa.Column('moving_range', sa.Float, nullable=True))
     op.add_column('spc_points', sa.Column('ewma_value', sa.Float, nullable=True))
     op.add_column('spc_points', sa.Column('cusum_pos', sa.Float, nullable=True))
     op.add_column('spc_points', sa.Column('cusum_neg', sa.Float, nullable=True))
-    op.add_column('spc_points', sa.Column('violations', postgresql.JSONB, server_default='{}'))
-
-    # Add foreign key for run_id in spc_points
-    op.create_foreign_key('fk_spc_points_run', 'spc_points', 'runs', ['run_id'], ['id'])
+    op.add_column('spc_points', sa.Column('violations', postgresql.JSONB, server_default=sa.text("'{}'::jsonb")))
     op.create_index('idx_spc_points_run', 'spc_points', ['run_id'])
 
-    # Add new columns to spc_alerts
+    # spc_alerts — alter existing alert_type to set default;
+    # acknowledged_by/acknowledged_at already exist with FK in 0001;
+    # add only the genuinely-new columns.
+    op.execute("UPDATE spc_alerts SET alert_type = 'violation' WHERE alert_type IS NULL")
+    op.alter_column('spc_alerts', 'alert_type',
+                    existing_type=sa.String(100),
+                    server_default=sa.text("'violation'"))
     op.add_column('spc_alerts', sa.Column('point_id', postgresql.UUID(as_uuid=True), nullable=True))
-    op.add_column('spc_alerts', sa.Column('alert_type', sa.String(50), server_default='violation'))
     op.add_column('spc_alerts', sa.Column('rule_violated', sa.String(100), server_default=''))
     op.add_column('spc_alerts', sa.Column('description', sa.Text, nullable=True))
-    op.add_column('spc_alerts', sa.Column('acknowledged', sa.Boolean, server_default='false'))
-    op.add_column('spc_alerts', sa.Column('acknowledged_by', postgresql.UUID(as_uuid=True), nullable=True))
-    op.add_column('spc_alerts', sa.Column('acknowledged_at', sa.TIMESTAMP(timezone=True), nullable=True))
+    op.add_column('spc_alerts', sa.Column('acknowledged', sa.Boolean, server_default=sa.text('false')))
     op.add_column('spc_alerts', sa.Column('resolution_notes', sa.Text, nullable=True))
 
-    # Add foreign keys for spc_alerts
     op.create_foreign_key('fk_spc_alerts_point', 'spc_alerts', 'spc_points', ['point_id'], ['id'], ondelete='CASCADE')
-    op.create_foreign_key('fk_spc_alerts_ack_user', 'spc_alerts', 'users', ['acknowledged_by'], ['id'])
     op.create_index('idx_spc_alerts_acknowledged', 'spc_alerts', ['acknowledged'])
 
     # ========================================================================
@@ -269,27 +316,41 @@ def downgrade() -> None:
     op.drop_table('implant_telemetry')
     op.drop_table('implant_dose_profiles')
 
-    # Remove SPC table additions
+    # Reverse SPC table additions. Mirrors the upgrade's drift-fixed
+    # shape (Session 3.1 docstring): drop only what 0002 added; revert
+    # alter_column changes for the columns that 0001 owns.
+
+    # spc_alerts — drop additions, revert alter
+    op.drop_index('idx_spc_alerts_acknowledged', 'spc_alerts')
+    op.drop_constraint('fk_spc_alerts_point', 'spc_alerts', type_='foreignkey')
     op.drop_column('spc_alerts', 'resolution_notes')
-    op.drop_column('spc_alerts', 'acknowledged_at')
-    op.drop_column('spc_alerts', 'acknowledged_by')
     op.drop_column('spc_alerts', 'acknowledged')
     op.drop_column('spc_alerts', 'description')
     op.drop_column('spc_alerts', 'rule_violated')
-    op.drop_column('spc_alerts', 'alert_type')
     op.drop_column('spc_alerts', 'point_id')
+    op.alter_column('spc_alerts', 'alert_type',
+                    existing_type=sa.String(100),
+                    server_default=None)
 
+    # spc_points — drop additions
+    op.drop_index('idx_spc_points_run', 'spc_points')
     op.drop_column('spc_points', 'violations')
     op.drop_column('spc_points', 'cusum_neg')
     op.drop_column('spc_points', 'cusum_pos')
     op.drop_column('spc_points', 'ewma_value')
     op.drop_column('spc_points', 'moving_range')
     op.drop_column('spc_points', 'subgroup_values')
-    op.drop_column('spc_points', 'run_id')
 
+    # spc_series — drop additions, revert alters
     op.drop_column('spc_series', 'ewma_lambda')
     op.drop_column('spc_series', 'window_size')
-    op.drop_column('spc_series', 'rules')
     op.drop_column('spc_series', 'spec_limits')
-    op.drop_column('spc_series', 'control_limits')
-    op.drop_column('spc_series', 'chart_type')
+    op.alter_column('spc_series', 'rules',
+                    existing_type=postgresql.JSONB,
+                    server_default=None)
+    op.alter_column('spc_series', 'control_limits',
+                    existing_type=postgresql.JSONB,
+                    server_default=None)
+    op.alter_column('spc_series', 'chart_type',
+                    existing_type=sa.String(50),
+                    server_default=None)

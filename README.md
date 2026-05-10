@@ -164,7 +164,7 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 |---|---|---|
 | 1 — Hygiene & consolidation | 6 | ✅ done |
 | 2 — Finish half-built services | 8 | ✅ done |
-| 3 — Data integrity & migrations | 3 | ⏳ |
+| 3 — Data integrity & migrations | 3 | 🟡 1 of 3 (3.1 Parts 1+3 done; Part 2 awaiting OK) |
 | 4 — Auth, security, multi-tenancy | 4 | ⏳ |
 | 5 — Observability | 3 | ⏳ |
 | 6 — Storage & data lifecycle | 3 | ⏳ |
@@ -172,9 +172,9 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 | 8 — Testing, CI/CD, releases | 4 | ⏳ |
 | 9 — Production deployment | 4 | ⏳ |
 
-Known gaps blocking full smoke test: `make smoke-test` (with migrations) currently fails on Alembic migration 0002's `add_column` against `spc_series.chart_type` (already created by 0001) — Phase 3 / Session 3.1 owns the fix. `make smoke-test-build` (build + boot, no migrations) works today.
+Migration drift fixed in Session 3.1: `alembic upgrade head` against a fresh DB now runs cleanly through 0001→0005 and round-trips. `make smoke-test` is the full-stack regression target.
 
-CD workflow is disabled (`workflow_dispatch` only) until Phase 8.3 rebuilds it correctly. CI runs but fails on the same migration drift.
+CD workflow is disabled (`workflow_dispatch` only) until Phase 8.3 rebuilds it correctly. CI's Migration Test and Integration Tests jobs should go green on the next push now that the drift is fixed; Lint and Unit Tests are still red on Phase 8.1's pre-existing issues.
 
 ## Contributing
 

@@ -95,37 +95,38 @@ make smoke-test-build
 3. Probes `/health` on each service (60-second budget each). On failure,
    dumps the last 50 lines of the failing container's logs.
 
-It does **not** run migrations — see "Migration drift" below.
+It does **not** run migrations — see `make smoke-test` for the full target.
 
-### Migration drift (blocks `make smoke-test` until Phase 3)
+### Migration history (Session 3.1, 2026-05-09)
 
-`make smoke-test` is the eventual full target that includes
-`alembic upgrade head` after the build smoke test. As of 2026-05-01 it is
-expected to fail on migration `0002_process_control_tables`:
+Through Sessions 1.5–2.5 the build plan tracked a known migration drift
+in 0002–0005 that caused `alembic upgrade head` against a fresh DB to
+fail with `DuplicateColumn`/`DuplicateObject` errors. Session 3.1 fixed
+the chain in place (no squash, no rewrite — just resolved each
+conflict):
 
-```
-psycopg.errors.DuplicateColumn:
-column "chart_type" of relation "spc_series" already exists
-```
+- `0002`: changed three `add_column`s on `spc_series` (chart_type,
+  control_limits, rules), one on `spc_points` (run_id), and three on
+  `spc_alerts` (alert_type, acknowledged_by, acknowledged_at) to be
+  `alter_column` calls or removed them entirely, since 0001 already
+  created those columns. Net schema is identical to 0002's intent.
+- `0003`: was trying to `add_column` to cvd_recipes / cvd_results /
+  cvd_process_modes which 0004 creates. 0004 already declares those
+  columns inline. 0003 narrowed to creating just the two enums
+  (`stress_type_enum`, `adhesion_class_enum`) that 0004 references.
+- `0004`: fixed `create_type=True` → `False` on local enum vars and
+  switched four inline `sa.Enum(...)` to `postgresql.ENUM(...,
+  create_type=False)` so `create_table` doesn't try to recreate types.
+- `0005`: dropped the duplicate `op.create_index('ix_audit_logs_action',
+  ...)` that conflicted with `index=True` on the column declaration.
 
-Migration `0001_initial_schema` line 395 already creates `spc_series.chart_type`
-as `VARCHAR(50)`. Migration `0002` line 25 then tries to add the same
-column again as `VARCHAR(20)` with a `server_default`. There are ~18
-similar `add_column` calls in 0002 against tables that 0001 already
-created with most/all of those columns.
-
-This is genuine schema/migration drift — left over from when the analysis
-service used `Base.metadata.create_all` on startup, which got the schema
-ahead of where alembic thought it was. Phase 3 / Session 3.1 owns fixing
-this (it is the "schema audit" session of the build plan).
-
-Until 3.1 lands, do not run `alembic upgrade head` against a fresh DB.
-Use `make smoke-test-build` for regression testing.
+Verified: `alembic upgrade head` against a fresh DB succeeds.
+`alembic downgrade base && alembic upgrade head` round-trips cleanly.
+`make smoke-test` is now the full regression target (no longer the
+"expected to fail" landmine it used to be).
 
 ### Coverage gaps in both smoke tests
 
-- **`process_control`** — Session 2.2 will add it to docker-compose.yml.
-  For now, the service runs locally only.
 - **Celery workers and Flower** — peripheral to user-facing health.
 - **MinIO, Prometheus, Grafana** — provisioned but not yet integrated
   with the application code (Phases 5 and 6).

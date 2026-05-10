@@ -121,7 +121,7 @@ db-reset: ## Drop and recreate the Postgres volume (DESTROYS DATA)
 # Migrations & seeding (Alembic)
 # ----------------------------------------------------------------------------
 
-.PHONY: migrate migrate-status migrate-rollback seed-db init-db
+.PHONY: migrate migrate-status migrate-rollback migrate-down migrate-base migration seed-db init-db
 migrate: ## Apply all pending Alembic migrations
 	@printf "$(BLUE)Applying migrations...$(NC)\n"
 	@DATABASE_URL=$(DB_URL) alembic upgrade head
@@ -130,10 +130,33 @@ migrate: ## Apply all pending Alembic migrations
 migrate-status: ## Show current Alembic revision
 	@DATABASE_URL=$(DB_URL) alembic current
 
-migrate-rollback: ## Roll back one Alembic revision
+migrate-rollback: ## Roll back one Alembic revision (alias: migrate-down)
 	@printf "$(YELLOW)Rolling back one revision...$(NC)\n"
 	@DATABASE_URL=$(DB_URL) alembic downgrade -1
 	@printf "$(GREEN)Rollback complete$(NC)\n"
+
+migrate-down: migrate-rollback ## Alias for migrate-rollback (Session 3.1 naming)
+
+migrate-base: ## Roll back ALL migrations (DESTRUCTIVE — drops every table)
+	@printf "$(RED)This will drop EVERY table managed by alembic.$(NC)\n"
+	@read -p "Type 'yes' to confirm: " confirm; \
+		if [ "$$confirm" = "yes" ]; then \
+			DATABASE_URL=$(DB_URL) alembic downgrade base && \
+			printf "$(GREEN)Rolled back to base$(NC)\n"; \
+		else \
+			printf "$(YELLOW)Cancelled$(NC)\n"; \
+		fi
+
+migration: ## Generate a new alembic migration: make migration name="<short_desc>"
+	@if [ -z "$(name)" ]; then \
+		printf "$(RED)Usage: make migration name=\"<short_desc>\"$(NC)\n"; \
+		printf "Example: make migration name=\"add user preferences table\"\n"; \
+		exit 1; \
+	fi
+	@printf "$(BLUE)Generating new migration: %s$(NC)\n" "$(name)"
+	@DATABASE_URL=$(DB_URL) alembic revision --autogenerate -m "$(name)"
+	@printf "$(GREEN)Migration created. Review the generated file before committing.$(NC)\n"
+	@printf "$(YELLOW)Reminder: autogenerate is best-effort — always inspect the upgrade()/downgrade() bodies.$(NC)\n"
 
 seed-db: ## Seed the database with demo data
 	@printf "$(BLUE)Seeding demo data...$(NC)\n"
@@ -222,11 +245,7 @@ smoke-test-build: ## Build images, boot db/redis/analysis/lims/process_control/w
 	@printf "that touch DB will return errors until migrations land (Phase 3).\n"
 	@printf "Run 'make dev-down' to stop the stack.\n"
 
-smoke-test: ## Full smoke test incl. migrations (CURRENTLY EXPECTED TO FAIL — see Phase 3)
-	@printf "$(YELLOW)WARNING: this target is expected to fail on migration 0002\n"
-	@printf "until Phase 3 / Session 3.1 fixes the migration drift.\n"
-	@printf "Use 'make smoke-test-build' for the regression test that\n"
-	@printf "covers what Session 1.5 actually fixed.$(NC)\n\n"
+smoke-test: ## Full smoke test incl. migrations (build smoke + alembic upgrade head)
 	@$(MAKE) smoke-test-build
 	@printf "\n$(BLUE)Applying migrations...$(NC)\n"
 	@DATABASE_URL=$(DB_URL) alembic upgrade head
