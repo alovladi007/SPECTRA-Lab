@@ -8,15 +8,29 @@ removed: the routers were always fully implemented, just unwired.
 Each router declares its own prefix (`/api/samples`, `/api/recipes`, etc.).
 """
 
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.sessions import SessionMiddleware
 
 from .api import auth_router, samples_router, recipes_router, sops_router, eln_router
+from services.shared.auth.oidc_routes import oidc_router
 
 app = FastAPI(
     title="SPECTRA-Lab LIMS API",
     version="1.0.0",
     description="Laboratory Information Management System API for SPECTRA-Lab Platform",
+)
+
+# Sessions for the OIDC login flow (state + nonce storage). Uses
+# JWT_SECRET as the session-cookie signing key — same secret already
+# rotated in deployment, so no extra config burden.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.getenv("JWT_SECRET", "dev-secret-change-in-production"),
+    same_site="lax",
+    https_only=os.getenv("ENVIRONMENT", "development") == "production",
 )
 
 # CORS — wildcard remains for now; Session 4.2 will scope this to an allowlist.
@@ -29,6 +43,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(oidc_router)
 app.include_router(samples_router)
 app.include_router(recipes_router)
 app.include_router(sops_router)

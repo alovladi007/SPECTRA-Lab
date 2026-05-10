@@ -40,6 +40,28 @@ services:
     networks:
       - spectra-network
 
+  # Keycloak — local OIDC provider for Session 4.1.
+  # Behind the `auth` Compose profile so it's opt-in:
+  #   COMPOSE_PROFILES=auth docker compose up -d keycloak
+  # Dev-mode (`start-dev`) uses an in-memory H2 database — zero config,
+  # but state is lost on container removal. Production uses
+  # `start --optimized` with an external Postgres. See docs/deployment/AUTH.md.
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0
+    container_name: spectra-keycloak
+    profiles: ["auth"]
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+      - KC_HOSTNAME=localhost
+      - KC_HOSTNAME_STRICT=false
+      - KC_HTTP_ENABLED=true
+    ports:
+      - "8080:8080"
+    command: start-dev
+    networks:
+      - spectra-network
+
   # Migration runner — Session 3.2.
   # One-shot service: runs `alembic upgrade head` and exits. Other
   # services declare `depends_on: migrate: { condition: service_completed_successfully }`

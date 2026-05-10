@@ -107,6 +107,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Sessions for the OIDC login flow (state + nonce storage). Session 4.1.
+from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.getenv("JWT_SECRET", "dev-secret-change-in-production"),
+    same_site="lax",
+    https_only=os.getenv("ENVIRONMENT", "development") == "production",
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3012"],
@@ -114,6 +124,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# OIDC auth routes (Session 4.1). /auth/login, /auth/callback,
+# /auth/logout, /auth/status. Mounted before everything else so the
+# unauthenticated SSO dance never collides with API path prefixes.
+from services.shared.auth.oidc_routes import oidc_router  # noqa: E402
+
+app.include_router(oidc_router)
 
 # Register ML routers
 app.include_router(automl_router, prefix="/api/v1")
