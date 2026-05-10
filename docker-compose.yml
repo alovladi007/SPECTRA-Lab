@@ -109,6 +109,9 @@ services:
       - OBJECT_STORE_REGION=us-east-1
       - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-spectra-minio-admin}
       - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required}
+      # Retention (Session 6.2) — dry-run is on by default. Flip the
+      # var to "false" to make the nightly sweep actually delete.
+      - RETENTION_DRY_RUN=${RETENTION_DRY_RUN:-true}
     ports:
       - "8001:8001"
     depends_on:
@@ -149,6 +152,8 @@ services:
       - OBJECT_STORE_REGION=us-east-1
       - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-spectra-minio-admin}
       - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required}
+      # Retention dry-run (Session 6.2). Same default as the API.
+      - RETENTION_DRY_RUN=${RETENTION_DRY_RUN:-true}
     depends_on:
       db:
         condition: service_healthy

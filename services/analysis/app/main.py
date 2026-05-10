@@ -190,6 +190,11 @@ app.include_router(pvd_router)
 # Register CMP router (already has /api/cmp prefix)
 app.include_router(cmp_router)
 
+# Phase 6.2: admin retention controls (kill switch + status).
+from .routers.admin_retention import router as admin_retention_router  # noqa: E402
+
+app.include_router(admin_retention_router)
+
 # Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER routers
 # so the instrumentator sees the full route map for path templating.
 setup_metrics(app, service_name="analysis")

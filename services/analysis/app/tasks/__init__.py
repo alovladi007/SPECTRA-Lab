@@ -55,6 +55,7 @@ except Exception:  # pragma: no cover — defensive on dev imports
 from . import cvd_tasks  # noqa: F401
 from . import diffusion_tasks  # noqa: F401
 from . import oxidation_tasks  # noqa: F401
+from . import retention  # noqa: F401  # Session 6.2 — nightly retention sweep
 
 __all__ = [
     "celery_app",

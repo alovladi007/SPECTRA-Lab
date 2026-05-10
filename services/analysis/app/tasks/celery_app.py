@@ -5,6 +5,7 @@ Configures Celery for asynchronous CVD run orchestration and task processing.
 """
 
 from celery import Celery
+from celery.schedules import crontab
 from kombu import Queue
 import os
 
@@ -74,6 +75,14 @@ celery_app.conf.update(
             "task": "app.tasks.maintenance.cleanup_old_task_results",
             "schedule": 3600.0,  # Every hour
         },
+        # Session 6.2: nightly retention/archival sweep. Crontab fires
+        # at 02:30 UTC daily — policies, dry-run flag, and kill switch
+        # all live in app.tasks.retention. RETENTION_DRY_RUN=true is
+        # the default so a misconfigured deploy can't silently delete.
+        "nightly-retention-sweep": {
+            "task": "app.tasks.retention.nightly_retention_sweep",
+            "schedule": crontab(hour=2, minute=30),
+        },
     },
 )
 
@@ -88,6 +97,7 @@ celery_app.autodiscover_tasks([
     "app.tasks.diffusion_tasks",
     "app.tasks.oxidation_tasks",
     "app.tasks.monitoring",
+    "app.tasks.retention",
 ])
 
 
