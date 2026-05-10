@@ -23,6 +23,12 @@ psycopg2-binary==2.9.9
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 
+# Phase 4.2 — middleware (request-ID, rate limiting, structlog)
+httpx>=0.24,<0.26
+itsdangerous>=2.1
+slowapi>=0.1.9
+structlog>=24.1
+
 # Async / background jobs
 celery>=5.3,<6.0
 redis>=5.0,<6.0

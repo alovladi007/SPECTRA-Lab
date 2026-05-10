@@ -33,6 +33,7 @@ from services.shared.auth.jwt import (
     decode_oidc_token,
 )
 from services.shared.db.deps import get_db
+from services.shared.middleware.rate_limit import callback_limit, login_limit
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,7 @@ async def oidc_status():
 
 
 @oidc_router.get("/login")
+@login_limit
 async def oidc_login(request: Request, redirect_to: Optional[str] = None):
     """Start the OIDC authorization-code flow.
 
@@ -90,6 +92,7 @@ async def oidc_login(request: Request, redirect_to: Optional[str] = None):
 
 
 @oidc_router.get("/callback")
+@callback_limit
 async def oidc_callback(
     request: Request,
     code: Optional[str] = None,

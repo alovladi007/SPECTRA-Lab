@@ -12,16 +12,38 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
 from starlette.middleware.sessions import SessionMiddleware
 
 from .api import auth_router, samples_router, recipes_router, sops_router, eln_router
 from services.shared.auth.oidc_routes import oidc_router
+from services.shared.middleware import (
+    RequestIDMiddleware,
+    build_cors_allowlist,
+    configure_logging,
+    limiter,
+    rate_limit_exception_handler,
+)
+
+# structlog setup — once at import time so any module-level loggers
+# created later inherit the config. (Session 4.2)
+configure_logging(service_name="lims")
 
 app = FastAPI(
     title="SPECTRA-Lab LIMS API",
     version="1.0.0",
     description="Laboratory Information Management System API for SPECTRA-Lab Platform",
 )
+
+# Rate limiting (Session 4.2). Order matters: limiter is registered as
+# app state and via the exception handler before middleware so the 429
+# JSON body works even if a middleware error blocks the handler.
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exception_handler)
+
+# Request-ID middleware (Session 4.2). Must be the OUTERMOST middleware
+# so the contextvar binds before any other code runs.
+app.add_middleware(RequestIDMiddleware)
 
 # Sessions for the OIDC login flow (state + nonce storage). Uses
 # JWT_SECRET as the session-cookie signing key — same secret already
@@ -33,10 +55,12 @@ app.add_middleware(
     https_only=os.getenv("ENVIRONMENT", "development") == "production",
 )
 
-# CORS — wildcard remains for now; Session 4.2 will scope this to an allowlist.
+# CORS allowlist driven by the ALLOWED_ORIGINS env var (Session 4.2).
+# Default in dev: localhost:3000-3012. Wildcards are explicitly rejected
+# by build_cors_allowlist().
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=build_cors_allowlist(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

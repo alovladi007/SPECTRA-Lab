@@ -100,6 +100,20 @@ def _redact_url(url: str) -> str:
     return f"{scheme}//***@{host}"
 
 
+from slowapi.errors import RateLimitExceeded  # noqa: E402
+from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
+
+from services.shared.middleware import (  # noqa: E402
+    RequestIDMiddleware,
+    build_cors_allowlist,
+    configure_logging,
+    limiter,
+    rate_limit_exception_handler,
+)
+
+# structlog setup — Session 4.2
+configure_logging(service_name="analysis")
+
 app = FastAPI(
     title="SPECTRA-Lab Analysis API",
     version="1.0.0",
@@ -107,8 +121,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Sessions for the OIDC login flow (state + nonce storage). Session 4.1.
-from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
+# Rate limiting + request-ID + sessions + CORS (all Session 4.2 / 4.1).
+# Order matters — RequestIDMiddleware OUTERMOST so the contextvar binds
+# before sessions, CORS, or handlers run.
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exception_handler)
+app.add_middleware(RequestIDMiddleware)
 
 app.add_middleware(
     SessionMiddleware,
@@ -119,7 +137,7 @@ app.add_middleware(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3012"],
+    allow_origins=build_cors_allowlist(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

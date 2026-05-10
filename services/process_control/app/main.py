@@ -84,9 +84,29 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Phase 4.2: rate limiting, request-ID, structlog, CORS allowlist.
+# process_control's `from app.X` import namespace makes
+# `from services.shared.middleware import ...` work because the
+# Dockerfile sets PYTHONPATH=/app:/app/services/shared and lays out
+# the shared dir at /app/services/shared.
+from slowapi.errors import RateLimitExceeded  # noqa: E402
+from services.shared.middleware import (  # noqa: E402
+    RequestIDMiddleware,
+    build_cors_allowlist,
+    configure_logging,
+    limiter,
+    rate_limit_exception_handler,
+)
+
+configure_logging(service_name="process_control")
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exception_handler)
+app.add_middleware(RequestIDMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Tightened in Phase 4 (auth hardening)
+    allow_origins=build_cors_allowlist(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

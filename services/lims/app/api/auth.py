@@ -2,13 +2,15 @@
 Authentication endpoints for LIMS service
 """
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi import Depends
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional
 from jose import jwt
 import os
+
+from services.shared.middleware.rate_limit import login_limit
 
 # JWT Configuration (copied from services/shared/auth/jwt.py to avoid import issues)
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-in-production")
@@ -119,7 +121,8 @@ DEMO_USERS = {
 
 
 @router.post("/login")
-async def login(form_data: OAuth2PasswordRequestForm = Depends()):
+@login_limit
+async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
     """
     Login endpoint - returns JWT tokens
 
