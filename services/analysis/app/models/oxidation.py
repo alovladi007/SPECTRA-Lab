@@ -191,6 +191,10 @@ class OxidationRun(Base):
     operator = Column(String(255), nullable=True)
     notes = Column(Text, nullable=True)
 
+    # Object-storage pointers (Session 6.1).
+    report_s3_key = Column(String(512), nullable=True)
+    telemetry_s3_key = Column(String(512), nullable=True)
+
     # Relationships
     furnace = relationship("OxidationFurnace", back_populates="runs")
     recipe = relationship("OxidationRecipe", back_populates="runs")

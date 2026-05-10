@@ -60,3 +60,6 @@ opcua>=0.98
 
 # Utilities
 aiofiles==23.2.1
+
+# Object storage (Phase 6 / Session 6.1) — VM model artifacts.
+boto3>=1.34

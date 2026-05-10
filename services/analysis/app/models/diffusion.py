@@ -248,6 +248,10 @@ class DiffusionRun(Base):
     custom_metadata = Column(JSONB, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    # Object-storage pointers (Session 6.1).
+    report_s3_key = Column(String(512), nullable=True)
+    telemetry_s3_key = Column(String(512), nullable=True)
+
     # Relationships
     recipe = relationship("DiffusionRecipe", back_populates="runs")
     furnace = relationship("DiffusionFurnace", back_populates="runs")

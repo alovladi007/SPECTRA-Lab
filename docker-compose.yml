@@ -103,6 +103,12 @@ services:
       - JWT_ISSUER=spectra-lab
       - OIDC_ENABLED=false
       - LOG_LEVEL=INFO
+      # Object storage (Session 6.1)
+      - OBJECT_STORE_ENDPOINT=http://minio:9000
+      - OBJECT_STORE_BUCKET=${MINIO_BUCKET:-spectra-lab}
+      - OBJECT_STORE_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-spectra-minio-admin}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required}
     ports:
       - "8001:8001"
     depends_on:
@@ -137,6 +143,12 @@ services:
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
       - LOG_LEVEL=INFO
+      # Object storage (Session 6.1) — workers write CSV exports + telemetry blobs.
+      - OBJECT_STORE_ENDPOINT=http://minio:9000
+      - OBJECT_STORE_BUCKET=${MINIO_BUCKET:-spectra-lab}
+      - OBJECT_STORE_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-spectra-minio-admin}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required}
     depends_on:
       db:
         condition: service_healthy
@@ -217,6 +229,12 @@ services:
       - JWT_ISSUER=spectra-lab
       - OIDC_ENABLED=false
       - LOG_LEVEL=INFO
+      # Object storage (Session 6.1)
+      - OBJECT_STORE_ENDPOINT=http://minio:9000
+      - OBJECT_STORE_BUCKET=${MINIO_BUCKET:-spectra-lab}
+      - OBJECT_STORE_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-spectra-minio-admin}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required}
     ports:
       - "8002:8002"
     depends_on:
@@ -254,6 +272,12 @@ services:
       - JWT_SECRET_KEY=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - SIMULATION_MODE=true
       - LOG_LEVEL=INFO
+      # Object storage (Session 6.1) — VM model artifact storage.
+      - OBJECT_STORE_ENDPOINT=http://minio:9000
+      - OBJECT_STORE_BUCKET=${MINIO_BUCKET:-spectra-lab}
+      - OBJECT_STORE_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER:-spectra-minio-admin}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required}
     ports:
       - "8003:8003"
     depends_on:
@@ -306,7 +330,7 @@ services:
     image: minio/minio:latest
     container_name: spectra-minio
     environment:
-      - MINIO_ROOT_USER=spectra
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-spectra-minio-admin}
       - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required (see .env.example)}
     ports:
       - "9000:9000"
@@ -319,6 +343,37 @@ services:
       interval: 15s
       timeout: 10s
       retries: 3
+    networks:
+      - spectra-network
+
+  # MinIO bootstrap — Session 6.1.
+  # Creates the application bucket on first boot and applies the
+  # lifecycle policy from infra/minio/lifecycle.json (telemetry blobs
+  # expire after 90 days; export files after 7 days). Idempotent —
+  # subsequent runs are no-ops.
+  minio-init:
+    image: minio/mc:latest
+    container_name: spectra-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-spectra-minio-admin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD env var is required}
+      - MINIO_BUCKET=${MINIO_BUCKET:-spectra-lab}
+    volumes:
+      - ./infra/minio:/etc/minio:ro
+    entrypoint: >
+      /bin/sh -c "
+        set -e;
+        mc alias set local http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\";
+        mc mb --ignore-existing local/$$MINIO_BUCKET;
+        mc ilm rule add --expire-days 90 --prefix telemetry/ local/$$MINIO_BUCKET 2>/dev/null || true;
+        mc ilm rule add --expire-days  7 --prefix exports/   local/$$MINIO_BUCKET 2>/dev/null || true;
+        mc ilm rule add --abort-multipart-days 1               local/$$MINIO_BUCKET 2>/dev/null || true;
+        echo 'minio-init complete';
+      "
+    restart: "no"
     networks:
       - spectra-network
 

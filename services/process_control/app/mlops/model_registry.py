@@ -5,13 +5,45 @@ for Virtual Metrology models.
 """
 
 import json
+import logging
 import os
 import shutil
+import sys
+from pathlib import Path
 from typing import Dict, List, Optional
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 from datetime import datetime
 import hashlib
+
+# services/shared is on PYTHONPATH inside containers via the volume mount;
+# add a fallback so unit tests run outside the container too.
+_SHARED = Path(__file__).resolve().parents[3] / "shared"
+if _SHARED.exists() and str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+
+try:
+    from services.shared.storage import (  # type: ignore
+        ObjectStoreError,
+        get_object_store,
+        is_enabled as object_store_enabled,
+    )
+except Exception:  # pragma: no cover
+    try:
+        from storage import (  # type: ignore
+            ObjectStoreError,
+            get_object_store,
+            is_enabled as object_store_enabled,
+        )
+    except Exception:  # pragma: no cover
+        ObjectStoreError = RuntimeError  # type: ignore
+        get_object_store = None  # type: ignore
+
+        def object_store_enabled() -> bool:
+            return False
+
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================================
@@ -65,6 +97,9 @@ class ModelMetadata:
     description: str = ""
     tags: List[str] = field(default_factory=list)
     notes: str = ""
+
+    # Object-store key for the .pkl artifact (Session 6.1).
+    s3_key: Optional[str] = None
 
 
 @dataclass
@@ -176,6 +211,19 @@ class ModelRegistry:
         dest_path = os.path.join(self.models_dir, dest_filename)
         shutil.copy(model_file_path, dest_path)
         metadata.model_file_path = dest_path
+
+        # Mirror to object storage (Session 6.1). Failure is logged but
+        # not fatal — the local copy is still authoritative.
+        if object_store_enabled() and get_object_store is not None:
+            s3_key = f"models/pc/{metadata.model_type}/{dest_filename}"
+            try:
+                store = get_object_store()
+                store.ensure_bucket()
+                store.upload_file(dest_path, s3_key, content_type="application/octet-stream")
+                metadata.s3_key = s3_key
+                logger.info("Uploaded model %s to s3://%s/%s", dest_filename, store.bucket, s3_key)
+            except ObjectStoreError as exc:
+                logger.warning("S3 mirror failed for model %s: %s", dest_filename, exc)
 
         # Save metadata
         key = f"{metadata.model_name}:{metadata.model_version}"

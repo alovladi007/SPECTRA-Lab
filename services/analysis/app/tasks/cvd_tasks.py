@@ -26,6 +26,54 @@ from ..export.pdf_generator import CVDRunReportGenerator
 import numpy as np
 import pandas as pd
 import json
+import os
+import sys
+from pathlib import Path
+
+# services/shared is on PYTHONPATH inside containers via the volume mount;
+# add a fallback for native dev / unit tests run outside the container.
+_SHARED = Path(__file__).resolve().parents[3] / "shared"
+if _SHARED.exists() and str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+
+try:
+    from services.shared.storage import (  # type: ignore
+        ObjectStoreError,
+        get_object_store,
+        is_enabled as object_store_enabled,
+    )
+except Exception:  # pragma: no cover
+    try:
+        from storage import (  # type: ignore
+            ObjectStoreError,
+            get_object_store,
+            is_enabled as object_store_enabled,
+        )
+    except Exception:  # pragma: no cover
+        ObjectStoreError = RuntimeError  # type: ignore
+        get_object_store = None  # type: ignore
+
+        def object_store_enabled() -> bool:
+            return False
+
+
+def _maybe_upload_export(local_path: str, key: str, content_type: str) -> Optional[str]:
+    """Upload ``local_path`` to ``s3://.../{key}`` and return a presigned URL.
+
+    Returns ``None`` (caller falls back to the local path) when:
+      * object storage is not enabled (no MINIO/AWS env), or
+      * the upload itself fails — failure is logged, never raised.
+    """
+    if not object_store_enabled() or get_object_store is None:
+        return None
+    try:
+        store = get_object_store()
+        store.ensure_bucket()
+        store.upload_file(local_path, key, content_type=content_type)
+        return store.presigned_url(key, expiry_seconds=7 * 24 * 3600)
+    except ObjectStoreError as exc:
+        logger.warning("Export upload failed for %s: %s", key, exc)
+        return None
 
 
 logger = logging.getLogger(__name__)
@@ -848,17 +896,23 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
 
                 df = pd.DataFrame(data_records)
 
-                # Save to CSV
+                # Save to CSV (local first; mirrored to object storage below).
                 csv_path = f"/tmp/reports/cvd_run_{run_id}_telemetry.csv"
+                os.makedirs(os.path.dirname(csv_path), exist_ok=True)
                 df.to_csv(csv_path, index=False)
 
                 logger.info(f"CSV export completed: {csv_path}")
+
+                s3_key = f"exports/cvd/{run_id}/telemetry.csv"
+                presigned = _maybe_upload_export(csv_path, s3_key, "text/csv")
 
                 return {
                     "status": "success",
                     "run_id": run_id,
                     "format": "csv",
                     "file_path": csv_path,
+                    "s3_key": s3_key if presigned else None,
+                    "presigned_url": presigned,
                     "num_records": len(df),
                     "message": f"CSV export completed with {len(df)} records"
                 }
@@ -897,16 +951,22 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                 }
 
                 json_path = f"/tmp/reports/cvd_run_{run_id}_export.json"
+                os.makedirs(os.path.dirname(json_path), exist_ok=True)
                 with open(json_path, 'w') as f:
                     json.dump(export_data, f, indent=2)
 
                 logger.info(f"JSON export completed: {json_path}")
+
+                s3_key = f"exports/cvd/{run_id}/export.json"
+                presigned = _maybe_upload_export(json_path, s3_key, "application/json")
 
                 return {
                     "status": "success",
                     "run_id": run_id,
                     "format": "json",
                     "file_path": json_path,
+                    "s3_key": s3_key if presigned else None,
+                    "presigned_url": presigned,
                     "message": "JSON export completed"
                 }
 

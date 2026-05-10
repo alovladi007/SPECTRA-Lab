@@ -246,6 +246,12 @@ class CVDRun(Base):
     custom_metadata = Column(JSONB, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    # Object-storage pointers (Session 6.1) — exports/blobs land in S3,
+    # not the DB. Both nullable: legacy rows + runs that haven't generated
+    # exports yet leave these null.
+    report_s3_key = Column(String(512), nullable=True)
+    telemetry_s3_key = Column(String(512), nullable=True)
+
     # Relationships
     recipe = relationship("CVDRecipe", back_populates="runs")
     process_mode = relationship("CVDProcessMode", back_populates="runs")

@@ -11,11 +11,38 @@ from uuid import UUID, uuid4
 from pathlib import Path
 import logging
 import json
+import sys
 
 import joblib
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+# services/shared is on PYTHONPATH inside containers via the volume mount;
+# add a fallback so unit tests run outside the container too.
+_SHARED = Path(__file__).resolve().parents[4] / "shared"
+if _SHARED.exists() and str(_SHARED) not in sys.path:
+    sys.path.insert(0, str(_SHARED))
+
+try:
+    from services.shared.storage import (  # type: ignore
+        ObjectStoreError,
+        get_object_store,
+        is_enabled as object_store_enabled,
+    )
+except Exception:  # pragma: no cover
+    try:
+        from storage import (  # type: ignore
+            ObjectStoreError,
+            get_object_store,
+            is_enabled as object_store_enabled,
+        )
+    except Exception:  # pragma: no cover — boto3 not installed in some test envs
+        ObjectStoreError = RuntimeError  # type: ignore
+        get_object_store = None  # type: ignore
+
+        def object_store_enabled() -> bool:
+            return False
 
 
 logger = logging.getLogger(__name__)
@@ -92,6 +119,11 @@ class ModelMetadata:
 
     # Parent model (for ensemble or transfer learning)
     parent_model_id: Optional[str] = None
+
+    # Object-store key for the .pkl artifact (Session 6.1).
+    # When set, the registry treats S3 as the source of truth and the
+    # local file under ``storage_path`` as a write-through cache.
+    s3_key: Optional[str] = None
 
 
 @dataclass
@@ -177,11 +209,27 @@ class VMModelRegistry:
                 if hasattr(metadata, key):
                     setattr(metadata, key, value)
 
-        # Save model
+        # Save model locally first — we keep a write-through copy even
+        # when S3 is enabled, so warm reads inside the container don't
+        # round-trip to MinIO.
         model_path = self._get_model_path(model_id)
         joblib.dump(model, model_path)
 
-        # Save metadata
+        # Mirror to object storage when configured. Failure here does NOT
+        # roll back the local write — the model is still recoverable from
+        # disk and the next call to get_model() will try S3 again.
+        if object_store_enabled() and get_object_store is not None:
+            s3_key = f"models/vm/{model_id}.pkl"
+            try:
+                store = get_object_store()
+                store.ensure_bucket()
+                store.upload_file(model_path, s3_key, content_type="application/octet-stream")
+                metadata.s3_key = s3_key
+                logger.info("Uploaded model %s to s3://%s/%s", model_id, store.bucket, s3_key)
+            except ObjectStoreError as exc:
+                logger.warning("S3 mirror failed for model %s: %s", model_id, exc)
+
+        # Save metadata (after the s3_key is set, if any)
         metadata_path = self._get_metadata_path(model_id)
         self._save_metadata(metadata, metadata_path)
 
@@ -214,6 +262,19 @@ class VMModelRegistry:
             model = joblib.load(model_path)
             self.model_cache[model_id] = model
             return model
+
+        # Fall back to S3 — covers fresh containers that didn't persist
+        # the local write-through cache (model_registry/ is ephemeral).
+        metadata = self.get_metadata(model_id)
+        if metadata and metadata.s3_key and object_store_enabled() and get_object_store is not None:
+            try:
+                get_object_store().download_file(metadata.s3_key, model_path)
+                model = joblib.load(model_path)
+                self.model_cache[model_id] = model
+                logger.info("Hydrated model %s from s3://.../%s", model_id, metadata.s3_key)
+                return model
+            except ObjectStoreError as exc:
+                logger.warning("S3 hydrate failed for model %s: %s", model_id, exc)
 
         logger.warning(f"Model not found: {model_id}")
         return None
@@ -622,6 +683,7 @@ class VMModelRegistry:
             "tags": metadata.tags,
             "notes": metadata.notes,
             "parent_model_id": metadata.parent_model_id,
+            "s3_key": metadata.s3_key,
         }
 
     def _deserialize_metadata(self, data: Dict[str, Any]) -> ModelMetadata:
@@ -653,4 +715,5 @@ class VMModelRegistry:
             tags=data.get("tags", []),
             notes=data.get("notes", ""),
             parent_model_id=data.get("parent_model_id"),
+            s3_key=data.get("s3_key"),
         )
