@@ -1,0 +1,135 @@
+# MinIO off-cluster mirror (Session 6.3).
+#
+# Daily at 03:30 UTC: mc mirror primary bucket → off-cluster backup
+# bucket. Runs after the postgres-backup window (03:00 UTC) so the two
+# don't compete for outbound bandwidth.
+#
+# `mc mirror --remove --overwrite` makes the destination an exact copy
+# of the source — newly-deleted objects (e.g. expired exports) are
+# also removed from the mirror, so the mirror is a true replica, not
+# an append-only archive. To keep an append-only archive, drop the
+# `--remove` flag — but be aware your bucket WILL grow without bound.
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minio-mirror
+  namespace: spectra-lab
+  labels:
+    app: minio-mirror
+    app.kubernetes.io/component: backup
+spec:
+  schedule: "30 3 * * *"
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 7
+
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 14400  # 4 hours
+      ttlSecondsAfterFinished: 604800
+
+      template:
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: minio-mirror
+
+          containers:
+            - name: mirror
+              image: minio/mc:latest
+              imagePullPolicy: IfNotPresent
+
+              env:
+                - name: SOURCE_ENDPOINT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: MINIO_SOURCE_ENDPOINT
+                - name: SOURCE_BUCKET
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: MINIO_SOURCE_BUCKET
+                - name: SOURCE_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: minio-source-credentials
+                      key: access-key
+                - name: SOURCE_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: minio-source-credentials
+                      key: secret-key
+
+                - name: DEST_ENDPOINT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: MINIO_DEST_ENDPOINT
+                - name: DEST_BUCKET
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: MINIO_DEST_BUCKET
+                - name: DEST_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: minio-dest-credentials
+                      key: access-key
+                - name: DEST_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: minio-dest-credentials
+                      key: secret-key
+
+                - name: PUSHGATEWAY_URL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: PUSHGATEWAY_URL
+
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  mc alias set src "$SOURCE_ENDPOINT" "$SOURCE_ACCESS_KEY" "$SOURCE_SECRET_KEY"
+                  mc alias set dst "$DEST_ENDPOINT" "$DEST_ACCESS_KEY" "$DEST_SECRET_KEY"
+
+                  echo "[mirror] mc mirror --remove --overwrite src/$SOURCE_BUCKET → dst/$DEST_BUCKET"
+                  mc mirror --remove --overwrite "src/$SOURCE_BUCKET" "dst/$DEST_BUCKET"
+
+                  if [ -n "${PUSHGATEWAY_URL:-}" ]; then
+                      now=$(date -u +%s)
+                      cat <<EOF | wget -qO- --post-file=- \
+                          "${PUSHGATEWAY_URL%/}/metrics/job/spectra_backup/target/minio"
+                  # TYPE backup_last_success_timestamp_seconds gauge
+                  backup_last_success_timestamp_seconds $now
+                  EOF
+                      echo "[mirror] pushed metric to $PUSHGATEWAY_URL"
+                  fi
+
+                  echo "[mirror] complete"
+
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: 2000m
+                  memory: 2Gi
+
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                runAsUser: 1000
+                readOnlyRootFilesystem: false
+                capabilities:
+                  drop: [ALL]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: minio-mirror
+  namespace: spectra-lab

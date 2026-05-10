@@ -8,6 +8,7 @@ resources:
   - analysis-deployment.yaml
   - postgresql.yaml
   - ingress.yaml
+  - backup  # Session 6.3 — pg_dump + mc-mirror CronJobs
 
 configMapGenerator:
   - name: analysis-config

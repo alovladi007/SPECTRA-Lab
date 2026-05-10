@@ -167,7 +167,7 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 | 3 — Data integrity & migrations | 3 | ✅ done |
 | 4 — Auth, security, multi-tenancy | 4 | ✅ done |
 | 5 — Observability | 3 | ✅ done |
-| 6 — Storage & data lifecycle | 3 | 🚧 2/3 (6.1, 6.2 done) |
+| 6 — Storage & data lifecycle | 3 | ✅ done |
 | 7 — Frontend hardening | 4 | ⏳ |
 | 8 — Testing, CI/CD, releases | 4 | ⏳ |
 | 9 — Production deployment | 4 | ⏳ |

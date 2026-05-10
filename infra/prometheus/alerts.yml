@@ -84,6 +84,25 @@ groups:
           summary: "{{ $labels.service }} DB pool >80% saturated"
           description: "DB pool saturation has been above 80% for 5 minutes. Risk of connection-pool starvation."
 
+  - name: backup
+    interval: 5m
+    rules:
+      # Session 6.3 — fires when no successful backup has been recorded
+      # in the last 36 hours (daily schedule + 12h tolerance for manual
+      # rescheduling). The absent() arm catches the case where
+      # Pushgateway has been up but no backup CronJob has ever reported.
+      - alert: BackupStale
+        expr: |
+          (time() - max by (target) (backup_last_success_timestamp_seconds)) > (36 * 3600)
+            or
+          absent(backup_last_success_timestamp_seconds)
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backup target {{ $labels.target }} has not succeeded in 36+ hours"
+          description: "No successful backup recorded for target={{ $labels.target }}. Check the CronJob logs (kubectl -n spectra-lab logs job/postgres-backup-<date>) and scripts/backup_postgres.sh exit code. See docs/operations/BACKUP_RESTORE.md."
+
   - name: spc
     interval: 30s
     rules:

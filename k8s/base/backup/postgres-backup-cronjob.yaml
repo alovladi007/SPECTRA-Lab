@@ -1,0 +1,136 @@
+# Postgres backup CronJob (Session 6.3).
+#
+# Daily at 03:00 UTC: pg_dump → gzip → s3://${BACKUP_BUCKET}/postgres/<date>/<host>-<unix>.sql.gz
+# After upload: pushes backup_last_success_timestamp_seconds to
+# Pushgateway so the BackupStale alert (infra/prometheus/alerts.yml)
+# stays clear.
+#
+# Restore procedure: docs/operations/BACKUP_RESTORE.md.
+#
+# Keeps the last 7 successful job pods for diagnosis; failed pods are
+# retained until the namespace operator collects them.
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: spectra-lab
+  labels:
+    app: postgres-backup
+    app.kubernetes.io/component: backup
+spec:
+  schedule: "0 3 * * *"
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 7
+  startingDeadlineSeconds: 3600
+
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 7200  # 2 hours
+      ttlSecondsAfterFinished: 604800  # 7 days
+
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: postgres-backup
+
+          # Mount the canonical backup script via a ConfigMap (defined
+          # in kustomization.yaml). Single source of truth shared with
+          # scripts/backup_postgres.sh used in dev.
+          volumes:
+            - name: backup-scripts
+              configMap:
+                name: backup-scripts
+                defaultMode: 0755
+
+          containers:
+            - name: backup
+              # postgres:15-alpine ships pg_dump 15.x; we add aws cli
+              # via apk in the entrypoint. Keeps the image small.
+              image: postgres:15-alpine
+              imagePullPolicy: IfNotPresent
+
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: database-credentials
+                      key: postgres-url
+
+                - name: BACKUP_BUCKET
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: BACKUP_BUCKET
+
+                - name: BACKUP_S3_ENDPOINT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: BACKUP_S3_ENDPOINT
+                      optional: true
+
+                - name: PUSHGATEWAY_URL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: PUSHGATEWAY_URL
+
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-credentials
+                      key: aws-access-key-id
+
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: backup-credentials
+                      key: aws-secret-access-key
+
+                - name: AWS_DEFAULT_REGION
+                  valueFrom:
+                    configMapKeyRef:
+                      name: backup-config
+                      key: AWS_REGION
+                      optional: true
+
+              volumeMounts:
+                - name: backup-scripts
+                  mountPath: /usr/local/bin/spectra-backup
+                  subPath: backup_postgres.sh
+
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -e
+                  apk add --no-cache aws-cli curl bash
+                  exec bash /usr/local/bin/spectra-backup
+
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: 1000m
+                  memory: 1Gi
+
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                runAsUser: 999
+                readOnlyRootFilesystem: false
+                capabilities:
+                  drop: [ALL]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: postgres-backup
+  namespace: spectra-lab

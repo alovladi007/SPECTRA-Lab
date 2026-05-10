@@ -325,12 +325,29 @@ jobs:
           echo "✅ no db/ directory at repo root"
 
   # ============================================================================
+  # Backup-script drift guardrail — Session 6.3
+  # ============================================================================
+  # The Postgres-backup CronJob loads scripts/backup_postgres.sh into a
+  # ConfigMap from a copy under k8s/base/backup/scripts/. Kustomize's
+  # security model rejects symlinks pointing outside its directory, so
+  # we maintain two copies. This guardrail fails CI if they drift.
+  backup-script-sync:
+    name: backup-script in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diff scripts/backup_postgres.sh against k8s copy
+        run: make backup-check
+      - name: Run backup-script smoke test
+        run: make backup-test
+
+  # ============================================================================
   # Status Check
   # ============================================================================
   status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [lint, test, security, docker-build, migration-test, db-guardrail, secrets-guardrail]
+    needs: [lint, test, security, docker-build, migration-test, db-guardrail, secrets-guardrail, backup-script-sync]
     if: always()
     steps:
       - name: Check CI status

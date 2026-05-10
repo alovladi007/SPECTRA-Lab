@@ -382,6 +382,31 @@ services:
     networks:
       - spectra-network
 
+  # Pushgateway — Session 6.3.
+  # Receives `backup_last_success_timestamp_seconds` from the backup
+  # CronJobs (k8s) or the manual scripts/backup_postgres.sh runs (dev).
+  # Prometheus scrapes it at /metrics. Without this in compose, dev
+  # operators have nowhere to test the alert path end-to-end before
+  # production.
+  pushgateway:
+    image: prom/pushgateway:latest
+    container_name: spectra-pushgateway
+    ports:
+      - "9091:9091"
+    command:
+      - --persistence.file=/data/pushgateway.dat
+      - --persistence.interval=5m
+    volumes:
+      - pushgateway_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9091/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - spectra-network
+
   # Celery exporter — Phase 5.2.
   # Publishes Celery queue depth + task counters as Prometheus metrics
   # on port 9540. Reads broker state directly from Redis. Sidesteps
@@ -464,3 +489,4 @@ volumes:
   minio_data:
   prometheus_data:
   grafana_data:
+  pushgateway_data:

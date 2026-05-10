@@ -467,6 +467,23 @@ serve-web: ## (Native fallback) Run the Next.js frontend on http://localhost:301
 # Maintenance
 # ----------------------------------------------------------------------------
 
+.PHONY: backup-sync backup-check
+backup-sync: ## (Session 6.3) Sync scripts/backup_postgres.sh into the kustomize ConfigMap source.
+	@cp scripts/backup_postgres.sh k8s/base/backup/scripts/backup_postgres.sh
+	@printf "$(GREEN)synced scripts/backup_postgres.sh → k8s/base/backup/scripts/$(NC)\n"
+
+backup-check: ## (Session 6.3) Fail if the kustomize copy of backup_postgres.sh has drifted from scripts/.
+	@if ! diff -q scripts/backup_postgres.sh k8s/base/backup/scripts/backup_postgres.sh >/dev/null 2>&1; then \
+		printf "$(RED)backup_postgres.sh has drifted between scripts/ and k8s/base/backup/scripts/.$(NC)\n"; \
+		printf "Run: make backup-sync\n"; \
+		diff scripts/backup_postgres.sh k8s/base/backup/scripts/backup_postgres.sh || true; \
+		exit 1; \
+	fi
+	@printf "$(GREEN)backup_postgres.sh in sync$(NC)\n"
+
+backup-test: ## (Session 6.3) Run the backup-script smoke test under stub aws/curl/pg_dump.
+	@bash scripts/test_backup_postgres.sh
+
 .PHONY: clean
 clean: ## Remove Python build artifacts and caches
 	@printf "$(YELLOW)Cleaning Python artifacts...$(NC)\n"

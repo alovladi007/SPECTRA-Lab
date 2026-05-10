@@ -1,0 +1,73 @@
+# Backup CronJobs (Session 6.3).
+#
+# Two daily jobs:
+#   - postgres-backup: pg_dump → s3://${BACKUP_BUCKET}/postgres/...
+#   - minio-mirror:    mc mirror primary → backup bucket
+#
+# Both push backup_last_success_timestamp_seconds to Pushgateway after
+# success; absence of recent metric → BackupStale alert fires.
+#
+# Secrets — replace the *-template.yaml entries with real values via
+# external-secrets-operator / sealed-secrets in production. The
+# placeholders here let kustomize build cleanly during CI without
+# leaking real credentials. Per-cluster overlays in
+# k8s/overlays/{staging,production}/ are expected to override these
+# with the real bucket names + credentials.
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: spectra-lab
+
+resources:
+  - postgres-backup-cronjob.yaml
+  - minio-mirror-cronjob.yaml
+
+configMapGenerator:
+  # backup-config: non-secret tunables shared by both CronJobs. The
+  # production overlay overrides these.
+  - name: backup-config
+    literals:
+      - BACKUP_BUCKET=spectra-backups-CHANGEME
+      - BACKUP_S3_ENDPOINT=
+      - PUSHGATEWAY_URL=http://pushgateway.spectra-lab.svc.cluster.local:9091
+      - AWS_REGION=us-east-1
+      - MINIO_SOURCE_ENDPOINT=http://minio.spectra-lab.svc.cluster.local:9000
+      - MINIO_SOURCE_BUCKET=spectra-lab
+      - MINIO_DEST_ENDPOINT=https://minio-backup.example.com
+      - MINIO_DEST_BUCKET=spectra-lab-backup
+
+  # backup-scripts: ships the canonical scripts/backup_postgres.sh
+  # into the postgres-backup pod via volume mount. Kustomize will
+  # resolve the relative path against the directory containing this
+  # kustomization.yaml. Because of that, k8s/base/backup/scripts is a
+  # symlink to ../../../scripts — see ./scripts/README.md.
+  - name: backup-scripts
+    files:
+      - scripts/backup_postgres.sh
+
+secretGenerator:
+  # Placeholder credentials — overlays MUST override these. Default
+  # values are intentionally invalid so a misconfigured deploy fails
+  # loudly on first run rather than silently uploading nothing.
+  - name: backup-credentials
+    literals:
+      - aws-access-key-id=CHANGEME-bucket-access-key
+      - aws-secret-access-key=CHANGEME-bucket-secret-key
+
+  - name: minio-source-credentials
+    literals:
+      - access-key=CHANGEME-minio-source-key
+      - secret-key=CHANGEME-minio-source-secret
+
+  - name: minio-dest-credentials
+    literals:
+      - access-key=CHANGEME-minio-dest-key
+      - secret-key=CHANGEME-minio-dest-secret
+
+commonLabels:
+  app.kubernetes.io/component: backup
+  app.kubernetes.io/managed-by: kustomize
+
+generatorOptions:
+  disableNameSuffixHash: false
