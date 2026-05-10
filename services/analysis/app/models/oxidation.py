@@ -109,7 +109,7 @@ class OxidationRecipe(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id"), nullable=False)
+    furnace_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False)
 
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
@@ -155,8 +155,8 @@ class OxidationRun(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id"), nullable=False)
-    recipe_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_recipes.id"), nullable=False)
+    furnace_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False)
+    recipe_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_recipes.id", ondelete="RESTRICT"), nullable=False)
 
     run_number = Column(String(100), nullable=True, index=True)
     lot_id = Column(String(100), nullable=True)
@@ -205,7 +205,7 @@ class OxidationResult(Base):
     __tablename__ = "oxidation_results"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    run_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_runs.id"), nullable=False)
+    run_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_runs.id", ondelete="CASCADE"), nullable=False)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
 
     wafer_id = Column(String(100), nullable=False)

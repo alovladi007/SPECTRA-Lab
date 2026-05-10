@@ -155,7 +155,7 @@ class CVDRecipe(Base):
 
     name = Column(String(255), nullable=False)
     version = Column(Integer, nullable=False, default=1)
-    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id'), nullable=False)
+    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id', ondelete='RESTRICT'), nullable=False)
 
     # Film targets
     film_target = Column(String(100), nullable=False)
@@ -216,8 +216,8 @@ class CVDRun(Base):
     run_number = Column(String(100), nullable=False, unique=True)
 
     # Relationships
-    cvd_recipe_id = Column(UUID(as_uuid=True), ForeignKey('cvd_recipes.id'), nullable=False)
-    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id'), nullable=False)
+    cvd_recipe_id = Column(UUID(as_uuid=True), ForeignKey('cvd_recipes.id', ondelete='RESTRICT'), nullable=False)
+    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id', ondelete='RESTRICT'), nullable=False)
     instrument_id = Column(UUID(as_uuid=True), nullable=False)
     sample_id = Column(UUID(as_uuid=True), nullable=True)
     wafer_id = Column(UUID(as_uuid=True), nullable=True)
@@ -329,7 +329,7 @@ class CVDResult(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    cvd_run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id'), nullable=False, unique=True)
+    cvd_run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id', ondelete='CASCADE'), nullable=False, unique=True)
 
     # Film properties
     film_material = Column(String(100), nullable=False, index=True)
@@ -437,7 +437,10 @@ class CVDSPCSeries(Base):
 
     name = Column(String(255), nullable=False)
     parameter = Column(String(100), nullable=False)
-    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id'), nullable=True)
+    # Tier-2 (deferred): make this NOT NULL with a backfill plan.
+    # Tier-1 ondelete decision: SET NULL — keep the SPC series alive even if
+    # the referenced process mode is retired.
+    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id', ondelete='SET NULL'), nullable=True)
     instrument_id = Column(UUID(as_uuid=True), nullable=True)
 
     # Control limits
@@ -469,8 +472,8 @@ class CVDSPCPoint(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    series_id = Column(UUID(as_uuid=True), ForeignKey('cvd_spc_series.id'), nullable=False)
-    cvd_run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id'), nullable=True)
+    series_id = Column(UUID(as_uuid=True), ForeignKey('cvd_spc_series.id', ondelete='CASCADE'), nullable=False)
+    cvd_run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id', ondelete='SET NULL'), nullable=True)
 
     value = Column(Float, nullable=False)
     ts = Column(DateTime(timezone=True), nullable=False)
@@ -490,8 +493,8 @@ class CVDControlAction(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id'), nullable=False, index=True)
-    cvd_recipe_id = Column(UUID(as_uuid=True), ForeignKey('cvd_recipes.id'), nullable=False, index=True)
+    run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id', ondelete='CASCADE'), nullable=False, index=True)
+    cvd_recipe_id = Column(UUID(as_uuid=True), ForeignKey('cvd_recipes.id', ondelete='RESTRICT'), nullable=False, index=True)
 
     # Control metadata
     controller_type = Column(String(50), nullable=False, comment="e.g., 'R2R_EWMA', 'MPC', 'PID'")

@@ -142,7 +142,7 @@ class DiffusionRecipe(Base):
 
     name = Column(String(255), nullable=False)
     version = Column(Integer, nullable=False, default=1)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id'), nullable=False)
+    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id', ondelete='RESTRICT'), nullable=False)
 
     # Process type
     diffusion_type = Column(SQLEnum(DiffusionType), nullable=False)
@@ -209,8 +209,8 @@ class DiffusionRun(Base):
     run_number = Column(String(100), nullable=False, unique=True)
 
     # Relationships
-    recipe_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_recipes.id'), nullable=False)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id'), nullable=False)
+    recipe_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_recipes.id', ondelete='RESTRICT'), nullable=False)
+    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id', ondelete='RESTRICT'), nullable=False)
     lot_id = Column(UUID(as_uuid=True), nullable=True)
 
     # Wafer tracking
@@ -326,7 +326,7 @@ class DiffusionResult(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    run_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_runs.id'), nullable=False, index=True)
+    run_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_runs.id', ondelete='CASCADE'), nullable=False, index=True)
     wafer_id = Column(UUID(as_uuid=True), nullable=False)  # Individual wafer result
 
     # Electrical measurements
@@ -387,8 +387,12 @@ class DiffusionSPCSeries(Base):
     parameter = Column(String(100), nullable=False)
     # Common parameters: sheet_resistance, junction_depth, uniformity, temperature_stability
 
-    recipe_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_recipes.id'), nullable=True)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id'), nullable=True)
+    # Tier-2 (deferred to a future session): make these NOT NULL with a backfill plan.
+    # Tier-1 ondelete decision: SET NULL — these are audit-style references on a
+    # SPC-series row, and we'd rather keep the series with a null pointer than
+    # cascade-delete an entire SPC history because a recipe was retired.
+    recipe_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_recipes.id', ondelete='SET NULL'), nullable=True)
+    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id', ondelete='SET NULL'), nullable=True)
 
     # Control limits
     target = Column(Float, nullable=True)
@@ -420,8 +424,8 @@ class DiffusionSPCPoint(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    series_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_spc_series.id'), nullable=False)
-    run_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_runs.id'), nullable=True)
+    series_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_spc_series.id', ondelete='CASCADE'), nullable=False)
+    run_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_runs.id', ondelete='SET NULL'), nullable=True)
 
     value = Column(Float, nullable=False)
     ts = Column(DateTime(timezone=True), nullable=False)
