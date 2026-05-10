@@ -164,14 +164,19 @@ def list_process_modes(
 def get_process_mode(
     process_mode_id: UUID,
     db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
 ):
-    """Get a specific process mode by ID"""
+    """Get a specific process mode by ID. Multi-tenancy guard (4.3): filtered on org."""
     try:
-        query = select(CVDProcessMode).where(CVDProcessMode.id == process_mode_id)
+        query = select(CVDProcessMode).where(
+            CVDProcessMode.id == process_mode_id,
+            CVDProcessMode.org_id == current_user.organization_id,
+        )
         result = db.execute(query)
         process_mode = result.scalar_one_or_none()
 
         if not process_mode:
+            # 404 (not 403) so cross-org existence isn't leaked.
             raise HTTPException(status_code=404, detail="Process mode not found")
 
         return process_mode
@@ -188,10 +193,14 @@ def update_process_mode(
     process_mode_id: UUID,
     update_data: CVDProcessModeUpdate,
     db: Session = Depends(get_db),
+    current_user=Depends(require_engineer_or_above),
 ):
-    """Update a process mode"""
+    """Update a process mode. Multi-tenancy guard (4.3): filtered on org; engineer+ only."""
     try:
-        query = select(CVDProcessMode).where(CVDProcessMode.id == process_mode_id)
+        query = select(CVDProcessMode).where(
+            CVDProcessMode.id == process_mode_id,
+            CVDProcessMode.org_id == current_user.organization_id,
+        )
         result = db.execute(query)
         process_mode = result.scalar_one_or_none()
 
@@ -206,7 +215,7 @@ def update_process_mode(
         db.commit()
         db.refresh(process_mode)
 
-        logger.info(f"Updated process mode: {process_mode_id}")
+        logger.info(f"Updated process mode: {process_mode_id} by user_id={current_user.id}")
         return process_mode
 
     except HTTPException:
@@ -225,21 +234,29 @@ def update_process_mode(
 def create_recipe(
     recipe: CVDRecipeCreate,
     db: Session = Depends(get_db),
+    current_user=Depends(require_engineer_or_above),
 ):
-    """Create a new CVD recipe"""
+    """Create a new CVD recipe. Multi-tenancy guard (4.3): org_id from token."""
     try:
-        # Verify process mode exists
-        process_mode_query = select(CVDProcessMode).where(CVDProcessMode.id == recipe.process_mode_id)
+        # Verify process mode exists AND belongs to caller's org
+        process_mode_query = select(CVDProcessMode).where(
+            CVDProcessMode.id == recipe.process_mode_id,
+            CVDProcessMode.org_id == current_user.organization_id,
+        )
         process_mode_result = db.execute(process_mode_query)
         if not process_mode_result.scalar_one_or_none():
             raise HTTPException(status_code=404, detail="Process mode not found")
 
-        db_recipe = CVDRecipe(**recipe.model_dump())
+        # Force org_id from authenticated user; reject any org_id
+        # the request body may try to spoof.
+        recipe_data = recipe.model_dump()
+        recipe_data["org_id"] = current_user.organization_id
+        db_recipe = CVDRecipe(**recipe_data)
         db.add(db_recipe)
         db.commit()
         db.refresh(db_recipe)
 
-        logger.info(f"Created recipe: {db_recipe.id} - {db_recipe.name}")
+        logger.info(f"Created recipe: {db_recipe.id} - {db_recipe.name} (user={current_user.id})")
         return db_recipe
 
     except HTTPException:
@@ -252,8 +269,6 @@ def create_recipe(
 
 @router.get("/recipes", response_model=List[CVDRecipeSchema])
 def list_recipes(
-    org_id: Optional[UUID] = None,
-    organization_id: Optional[UUID] = None,  # Alias for org_id for backward compatibility
     process_mode_id: Optional[UUID] = None,
     search: Optional[str] = None,
     tags: Optional[List[str]] = Query(None),
@@ -261,18 +276,17 @@ def list_recipes(
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
 ):
-    """List CVD recipes with filters"""
+    """List CVD recipes (auto-scoped to user's organization, 4.3)."""
     try:
         query = select(CVDRecipe).options(joinedload(CVDRecipe.process_mode))
 
-        # Use organization_id as fallback if org_id not provided
-        effective_org_id = org_id or organization_id
+        # Multi-tenancy: ALWAYS filter by current user's org. The
+        # spoofable `org_id` / `organization_id` query parameters that
+        # were here pre-4.3 have been removed.
+        filters = [CVDRecipe.org_id == current_user.organization_id]
 
-        # Apply filters
-        filters = []
-        if effective_org_id:
-            filters.append(CVDRecipe.org_id == effective_org_id)
         if process_mode_id:
             filters.append(CVDRecipe.process_mode_id == process_mode_id)
         if is_active is not None:
@@ -314,10 +328,14 @@ def list_recipes(
 def get_recipe(
     recipe_id: UUID,
     db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
 ):
-    """Get a specific recipe by ID"""
+    """Get a specific recipe by ID (org-scoped, 4.3)."""
     try:
-        query = select(CVDRecipe).where(CVDRecipe.id == recipe_id).options(joinedload(CVDRecipe.process_mode))
+        query = select(CVDRecipe).where(
+            CVDRecipe.id == recipe_id,
+            CVDRecipe.org_id == current_user.organization_id,
+        ).options(joinedload(CVDRecipe.process_mode))
         result = db.execute(query)
         recipe = result.scalar_one_or_none()
 
@@ -338,10 +356,14 @@ def update_recipe(
     recipe_id: UUID,
     update_data: CVDRecipeUpdate,
     db: Session = Depends(get_db),
+    current_user=Depends(require_engineer_or_above),
 ):
-    """Update a recipe"""
+    """Update a recipe (org-scoped, engineer+ only, 4.3)."""
     try:
-        query = select(CVDRecipe).where(CVDRecipe.id == recipe_id)
+        query = select(CVDRecipe).where(
+            CVDRecipe.id == recipe_id,
+            CVDRecipe.org_id == current_user.organization_id,
+        )
         result = db.execute(query)
         recipe = result.scalar_one_or_none()
 
@@ -350,13 +372,16 @@ def update_recipe(
 
         # Update fields
         update_dict = update_data.model_dump(exclude_unset=True)
+        # Strip any attempt to mutate org_id via the request body.
+        update_dict.pop("org_id", None)
+        update_dict.pop("organization_id", None)
         for key, value in update_dict.items():
             setattr(recipe, key, value)
 
         db.commit()
         db.refresh(recipe)
 
-        logger.info(f"Updated recipe: {recipe_id}")
+        logger.info(f"Updated recipe: {recipe_id} by user_id={current_user.id}")
         return recipe
 
     except HTTPException:
@@ -472,18 +497,21 @@ def create_batch_runs(
 def list_runs(
     query_params: CVDRunQuery = Depends(),
     db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
 ):
-    """List CVD runs with filters"""
+    """List CVD runs with filters (auto-scoped to user's org, 4.3)."""
     try:
         query = select(CVDRun).options(
             joinedload(CVDRun.recipe),
             joinedload(CVDRun.process_mode),
         )
 
-        # Apply filters
-        filters = []
-        if query_params.org_id:
-            filters.append(CVDRun.org_id == query_params.org_id)
+        # Multi-tenancy: ALWAYS filter by current user's org. The
+        # `query_params.org_id` field is ignored even if a caller passes
+        # one — the spoofable-org-id-via-query-param shape this code
+        # had pre-4.3 is gone.
+        filters = [CVDRun.org_id == current_user.organization_id]
+
         if query_params.process_mode_id:
             filters.append(CVDRun.process_mode_id == query_params.process_mode_id)
         if query_params.cvd_recipe_id:
@@ -525,10 +553,14 @@ def list_runs(
 def get_run(
     run_id: UUID,
     db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
 ):
-    """Get a specific run by ID"""
+    """Get a specific run by ID (org-scoped, 4.3)."""
     try:
-        query = select(CVDRun).where(CVDRun.id == run_id).options(
+        query = select(CVDRun).where(
+            CVDRun.id == run_id,
+            CVDRun.org_id == current_user.organization_id,
+        ).options(
             joinedload(CVDRun.recipe),
             joinedload(CVDRun.process_mode),
         )
@@ -552,18 +584,24 @@ def update_run(
     run_id: UUID,
     update_data: CVDRunUpdate,
     db: Session = Depends(get_db),
+    current_user=Depends(require_engineer_or_above),
 ):
-    """Update a run"""
+    """Update a run (org-scoped, engineer+ only, 4.3)."""
     try:
-        query = select(CVDRun).where(CVDRun.id == run_id)
+        query = select(CVDRun).where(
+            CVDRun.id == run_id,
+            CVDRun.org_id == current_user.organization_id,
+        )
         result = db.execute(query)
         run = result.scalar_one_or_none()
 
         if not run:
             raise HTTPException(status_code=404, detail="Run not found")
 
-        # Update fields
+        # Update fields. Strip any attempt to mutate org_id.
         update_dict = update_data.model_dump(exclude_unset=True)
+        update_dict.pop("org_id", None)
+        update_dict.pop("organization_id", None)
         for key, value in update_dict.items():
             setattr(run, key, value)
 

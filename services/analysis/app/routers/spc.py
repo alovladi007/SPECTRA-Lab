@@ -244,7 +244,6 @@ async def get_cvd_series_with_counts(
 
 @router.get("/series", response_model=List[UnifiedSPCSeriesSchema])
 async def get_all_spc_series(
-    org_id: UUID = Query(..., description="Organization ID"),
     process_type: Optional[str] = Query(
         None,
         description="Filter by process type: diffusion, cvd, oxidation, ion, rtp"
@@ -263,17 +262,16 @@ async def get_all_spc_series(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Get all SPC series across all manufacturing processes
+    Get all SPC series across all manufacturing processes.
+    Auto-scoped to current_user.organization_id (Phase 4.3).
 
     Returns unified list of SPC series from Diffusion, CVD, Oxidation, Ion, and RTP processes
     with control status, violation counts, and process capability metrics.
     """
-    # Verify user has access to the requested organization
-    if current_user.organization_id != org_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Access denied: Cannot view SPC data for other organizations"
-        )
+    # 4.3 multi-tenancy: org_id is taken from the authenticated user's
+    # token. The spoofable `org_id` query parameter that this endpoint
+    # used to require has been removed.
+    org_id = current_user.organization_id
 
     try:
         all_series = []
@@ -356,8 +354,15 @@ async def get_spc_points(
     the data points with violation information.
     """
     try:
-        # Try to find the series in diffusion tables
-        diffusion_series_query = select(DiffusionSPCSeries).where(DiffusionSPCSeries.id == series_id)
+        # 4.3 multi-tenancy: every series lookup includes an org filter so
+        # cross-org series IDs return 404 (existence not leaked).
+        org_id = current_user.organization_id
+
+        # Try to find the series in diffusion tables (org-scoped)
+        diffusion_series_query = select(DiffusionSPCSeries).where(
+            DiffusionSPCSeries.id == series_id,
+            DiffusionSPCSeries.org_id == org_id,
+        )
         diffusion_series = db.execute(diffusion_series_query).scalar_one_or_none()
 
         if diffusion_series:
@@ -387,8 +392,11 @@ async def get_spc_points(
                 for p in points
             ]
 
-        # Try CVD tables
-        cvd_series_query = select(CVDSPCSeries).where(CVDSPCSeries.id == series_id)
+        # Try CVD tables (org-scoped)
+        cvd_series_query = select(CVDSPCSeries).where(
+            CVDSPCSeries.id == series_id,
+            CVDSPCSeries.org_id == org_id,
+        )
         cvd_series = db.execute(cvd_series_query).scalar_one_or_none()
 
         if cvd_series:
@@ -433,7 +441,6 @@ async def get_spc_points(
 
 @router.get("/violations", response_model=List[SPCViolationSummary])
 async def get_spc_violations(
-    org_id: UUID = Query(..., description="Organization ID"),
     start_date: Optional[datetime] = Query(
         None,
         description="Filter violations after this date"
@@ -456,17 +463,15 @@ async def get_spc_violations(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Get all SPC violations across all processes
+    Get all SPC violations across all processes.
+    Auto-scoped to current_user.organization_id (Phase 4.3).
 
     Returns aggregated violation data for OUT_OF_CONTROL and WARNING series,
     sorted by violation count (descending).
     """
-    # Verify user has access to the requested organization
-    if current_user.organization_id != org_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Access denied: Cannot view SPC data for other organizations"
-        )
+    # 4.3 multi-tenancy: org_id is taken from the authenticated user's
+    # token. The spoofable `org_id` query parameter has been removed.
+    org_id = current_user.organization_id
 
     try:
         violations = []
@@ -573,12 +578,11 @@ async def get_spc_violations(
 
 @router.get("/dashboard", response_model=SPCDashboardResponse)
 async def get_spc_dashboard(
-    org_id: UUID = Query(..., description="Organization ID"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """
-    Get SPC dashboard summary
+    Get SPC dashboard summary. Auto-scoped to current_user.organization_id (Phase 4.3).
 
     Returns comprehensive statistics including:
     - Total series count by process
@@ -587,12 +591,8 @@ async def get_spc_dashboard(
     - Top violating parameters
     - Process capability summary
     """
-    # Verify user has access to the requested organization
-    if current_user.organization_id != org_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Access denied: Cannot view SPC data for other organizations"
-        )
+    # 4.3 multi-tenancy: org_id from token, not query param.
+    org_id = current_user.organization_id
 
     try:
         # Get all series data
