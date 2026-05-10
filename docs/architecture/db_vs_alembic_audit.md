@@ -1,7 +1,7 @@
 # db/ vs alembic/ audit — Session 3.1 Part 2
 
 **Date:** 2026-05-09
-**Status:** Pending user confirmation. Per build-plan constraint, no destructive action taken yet.
+**Status:** ✅ Resolved. `db/` deleted; CI guardrail added.
 
 ## Summary
 
@@ -78,10 +78,20 @@ The build plan's three options for resolution:
 
 **Delete `db/migrations/*.sql` and the `db/` directory.** Add a CI guardrail (per build-plan task 10) that fails any future PR adding files under `db/`. Document the deletion in this file.
 
-## Pending: user confirmation
+## Resolution (2026-05-09)
 
-Per the Session 3.1 constraint:
+User confirmed the delete recommendation.
 
-> Produce a diff report. STOP and show me before any destructive action.
+Action taken:
 
-Awaiting OK to proceed with the delete + CI guardrail.
+- `db/migrations/001_initial_schema.sql` — deleted via `git rm`
+- `db/migrations/002_complete_schema.sql` — deleted via `git rm`
+- `db/` directory — gone
+- `.github/workflows/ci.yml` — added a `db-guardrail` job that fails any
+  future PR that re-introduces a `db/` directory at the repo root.
+  `db-guardrail` is in the CI Status job's `needs:` list so the
+  aggregate status reflects guardrail violations.
+
+If a future change genuinely needs a `db/` tree (e.g. for non-Alembic
+schema artifacts that don't fit elsewhere), update `db-guardrail` in
+`ci.yml` AND amend this document with the rationale.

@@ -164,7 +164,7 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 |---|---|---|
 | 1 — Hygiene & consolidation | 6 | ✅ done |
 | 2 — Finish half-built services | 8 | ✅ done |
-| 3 — Data integrity & migrations | 3 | 🟡 1 of 3 (3.1 Parts 1+3 done; Part 2 awaiting OK) |
+| 3 — Data integrity & migrations | 3 | 🟡 1 of 3 (3.1 done; 3.2 / 3.3 next) |
 | 4 — Auth, security, multi-tenancy | 4 | ⏳ |
 | 5 — Observability | 3 | ⏳ |
 | 6 — Storage & data lifecycle | 3 | ⏳ |
