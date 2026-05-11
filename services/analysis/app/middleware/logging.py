@@ -4,7 +4,6 @@ Comprehensive logging of all API requests for debugging and compliance
 """
 
 import time
-import json
 import logging
 from datetime import datetime
 from typing import Callable, Optional, Dict, Any

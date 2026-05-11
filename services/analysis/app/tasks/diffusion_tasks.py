@@ -18,7 +18,7 @@ Constraints from BUILD_PLAN 2.3:
 """
 
 from datetime import datetime
-from typing import Any, Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple
 from uuid import UUID, uuid4
 import logging
 

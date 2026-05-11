@@ -10,13 +10,11 @@ These techniques require specialized precursor delivery and temperature control.
 
 import asyncio
 import logging
-from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import AsyncIterator, Optional, Dict, Any, List
 from uuid import UUID
 
 from .cvd_tool import (
-    CVDTool,
     ToolState,
     ToolStatus,
     ToolCapabilities,
@@ -577,7 +575,7 @@ class AACVDDriver:
         """Get alarms"""
         try:
             return await self._read_alarms()
-        except Exception as e:
+        except Exception:
             return []
 
     async def clear_alarms(self) -> None:

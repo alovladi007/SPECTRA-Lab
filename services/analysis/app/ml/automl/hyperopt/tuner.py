@@ -5,7 +5,7 @@ Automatically optimizes model parameters using Bayesian optimization
 
 import optuna
 import numpy as np
-from typing import Dict, Any, Optional, Callable, List
+from typing import Dict, Any, Optional, List
 from sklearn.model_selection import cross_val_score
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.neural_network import MLPRegressor

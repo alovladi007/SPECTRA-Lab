@@ -14,7 +14,6 @@ from sqlalchemy import (
     Text,
     Boolean,
     Enum as SQLEnum,
-    JSON,
 )
 from sqlalchemy.orm import relationship
 import enum

@@ -3,19 +3,15 @@
 import asyncio
 import numpy as np
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any, List
 from dataclasses import dataclass
 from datetime import datetime
-import struct
 import logging
 from enum import Enum
 
 # Communication protocols
 import pyvisa
-import serial
-import socket
-from opcua import Client, ua
-import pymodbus.client as ModbusClient
+from opcua import Client
 
 logger = logging.getLogger(__name__)
 

@@ -1,11 +1,10 @@
 """Ion Implantation Hardware-in-Loop (HIL) Simulator with SRIM-like physics."""
 
 import numpy as np
-from typing import Dict, List, Tuple, Optional, Any
+from typing import Dict, Tuple, Optional
 from dataclasses import dataclass
 from datetime import datetime
 import logging
-import math
 
 from app.drivers.ion_implant_driver import (
     IonImplantDriver,

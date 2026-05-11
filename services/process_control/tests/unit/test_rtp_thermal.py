@@ -5,7 +5,6 @@ import numpy as np
 from app.models.rtp_thermal import (
     RTPThermalPlant,
     SiliconThermalProperties,
-    STEFAN_BOLTZMANN,
 )
 
 

@@ -6,21 +6,15 @@ Including image processing, feature extraction, and 3D reconstruction
 """
 
 import numpy as np
-import pandas as pd
-from typing import Dict, List, Tuple, Optional, Any, Union, Callable
+from typing import Dict, List, Tuple, Optional, Any
 from dataclasses import dataclass, field
 from enum import Enum
 import scipy.ndimage as ndimage
 import scipy.signal as signal
-from scipy import stats, optimize, interpolate
-from scipy.spatial import Voronoi, ConvexHull
+from scipy import optimize
 from skimage import filters, feature, measure, morphology, segmentation, restoration, transform
-import warnings
-import json
-import hashlib
 from datetime import datetime
 import logging
-from pathlib import Path
 import cv2
 
 # Configure logging

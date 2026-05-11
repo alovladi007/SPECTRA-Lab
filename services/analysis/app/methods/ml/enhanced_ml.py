@@ -24,40 +24,25 @@ Date: October 2024
 Version: 2.0.0 (Enhanced)
 """
 
-import asyncio
-import hashlib
-import json
 import logging
-import pickle
 import uuid
 import warnings
 from collections import defaultdict
-from dataclasses import dataclass, field, asdict
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union, Callable
+from typing import Any, Dict, List, Optional, Tuple
 
-import joblib
 import numpy as np
-import onnx
-import onnxruntime as ort
 import pandas as pd
-from prophet import Prophet
 from scipy import stats
 from scipy.spatial.distance import jensenshannon, wasserstein_distance
-from scipy.signal import find_peaks
-from scipy.stats import ks_2samp, chi2_contingency, entropy
-from sklearn.covariance import EllipticEnvelope
-from sklearn.decomposition import PCA
+from scipy.stats import ks_2samp
 from sklearn.ensemble import (
     GradientBoostingRegressor,
-    IsolationForest,
-    RandomForestClassifier,
     RandomForestRegressor,
     StackingRegressor,
     VotingRegressor,
-    AdaBoostRegressor,
     ExtraTreesRegressor,
 )
 from sklearn.feature_selection import (
@@ -70,20 +55,11 @@ from sklearn.feature_selection import (
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import Ridge, Lasso, ElasticNet
 from sklearn.metrics import (
-    accuracy_score,
-    f1_score,
-    mean_absolute_error,
     mean_squared_error,
     r2_score,
-    recall_score,
-    precision_score,
-    roc_auc_score,
-    mean_absolute_percentage_error,
 )
-from sklearn.model_selection import cross_val_score, train_test_split, TimeSeriesSplit
-from sklearn.preprocessing import RobustScaler, StandardScaler, QuantileTransformer
+from sklearn.model_selection import cross_val_score
 from sklearn.svm import SVR
-from sklearn.tree import DecisionTreeRegressor
 from sqlalchemy import (
     Boolean,
     Column,
@@ -93,13 +69,11 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    create_engine,
     Index,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import Session, relationship, sessionmaker
-from statsmodels.tsa.seasonal import STL
+from sqlalchemy.orm import Session, relationship
 
 try:
     import lightgbm as lgb

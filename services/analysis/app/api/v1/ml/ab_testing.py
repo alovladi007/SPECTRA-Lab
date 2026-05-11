@@ -5,18 +5,15 @@ Provides endpoints for model comparison, tournaments, and A/B experiments
 
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
-from typing import Dict, List, Optional, Any
+from typing import List, Optional
 import logging
 import uuid
 from datetime import datetime
-from pathlib import Path
-import json
 import joblib
 import numpy as np
 
 # Import tournament and evaluation modules
 from app.ml.eval.winrate_tournament import WinRateTournament
-from app.ml.eval.eval_metrics import calculate_metrics
 
 logger = logging.getLogger(__name__)
 

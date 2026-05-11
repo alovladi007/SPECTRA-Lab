@@ -5,10 +5,9 @@ conversion for ion implantation processes.
 """
 
 import numpy as np
-from typing import Dict, List, Tuple, Optional
+from typing import List
 from dataclasses import dataclass
 from enum import Enum
-import math
 
 from app.drivers.ion_implant_driver import IonSpecies
 

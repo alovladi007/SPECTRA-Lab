@@ -6,7 +6,7 @@ CSV parsers and data loading pipelines
 import pandas as pd
 import json
 from datetime import datetime
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 import logging
 

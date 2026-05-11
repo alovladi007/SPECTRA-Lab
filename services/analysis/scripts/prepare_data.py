@@ -1,4 +1,5 @@
-import json, os, random, pathlib
+import json
+import pathlib
 
 base = pathlib.Path(__file__).resolve().parents[1]
 datadir = base / "data"

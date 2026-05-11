@@ -3,7 +3,7 @@ CMP Module - Service Layer
 Business logic orchestration for all CMP operations
 """
 
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 import logging
@@ -11,7 +11,6 @@ import logging
 from app.modules.cmp.models import (
     CMPTool,
     CMPPlaten,
-    CMPHead,
     CMPRecipe,
     CMPRun,
     CMPRunWafer,
@@ -270,7 +269,6 @@ def get_layer_dashboard(layer_type: str, session: Session, last_n: int = 100) ->
     summary = compute_layer_summary(layer_type, session, last_n)
 
     # Get tool/platen breakdown
-    from app.modules.cmp.models import CMPRecipe
 
     runs = (
         session.query(CMPRun)

@@ -14,8 +14,7 @@ Session 2 - IMPLEMENTED
 from typing import Optional, Tuple, Union, Literal
 import numpy as np
 from numpy.typing import NDArray
-from scipy.special import erfc, erf
-from scipy.interpolate import interp1d
+from scipy.special import erfc
 import warnings
 
 # Physical constants

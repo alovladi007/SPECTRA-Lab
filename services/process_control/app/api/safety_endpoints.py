@@ -1,8 +1,8 @@
 """Safety, Calibration, and Governance API endpoints."""
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException
 from typing import List, Optional
-from uuid import UUID, uuid4
+from uuid import UUID
 from datetime import datetime, timedelta
 from pydantic import BaseModel
 
@@ -11,7 +11,6 @@ from app.safety import (
     SafetyApproval,
     AuditRecord,
     SOPGate,
-    UncertaintyBudget,
     IonImplantUncertaintyBudget,
     RTPUncertaintyBudget,
     HazardLevel,

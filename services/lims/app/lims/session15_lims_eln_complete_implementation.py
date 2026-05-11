@@ -9,10 +9,10 @@ Date: October 26, 2025
 Version: 1.0.0
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import List, Optional, Dict, Any
 from enum import Enum
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel
 from sqlalchemy import (
     Column,
     String,
@@ -31,9 +31,8 @@ from sqlalchemy.ext.declarative import declarative_base
 import hashlib
 import json
 from pathlib import Path
-import io
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter, A4
+from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.platypus import (
@@ -44,9 +43,8 @@ from reportlab.platypus import (
     TableStyle,
     PageBreak,
     Image,
-    KeepTogether,
 )
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from jinja2 import Template
 import qrcode
 import barcode
@@ -1163,7 +1161,7 @@ For questions about this data, contact: {{ contact_email }}
 # API ENDPOINTS (FastAPI)
 # ===================================================================
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/v1/lims", tags=["LIMS/ELN"])

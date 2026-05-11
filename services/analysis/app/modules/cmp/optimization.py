@@ -3,9 +3,9 @@ CMP Module - Process Optimization
 Recipe and zone pressure optimization
 """
 
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any
 from sqlalchemy.orm import Session
-from scipy.optimize import minimize, differential_evolution
+from scipy.optimize import minimize
 import numpy as np
 import logging
 

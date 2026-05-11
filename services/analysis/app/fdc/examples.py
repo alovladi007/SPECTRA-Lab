@@ -8,11 +8,11 @@ import numpy as np
 import logging
 from datetime import datetime, timedelta
 
-from .detector import FDCDetector, detect_faults
+from .detector import detect_faults
 from .classifiers import classify_fault_root_cause
 from .patterns import PatternDetector
 
-from ..spc.series import SPCSeries, SPCMetric, create_spc_series
+from ..spc.series import SPCMetric, create_spc_series
 from ..spc.charts import XBarRChart, EWMAChart
 from ..spc.rules import check_all_rules
 

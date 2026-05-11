@@ -3,18 +3,6 @@
 Tracks Celery tasks with progress, status, logs, and artifacts.
 """
 
-from sqlalchemy import (
-    Column,
-    String,
-    Integer,
-    Float,
-    JSON,
-    DateTime,
-    Enum as SQLEnum,
-    Text,
-    Boolean,
-)
-from sqlalchemy.orm import relationship
 from datetime import datetime
 from enum import Enum as PyEnum
 from typing import Optional, Dict, List, Any

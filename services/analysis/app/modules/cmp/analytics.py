@@ -3,11 +3,10 @@ CMP Module - Analytics Functions
 Metrics computation, Preston modeling, and SPC analysis
 """
 
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 import numpy as np
-import pandas as pd
 from sklearn.linear_model import LinearRegression
 from datetime import datetime
 import logging
@@ -17,9 +16,8 @@ from app.modules.cmp.models import (
     CMPRunWafer,
     CMPRunSiteMeasurement,
     CMPPrestonModel,
-    CMPSPCConfig,
 )
-from app.modules.cmp.config import get_layer_targets, get_default_spc_config
+from app.modules.cmp.config import get_default_spc_config
 from services.shared.spc import SPCEngine, SPCLimits
 
 logger = logging.getLogger(__name__)

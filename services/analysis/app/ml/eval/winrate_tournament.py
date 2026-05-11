@@ -1,4 +1,3 @@
-import random
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
 

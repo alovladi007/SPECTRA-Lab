@@ -611,6 +611,7 @@ def estimate_stress(
 # Recipe-level helpers — multi-step oxidation with heterogeneous step types
 # ============================================================================
 
+
 @dataclass
 class OxidationStep:
     """
@@ -658,9 +659,7 @@ class OxidationRecipe:
         thermal_budget = 0.0
 
         for idx, step in enumerate(self.steps, start=1):
-            model = DealGroveModel(
-                oxidation_type=step.type, orientation=step.orientation
-            )
+            model = DealGroveModel(oxidation_type=step.type, orientation=step.orientation)
             time_hours = step.duration_minutes / 60.0
             final_thickness = model.calculate_thickness(
                 time_hours=time_hours,

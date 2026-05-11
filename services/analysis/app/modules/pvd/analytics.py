@@ -5,11 +5,9 @@ Derived metrics, SPC, and fault classification
 
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 import joblib
-from pathlib import Path
 import logging
 
 from sklearn.ensemble import RandomForestClassifier

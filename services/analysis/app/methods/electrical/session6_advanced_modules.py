@@ -7,10 +7,8 @@ Production-ready with full physics simulation
 import numpy as np
 import scipy.signal as signal
 import scipy.optimize as optimize
-from scipy.interpolate import interp1d
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple, Union
-import json
+from typing import Dict, List, Tuple
 from datetime import datetime
 
 # ==========================================

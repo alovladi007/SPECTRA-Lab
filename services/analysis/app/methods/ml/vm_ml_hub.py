@@ -19,42 +19,30 @@ Date: October 2024
 Version: 1.0.0
 """
 
-import asyncio
-import json
 import logging
 import pickle
 import warnings
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import Enum
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import joblib
 import numpy as np
-import onnx
-import onnxruntime as ort
 import pandas as pd
 from prophet import Prophet
 from scipy import stats
-from scipy.signal import find_peaks
 from sklearn.covariance import EllipticEnvelope
 from sklearn.decomposition import PCA
 from sklearn.ensemble import (
     GradientBoostingRegressor,
     IsolationForest,
-    RandomForestClassifier,
     RandomForestRegressor,
 )
 from sklearn.metrics import (
-    accuracy_score,
-    f1_score,
     mean_absolute_error,
     mean_squared_error,
-    precision_score,
     r2_score,
-    recall_score,
-    roc_auc_score,
 )
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.preprocessing import RobustScaler, StandardScaler
@@ -67,11 +55,10 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    create_engine,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import Session, relationship, sessionmaker
+from sqlalchemy.orm import Session, relationship
 
 try:
     import lightgbm as lgb

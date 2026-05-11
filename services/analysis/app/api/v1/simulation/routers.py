@@ -12,7 +12,7 @@ Expected endpoints:
 - GET /simulation/results/{simulation_id} - Get simulation results
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException
 from typing import Dict, List, Optional
 import uuid
 import logging
@@ -28,16 +28,13 @@ from .schemas import (
     CalibrationRequest,
     CalibrationResponse,
     SimulationJob,
-    ErrorResponse,
 )
 
 # Import diffusion simulation functions
 from app.simulation.diffusion import (
     constant_source_profile,
-    limited_source_profile,
     junction_depth as calc_junction_depth,
     sheet_resistance_estimate,
-    quick_profile_constant_source,
 )
 
 # Import database functions (with graceful fallback)

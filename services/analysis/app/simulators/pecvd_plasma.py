@@ -5,7 +5,7 @@ Supports RF/ICP plasma with substrate biasing
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 from uuid import UUID
 import asyncio
 import logging

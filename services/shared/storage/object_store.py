@@ -19,7 +19,6 @@ stack is running without MinIO (unit tests, native dev without ``mc``).
 
 from __future__ import annotations
 
-import io
 import logging
 import os
 from dataclasses import dataclass

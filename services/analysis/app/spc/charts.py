@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import Enum
 from abc import ABC, abstractmethod
 
-from .series import SPCSeries, SPCDataPoint
+from .series import SPCSeries
 
 
 class SPCChartType(str, Enum):

@@ -4,16 +4,15 @@ REST API endpoints for manufacturing-grade diffusion platform
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 from uuid import UUID
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, WebSocket, WebSocketDisconnect
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session, joinedload
 
 import logging
-import json
 import asyncio
 import sys
 from pathlib import Path
@@ -21,8 +20,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user, require_engineer_or_above
-from db.models import User
+from db.deps import get_db
 from ..tasks.diffusion_tasks import execute_diffusion_run
 from ..models.diffusion import (
     DiffusionFurnace,
@@ -44,7 +42,6 @@ from ..schemas.diffusion import (
     DiffusionRunCreate,
     DiffusionRunUpdate,
     DiffusionRunSchema,
-    DiffusionRunQuery,
     DiffusionTelemetryCreate,
     DiffusionTelemetrySchema,
     DiffusionTelemetryBulkCreate,

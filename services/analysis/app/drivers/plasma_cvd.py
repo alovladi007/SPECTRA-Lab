@@ -19,7 +19,6 @@ from typing import AsyncIterator, Optional, Dict, Any, List
 from uuid import UUID
 
 from .cvd_tool import (
-    CVDTool,
     ToolState,
     ToolStatus,
     ToolCapabilities,

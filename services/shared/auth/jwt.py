@@ -8,7 +8,6 @@ Supports both dev mode (HS256 with shared secret) and production mode (RS256 wit
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from jose import jwt, JWTError, jwk
-from jose.backends import RSAKey
 from passlib.context import CryptContext
 import os
 import logging

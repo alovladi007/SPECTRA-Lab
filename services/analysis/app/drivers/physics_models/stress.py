@@ -10,7 +10,6 @@ Comprehensive stress calculation including:
 """
 
 import math
-import numpy as np
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 from enum import Enum

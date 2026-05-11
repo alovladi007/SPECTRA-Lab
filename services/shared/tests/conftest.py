@@ -6,9 +6,7 @@ import pytest
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
-from fastapi.testclient import TestClient
 from typing import Generator
-import uuid
 
 from services.shared.db.base import Base
 from services.shared.db.models import (
@@ -19,8 +17,6 @@ from services.shared.db.models import (
     InstrumentStatus,
     Calibration,
     CalibrationStatus,
-    Run,
-    RunStatus,
 )
 from services.shared.auth.jwt import create_token_pair, hash_password
 

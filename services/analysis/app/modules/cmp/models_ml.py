@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from sklearn.ensemble import IsolationForest
 import numpy as np
 import joblib
-from pathlib import Path
 from datetime import datetime
 import logging
 

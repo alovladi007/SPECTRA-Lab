@@ -13,11 +13,11 @@ from typing import Generator, Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from jose import JWTError, jwt
+from jose import JWTError
 import logging
 
 from .base import SessionLocal
-from .models import User, Organization, UserRole
+from .models import User
 
 logger = logging.getLogger(__name__)
 

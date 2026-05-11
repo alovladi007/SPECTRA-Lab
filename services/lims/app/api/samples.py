@@ -12,9 +12,8 @@ from services.shared.db.deps import (
     get_db,
     get_current_user,
     require_engineer_or_above,
-    PaginationParams,
 )
-from services.shared.db.models import Sample, User, Wafer, Device
+from services.shared.db.models import Sample, User, Wafer
 
 router = APIRouter(prefix="/api/samples", tags=["samples"])
 

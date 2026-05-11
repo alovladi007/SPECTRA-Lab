@@ -11,7 +11,7 @@ from pathlib import Path
 from .models import FilmFamily, PredictionTarget, create_vm_model
 from .training import VMTrainer, TrainingConfig, train_vm_model
 from .evaluation import evaluate_vm_model
-from .onnx_export import export_to_onnx, export_model_package, ONNXPredictor
+from .onnx_export import export_model_package, ONNXPredictor
 
 # Import physics models for feature extraction
 import sys

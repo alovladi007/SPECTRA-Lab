@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from itertools import product
 import numpy as np
 import joblib
-from pathlib import Path
 from datetime import datetime
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression

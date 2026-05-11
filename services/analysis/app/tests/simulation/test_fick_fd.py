@@ -13,7 +13,7 @@ Tests include:
 
 import pytest
 import numpy as np
-from numpy.testing import assert_allclose, assert_array_less
+from numpy.testing import assert_allclose
 import sys
 from pathlib import Path
 

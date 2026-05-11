@@ -3,13 +3,13 @@ CMP Module - FDC Timeseries Analysis
 Feature extraction and analysis of in-situ sensor data
 """
 
-from typing import Dict, Any, List
+from typing import Dict, Any
 from sqlalchemy.orm import Session
 import numpy as np
 from scipy import signal
 import logging
 
-from app.modules.cmp.models import CMPRun, CMPFdcTrace
+from app.modules.cmp.models import CMPFdcTrace
 
 logger = logging.getLogger(__name__)
 

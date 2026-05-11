@@ -3,15 +3,12 @@ Session 11: XPS/XRF Analysis API
 FastAPI backend service for chemical analysis
 """
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, BackgroundTasks
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional
 import numpy as np
-import json
-import io
-import os
 from datetime import datetime
 import logging
 

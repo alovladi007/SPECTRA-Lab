@@ -27,7 +27,6 @@ from app.models.job import (
     JobStore,
     JobType,
     Job,
-    JobResponse,
 )
 from app.tasks.rtp_tasks import (
     execute_rtp_run,
@@ -708,7 +707,6 @@ async def list_rtp_profiles(
     user: User = Depends(require_permission(Permission.RTP_VIEW_RUN)),
 ) -> List[dict]:
     """List RTP profiles for user's organization."""
-    from uuid import UUID
     from app.models.job import get_db
     from services.shared.db.models import RTPProfile
 

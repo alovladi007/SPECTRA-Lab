@@ -27,8 +27,6 @@ from app.models.job import (
     JobStore,
     JobType,
     Job,
-    JobResponse,
-    job_to_response,
 )
 from app.tasks.ion_tasks import (
     execute_ion_run,
@@ -661,7 +659,6 @@ async def list_dose_profiles(
     user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
 ) -> List[dict]:
     """List dose profiles for user's organization."""
-    from uuid import UUID
     from app.models.job import get_db
     from services.shared.db.models import ImplantDoseProfile
 

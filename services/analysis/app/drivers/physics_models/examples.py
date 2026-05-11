@@ -11,20 +11,13 @@ import logging
 from .thickness import (
     ThicknessModel,
     DepositionParameters,
-    DepositionRateCalculator,
-    UniformityCalculator,
     CVDMode,
-    ArrheniusParameters,
 )
 
 from .stress import (
     StressModel,
     ProcessConditions,
-    MaterialProperties,
-    IntrinsicStressCalculator,
-    ThermalStressCalculator,
     wafer_curvature_to_stress,
-    xrd_to_stress,
     get_material_properties,
 )
 
@@ -38,7 +31,6 @@ from .adhesion import (
 )
 
 from .reactor_geometry import (
-    ReactorType,
     ShowerheadReactor,
     HorizontalFlowReactor,
     BatchFurnaceReactor,

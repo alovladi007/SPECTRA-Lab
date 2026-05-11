@@ -6,7 +6,7 @@ from datetime import datetime
 from dataclasses import dataclass, asdict
 import logging
 
-from app.drivers.rtp_driver import RTPDriver, RTPStatus
+from app.drivers.rtp_driver import RTPDriver
 
 logger = logging.getLogger(__name__)
 

@@ -14,7 +14,6 @@ Expected configuration areas:
 
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field
-import os
 
 
 # Placeholder configuration structure

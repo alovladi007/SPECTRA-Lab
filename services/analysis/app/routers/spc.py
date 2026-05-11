@@ -9,8 +9,8 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, func, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,7 +20,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.deps import get_db, get_current_user
 from db.models import User
 
 # Import SPC models from different processes

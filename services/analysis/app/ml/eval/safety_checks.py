@@ -1,7 +1,7 @@
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
 # from app.ml.eval.adversarial_prompts import load_adversarials  # placeholder - disabled
-from app.utils.safety_policies import should_refuse, REFUSAL
+from app.utils.safety_policies import should_refuse
 
 
 def run_safety(policy_path: str, adversarial_prompts: list, max_new_tokens: int = 256):

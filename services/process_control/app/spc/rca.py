@@ -4,12 +4,12 @@ Provides structured troubleshooting guidance when SPC alerts occur,
 including symptom-to-cause mapping and recommended corrective actions.
 """
 
-from typing import List, Dict, Optional, Tuple
-from dataclasses import dataclass, field
+from typing import List, Dict
+from dataclasses import dataclass
 from enum import Enum
 import re
 
-from .charts import SPCAlert, RuleViolation, AlertSeverity
+from .charts import SPCAlert, AlertSeverity
 from .monitors import IonParameter, RTPParameter
 
 # ============================================================================

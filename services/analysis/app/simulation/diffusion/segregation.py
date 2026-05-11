@@ -19,7 +19,7 @@ Key effects:
 Session 5 - IMPLEMENTED
 """
 
-from typing import Tuple, Callable, Optional, Dict, Any, List
+from typing import Tuple, Callable, Optional, Any, List
 import numpy as np
 from numpy.typing import NDArray
 from scipy.interpolate import interp1d

@@ -11,12 +11,11 @@ Comprehensive thickness prediction including:
 
 import math
 import numpy as np
-from dataclasses import dataclass, field
-from typing import Dict, List, Tuple, Optional, Callable
+from dataclasses import dataclass
+from typing import Dict, List, Tuple, Optional
 from enum import Enum
 
 from .reactor_geometry import (
-    ReactorType,
     ShowerheadReactor,
     HorizontalFlowReactor,
     BatchFurnaceReactor,

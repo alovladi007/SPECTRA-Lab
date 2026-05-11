@@ -7,12 +7,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, AsyncGenerator, Callable, Dict, List, Optional, Protocol, Union
+from typing import Any, AsyncGenerator, Callable, Dict, List, Optional, Protocol
 from uuid import UUID, uuid4
 import asyncio
 import logging
-
-import numpy as np
 
 # ============================================================================
 # Type Definitions

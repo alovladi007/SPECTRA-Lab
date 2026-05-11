@@ -5,7 +5,6 @@ Default SPC configs and module settings
 
 from typing import Dict, Any, Optional
 import json
-import os
 from pathlib import Path
 
 # ============================================================================

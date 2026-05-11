@@ -18,7 +18,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
 from fastapi.exceptions import WebSocketException
 
 from app.models.job import JobStore, JobType, JobStatus as JobStatusEnum
-from app.auth import decode_token, require_org_access, User, Permission
+from app.auth import decode_token, User, Permission
 
 # ============================================================================
 # Router Setup
@@ -110,7 +110,7 @@ async def authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> 
             role=role,
             permissions=permissions,
         )
-    except Exception as e:
+    except Exception:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
 

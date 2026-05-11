@@ -3,7 +3,7 @@
 import numpy as np
 from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, field
-from scipy import signal, optimize
+from scipy import optimize
 from collections import deque
 import logging
 

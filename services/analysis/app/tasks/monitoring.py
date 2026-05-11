@@ -5,11 +5,11 @@ Periodic tasks for monitoring running CVD processes and system health.
 """
 
 import logging
-from typing import Dict, Any, List
-from datetime import datetime, timedelta
+from typing import Dict, Any
+from datetime import datetime
 
 from .celery_app import celery_app
-from ..realtime.events import emit_run_event, RunEventType, get_run_events
+from ..realtime.events import RunEventType, get_run_events
 
 logger = logging.getLogger(__name__)
 

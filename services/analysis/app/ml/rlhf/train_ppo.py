@@ -1,4 +1,5 @@
-import argparse, yaml, torch
+import argparse
+import yaml
 from transformers import AutoTokenizer
 from trl import AutoModelForCausalLMWithValueHead, PPOConfig, PPOTrainer
 from datasets import load_dataset

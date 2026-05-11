@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 from datetime import datetime, timedelta
 from uuid import uuid4
-import asyncio
 
 # Add parent directories to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
@@ -25,7 +24,6 @@ from app.models.diffusion import (
     DiffusionTelemetry,
     DiffusionResult,
     DiffusionSPCSeries,
-    DiffusionSPCPoint,
     FurnaceType,
     DopantType,
     DiffusionType,

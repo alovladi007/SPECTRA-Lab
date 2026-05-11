@@ -26,8 +26,6 @@ from app.auth import (
 from app.models.job import (
     JobStore,
     JobType,
-    JobStatus as JobStatusModel,
-    job_to_response,
 )
 
 # ============================================================================

@@ -3,13 +3,13 @@ SQLAlchemy models for Equipment Calibration Tracking
 Track calibration records, schedules, and compliance status
 """
 
-from sqlalchemy import Column, String, Float, Integer, Text, DateTime, Index, Enum as SQLEnum
+from sqlalchemy import Column, String, Integer, Text, DateTime, Index, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.sql import func
 from sqlalchemy.ext.hybrid import hybrid_property
 from enum import Enum
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 import sys
 from pathlib import Path
 

@@ -290,7 +290,6 @@ def example_task_cancellation():
     logger.info("=" * 70)
 
     from .cvd_orchestration import run_cvd_simulation, cancel_cvd_run
-    from celery.result import AsyncResult
 
     run_id = f"CVD_RUN_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 

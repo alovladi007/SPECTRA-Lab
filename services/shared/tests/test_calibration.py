@@ -2,7 +2,6 @@
 Unit tests for calibration validation logic.
 """
 
-import pytest
 from datetime import datetime, timedelta, timezone
 
 from services.shared.db.models import Calibration, CalibrationStatus, Instrument, InstrumentStatus

@@ -5,19 +5,16 @@ Provides endpoints for SHAP, LIME, and other interpretability tools
 
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional
 import logging
 import uuid
 from datetime import datetime
 from pathlib import Path
-import json
 import joblib
 import numpy as np
 
 # Import evaluation modules
 from app.ml.eval.eval import ModelEvaluator
-from app.ml.eval.eval_metrics import calculate_metrics
-from app.ml.eval.safety_checks import SafetyChecker
 
 logger = logging.getLogger(__name__)
 

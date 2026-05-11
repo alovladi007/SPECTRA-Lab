@@ -13,7 +13,6 @@ Generates comprehensive PDF reports for CVD/Diffusion/Oxidation runs with:
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 from pathlib import Path
-from io import BytesIO
 import logging
 
 try:
@@ -43,8 +42,6 @@ except ImportError:
 
 import numpy as np
 from matplotlib import pyplot as plt
-from matplotlib.figure import Figure
-import io
 
 logger = logging.getLogger(__name__)
 

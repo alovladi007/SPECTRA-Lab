@@ -14,7 +14,6 @@ This migration adds comprehensive CVD support for all variants:
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
-from datetime import datetime
 
 # revision identifiers
 revision = "0001_cvd_module"

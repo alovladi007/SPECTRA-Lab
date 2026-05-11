@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 from datetime import datetime, timedelta
 from uuid import uuid4
-import asyncio
 
 # Add parent directories to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
@@ -22,10 +21,7 @@ from app.models.cvd import (
     CVDProcessMode,
     CVDRecipe,
     CVDRun,
-    CVDTelemetry,
-    CVDResult,
     CVDSPCSeries,
-    CVDSPCPoint,
 )
 
 # Use environment variable or default

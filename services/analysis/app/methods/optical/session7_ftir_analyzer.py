@@ -4,13 +4,10 @@ Session 7 - Optical I Implementation
 """
 
 import numpy as np
-import pandas as pd
-from typing import Dict, List, Optional, Tuple, Union, Any
-from dataclasses import dataclass, field
-from scipy import signal, optimize, interpolate
-from scipy.stats import norm
+from typing import Dict, List, Optional, Tuple, Any
+from dataclasses import dataclass
+from scipy import signal, optimize
 from sklearn.decomposition import PCA
-import warnings
 from enum import Enum
 import logging
 

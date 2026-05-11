@@ -467,7 +467,6 @@ class MultiObjectiveOptimizer:
         # Size (number of parameters or model size)
         if "size" in objectives:
             # Estimate model size
-            import sys
             import pickle
 
             model_bytes = len(pickle.dumps(model))

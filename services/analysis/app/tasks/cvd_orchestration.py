@@ -9,14 +9,13 @@ import time
 import logging
 from typing import Dict, Any, Optional
 from datetime import datetime
-from celery import Task, chain, group, chord
+from celery import Task, chain
 from celery.exceptions import SoftTimeLimitExceeded
 
 from .celery_app import celery_app
 from ..realtime.events import emit_run_event, RunEventType
 from ..drivers.hil_simulator import HILCVDSimulator, SimulationParameters
 from ..drivers.physics_models import (
-    ThicknessModel,
     StressModel,
     AdhesionModel,
     DepositionParameters,

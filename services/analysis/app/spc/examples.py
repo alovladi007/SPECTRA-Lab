@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 
 from .series import SPCSeries, SPCDataPoint, SPCMetric, create_spc_series
 from .charts import XBarRChart, EWMAChart, CUSUMChart
-from .rules import WesternElectricRules, check_all_rules
+from .rules import check_all_rules
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

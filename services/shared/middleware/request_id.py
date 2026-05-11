@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import contextvars
 import uuid
-from typing import Optional
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request

@@ -12,7 +12,7 @@ Executes ion implantation runs asynchronously with:
 import os
 import json
 import time
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from datetime import datetime
 import numpy as np
 
@@ -20,7 +20,7 @@ from celery import Task
 from celery.exceptions import Ignore, SoftTimeLimitExceeded
 
 from app.celery_app import celery_app
-from app.models.job import JobStore, JobStatus as JobStatusEnum, JobType, job_to_response
+from app.models.job import JobStore, JobStatus as JobStatusEnum
 from app.simulators.ion_implant_hil import IonImplantHILDriver
 from app.controllers.ion import (
     DoseIntegrator,
@@ -29,7 +29,6 @@ from app.controllers.ion import (
     BeamDriftDetector,
 )
 from app.spc.monitors import IonImplantMonitor, IonParameter
-from app.spc.charts import SPCAlert
 from app.vm.ion_vm import IonVirtualMetrologyModel, IonVMFeatures
 
 # ============================================================================

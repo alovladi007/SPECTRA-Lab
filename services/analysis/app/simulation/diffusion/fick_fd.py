@@ -11,7 +11,7 @@ Implements:
 Session 3 - IMPLEMENTED
 """
 
-from typing import Optional, Callable, Tuple, Literal, Union
+from typing import Optional, Callable, Tuple, Union
 import numpy as np
 from numpy.typing import NDArray
 import warnings

@@ -5,7 +5,7 @@ Training pipeline for Virtual Metrology models.
 """
 
 import numpy as np
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional
 from dataclasses import dataclass, field
 from datetime import datetime
 from sklearn.model_selection import train_test_split, cross_val_score

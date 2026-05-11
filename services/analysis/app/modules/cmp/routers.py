@@ -3,7 +3,6 @@ CMP Module - FastAPI Routers
 REST API endpoints for CMP process analytics
 """
 
-from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 import logging
@@ -118,7 +117,7 @@ async def get_run_anomaly_score(run_id: int, db: Session = Depends(get_db)):
         return schemas.AnomalyScoreResponse(**result)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except FileNotFoundError as e:
+    except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Anomaly model not found. Train model first.")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

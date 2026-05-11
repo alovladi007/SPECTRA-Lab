@@ -227,7 +227,6 @@ def export_model_package(
     Returns:
         True if successful
     """
-    from pathlib import Path
 
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)

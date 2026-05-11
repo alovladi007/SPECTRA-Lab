@@ -3,13 +3,13 @@ CVD Platform - Celery Tasks
 Async task queue for CVD operations
 """
 
-from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any, Dict, Optional
 from uuid import UUID
 import logging
 import asyncio
 
-from celery import Celery, Task, group, chain
+from celery import Celery, Task, chain
 from celery.schedules import crontab
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -25,7 +25,7 @@ from ..models.cvd import (
     CVDControlAction,
 )
 from ..schemas.cvd import RunStatus
-from ..tools.base import CVDToolManager, ToolState
+from ..tools.base import CVDToolManager
 from ..simulators.lpcvd_thermal import LPCVDThermalSimulator
 from ..simulators.pecvd_plasma import PECVDPlasmaSimulator
 from ..ml.vm.model_registry import VMModelRegistry

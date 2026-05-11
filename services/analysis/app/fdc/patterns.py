@@ -5,7 +5,7 @@ Advanced pattern detection algorithms for time-series data.
 """
 
 import numpy as np
-from typing import List, Optional, Dict
+from typing import Optional, Dict
 from dataclasses import dataclass
 from scipy import signal, stats
 

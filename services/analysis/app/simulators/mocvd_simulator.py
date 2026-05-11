@@ -4,15 +4,13 @@ Specialized for III-V and II-VI compound semiconductors
 """
 
 import numpy as np
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional
 from dataclasses import dataclass
 import math
 from datetime import datetime, timedelta
 
 from ..physics.cvd_physics import (
     calculate_arrhenius_rate,
-    calculate_pressure_dependent_rate,
-    calculate_film_stress,
 )
 
 

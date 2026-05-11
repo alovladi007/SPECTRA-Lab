@@ -10,13 +10,12 @@ Demonstrates how to use the CVDTool abstraction layer with:
 import asyncio
 import logging
 from uuid import uuid4
-from datetime import datetime
 
 from .hil_simulator import HILCVDSimulator, PhysicsConfig, FaultInjectionConfig
 from .thermal_cvd import LPCVDDriver
 from .plasma_cvd import PECVDDriver
 from .specialty_cvd import MOCVDDriver
-from .cvd_tool import ToolState, TelemetryType
+from .cvd_tool import TelemetryType
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

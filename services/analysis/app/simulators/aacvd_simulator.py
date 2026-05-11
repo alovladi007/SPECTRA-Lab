@@ -4,15 +4,10 @@ Specialized for solution-based precursor delivery via aerosol
 """
 
 import numpy as np
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any
 from dataclasses import dataclass
 import math
 from datetime import datetime, timedelta
-
-from ..physics.cvd_physics import (
-    calculate_arrhenius_rate,
-    calculate_diffusion_coefficient,
-)
 
 
 @dataclass

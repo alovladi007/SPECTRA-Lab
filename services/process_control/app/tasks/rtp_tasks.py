@@ -13,7 +13,7 @@ Executes RTP runs asynchronously with:
 import os
 import json
 import time
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from datetime import datetime
 import numpy as np
 
@@ -21,7 +21,7 @@ from celery import Task
 from celery.exceptions import Ignore, SoftTimeLimitExceeded
 
 from app.celery_app import celery_app
-from app.models.job import JobStore, JobStatus as JobStatusEnum, JobType
+from app.models.job import JobStore, JobStatus as JobStatusEnum
 from app.simulators.rtp_hil import RTPHILDriver
 from app.controllers.rtp import (
     PIDController,

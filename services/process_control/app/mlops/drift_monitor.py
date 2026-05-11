@@ -6,7 +6,7 @@ models need retraining.
 
 import numpy as np
 from typing import Dict, List, Optional, Tuple
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from collections import deque
 from scipy import stats

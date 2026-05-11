@@ -5,11 +5,9 @@ Manages WebSocket connections for real-time updates.
 Integrates with FastAPI WebSocket support.
 """
 
-import asyncio
 import logging
 from typing import Dict, Set, Optional
 from dataclasses import dataclass
-import json
 
 try:
     from fastapi import WebSocket, WebSocketDisconnect
@@ -20,7 +18,7 @@ except ImportError:
     WebSocket = None
     WebSocketDisconnect = Exception
 
-from .events import get_event_publisher, subscribe_to_run
+from .events import subscribe_to_run
 
 logger = logging.getLogger(__name__)
 

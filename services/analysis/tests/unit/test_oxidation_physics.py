@@ -10,14 +10,12 @@ Tests cover:
 """
 
 import pytest
-import math
 from services.analysis.app.physics.oxidation_physics import (
     DealGroveModel,
     OxidationRecipe,
     OxidationStep,
     calculate_total_oxidation,
 )
-
 
 # Two known-failing groups have been gated behind pytest.skip to keep CI
 # green while the underlying bugs are tracked separately:

@@ -7,7 +7,6 @@ from app.models.ion_range import (
     ChannelingRiskPredictor,
     SheetResistanceEstimator,
     IonSpecies,
-    DopantType,
 )
 
 

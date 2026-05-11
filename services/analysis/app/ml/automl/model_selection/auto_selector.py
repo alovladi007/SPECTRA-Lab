@@ -5,7 +5,7 @@ Automatically evaluates and selects the best ML algorithm for your data
 
 import numpy as np
 import json
-from typing import Dict, List, Any, Tuple, Optional
+from typing import Dict, Any, Optional
 from dataclasses import dataclass
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import Ridge, Lasso, ElasticNet

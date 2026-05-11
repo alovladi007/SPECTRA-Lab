@@ -3,17 +3,14 @@ ML Monitoring API Router
 Provides endpoints for anomaly detection, drift monitoring, and time series forecasting
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional, Any
 import logging
-import uuid
 from datetime import datetime, timedelta
 import numpy as np
 from sklearn.ensemble import IsolationForest
-from sklearn.preprocessing import StandardScaler
 from scipy import stats
-import json
 
 logger = logging.getLogger(__name__)
 

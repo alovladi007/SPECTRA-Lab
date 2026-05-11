@@ -5,7 +5,7 @@ Feature engineering and storage for VM models
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from uuid import UUID, uuid4
 import logging
 import sys
@@ -17,11 +17,9 @@ from sklearn.preprocessing import StandardScaler, RobustScaler
 from sklearn.decomposition import PCA
 import joblib
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_
 
 # Add services/shared to path for database imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent.parent / "shared"))
-from db.base import SessionLocal
 
 logger = logging.getLogger(__name__)
 

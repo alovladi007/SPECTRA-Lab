@@ -4,7 +4,7 @@ Fault Classification
 Classifies detected faults to root causes based on fault type, metric, and context.
 """
 
-from typing import List, Dict, Tuple, Optional
+from typing import List, Optional
 from dataclasses import dataclass
 
 from .detector import Fault, FaultType, RootCause

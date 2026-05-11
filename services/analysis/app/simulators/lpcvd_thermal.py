@@ -5,15 +5,13 @@ Implements physics-based reactor model for Silicon and Silicon Nitride depositio
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from uuid import UUID
 import asyncio
 import logging
 import math
 
 import numpy as np
-from scipy.integrate import odeint
-from scipy.interpolate import interp1d
 
 from ..tools.base import (
     CVDToolBase,

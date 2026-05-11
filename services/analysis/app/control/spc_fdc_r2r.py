@@ -312,9 +312,7 @@ class IndividualsChart(SPCChart):
             usl = self.target + self.tolerance
             lsl = self.target - self.tolerance
 
-        self.limits = ControlLimits(
-            ucl=ucl, lcl=lcl, center_line=center, usl=usl, lsl=lsl
-        )
+        self.limits = ControlLimits(ucl=ucl, lcl=lcl, center_line=center, usl=usl, lsl=lsl)
         return self.limits
 
 
@@ -715,7 +713,6 @@ class FaultDetector:
 
         # Try to use trained ML classifier if available
         try:
-            from sklearn.ensemble import RandomForestClassifier
             import joblib
             import os
 
@@ -748,7 +745,7 @@ class FaultDetector:
                     "model": "RandomForestClassifier",
                 }
 
-        except Exception as e:
+        except Exception:
             # Fallback to rule-based classification if ML model unavailable
             pass
 
@@ -843,9 +840,7 @@ class FDCClassifier:
         if self.model_type == "random_forest":
             from sklearn.ensemble import RandomForestClassifier
 
-            return RandomForestClassifier(
-                n_estimators=self.n_estimators, random_state=42
-            )
+            return RandomForestClassifier(n_estimators=self.n_estimators, random_state=42)
         raise ValueError(f"Unsupported FDCClassifier model_type: {self.model_type}")
 
     def train(self, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
@@ -860,12 +855,8 @@ class FDCClassifier:
         y_pred = self._estimator.predict(X)
         return {
             "accuracy": float(accuracy_score(y, y_pred)),
-            "precision": float(
-                precision_score(y, y_pred, average="weighted", zero_division=0)
-            ),
-            "recall": float(
-                recall_score(y, y_pred, average="weighted", zero_division=0)
-            ),
+            "precision": float(precision_score(y, y_pred, average="weighted", zero_division=0)),
+            "recall": float(recall_score(y, y_pred, average="weighted", zero_division=0)),
             "n_samples": int(len(y)),
         }
 

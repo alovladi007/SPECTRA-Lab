@@ -16,24 +16,18 @@ Includes:
 - ML model metadata
 """
 
-from datetime import datetime
-from typing import Optional
 from sqlalchemy import (
     Column,
     String,
     Integer,
     Float,
     Boolean,
-    DateTime,
     Text,
     ForeignKey,
     Enum,
-    CheckConstraint,
     Index,
     BigInteger,
-    Numeric,
     TIMESTAMP,
-    Table,
 )
 from services.shared.db.types import (
     JSONBCompat as JSONB,

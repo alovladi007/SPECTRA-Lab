@@ -6,7 +6,7 @@ from datetime import datetime
 from dataclasses import dataclass, asdict
 import logging
 
-from app.drivers.ion_implant_driver import IonImplantDriver, ImplantStatus
+from app.drivers.ion_implant_driver import IonImplantDriver
 
 logger = logging.getLogger(__name__)
 

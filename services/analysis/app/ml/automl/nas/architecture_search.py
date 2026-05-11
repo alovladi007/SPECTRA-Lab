@@ -8,11 +8,10 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import TensorDataset, DataLoader
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Tuple
 import logging
 import json
 from dataclasses import dataclass
-import itertools
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

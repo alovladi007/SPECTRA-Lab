@@ -13,7 +13,7 @@ from typing import Dict, List, Optional
 from dataclasses import dataclass
 
 from .thickness import ThicknessModel, DepositionParameters
-from .stress import StressModel, ProcessConditions, MaterialProperties
+from .stress import StressModel, ProcessConditions
 from .adhesion import AdhesionModel, AdhesionFactors
 
 

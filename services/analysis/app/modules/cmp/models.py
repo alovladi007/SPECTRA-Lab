@@ -4,7 +4,6 @@ Complete data models for Chemical Mechanical Planarization process analytics
 """
 
 from datetime import datetime
-from typing import List, Optional
 import enum
 
 from sqlalchemy import (

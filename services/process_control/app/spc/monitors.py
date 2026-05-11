@@ -6,7 +6,7 @@ for critical process parameters.
 
 import numpy as np
 from typing import Dict, List, Optional
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 import time
 

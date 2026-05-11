@@ -9,7 +9,7 @@ import logging
 from enum import Enum
 from typing import Dict, Any, List, Optional
 from datetime import datetime
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 
 try:
     import redis

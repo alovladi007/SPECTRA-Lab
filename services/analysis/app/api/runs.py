@@ -19,7 +19,7 @@ from db.deps import (
     require_engineer_or_above,
     check_instrument_calibration,
 )
-from db.models import Run, RunStatus, User, Instrument, Recipe
+from db.models import Run, RunStatus, User, Instrument
 
 router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 

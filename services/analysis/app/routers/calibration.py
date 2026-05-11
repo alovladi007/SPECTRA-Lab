@@ -8,7 +8,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, func, select, case
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 import logging

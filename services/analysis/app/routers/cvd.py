@@ -4,17 +4,14 @@ REST API endpoints for all CVD operations
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, WebSocket, WebSocketDisconnect
-from fastapi.responses import StreamingResponse
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 import logging
-import json
-import asyncio
 import sys
 from pathlib import Path
 
@@ -24,11 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 from db.deps import (
     get_db,
     get_current_user,
-    get_org_session,
-    require_admin,
     require_engineer_or_above,
-    require_technician_or_above,
-    OrgSession,
 )
 from db.models import User
 from ..models.cvd import (
@@ -57,24 +50,15 @@ from ..schemas.cvd import (
     CVDTelemetrySchema,
     CVDTelemetryBulkCreate,
     CVDResultCreate,
-    CVDResultUpdate,
     CVDResultSchema,
     CVDSPCSeriesCreate,
-    CVDSPCSeriesUpdate,
     CVDSPCSeriesSchema,
     CVDSPCPointCreate,
     CVDSPCPointSchema,
     CVDAnalyticsRequest,
     CVDAnalyticsResponse,
-    CVDAlarmCreate,
-    CVDAlarmSchema,
-    CVDAlarmAcknowledge,
-    CVDControlActionCreate,
-    CVDControlActionSchema,
     CVDBatchRunCreate,
     CVDBatchRunResponse,
-    CVDExportRequest,
-    CVDExportResponse,
     RunStatus,
 )
 

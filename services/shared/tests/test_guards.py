@@ -4,12 +4,9 @@ Unit tests for role-based access control guards and organization scoping.
 
 import pytest
 from fastapi import HTTPException
-from fastapi.security import HTTPAuthorizationCredentials
 
 from services.shared.db.models import User, UserRole, Instrument, InstrumentStatus
 from services.shared.db.deps import (
-    get_current_user,
-    get_current_user_optional,
     require_admin,
     require_pi_or_admin,
     require_engineer_or_above,
@@ -198,7 +195,6 @@ class TestOrganizationScoping:
         self, db_session, org1, org2, instrument_with_valid_cal, engineer_user
     ):
         """Test organization scoping for instruments."""
-        from services.shared.db.models import Instrument, InstrumentType
 
         # instrument_with_valid_cal belongs to org1
         assert instrument_with_valid_cal.organization_id == org1.id

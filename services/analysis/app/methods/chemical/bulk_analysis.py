@@ -14,16 +14,12 @@ Date: October 2024
 """
 
 import numpy as np
-import pandas as pd
 from dataclasses import dataclass, field
-from typing import List, Dict, Optional, Tuple, Any, Union
+from typing import List, Dict, Optional, Tuple, Any
 from enum import Enum
-import json
-from datetime import datetime
 from scipy.optimize import curve_fit, minimize
-from scipy.interpolate import interp1d, UnivariateSpline
-from scipy.signal import savgol_filter, find_peaks
-from scipy.integrate import quad, trapz
+from scipy.signal import find_peaks
+from scipy.integrate import trapz
 from scipy.ndimage import gaussian_filter1d
 import warnings
 
@@ -1493,11 +1489,9 @@ class ChemicalBulkSimulator:
 # FastAPI Integration & Endpoints
 # ============================================================================
 
-from fastapi import FastAPI, HTTPException, UploadFile, File
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import Optional
-import io
 
 app = FastAPI(title="Chemical Bulk Analysis API", version="1.0.0")
 

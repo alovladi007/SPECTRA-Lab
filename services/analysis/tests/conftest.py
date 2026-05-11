@@ -10,7 +10,6 @@ Provides common fixtures for:
 
 import pytest
 import tempfile
-import os
 from datetime import datetime
 from uuid import uuid4
 

@@ -6,7 +6,6 @@ to ONNX format for cross-platform inference.
 
 import os
 import json
-import pickle
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, asdict
 import numpy as np

@@ -4,7 +4,7 @@ LIMS API - SOPs (Standard Operating Procedures) endpoints.
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List
 from pydantic import BaseModel, UUID4
 from datetime import datetime
 

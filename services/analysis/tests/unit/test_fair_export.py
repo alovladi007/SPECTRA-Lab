@@ -11,7 +11,6 @@ Tests cover:
 """
 
 import pytest
-import json
 import tempfile
 import os
 from datetime import datetime

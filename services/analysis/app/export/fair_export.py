@@ -21,10 +21,9 @@ FAIR Principles Implementation:
 
 import json
 import h5py
-import io
 from typing import Dict, Any, List, Optional
 from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 import hashlib
 
 from pydantic import BaseModel, Field

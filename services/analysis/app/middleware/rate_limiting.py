@@ -6,7 +6,6 @@ Token bucket and sliding window rate limiting for API protection
 import time
 import logging
 from typing import Callable, Optional, Dict, Tuple
-from datetime import datetime, timedelta
 from collections import defaultdict, deque
 
 from fastapi import Request, Response, HTTPException, status

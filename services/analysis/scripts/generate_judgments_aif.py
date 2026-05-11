@@ -1,4 +1,7 @@
-import json, argparse, random, pathlib
+import json
+import argparse
+import random
+import pathlib
 
 RUBRIC = (
     pathlib.Path(__file__).resolve().parents[1] / "src" / "prompts" / "reward_rubric.md"
