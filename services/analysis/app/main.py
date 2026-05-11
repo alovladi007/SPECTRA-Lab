@@ -195,6 +195,12 @@ from .routers.admin_retention import router as admin_retention_router  # noqa: E
 
 app.include_router(admin_retention_router)
 
+# Phase 7.2: browser error sink for the web client's ErrorBoundary /
+# Next.js error.tsx files / queryClient onError hook.
+from .routers.client_errors import router as client_errors_router  # noqa: E402
+
+app.include_router(client_errors_router)
+
 # Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER routers
 # so the instrumentator sees the full route map for path templating.
 setup_metrics(app, service_name="analysis")
