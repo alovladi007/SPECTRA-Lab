@@ -49,6 +49,12 @@ docs/architecture/SCHEMA_AUDIT.md "Tier 2"):
   - Composite (entity_type, entity_id) index on attachments.
   - equipment_calibrations.equipment_type → NOT NULL.
   - oxidation_recipes.status → enum.
+  - CHECK constraints on equipment_calibrations.status,
+    equipment_health.status, maintenance_events.event_type — those
+    tables have no CREATE TABLE in any earlier alembic migration (they
+    live behind Base.metadata.create_all at boot), so adding the CHECKs
+    here fails on a fresh DB. They'll come back in the follow-up
+    migration that brings the three tables under alembic.
 """
 
 from alembic import op
@@ -141,12 +147,16 @@ CHECK_CONSTRAINTS = [
      ["draft", "approved", "deprecated", "archived"]),
     ("oxidation_recipes", "status", "ck_oxidation_recipes_status",
      ["DRAFT", "APPROVED", "DEPRECATED"]),
-    ("equipment_calibrations", "status", "ck_equipment_calibrations_status",
-     ["VALID", "DUE_SOON", "EXPIRED", "OVERDUE"]),
-    ("equipment_health", "status", "ck_equipment_health_status",
-     ["HEALTHY", "WARNING", "CRITICAL", "FAILED"]),
-    ("maintenance_events", "event_type", "ck_maintenance_events_event_type",
-     ["preventive", "corrective", "predictive", "emergency", "scheduled"]),
+    # NOTE: CHECKs for equipment_calibrations, equipment_health, and
+    # maintenance_events were here originally but blew up `alembic upgrade
+    # head` on a fresh DB — those tables are defined only as SQLAlchemy
+    # models (services/analysis/app/models/{calibration,predictive_maintenance}.py)
+    # and never get a `op.create_table` in any earlier migration. They
+    # currently exist at runtime only because `Base.metadata.create_all`
+    # runs on app boot. A follow-up migration will bring the three tables
+    # under alembic and re-introduce these CHECK constraints alongside the
+    # CREATE TABLE. Until then, leaving the CHECKs out is the only way
+    # `alembic upgrade head` runs cleanly. See A2 in the platform roadmap.
 ]
 
 
