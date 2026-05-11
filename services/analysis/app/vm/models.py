@@ -15,6 +15,7 @@ from sklearn.base import BaseEstimator
 
 class FilmFamily(str, Enum):
     """Supported film families"""
+
     SIO2 = "SiO2"
     SI3N4 = "Si3N4"
     W = "W"
@@ -25,6 +26,7 @@ class FilmFamily(str, Enum):
 
 class PredictionTarget(str, Enum):
     """Prediction targets"""
+
     THICKNESS_MEAN = "thickness_mean_nm"
     THICKNESS_UNIFORMITY = "thickness_uniformity_pct"
     STRESS_MEAN = "stress_mpa_mean"
@@ -39,6 +41,7 @@ class VMModel:
 
     Predicts film properties from process parameters and telemetry.
     """
+
     film_family: FilmFamily
     target: PredictionTarget
     model_type: str = "random_forest"  # "random_forest", "gradient_boosting", "neural_network"
@@ -152,10 +155,9 @@ class VMModel:
         # Get predictions from individual estimators
         if hasattr(self.model, "estimators_"):
             # Tree-based ensemble
-            predictions_all = np.array([
-                estimator.predict(X_scaled)
-                for estimator in self.model.estimators_
-            ])
+            predictions_all = np.array(
+                [estimator.predict(X_scaled) for estimator in self.model.estimators_]
+            )
 
             predictions = np.mean(predictions_all, axis=0)
             uncertainties = np.std(predictions_all, axis=0)
@@ -185,10 +187,7 @@ class VMModel:
         if not self.feature_names:
             return {f"feature_{i}": imp for i, imp in enumerate(importances)}
 
-        return {
-            name: importance
-            for name, importance in zip(self.feature_names, importances)
-        }
+        return {name: importance for name, importance in zip(self.feature_names, importances)}
 
     def get_top_features(self, n: int = 10) -> List[tuple[str, float]]:
         """

@@ -69,12 +69,17 @@ vm_router = APIRouter(prefix="/api/v1/vm", tags=["Virtual Metrology"])
 # Pydantic Schemas — SPC
 # ============================================================================
 
+
 class SPCSeriesCreate(BaseModel):
     """Request body for creating an SPC series."""
 
     name: str = Field(..., max_length=255)
     path: str = Field(..., max_length=500, description="Hierarchical path 'project/method/metric'")
-    entity_type: str = Field(..., max_length=100, description="What kind of entity is being monitored (instrument, run, recipe, ...)")
+    entity_type: str = Field(
+        ...,
+        max_length=100,
+        description="What kind of entity is being monitored (instrument, run, recipe, ...)",
+    )
     metric: str = Field(..., max_length=255)
     chart_type: str = Field("I-MR", max_length=20, description="One of I-MR, Xbar-R, EWMA, CUSUM")
     subgroup_size: int = Field(1, ge=1)
@@ -148,6 +153,7 @@ SPCPointResult.update_forward_refs()
 # Pydantic Schemas — VM
 # ============================================================================
 
+
 class VMFeatureSetCreate(BaseModel):
     name: str = Field(..., max_length=200)
     features: Dict[str, Any]
@@ -208,6 +214,7 @@ class VMModelResponse(BaseModel):
 # SPC Endpoints
 # ============================================================================
 
+
 @spc_router.post(
     "/series",
     response_model=SPCSeriesResponse,
@@ -235,7 +242,12 @@ def create_spc_series(
     db.add(series)
     db.commit()
     db.refresh(series)
-    logger.info("spc.series.created series_id=%s metric=%s by user_id=%s", series.id, series.metric, current_user.id)
+    logger.info(
+        "spc.series.created series_id=%s metric=%s by user_id=%s",
+        series.id,
+        series.metric,
+        current_user.id,
+    )
     return series
 
 
@@ -253,12 +265,7 @@ def list_spc_series(
     )
     if metric:
         query = query.filter(SPCSeries.metric == metric)
-    return (
-        query.order_by(SPCSeries.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    return query.order_by(SPCSeries.created_at.desc()).offset(skip).limit(limit).all()
 
 
 @spc_router.get("/series/{series_id}", response_model=SPCSeriesResponse)
@@ -267,10 +274,14 @@ def get_spc_series(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    series = db.query(SPCSeries).filter(
-        SPCSeries.id == series_id,
-        SPCSeries.organization_id == current_user.organization_id,
-    ).first()
+    series = (
+        db.query(SPCSeries)
+        .filter(
+            SPCSeries.id == series_id,
+            SPCSeries.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
     if not series:
         raise HTTPException(status_code=404, detail="SPC series not found")
     return series
@@ -294,10 +305,14 @@ def add_spc_point(
 
     **Permissions**: engineer, pi, admin
     """
-    series = db.query(SPCSeries).filter(
-        SPCSeries.id == series_id,
-        SPCSeries.organization_id == current_user.organization_id,
-    ).first()
+    series = (
+        db.query(SPCSeries)
+        .filter(
+            SPCSeries.id == series_id,
+            SPCSeries.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
     if not series:
         raise HTTPException(status_code=404, detail="SPC series not found")
 
@@ -339,7 +354,7 @@ def add_spc_point(
             # Derive 2σ warning limits from the 3σ control limits the
             # series already has. Required by WE Rule 2 (the engine
             # crashes if warning_high/low are None).
-            three_sigma = (series.ctrl_ucl - center_line)
+            three_sigma = series.ctrl_ucl - center_line
             two_sigma = three_sigma * (2.0 / 3.0)
 
             limits = SPCLimits(
@@ -375,6 +390,7 @@ def add_spc_point(
                     # near-real time.
                     try:
                         from services.shared.observability import SPC_ALERTS_TOTAL
+
                         SPC_ALERTS_TOTAL.labels(
                             service="process_control",
                             rule=v.rule,
@@ -389,7 +405,8 @@ def add_spc_point(
             # violations record.
             logger.warning(
                 "spc.point.rule_eval_failed series_id=%s err=%s; persisting point without rule check",
-                series_id, exc,
+                series_id,
+                exc,
             )
 
     db.commit()
@@ -399,7 +416,10 @@ def add_spc_point(
 
     logger.info(
         "spc.point.added series_id=%s value=%s violations=%s by user_id=%s",
-        series_id, body.value, len(new_alerts), current_user.id,
+        series_id,
+        body.value,
+        len(new_alerts),
+        current_user.id,
     )
 
     return SPCPointResult(
@@ -425,12 +445,7 @@ def list_spc_alerts(
         query = query.filter(SPCAlert.acknowledged == acknowledged)
     if series_id is not None:
         query = query.filter(SPCAlert.series_id == series_id)
-    return (
-        query.order_by(SPCAlert.opened_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    return query.order_by(SPCAlert.opened_at.desc()).offset(skip).limit(limit).all()
 
 
 @spc_router.post("/alerts/{alert_id}/acknowledge", response_model=SPCAlertResponse)
@@ -444,10 +459,14 @@ def acknowledge_alert(
 
     **Permissions**: engineer, pi, admin
     """
-    alert = db.query(SPCAlert).filter(
-        SPCAlert.id == alert_id,
-        SPCAlert.organization_id == current_user.organization_id,
-    ).first()
+    alert = (
+        db.query(SPCAlert)
+        .filter(
+            SPCAlert.id == alert_id,
+            SPCAlert.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
     if not alert:
         raise HTTPException(status_code=404, detail="SPC alert not found")
 
@@ -464,7 +483,9 @@ def acknowledge_alert(
     db.refresh(alert)
     logger.info(
         "spc.alert.acknowledged alert_id=%s rule=%s by user_id=%s",
-        alert.id, alert.rule, current_user.id,
+        alert.id,
+        alert.rule,
+        current_user.id,
     )
     return alert
 
@@ -472,6 +493,7 @@ def acknowledge_alert(
 # ============================================================================
 # VM Endpoints
 # ============================================================================
+
 
 @vm_router.post(
     "/feature-sets",
@@ -497,7 +519,9 @@ def create_vm_feature_set(
     db.refresh(feature_set)
     logger.info(
         "vm.feature_set.created id=%s name=%s by user_id=%s",
-        feature_set.id, feature_set.name, current_user.id,
+        feature_set.id,
+        feature_set.name,
+        current_user.id,
     )
     return feature_set
 
@@ -516,12 +540,7 @@ def list_vm_feature_sets(
     )
     if active is not None:
         query = query.filter(VMFeatureSet.active == active)
-    return (
-        query.order_by(VMFeatureSet.created_at.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    return query.order_by(VMFeatureSet.created_at.desc()).offset(skip).limit(limit).all()
 
 
 @vm_router.get("/models/{model_id}", response_model=VMModelResponse)
@@ -530,10 +549,14 @@ def get_vm_model(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    model = db.query(VMModel).filter(
-        VMModel.id == model_id,
-        VMModel.organization_id == current_user.organization_id,
-    ).first()
+    model = (
+        db.query(VMModel)
+        .filter(
+            VMModel.id == model_id,
+            VMModel.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
     if not model:
         raise HTTPException(status_code=404, detail="VM model not found")
     return model
@@ -555,10 +578,14 @@ def predict_with_model(
     note. The signature is stable so Phase 6 can plug in the real
     inference path without changing callers.
     """
-    model = db.query(VMModel).filter(
-        VMModel.id == model_id,
-        VMModel.organization_id == current_user.organization_id,
-    ).first()
+    model = (
+        db.query(VMModel)
+        .filter(
+            VMModel.id == model_id,
+            VMModel.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
     if not model:
         raise HTTPException(status_code=404, detail="VM model not found")
 
@@ -594,10 +621,14 @@ def deploy_vm_model(
 
     **Permissions**: engineer, pi, admin
     """
-    model = db.query(VMModel).filter(
-        VMModel.id == model_id,
-        VMModel.organization_id == current_user.organization_id,
-    ).first()
+    model = (
+        db.query(VMModel)
+        .filter(
+            VMModel.id == model_id,
+            VMModel.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
     if not model:
         raise HTTPException(status_code=404, detail="VM model not found")
 
@@ -613,7 +644,9 @@ def deploy_vm_model(
     db.refresh(model)
     logger.info(
         "vm.model.deploy model_id=%s deployed=%s by user_id=%s",
-        model.id, model.deployed, current_user.id,
+        model.id,
+        model.deployed,
+        current_user.id,
     )
     return model
 

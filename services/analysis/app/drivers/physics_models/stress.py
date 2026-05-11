@@ -18,6 +18,7 @@ from enum import Enum
 
 class StressType(str, Enum):
     """Film stress classification"""
+
     TENSILE = "TENSILE"  # Positive stress (film in tension)
     COMPRESSIVE = "COMPRESSIVE"  # Negative stress (film in compression)
     MIXED = "MIXED"  # Both tensile and compressive regions
@@ -26,6 +27,7 @@ class StressType(str, Enum):
 
 class StressMeasurementMethod(str, Enum):
     """Film stress measurement techniques"""
+
     WAFER_CURVATURE = "WAFER_CURVATURE"  # Stoney's equation from curvature
     XRD = "XRD"  # X-ray diffraction peak shifts
     RAMAN = "RAMAN"  # Raman spectroscopy peak shifts
@@ -37,6 +39,7 @@ class StressMeasurementMethod(str, Enum):
 @dataclass
 class MaterialProperties:
     """Material properties for stress calculations"""
+
     # Film properties
     film_name: str = "SiO2"
     film_youngs_modulus_gpa: float = 70.0  # GPa
@@ -59,6 +62,7 @@ class MaterialProperties:
 @dataclass
 class ProcessConditions:
     """Process conditions affecting intrinsic stress"""
+
     # Temperature
     temperature_c: float = 400.0
 
@@ -147,7 +151,9 @@ class IntrinsicStressCalculator:
         # ====================================================================
         # Combine factors
         # ====================================================================
-        intrinsic_stress = base_stress_mpa + rate_factor + temp_factor + pressure_factor + ion_factor
+        intrinsic_stress = (
+            base_stress_mpa + rate_factor + temp_factor + pressure_factor + ion_factor
+        )
 
         # Classify stress type
         if intrinsic_stress > 50.0:
@@ -309,13 +315,11 @@ class StressModel:
             "bias_voltage_v": process.bias_voltage_v,
             "precursor_fraction": process.precursor_fraction,
             "film_thickness_nm": process.film_thickness_nm,
-
             # Predicted stress
             "predicted_stress_mean_mpa": stress_result["stress_mean_mpa"],
             "predicted_stress_std_mpa": stress_result["stress_std_mpa"],
             "intrinsic_stress_mpa": stress_result["intrinsic_stress_mpa"],
             "thermal_stress_mpa": stress_result["thermal_stress_mpa"],
-
             # Material properties
             "film_youngs_modulus_gpa": self.material.film_youngs_modulus_gpa,
             "cte_mismatch_ppm_k": (
@@ -329,6 +333,7 @@ class StressModel:
 # =============================================================================
 # Stress Measurement Method Converters
 # =============================================================================
+
 
 def wafer_curvature_to_stress(
     curvature_1_m: float,

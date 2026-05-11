@@ -14,6 +14,7 @@ try:
     from skl2onnx.common.data_types import FloatTensorType
     import onnx
     import onnxruntime as ort
+
     ONNX_AVAILABLE = True
 except ImportError:
     ONNX_AVAILABLE = False
@@ -51,10 +52,12 @@ def export_to_onnx(
         # Create pipeline with scaler + model
         from sklearn.pipeline import Pipeline
 
-        pipeline = Pipeline([
-            ("scaler", model.scaler),
-            ("model", model.model),
-        ])
+        pipeline = Pipeline(
+            [
+                ("scaler", model.scaler),
+                ("model", model.model),
+            ]
+        )
 
         # Define input type
         n_features = model.n_features if model.n_features > 0 else len(model.feature_names)

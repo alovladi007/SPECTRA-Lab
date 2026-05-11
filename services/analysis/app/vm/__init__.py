@@ -48,17 +48,14 @@ __all__ = [
     "FilmFamily",
     "PredictionTarget",
     "create_vm_model",
-
     # Training
     "VMTrainer",
     "TrainingConfig",
     "train_vm_model",
-
     # Evaluation
     "VMEvaluator",
     "EvaluationMetrics",
     "evaluate_vm_model",
-
     # ONNX Export
     "export_to_onnx",
     "load_onnx_model",

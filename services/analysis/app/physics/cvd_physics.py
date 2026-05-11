@@ -11,14 +11,15 @@ import numpy as np
 from scipy.integrate import odeint
 from scipy.optimize import fsolve
 
-
 # ============================================================================
 # Physical Constants
 # ============================================================================
 
+
 @dataclass
 class PhysicalConstants:
     """Universal physical constants"""
+
     R_GAS = 8.314  # J/(mol·K) - Universal gas constant
     BOLTZMANN = 1.380649e-23  # J/K - Boltzmann constant
     AVOGADRO = 6.02214076e23  # 1/mol - Avogadro's number
@@ -33,6 +34,7 @@ CONST = PhysicalConstants()
 # ============================================================================
 # Gas Flow Dynamics
 # ============================================================================
+
 
 class GasFlowModel:
     """
@@ -154,6 +156,7 @@ class GasFlowModel:
 # Mass Transport
 # ============================================================================
 
+
 class MassTransportModel:
     """
     Mass transport models for species diffusion and convection.
@@ -193,9 +196,9 @@ class MassTransportModel:
         # Chapman-Enskog formula (result in cm²/s)
         D_cm2_s = (
             0.001858
-            * (temperature_k ** 1.5)
+            * (temperature_k**1.5)
             * mass_factor
-            / (pressure_atm * (sigma_ab_angstrom ** 2) * omega_d)
+            / (pressure_atm * (sigma_ab_angstrom**2) * omega_d)
         )
 
         # Convert to m²/s
@@ -288,6 +291,7 @@ class MassTransportModel:
 # Reaction Kinetics
 # ============================================================================
 
+
 class ReactionKineticsModel:
     """
     Chemical reaction kinetics for CVD processes.
@@ -343,7 +347,7 @@ class ReactionKineticsModel:
             Reaction rate (mol/(m²·s))
         """
         k = ReactionKineticsModel.arrhenius_rate_constant(k0, ea, temperature_k)
-        rate = k * (silane_concentration_mol_m3 ** reaction_order)
+        rate = k * (silane_concentration_mol_m3**reaction_order)
         return rate
 
     @staticmethod
@@ -376,7 +380,11 @@ class ReactionKineticsModel:
             Reaction rate (mol/(m²·s))
         """
         k = ReactionKineticsModel.arrhenius_rate_constant(k0, ea, temperature_k)
-        rate = k * (silane_concentration_mol_m3 ** order_sih4) * (ammonia_concentration_mol_m3 ** order_nh3)
+        rate = (
+            k
+            * (silane_concentration_mol_m3**order_sih4)
+            * (ammonia_concentration_mol_m3**order_nh3)
+        )
         return rate
 
     @staticmethod
@@ -408,6 +416,7 @@ class ReactionKineticsModel:
 # Heat Transfer
 # ============================================================================
 
+
 class HeatTransferModel:
     """
     Heat transfer models for CVD reactors.
@@ -433,7 +442,7 @@ class HeatTransferModel:
         Returns:
             Heat flux (W/m²)
         """
-        q_rad = emissivity * CONST.STEFAN_BOLTZMANN * (T_hot_k ** 4 - T_cold_k ** 4)
+        q_rad = emissivity * CONST.STEFAN_BOLTZMANN * (T_hot_k**4 - T_cold_k**4)
         return q_rad
 
     @staticmethod
@@ -477,18 +486,18 @@ class HeatTransferModel:
         """
         if correlation == "laminar_flat_plate":
             # Nu = 0.664 Re^0.5 Pr^0.33
-            Nu = 0.664 * (reynolds_number ** 0.5) * (prandtl_number ** 0.33)
+            Nu = 0.664 * (reynolds_number**0.5) * (prandtl_number**0.33)
 
         elif correlation == "turbulent_flat_plate":
             # Nu = 0.037 Re^0.8 Pr^0.33
-            Nu = 0.037 * (reynolds_number ** 0.8) * (prandtl_number ** 0.33)
+            Nu = 0.037 * (reynolds_number**0.8) * (prandtl_number**0.33)
 
         elif correlation == "cylinder_cross_flow":
             # Nu = C Re^m Pr^n (simplified)
             C = 0.3
             m = 0.6
             n = 0.37
-            Nu = C * (reynolds_number ** m) * (prandtl_number ** n)
+            Nu = C * (reynolds_number**m) * (prandtl_number**n)
 
         else:
             raise ValueError(f"Unknown correlation: {correlation}")
@@ -521,6 +530,7 @@ class HeatTransferModel:
 # ============================================================================
 # Deposition Rate Models
 # ============================================================================
+
 
 class DepositionRateModel:
     """
@@ -592,6 +602,7 @@ class DepositionRateModel:
 # Film Uniformity Model
 # ============================================================================
 
+
 class UniformityModel:
     """
     Film thickness uniformity calculations.
@@ -616,7 +627,7 @@ class UniformityModel:
         Returns:
             Thickness at position (nm)
         """
-        exponent = -(radial_position_mm ** 2) / (characteristic_length_mm ** 2)
+        exponent = -(radial_position_mm**2) / (characteristic_length_mm**2)
         thickness = center_thickness * math.exp(exponent)
         return thickness
 
@@ -684,6 +695,7 @@ class UniformityModel:
 # ============================================================================
 # Sensitivity Analysis
 # ============================================================================
+
 
 class SensitivityAnalysis:
     """

@@ -12,13 +12,14 @@ from collections import deque
 from scipy import stats
 import time
 
-
 # ============================================================================
 # Drift Detection Data Structures
 # ============================================================================
 
+
 class DriftType(Enum):
     """Types of drift."""
+
     FEATURE_DRIFT = "feature_drift"  # Input distribution changed
     PREDICTION_DRIFT = "prediction_drift"  # Output distribution changed
     CONCEPT_DRIFT = "concept_drift"  # Input-output relationship changed
@@ -27,6 +28,7 @@ class DriftType(Enum):
 
 class DriftSeverity(Enum):
     """Drift severity levels."""
+
     NONE = "none"
     LOW = "low"
     MEDIUM = "medium"
@@ -37,6 +39,7 @@ class DriftSeverity(Enum):
 @dataclass
 class DriftAlert:
     """Alert for detected drift."""
+
     timestamp: float
     drift_type: DriftType
     severity: DriftSeverity
@@ -50,6 +53,7 @@ class DriftAlert:
 @dataclass
 class FeatureStatistics:
     """Statistics for a feature."""
+
     feature_name: str
     mean: float
     std: float
@@ -79,14 +83,13 @@ class FeatureStatistics:
 # Statistical Drift Tests
 # ============================================================================
 
+
 class DriftDetector:
     """Statistical tests for drift detection."""
 
     @staticmethod
     def kolmogorov_smirnov_test(
-        baseline: np.ndarray,
-        current: np.ndarray,
-        alpha: float = 0.05
+        baseline: np.ndarray, current: np.ndarray, alpha: float = 0.05
     ) -> Tuple[float, float, bool]:
         """Kolmogorov-Smirnov test for distribution drift.
 
@@ -105,9 +108,7 @@ class DriftDetector:
 
     @staticmethod
     def population_stability_index(
-        baseline: np.ndarray,
-        current: np.ndarray,
-        num_bins: int = 10
+        baseline: np.ndarray, current: np.ndarray, num_bins: int = 10
     ) -> float:
         """Population Stability Index (PSI) for drift detection.
 
@@ -143,9 +144,7 @@ class DriftDetector:
 
     @staticmethod
     def jensen_shannon_divergence(
-        baseline: np.ndarray,
-        current: np.ndarray,
-        num_bins: int = 50
+        baseline: np.ndarray, current: np.ndarray, num_bins: int = 50
     ) -> float:
         """Jensen-Shannon divergence for distribution comparison.
 
@@ -181,6 +180,7 @@ class DriftDetector:
 # Feature Drift Monitor
 # ============================================================================
 
+
 class FeatureDriftMonitor:
     """Monitor individual feature distributions for drift."""
 
@@ -189,7 +189,7 @@ class FeatureDriftMonitor:
         feature_name: str,
         window_size: int = 1000,
         alert_threshold_psi: float = 0.25,
-        alert_threshold_ks: float = 0.05
+        alert_threshold_ks: float = 0.05,
     ):
         """Initialize feature drift monitor.
 
@@ -231,7 +231,7 @@ class FeatureDriftMonitor:
             median=float(np.median(data)),
             q25=float(np.percentile(data, 25)),
             q75=float(np.percentile(data, 75)),
-            sample_count=len(data)
+            sample_count=len(data),
         )
 
     def update(self, value: float) -> Optional[DriftAlert]:
@@ -253,23 +253,15 @@ class FeatureDriftMonitor:
         current_data = np.array(self.current_window)
 
         # PSI test
-        psi = DriftDetector.population_stability_index(
-            self.baseline_data,
-            current_data
-        )
+        psi = DriftDetector.population_stability_index(self.baseline_data, current_data)
 
         # KS test
         ks_stat, ks_pvalue, ks_drift = DriftDetector.kolmogorov_smirnov_test(
-            self.baseline_data,
-            current_data,
-            alpha=self.alert_threshold_ks
+            self.baseline_data, current_data, alpha=self.alert_threshold_ks
         )
 
         # JSD
-        jsd = DriftDetector.jensen_shannon_divergence(
-            self.baseline_data,
-            current_data
-        )
+        jsd = DriftDetector.jensen_shannon_divergence(self.baseline_data, current_data)
 
         # Store drift score
         self.drift_scores.append(psi)
@@ -300,7 +292,7 @@ class FeatureDriftMonitor:
                 drift_score=psi,
                 p_value=ks_pvalue,
                 message=f"Feature '{self.feature_name}' drift detected: PSI={psi:.3f}, KS p-value={ks_pvalue:.4f}",
-                recommended_action=action
+                recommended_action=action,
             )
 
             self.alerts.append(drift_alert)
@@ -322,7 +314,7 @@ class FeatureDriftMonitor:
             median=float(np.median(data)),
             q25=float(np.percentile(data, 25)),
             q75=float(np.percentile(data, 75)),
-            sample_count=len(data)
+            sample_count=len(data),
         )
 
 
@@ -330,14 +322,12 @@ class FeatureDriftMonitor:
 # Model Drift Monitor
 # ============================================================================
 
+
 class ModelDriftMonitor:
     """Monitor model predictions and performance for concept drift."""
 
     def __init__(
-        self,
-        model_name: str,
-        num_features: int,
-        feature_names: Optional[List[str]] = None
+        self, model_name: str, num_features: int, feature_names: Optional[List[str]] = None
     ):
         """Initialize model drift monitor.
 
@@ -370,7 +360,7 @@ class ModelDriftMonitor:
         self,
         features: np.ndarray,
         predictions: Optional[np.ndarray] = None,
-        ground_truth: Optional[np.ndarray] = None
+        ground_truth: Optional[np.ndarray] = None,
     ):
         """Set baseline from training/validation data.
 
@@ -392,10 +382,7 @@ class ModelDriftMonitor:
             self.baseline_mae = np.mean(np.abs(predictions - ground_truth))
 
     def update(
-        self,
-        features: np.ndarray,
-        prediction: float,
-        ground_truth: Optional[float] = None
+        self, features: np.ndarray, prediction: float, ground_truth: Optional[float] = None
     ) -> List[DriftAlert]:
         """Update monitor with new prediction.
 
@@ -445,10 +432,7 @@ class ModelDriftMonitor:
         """Check if prediction distribution has drifted."""
         current_preds = np.array(self.predictions_current)
 
-        psi = DriftDetector.population_stability_index(
-            self.predictions_baseline,
-            current_preds
-        )
+        psi = DriftDetector.population_stability_index(self.predictions_baseline, current_preds)
 
         if psi >= 0.25:
             severity = DriftSeverity.HIGH if psi >= 0.5 else DriftSeverity.MEDIUM
@@ -459,7 +443,7 @@ class ModelDriftMonitor:
                 severity=severity,
                 drift_score=psi,
                 message=f"Prediction distribution drift: PSI={psi:.3f}",
-                recommended_action="Investigate model behavior, consider retraining"
+                recommended_action="Investigate model behavior, consider retraining",
             )
 
         return None
@@ -485,7 +469,7 @@ class ModelDriftMonitor:
                 severity=severity,
                 drift_score=mae_increase_pct,
                 message=f"Model performance degraded: MAE increased {mae_increase_pct:.1f}%",
-                recommended_action="Retrain model with recent data"
+                recommended_action="Retrain model with recent data",
             )
 
         return None
@@ -495,25 +479,33 @@ class ModelDriftMonitor:
         summary = {
             "model_name": self.model_name,
             "total_alerts": len(self.all_alerts),
-            "feature_drift_count": sum(1 for a in self.all_alerts if a.drift_type == DriftType.FEATURE_DRIFT),
-            "prediction_drift_count": sum(1 for a in self.all_alerts if a.drift_type == DriftType.PREDICTION_DRIFT),
-            "concept_drift_count": sum(1 for a in self.all_alerts if a.drift_type == DriftType.CONCEPT_DRIFT),
+            "feature_drift_count": sum(
+                1 for a in self.all_alerts if a.drift_type == DriftType.FEATURE_DRIFT
+            ),
+            "prediction_drift_count": sum(
+                1 for a in self.all_alerts if a.drift_type == DriftType.PREDICTION_DRIFT
+            ),
+            "concept_drift_count": sum(
+                1 for a in self.all_alerts if a.drift_type == DriftType.CONCEPT_DRIFT
+            ),
             "recent_alerts": [
                 {
                     "timestamp": a.timestamp,
                     "type": a.drift_type.value,
                     "severity": a.severity.value,
-                    "message": a.message
+                    "message": a.message,
                 }
                 for a in self.all_alerts[-10:]
-            ]
+            ],
         }
 
         if self.baseline_mae and len(self.errors) > 0:
             current_mae = np.mean(list(self.errors))
             summary["baseline_mae"] = self.baseline_mae
             summary["current_mae"] = current_mae
-            summary["mae_change_pct"] = ((current_mae - self.baseline_mae) / self.baseline_mae) * 100
+            summary["mae_change_pct"] = (
+                (current_mae - self.baseline_mae) / self.baseline_mae
+            ) * 100
 
         return summary
 

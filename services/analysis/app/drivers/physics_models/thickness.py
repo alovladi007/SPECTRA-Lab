@@ -25,6 +25,7 @@ from .reactor_geometry import (
 
 class CVDMode(str, Enum):
     """CVD process modes affecting deposition kinetics"""
+
     THERMAL = "THERMAL"  # Thermally activated
     PLASMA = "PLASMA"  # Plasma-enhanced
     PHOTO = "PHOTO"  # Photo-assisted
@@ -34,6 +35,7 @@ class CVDMode(str, Enum):
 @dataclass
 class DepositionParameters:
     """Process parameters affecting deposition rate"""
+
     # Temperature
     temperature_c: float
 
@@ -66,6 +68,7 @@ class ArrheniusParameters:
 
     rate = A * exp(-Ea / kT) * f(P, flows, power)
     """
+
     # Pre-exponential factor (nm/min at reference conditions)
     pre_exponential_A: float = 1e12
 
@@ -132,15 +135,11 @@ class DepositionRateCalculator:
 
         # Pressure term: (P/P0)^n
         pressure_term = (
-            (pressure_torr / self.params.ref_pressure_torr) **
-            self.params.pressure_exponent
-        )
+            pressure_torr / self.params.ref_pressure_torr
+        ) ** self.params.pressure_exponent
 
         # Flow term: (F/F0)^m
-        flow_term = (
-            (precursor_flow_sccm / self.params.ref_flow_sccm) **
-            self.params.flow_exponent
-        )
+        flow_term = (precursor_flow_sccm / self.params.ref_flow_sccm) ** self.params.flow_exponent
 
         # Plasma power term (for PECVD)
         if self.mode == CVDMode.PLASMA and rf_power_w > 0:
@@ -151,11 +150,7 @@ class DepositionRateCalculator:
 
         # Combined rate
         rate = (
-            self.params.pre_exponential_A *
-            arrhenius_term *
-            pressure_term *
-            flow_term *
-            power_term
+            self.params.pre_exponential_A * arrhenius_term * pressure_term * flow_term * power_term
         )
 
         # Normalize to realistic range (10-500 nm/min)
@@ -519,20 +514,17 @@ class ThicknessModel:
             "pressure_torr": params.pressure_torr,
             "precursor_flow_sccm": params.precursor_flow_sccm,
             "total_flow_sccm": (
-                params.precursor_flow_sccm +
-                params.carrier_gas_flow_sccm +
-                params.dilution_gas_flow_sccm
+                params.precursor_flow_sccm
+                + params.carrier_gas_flow_sccm
+                + params.dilution_gas_flow_sccm
             ),
             "rf_power_w": params.rf_power_w,
             "time_sec": time_sec,
-
             # Derived features
             "deposition_rate_nm_min": prediction["deposition_rate_nm_min"],
             "predicted_thickness_nm": prediction["mean_thickness_nm"],
-
             # Uniformity features
             "wiw_uniformity_pct": prediction["wiw_uniformity_pct"],
-
             # Reactor-specific features
             "rotation_speed_rpm": params.rotation_speed_rpm,
             "wafer_diameter_mm": params.wafer_diameter_mm,

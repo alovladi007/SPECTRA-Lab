@@ -14,6 +14,7 @@ from uuid import UUID
 
 class ToolState(str, Enum):
     """Tool operational state"""
+
     OFFLINE = "OFFLINE"  # Tool not connected/powered
     IDLE = "IDLE"  # Ready for operation
     CONFIGURING = "CONFIGURING"  # Loading recipe
@@ -26,6 +27,7 @@ class ToolState(str, Enum):
 
 class TelemetryType(str, Enum):
     """Types of telemetry data"""
+
     TEMPERATURE = "TEMPERATURE"  # °C
     PRESSURE = "PRESSURE"  # Torr or Pa
     FLOW_RATE = "FLOW_RATE"  # sccm
@@ -50,6 +52,7 @@ class ToolCapabilities:
     Used by schedulers and process engineers to understand tool capabilities
     without vendor-specific knowledge.
     """
+
     tool_id: str
     vendor: str
     model: str
@@ -100,6 +103,7 @@ class ToolCapabilities:
 @dataclass
 class ToolStatus:
     """Current status of the tool"""
+
     state: ToolState
     cvd_run_id: Optional[UUID] = None
     current_step: Optional[int] = None
@@ -129,6 +133,7 @@ class CVDTelemetry:
 
     Emitted during process runs for monitoring, SPC, and FDC.
     """
+
     cvd_run_id: UUID
     timestamp: datetime
     elapsed_time_sec: float
@@ -165,6 +170,7 @@ class CVDTelemetry:
 
 class ToolError(Exception):
     """Base exception for tool-related errors"""
+
     def __init__(self, message: str, error_code: Optional[str] = None):
         self.message = message
         self.error_code = error_code
@@ -285,9 +291,7 @@ class CVDTool(Protocol):
         ...
 
     async def stream_telemetry(
-        self,
-        cvd_run_id: UUID,
-        interval_sec: float = 1.0
+        self, cvd_run_id: UUID, interval_sec: float = 1.0
     ) -> AsyncIterator[CVDTelemetry]:
         """
         Stream real-time telemetry during a run

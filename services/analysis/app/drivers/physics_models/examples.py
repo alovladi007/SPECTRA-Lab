@@ -58,6 +58,7 @@ logger = logging.getLogger(__name__)
 # Example 1: Film Thickness Modeling with Reactor Geometry
 # =============================================================================
 
+
 def example_thickness_modeling():
     """
     Demonstrate thickness prediction with reactor-specific uniformity
@@ -111,6 +112,7 @@ def example_thickness_modeling():
 # Example 2: Film Stress Modeling with Multiple Methods
 # =============================================================================
 
+
 def example_stress_modeling():
     """
     Demonstrate stress calculation and measurement method conversions
@@ -163,6 +165,7 @@ def example_stress_modeling():
 # =============================================================================
 # Example 3: Film Adhesion Modeling and Test Simulation
 # =============================================================================
+
 
 def example_adhesion_modeling():
     """
@@ -234,6 +237,7 @@ def example_adhesion_modeling():
 # Example 4: Reactor Geometry Effects on Uniformity
 # =============================================================================
 
+
 def example_reactor_geometries():
     """
     Compare thickness uniformity across different reactor types
@@ -282,6 +286,7 @@ def example_reactor_geometries():
 # =============================================================================
 # Example 5: VM Feature Engineering for ML
 # =============================================================================
+
 
 def example_vm_feature_engineering():
     """
@@ -362,6 +367,7 @@ def example_vm_feature_engineering():
 # =============================================================================
 # Main: Run All Examples
 # =============================================================================
+
 
 def main():
     """Run all physics model examples"""

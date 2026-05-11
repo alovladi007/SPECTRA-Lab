@@ -15,8 +15,10 @@ logger = logging.getLogger(__name__)
 # Enums and Data Classes
 # ============================================================================
 
+
 class IonSource(str, Enum):
     """Ion source types."""
+
     FREEMAN = "freeman"
     BERNAS = "bernas"
     INDIRECTLY_HEATED_CATHODE = "ihc"
@@ -24,6 +26,7 @@ class IonSource(str, Enum):
 
 class IonSpecies(str, Enum):
     """Common ion species."""
+
     BORON = "B"
     PHOSPHORUS = "P"
     ARSENIC = "As"
@@ -36,6 +39,7 @@ class IonSpecies(str, Enum):
 
 class ScanPattern(str, Enum):
     """Beam scan patterns."""
+
     RASTER = "raster"
     SPIRAL = "spiral"
     SERPENTINE = "serpentine"
@@ -44,6 +48,7 @@ class ScanPattern(str, Enum):
 
 class ImplantStatus(str, Enum):
     """Implanter status."""
+
     IDLE = "idle"
     WARMING_UP = "warming_up"
     READY = "ready"
@@ -56,6 +61,7 @@ class ImplantStatus(str, Enum):
 @dataclass
 class SourceParameters:
     """Ion source parameters."""
+
     source_type: IonSource
     ion_species: IonSpecies
     extraction_voltage_kV: float  # 10-50 kV typical
@@ -67,6 +73,7 @@ class SourceParameters:
 @dataclass
 class BeamParameters:
     """Beam line parameters."""
+
     analyzer_magnet_field_T: float  # Mass analysis
     acceleration_voltage_kV: float  # Total energy (extraction + accel)
     focus_voltage_kV: Optional[float] = None
@@ -76,6 +83,7 @@ class BeamParameters:
 @dataclass
 class ScanParameters:
     """Beam scanning parameters."""
+
     pattern: ScanPattern
     x_amplitude_mm: float
     y_amplitude_mm: float
@@ -87,6 +95,7 @@ class ScanParameters:
 @dataclass
 class WaferParameters:
     """Wafer positioning parameters."""
+
     tilt_angle_deg: float  # 0-7° typical (channeling control)
     rotation_angle_deg: float  # 0-360°
     rotation_speed_rpm: float  # For uniformity
@@ -95,6 +104,7 @@ class WaferParameters:
 @dataclass
 class DoseParameters:
     """Dose integration parameters."""
+
     target_dose_cm2: float  # Target dose (ions/cm²)
     beam_current_mA: float  # Expected beam current
     wafer_area_cm2: float  # Active implant area
@@ -104,6 +114,7 @@ class DoseParameters:
 # ============================================================================
 # Abstract Driver Interface
 # ============================================================================
+
 
 class IonImplantDriver(ABC):
     """Abstract interface for ion implanter control."""
@@ -250,6 +261,7 @@ class IonImplantDriver(ABC):
 # Mock Hardware Implementation
 # ============================================================================
 
+
 class IonImplantMockDriver(IonImplantDriver):
     """Mock driver for testing (returns realistic values)."""
 
@@ -299,7 +311,9 @@ class IonImplantMockDriver(IonImplantDriver):
         if not self._is_connected:
             raise RuntimeError("Not connected to implanter")
 
-        logger.info(f"Turning on ion source: {params.ion_species} @ {params.extraction_voltage_kV} kV")
+        logger.info(
+            f"Turning on ion source: {params.ion_species} @ {params.extraction_voltage_kV} kV"
+        )
         self._source_params = params
         await asyncio.sleep(0.2)  # Simulate warmup
         return True
@@ -317,7 +331,7 @@ class IonImplantMockDriver(IonImplantDriver):
                 "ion_species": None,
                 "extraction_voltage_kV": 0.0,
                 "arc_voltage_V": 0.0,
-                "arc_current_A": 0.0
+                "arc_current_A": 0.0,
             }
 
         return {
@@ -326,7 +340,7 @@ class IonImplantMockDriver(IonImplantDriver):
             "extraction_voltage_kV": self._source_params.extraction_voltage_kV,
             "arc_voltage_V": self._source_params.arc_voltage_V,
             "arc_current_A": self._source_params.arc_current_A,
-            "gas_flow_sccm": self._source_params.gas_flow_sccm
+            "gas_flow_sccm": self._source_params.gas_flow_sccm,
         }
 
     # Beam line control
@@ -349,7 +363,7 @@ class IonImplantMockDriver(IonImplantDriver):
                 "beam_on": False,
                 "acceleration_voltage_kV": 0.0,
                 "analyzer_field_T": 0.0,
-                "beam_current_mA": 0.0
+                "beam_current_mA": 0.0,
             }
 
         # Simulate beam current based on source
@@ -360,7 +374,7 @@ class IonImplantMockDriver(IonImplantDriver):
             "acceleration_voltage_kV": self._beam_params.acceleration_voltage_kV,
             "analyzer_field_T": self._beam_params.analyzer_magnet_field_T,
             "beam_current_mA": beam_current,
-            "focus_voltage_kV": self._beam_params.focus_voltage_kV
+            "focus_voltage_kV": self._beam_params.focus_voltage_kV,
         }
 
     # Beam steering
@@ -397,14 +411,18 @@ class IonImplantMockDriver(IonImplantDriver):
 
     # Wafer handling
     async def set_wafer_position(self, params: WaferParameters) -> bool:
-        logger.info(f"Setting wafer position: tilt={params.tilt_angle_deg}°, rotation={params.rotation_angle_deg}°")
+        logger.info(
+            f"Setting wafer position: tilt={params.tilt_angle_deg}°, rotation={params.rotation_angle_deg}°"
+        )
         self._wafer_params = params
         await asyncio.sleep(0.2)
         return True
 
     async def get_wafer_position(self) -> WaferParameters:
         if self._wafer_params is None:
-            return WaferParameters(tilt_angle_deg=0.0, rotation_angle_deg=0.0, rotation_speed_rpm=0.0)
+            return WaferParameters(
+                tilt_angle_deg=0.0, rotation_angle_deg=0.0, rotation_speed_rpm=0.0
+            )
         return self._wafer_params
 
     # Dose control
@@ -454,22 +472,34 @@ class IonImplantMockDriver(IonImplantDriver):
                 "percent_complete": 0.0,
                 "integrated_charge_C": 0.0,
                 "elapsed_time_s": 0.0,
-                "run_id": None
+                "run_id": None,
             }
 
         # Simulate dose accumulation (in real driver, this would read from integrator)
         if self.status == ImplantStatus.RUNNING and self._implant_start_time:
             elapsed = (datetime.now() - self._implant_start_time).total_seconds()
             # Simple linear accumulation model
-            dose_rate = self._dose_params.beam_current_mA * 1e-3 / (1.6e-19 * self._dose_params.wafer_area_cm2)
+            dose_rate = (
+                self._dose_params.beam_current_mA
+                * 1e-3
+                / (1.6e-19 * self._dose_params.wafer_area_cm2)
+            )
             self._current_dose = min(dose_rate * elapsed, self._dose_params.target_dose_cm2)
 
-        percent_complete = (self._current_dose / self._dose_params.target_dose_cm2) * 100 if self._dose_params.target_dose_cm2 > 0 else 0.0
+        percent_complete = (
+            (self._current_dose / self._dose_params.target_dose_cm2) * 100
+            if self._dose_params.target_dose_cm2 > 0
+            else 0.0
+        )
 
         # Calculate integrated charge
         integrated_charge = self._current_dose * self._dose_params.wafer_area_cm2 * 1.6e-19
 
-        elapsed = (datetime.now() - self._implant_start_time).total_seconds() if self._implant_start_time else 0.0
+        elapsed = (
+            (datetime.now() - self._implant_start_time).total_seconds()
+            if self._implant_start_time
+            else 0.0
+        )
 
         return {
             "current_dose_cm2": self._current_dose,
@@ -477,7 +507,7 @@ class IonImplantMockDriver(IonImplantDriver):
             "percent_complete": percent_complete,
             "integrated_charge_C": integrated_charge,
             "elapsed_time_s": elapsed,
-            "run_id": self._run_id
+            "run_id": self._run_id,
         }
 
     # Status and diagnostics
@@ -490,7 +520,7 @@ class IonImplantMockDriver(IonImplantDriver):
             "source_chamber_mTorr": 1e-4,
             "analyzer_chamber_mTorr": 5e-6,
             "process_chamber_mTorr": 1e-5,
-            "beamline_mTorr": 2e-6
+            "beamline_mTorr": 2e-6,
         }
 
     async def check_interlocks(self) -> Dict[str, bool]:
@@ -502,7 +532,7 @@ class IonImplantMockDriver(IonImplantDriver):
             "cooling_water": True,
             "e_stop": True,
             "x_ray_level": True,
-            "ground_fault": True
+            "ground_fault": True,
         }
 
 
@@ -518,5 +548,5 @@ __all__ = [
     "BeamParameters",
     "ScanParameters",
     "WaferParameters",
-    "DoseParameters"
+    "DoseParameters",
 ]

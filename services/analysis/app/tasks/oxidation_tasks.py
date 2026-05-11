@@ -35,6 +35,7 @@ logger = logging.getLogger(__name__)
 # Base Task Class
 # ============================================================================
 
+
 class OxidationTask(Task):
     """Base task with error handling and logging"""
 
@@ -52,6 +53,7 @@ class OxidationTask(Task):
 # Recipe validation
 # ============================================================================
 
+
 def _validate_oxidation_recipe(recipe: OxidationRecipe) -> None:
     """Validate recipe ranges before running. Raises ValueError on bad input.
 
@@ -66,19 +68,18 @@ def _validate_oxidation_recipe(recipe: OxidationRecipe) -> None:
         )
     if recipe.time_minutes is None or not (0.0 < recipe.time_minutes <= 24 * 60):
         raise ValueError(
-            f"OxidationRecipe.time_minutes must be in (0, 1440] min; "
-            f"got {recipe.time_minutes}"
+            f"OxidationRecipe.time_minutes must be in (0, 1440] min; " f"got {recipe.time_minutes}"
         )
     if recipe.oxidation_type not in (OxidationType.DRY, OxidationType.WET):
         raise ValueError(
-            f"OxidationRecipe.oxidation_type must be DRY or WET; "
-            f"got {recipe.oxidation_type}"
+            f"OxidationRecipe.oxidation_type must be DRY or WET; " f"got {recipe.oxidation_type}"
         )
 
 
 # ============================================================================
 # Run Execution Tasks
 # ============================================================================
+
 
 @app.task(base=OxidationTask, bind=True, max_retries=3)
 def execute_oxidation_run(self, run_id: str):
@@ -100,11 +101,7 @@ def execute_oxidation_run(self, run_id: str):
                 logger.error(f"Run {run_id} not found")
                 return {"status": "error", "message": "Run not found"}
 
-            recipe = (
-                db.query(OxidationRecipe)
-                .filter(OxidationRecipe.id == run.recipe_id)
-                .first()
-            )
+            recipe = db.query(OxidationRecipe).filter(OxidationRecipe.id == run.recipe_id).first()
             if not recipe:
                 run.status = RunStatus.FAILED
                 run.error_message = f"Recipe {run.recipe_id} not found"
@@ -146,9 +143,7 @@ def execute_oxidation_run(self, run_id: str):
             run.completed_at = datetime.utcnow()
             db.commit()
 
-            logger.info(
-                f"oxidation.run.completed run_id={run_id} thickness_nm={x_ox_nm:.2f}"
-            )
+            logger.info(f"oxidation.run.completed run_id={run_id} thickness_nm={x_ox_nm:.2f}")
 
             return {
                 "status": "success",
@@ -215,11 +210,7 @@ def process_oxidation_results(self, run_id: str):
         if not run:
             return {"status": "error", "message": "Run not found"}
 
-        recipe = (
-            db.query(OxidationRecipe)
-            .filter(OxidationRecipe.id == run.recipe_id)
-            .first()
-        )
+        recipe = db.query(OxidationRecipe).filter(OxidationRecipe.id == run.recipe_id).first()
         if not recipe:
             return {"status": "error", "message": "Recipe not found"}
 

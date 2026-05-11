@@ -13,6 +13,7 @@ import json
 
 try:
     from fastapi import WebSocket, WebSocketDisconnect
+
     FASTAPI_AVAILABLE = True
 except ImportError:
     FASTAPI_AVAILABLE = False
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ConnectionInfo:
     """Information about a WebSocket connection"""
+
     websocket: WebSocket
     run_id: str
     client_id: str
@@ -71,6 +73,7 @@ class WebSocketManager:
 
         # Store connection info
         from datetime import datetime
+
         self.connection_info[websocket] = ConnectionInfo(
             websocket=websocket,
             run_id=run_id,
@@ -87,7 +90,7 @@ class WebSocketManager:
                 "type": "connected",
                 "run_id": run_id,
                 "message": f"Connected to run {run_id}",
-            }
+            },
         )
 
     def disconnect(self, websocket: WebSocket):
@@ -192,7 +195,7 @@ class WebSocketManager:
                         "event_type": event.event_type.value,
                         "timestamp": event.timestamp,
                         "data": event.data,
-                    }
+                    },
                 )
 
                 # Stop if run completed or failed

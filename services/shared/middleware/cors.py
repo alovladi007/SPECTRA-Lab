@@ -23,7 +23,6 @@ from __future__ import annotations
 import os
 from typing import List
 
-
 # Default dev allowlist. Covers the Next.js frontend's typical ports.
 DEV_DEFAULTS = [
     "http://localhost:3000",

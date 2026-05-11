@@ -30,9 +30,11 @@ logger = logging.getLogger(__name__)
 # Feature Definitions
 # ============================================================================
 
+
 @dataclass
 class FeatureDefinition:
     """Definition of a feature for VM models"""
+
     name: str
     description: str
     feature_type: str  # 'statistical', 'temporal', 'derived', 'raw'
@@ -92,7 +94,6 @@ class CVDFeatureEngineer:
                 source_parameters=["temperatures"],
                 calculation_method="range",
             ),
-
             # Statistical features - Pressure
             FeatureDefinition(
                 name="pressure_mean",
@@ -108,7 +109,6 @@ class CVDFeatureEngineer:
                 source_parameters=["pressures"],
                 calculation_method="std",
             ),
-
             # Statistical features - Gas Flows
             FeatureDefinition(
                 name="total_gas_flow",
@@ -124,7 +124,6 @@ class CVDFeatureEngineer:
                 source_parameters=["gas_flows"],
                 calculation_method="ratio",
             ),
-
             # Temporal features
             FeatureDefinition(
                 name="temp_rate_of_change",
@@ -140,7 +139,6 @@ class CVDFeatureEngineer:
                 source_parameters=["pressures"],
                 calculation_method="coefficient_of_variation",
             ),
-
             # Process time features
             FeatureDefinition(
                 name="deposition_time",
@@ -149,7 +147,6 @@ class CVDFeatureEngineer:
                 source_parameters=["process_time"],
                 calculation_method="direct",
             ),
-
             # Plasma features (if applicable)
             FeatureDefinition(
                 name="rf_power_mean",
@@ -454,7 +451,9 @@ class CVDFeatureEngineer:
         engineer = cls()
         engineer.scaler = state.get("scaler")
         engineer.pca = state.get("pca")
-        engineer.feature_definitions = state.get("feature_definitions", engineer.feature_definitions)
+        engineer.feature_definitions = state.get(
+            "feature_definitions", engineer.feature_definitions
+        )
 
         logger.info(f"Loaded feature engineer from {filepath}")
         return engineer
@@ -463,6 +462,7 @@ class CVDFeatureEngineer:
 # ============================================================================
 # Feature Store
 # ============================================================================
+
 
 class FeatureStore:
     """
@@ -507,10 +507,10 @@ class FeatureStore:
         feature_id = uuid4()
 
         # Convert features DataFrame to dict for JSONB storage
-        features_dict = features.to_dict(orient='records')[0] if len(features) > 0 else {}
+        features_dict = features.to_dict(orient="records")[0] if len(features) > 0 else {}
 
         # Prepare target metrics from metadata
-        target_metrics = metadata.get('target_metrics', {}) if metadata else {}
+        target_metrics = metadata.get("target_metrics", {}) if metadata else {}
 
         # Cache in memory
         self.feature_cache[str(feature_id)] = features
@@ -521,14 +521,15 @@ class FeatureStore:
                 from services.shared.db.models import VMFeatureSet
 
                 # Store run_id in preprocessing metadata for linking
-                preprocessing_data = metadata.get('preprocessing', {}) if metadata else {}
-                preprocessing_data['run_id'] = str(run_id)  # Store run_id for retrieval
+                preprocessing_data = metadata.get("preprocessing", {}) if metadata else {}
+                preprocessing_data["run_id"] = str(run_id)  # Store run_id for retrieval
 
                 # Create feature set record
                 feature_set = VMFeatureSet(
                     id=feature_id,
                     organization_id=org_id,
-                    name=name or f"feature_set_{run_id}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",
+                    name=name
+                    or f"feature_set_{run_id}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",
                     instrument_id=instrument_id,
                     features=features_dict,
                     target_metrics=target_metrics,
@@ -547,7 +548,9 @@ class FeatureStore:
                     self.db.rollback()
                 # Continue - features are cached in memory
         else:
-            logger.warning(f"No database session or org_id provided, features only cached in memory")
+            logger.warning(
+                f"No database session or org_id provided, features only cached in memory"
+            )
 
         return str(feature_id)
 
@@ -583,9 +586,7 @@ class FeatureStore:
                     query = query.filter(VMFeatureSet.id == UUID(feature_id))
                 elif run_id:
                     # Query by run_id stored in preprocessing JSONB field
-                    query = query.filter(
-                        VMFeatureSet.preprocessing['run_id'].astext == str(run_id)
-                    )
+                    query = query.filter(VMFeatureSet.preprocessing["run_id"].astext == str(run_id))
                 else:
                     return None
 
@@ -661,18 +662,20 @@ class FeatureStore:
 
             result = []
             for fs in feature_sets:
-                result.append({
-                    "id": str(fs.id),
-                    "name": fs.name,
-                    "organization_id": str(fs.organization_id),
-                    "instrument_id": str(fs.instrument_id) if fs.instrument_id else None,
-                    "features": fs.features,
-                    "target_metrics": fs.target_metrics,
-                    "preprocessing": fs.preprocessing,
-                    "active": fs.active,
-                    "created_at": fs.created_at.isoformat() if fs.created_at else None,
-                    "updated_at": fs.updated_at.isoformat() if fs.updated_at else None,
-                })
+                result.append(
+                    {
+                        "id": str(fs.id),
+                        "name": fs.name,
+                        "organization_id": str(fs.organization_id),
+                        "instrument_id": str(fs.instrument_id) if fs.instrument_id else None,
+                        "features": fs.features,
+                        "target_metrics": fs.target_metrics,
+                        "preprocessing": fs.preprocessing,
+                        "active": fs.active,
+                        "created_at": fs.created_at.isoformat() if fs.created_at else None,
+                        "updated_at": fs.updated_at.isoformat() if fs.updated_at else None,
+                    }
+                )
 
             logger.info(f"Listed {len(result)} feature sets from database")
             return result

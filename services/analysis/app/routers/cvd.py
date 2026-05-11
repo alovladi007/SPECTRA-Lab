@@ -98,7 +98,10 @@ router = APIRouter(prefix="/api/v1/cvd", tags=["CVD Platform"])
 # Process Modes
 # ============================================================================
 
-@router.post("/process-modes", response_model=CVDProcessModeSchema, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/process-modes", response_model=CVDProcessModeSchema, status_code=status.HTTP_201_CREATED
+)
 def create_process_mode(
     process_mode: CVDProcessModeCreate,
     db: Session = Depends(get_db),
@@ -108,8 +111,7 @@ def create_process_mode(
     try:
         # Create process mode with user's organization
         db_process_mode = CVDProcessMode(
-            **process_mode.model_dump(),
-            org_id=current_user.organization_id
+            **process_mode.model_dump(), org_id=current_user.organization_id
         )
         db.add(db_process_mode)
         db.commit()
@@ -230,6 +232,7 @@ def update_process_mode(
 # Recipes
 # ============================================================================
 
+
 @router.post("/recipes", response_model=CVDRecipeSchema, status_code=status.HTTP_201_CREATED)
 def create_recipe(
     recipe: CVDRecipeCreate,
@@ -292,9 +295,9 @@ def list_recipes(
         if is_active is not None:
             # Map is_active to status field ('approved' = active, 'draft' = inactive)
             if is_active:
-                filters.append(CVDRecipe.status == 'approved')
+                filters.append(CVDRecipe.status == "approved")
             else:
-                filters.append(CVDRecipe.status != 'approved')
+                filters.append(CVDRecipe.status != "approved")
 
         if search:
             filters.append(
@@ -332,10 +335,14 @@ def get_recipe(
 ):
     """Get a specific recipe by ID (org-scoped, 4.3)."""
     try:
-        query = select(CVDRecipe).where(
-            CVDRecipe.id == recipe_id,
-            CVDRecipe.org_id == current_user.organization_id,
-        ).options(joinedload(CVDRecipe.process_mode))
+        query = (
+            select(CVDRecipe)
+            .where(
+                CVDRecipe.id == recipe_id,
+                CVDRecipe.org_id == current_user.organization_id,
+            )
+            .options(joinedload(CVDRecipe.process_mode))
+        )
         result = db.execute(query)
         recipe = result.scalar_one_or_none()
 
@@ -396,6 +403,7 @@ def update_recipe(
 # Runs
 # ============================================================================
 
+
 @router.post("/runs", response_model=CVDRunSchema, status_code=status.HTTP_201_CREATED)
 def create_run(
     run: CVDRunCreate,
@@ -406,8 +414,7 @@ def create_run(
     try:
         # Verify recipe exists and belongs to user's organization
         recipe_query = select(CVDRecipe).where(
-            CVDRecipe.id == run.cvd_recipe_id,
-            CVDRecipe.org_id == current_user.organization_id
+            CVDRecipe.id == run.cvd_recipe_id, CVDRecipe.org_id == current_user.organization_id
         )
         recipe_result = db.execute(recipe_query)
         recipe = recipe_result.scalar_one_or_none()
@@ -416,9 +423,7 @@ def create_run(
 
         # Create run with user's organization
         db_run = CVDRun(
-            **run.model_dump(),
-            org_id=current_user.organization_id,
-            status=RunStatus.QUEUED
+            **run.model_dump(), org_id=current_user.organization_id, status=RunStatus.QUEUED
         )
         db.add(db_run)
         db.commit()
@@ -427,7 +432,9 @@ def create_run(
         # Enqueue run for execution via Celery
         task = execute_cvd_run.delay(str(db_run.id))
 
-        logger.info(f"User {current_user.email} created CVD run {db_run.id}, enqueued as task {task.id}")
+        logger.info(
+            f"User {current_user.email} created CVD run {db_run.id}, enqueued as task {task.id}"
+        )
         return db_run
 
     except HTTPException:
@@ -463,7 +470,7 @@ def create_batch_runs(
             db_run = CVDRun(
                 **run_data.model_dump(),
                 org_id=current_user.organization_id,
-                status=RunStatus.QUEUED
+                status=RunStatus.QUEUED,
             )
             db.add(db_run)
             db.flush()  # Get the ID before commit
@@ -557,12 +564,16 @@ def get_run(
 ):
     """Get a specific run by ID (org-scoped, 4.3)."""
     try:
-        query = select(CVDRun).where(
-            CVDRun.id == run_id,
-            CVDRun.org_id == current_user.organization_id,
-        ).options(
-            joinedload(CVDRun.recipe),
-            joinedload(CVDRun.process_mode),
+        query = (
+            select(CVDRun)
+            .where(
+                CVDRun.id == run_id,
+                CVDRun.org_id == current_user.organization_id,
+            )
+            .options(
+                joinedload(CVDRun.recipe),
+                joinedload(CVDRun.process_mode),
+            )
         )
         result = db.execute(query)
         run = result.scalar_one_or_none()
@@ -627,6 +638,7 @@ def update_run(
 # Telemetry
 # ============================================================================
 
+
 @router.post("/telemetry", response_model=CVDTelemetrySchema, status_code=status.HTTP_201_CREATED)
 def create_telemetry(
     telemetry: CVDTelemetryCreate,
@@ -659,7 +671,9 @@ def create_telemetry_bulk(
         db.add_all(db_telemetry_list)
         db.commit()
 
-        logger.info(f"Bulk inserted {len(db_telemetry_list)} telemetry points for run {bulk_data.run_id}")
+        logger.info(
+            f"Bulk inserted {len(db_telemetry_list)} telemetry points for run {bulk_data.run_id}"
+        )
 
         return {"status": "success", "count": len(db_telemetry_list)}
 
@@ -710,10 +724,7 @@ async def websocket_telemetry_stream(
     logger.info(f"WebSocket connection established for run {run_id}")
 
     # Create simulator instance
-    simulator = HILCVDSimulator(
-        tool_id="HIL-CVD-SIMULATOR-001",
-        name="HIL CVD Simulator"
-    )
+    simulator = HILCVDSimulator(tool_id="HIL-CVD-SIMULATOR-001", name="HIL CVD Simulator")
 
     try:
         # Connect to HIL simulator telemetry stream
@@ -730,7 +741,7 @@ async def websocket_telemetry_stream(
                 "gas_flows_sccm": {"SiH4": 50.0, "N2": 1000.0},
                 "rf_power_w": 500.0,
                 "duration_min": 60.0,
-            }
+            },
         )
 
         logger.info(f"HIL simulator started for run {run_id}")
@@ -740,13 +751,17 @@ async def websocket_telemetry_stream(
             # Convert telemetry object to JSON-serializable dict
             data = {
                 "run_id": str(run_id),
-                "timestamp": telemetry.timestamp.isoformat() if telemetry.timestamp else datetime.utcnow().isoformat(),
+                "timestamp": (
+                    telemetry.timestamp.isoformat()
+                    if telemetry.timestamp
+                    else datetime.utcnow().isoformat()
+                ),
                 "temperatures": telemetry.temperatures or {},
                 "pressures": telemetry.pressures or {},
                 "gas_flows": telemetry.gas_flows or {},
                 "rf_power_w": telemetry.rf_power_w,
-                "deposition_rate_nm_min": getattr(telemetry, 'deposition_rate_nm_min', None),
-                "thickness_nm": getattr(telemetry, 'deposited_thickness_nm', None),
+                "deposition_rate_nm_min": getattr(telemetry, "deposition_rate_nm_min", None),
+                "thickness_nm": getattr(telemetry, "deposited_thickness_nm", None),
             }
 
             await websocket.send_json(data)
@@ -770,6 +785,7 @@ async def websocket_telemetry_stream(
 # ============================================================================
 # Results
 # ============================================================================
+
 
 @router.post("/results", response_model=CVDResultSchema, status_code=status.HTTP_201_CREATED)
 def create_result(
@@ -799,7 +815,9 @@ def get_results_for_run(
 ):
     """Get all results for a run"""
     try:
-        query = select(CVDResult).where(CVDResult.run_id == run_id).options(joinedload(CVDResult.run))
+        query = (
+            select(CVDResult).where(CVDResult.run_id == run_id).options(joinedload(CVDResult.run))
+        )
         result = db.execute(query)
         results = result.scalars().unique().all()
 
@@ -813,6 +831,7 @@ def get_results_for_run(
 # ============================================================================
 # SPC
 # ============================================================================
+
 
 @router.post("/spc/series", response_model=CVDSPCSeriesSchema, status_code=status.HTTP_201_CREATED)
 def create_spc_series(
@@ -920,6 +939,7 @@ def get_spc_points(
 # Analytics
 # ============================================================================
 
+
 @router.post("/analytics", response_model=CVDAnalyticsResponse)
 def get_analytics(
     request: CVDAnalyticsRequest,
@@ -929,7 +949,12 @@ def get_analytics(
     try:
         # Build query based on metric
         if request.metric == "thickness":
-            base_query = select(CVDResult.thickness_nm, CVDResult.measurement_timestamp, CVDRun.cvd_recipe_id, CVDRun.instrument_id)
+            base_query = select(
+                CVDResult.thickness_nm,
+                CVDResult.measurement_timestamp,
+                CVDRun.cvd_recipe_id,
+                CVDRun.instrument_id,
+            )
             base_query = base_query.join(CVDRun, CVDResult.run_id == CVDRun.id)
 
         else:
@@ -980,7 +1005,8 @@ def get_analytics(
                 "timestamp": row[1].isoformat() if row[1] else None,
                 "value": float(row[0]) if row[0] else None,
             }
-            for row in rows if row[0] is not None
+            for row in rows
+            if row[0] is not None
         ]
 
         return CVDAnalyticsResponse(
@@ -1001,6 +1027,7 @@ def get_analytics(
 # Health Check
 # ============================================================================
 
+
 @router.get("/health")
 def health_check():
     """Health check endpoint"""
@@ -1014,6 +1041,7 @@ def health_check():
 # ============================================================================
 # Tool Status (for simulator integration)
 # ============================================================================
+
 
 @router.get("/tools/{tool_id}/status")
 def get_tool_status(tool_id: UUID):

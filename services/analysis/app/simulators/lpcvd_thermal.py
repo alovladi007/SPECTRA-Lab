@@ -23,13 +23,13 @@ from ..tools.base import (
     ToolState,
 )
 
-
 logger = logging.getLogger(__name__)
 
 
 # ============================================================================
 # LPCVD Physics Constants
 # ============================================================================
+
 
 class LPCVDConstants:
     """Physical constants for LPCVD simulation"""
@@ -66,6 +66,7 @@ class LPCVDConstants:
 # ============================================================================
 # LPCVD Reactor Physics Model
 # ============================================================================
+
 
 class LPCVDReactorModel:
     """Physics-based LPCVD reactor model"""
@@ -113,18 +114,22 @@ class LPCVDReactorModel:
             )
 
             # Rate = k * [SiH4]^n
-            rate = k * (C_sih4 ** self.const.SI_ORDER)
+            rate = k * (C_sih4**self.const.SI_ORDER)
 
         elif material == "Si3N4":
             # Silicon nitride deposition
             k = self.const.SIN_K0 * math.exp(-self.const.SIN_EA / (self.const.R_GAS * T_K))
 
             total_flow = sum(gas_flows.values())
-            C_sih4 = self._flow_to_concentration(gas_flows.get("SiH4", 0.0), total_flow, pressure_pa, T_K)
-            C_nh3 = self._flow_to_concentration(gas_flows.get("NH3", 0.0), total_flow, pressure_pa, T_K)
+            C_sih4 = self._flow_to_concentration(
+                gas_flows.get("SiH4", 0.0), total_flow, pressure_pa, T_K
+            )
+            C_nh3 = self._flow_to_concentration(
+                gas_flows.get("NH3", 0.0), total_flow, pressure_pa, T_K
+            )
 
             # Rate = k * [SiH4]^a * [NH3]^b
-            rate = k * (C_sih4 ** self.const.SIN_ORDER_SIH4) * (C_nh3 ** self.const.SIN_ORDER_NH3)
+            rate = k * (C_sih4**self.const.SIN_ORDER_SIH4) * (C_nh3**self.const.SIN_ORDER_NH3)
 
         else:
             raise ValueError(f"Unknown material: {material}")
@@ -282,6 +287,7 @@ class LPCVDReactorModel:
 # LPCVD Tool Simulator
 # ============================================================================
 
+
 class LPCVDThermalSimulator(CVDToolBase):
     """
     LPCVD Thermal CVD Tool Simulator.
@@ -420,7 +426,10 @@ class LPCVDThermalSimulator(CVDToolBase):
 
         for zone in zones:
             temp = zone.get("setpoint_c", 0)
-            if temp < self.capabilities.min_temperature_c or temp > self.capabilities.max_temperature_c:
+            if (
+                temp < self.capabilities.min_temperature_c
+                or temp > self.capabilities.max_temperature_c
+            ):
                 errors.append(
                     f"Zone {zone.get('zone')} temperature {temp}°C out of range "
                     f"({self.capabilities.min_temperature_c}-{self.capabilities.max_temperature_c}°C)"
@@ -437,7 +446,10 @@ class LPCVDThermalSimulator(CVDToolBase):
         pressure_profile = recipe.get("pressure_profile", {})
         process_pressure = pressure_profile.get("process_pressure_pa", 0)
 
-        if process_pressure < self.capabilities.min_pressure_pa or process_pressure > self.capabilities.max_pressure_pa:
+        if (
+            process_pressure < self.capabilities.min_pressure_pa
+            or process_pressure > self.capabilities.max_pressure_pa
+        ):
             errors.append(
                 f"Process pressure {process_pressure} Pa out of range "
                 f"({self.capabilities.min_pressure_pa}-{self.capabilities.max_pressure_pa} Pa)"
@@ -484,7 +496,9 @@ class LPCVDThermalSimulator(CVDToolBase):
                 await self._simulate_pumpdown(duration_s, step.get("target_pressure_pa", 50.0))
 
             elif action == "ramp_temperature" or action == "heat":
-                await self._simulate_temperature_ramp(duration_s, step.get("target_temperatures", []))
+                await self._simulate_temperature_ramp(
+                    duration_s, step.get("target_temperatures", [])
+                )
 
             elif action == "stabilize":
                 await self._simulate_stabilization(duration_s)
@@ -516,7 +530,9 @@ class LPCVDThermalSimulator(CVDToolBase):
         # Create telemetry point
         telemetry = TelemetryPoint(
             timestamp=datetime.utcnow(),
-            temperatures={f"zone_{i+1}": self._tube_temperatures[i] for i in range(self.tube_zones)},
+            temperatures={
+                f"zone_{i+1}": self._tube_temperatures[i] for i in range(self.tube_zones)
+            },
             pressures={
                 "chamber": self._chamber_pressure,
                 "foreline": 1200.0,  # Simulated foreline pressure
@@ -525,7 +541,9 @@ class LPCVDThermalSimulator(CVDToolBase):
             plasma_parameters=None,  # No plasma in thermal LPCVD
             rotation_speed_rpm=None,
             valve_positions={"throttle": 50.0},  # Simulated
-            heater_powers={f"zone_{i+1}": self._calculate_heater_power(i) for i in range(self.tube_zones)},
+            heater_powers={
+                f"zone_{i+1}": self._calculate_heater_power(i) for i in range(self.tube_zones)
+            },
         )
 
         # Update stored values for status
@@ -567,14 +585,18 @@ class LPCVDThermalSimulator(CVDToolBase):
             # Exponential approach to target
             tau = duration_s / 3.0  # Time constant
             t = i * self._telemetry_interval_s
-            self._chamber_pressure = target_pressure_pa + (start_pressure - target_pressure_pa) * math.exp(-t / tau)
+            self._chamber_pressure = target_pressure_pa + (
+                start_pressure - target_pressure_pa
+            ) * math.exp(-t / tau)
 
             await asyncio.sleep(self._telemetry_interval_s)
 
         # Ensure we reach target
         self._chamber_pressure = target_pressure_pa
 
-    async def _simulate_temperature_ramp(self, duration_s: float, target_temps: List[Dict[str, Any]]):
+    async def _simulate_temperature_ramp(
+        self, duration_s: float, target_temps: List[Dict[str, Any]]
+    ):
         """Simulate temperature ramp"""
         logger.info(f"Ramping temperature to {target_temps}")
 
@@ -629,7 +651,9 @@ class LPCVDThermalSimulator(CVDToolBase):
             )
 
             # Integrate thickness
-            self._film_thickness_nm += self._deposition_rate_nm_min * (self._telemetry_interval_s / 60.0)
+            self._film_thickness_nm += self._deposition_rate_nm_min * (
+                self._telemetry_interval_s / 60.0
+            )
 
             # Calculate uniformity
             self._uniformity_pct = self.reactor_model.calculate_uniformity(
@@ -686,7 +710,9 @@ class LPCVDThermalSimulator(CVDToolBase):
         for gas in self._gas_flows_setpoint:
             tau_flow = 2.0  # seconds
             flow_error = self._gas_flows_setpoint[gas] - self._gas_flows_actual.get(gas, 0.0)
-            self._gas_flows_actual[gas] = self._gas_flows_actual.get(gas, 0.0) + (flow_error / tau_flow) * dt
+            self._gas_flows_actual[gas] = (
+                self._gas_flows_actual.get(gas, 0.0) + (flow_error / tau_flow) * dt
+            )
             self._gas_flows_actual[gas] += np.random.normal(0, 0.5)
             self._gas_flows_actual[gas] = max(0, self._gas_flows_actual[gas])  # No negative flow
 

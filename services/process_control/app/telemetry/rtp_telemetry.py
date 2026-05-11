@@ -15,9 +15,11 @@ logger = logging.getLogger(__name__)
 # Telemetry Data Classes
 # ============================================================================
 
+
 @dataclass
 class RTPTelemetryFrame:
     """Single frame of RTP telemetry data."""
+
     timestamp: str
     run_id: Optional[str]
     status: str
@@ -65,14 +67,12 @@ class RTPTelemetryFrame:
 # Telemetry Manager
 # ============================================================================
 
+
 class RTPTelemetryManager:
     """Manages telemetry streaming for RTP system."""
 
     def __init__(
-        self,
-        driver: RTPDriver,
-        sample_rate_hz: float = 10.0,
-        max_buffer_size: int = 1000
+        self, driver: RTPDriver, sample_rate_hz: float = 10.0, max_buffer_size: int = 1000
     ):
         """
         Initialize telemetry manager.
@@ -165,7 +165,7 @@ class RTPTelemetryManager:
             interlocks_ok=all_interlocks_ok,
             interlock_status=interlocks,
             # Metrics
-            overshoot_pct=recipe_progress.get("overshoot_pct")
+            overshoot_pct=recipe_progress.get("overshoot_pct"),
         )
 
         # Add to buffer
@@ -229,7 +229,7 @@ class RTPTelemetryManager:
                 return {
                     "buffer_size": 0,
                     "sample_rate_hz": self.sample_rate_hz,
-                    "is_streaming": self._is_streaming
+                    "is_streaming": self._is_streaming,
                 }
 
             # Calculate statistics from buffer
@@ -247,25 +247,34 @@ class RTPTelemetryManager:
                     "mean_C": sum(pyro_temps) / len(pyro_temps),
                     "min_C": min(pyro_temps),
                     "max_C": max(pyro_temps),
-                    "std_C": (sum((x - sum(pyro_temps)/len(pyro_temps))**2 for x in pyro_temps) / len(pyro_temps))**0.5
+                    "std_C": (
+                        sum((x - sum(pyro_temps) / len(pyro_temps)) ** 2 for x in pyro_temps)
+                        / len(pyro_temps)
+                    )
+                    ** 0.5,
                 },
                 "thermocouple_stats": {
                     "mean_C": sum(tc_temps) / len(tc_temps),
                     "min_C": min(tc_temps),
                     "max_C": max(tc_temps),
-                    "std_C": (sum((x - sum(tc_temps)/len(tc_temps))**2 for x in tc_temps) / len(tc_temps))**0.5
+                    "std_C": (
+                        sum((x - sum(tc_temps) / len(tc_temps)) ** 2 for x in tc_temps)
+                        / len(tc_temps)
+                    )
+                    ** 0.5,
                 },
                 "control_performance": {
                     "mean_deviation_C": sum(deviations) / len(deviations),
                     "max_deviation_C": max(deviations),
-                    "rms_deviation_C": (sum(d**2 for d in deviations) / len(deviations))**0.5
-                }
+                    "rms_deviation_C": (sum(d**2 for d in deviations) / len(deviations)) ** 0.5,
+                },
             }
 
 
 # ============================================================================
 # Batch Telemetry Recorder
 # ============================================================================
+
 
 class RTPTelemetryRecorder:
     """Records telemetry to file for batch processing."""
@@ -324,23 +333,23 @@ class RTPTelemetryRecorder:
 
         data = {
             "metadata": {
-                "recording_start": self._recorded_frames[0].timestamp if self._recorded_frames else None,
-                "recording_end": self._recorded_frames[-1].timestamp if self._recorded_frames else None,
+                "recording_start": (
+                    self._recorded_frames[0].timestamp if self._recorded_frames else None
+                ),
+                "recording_end": (
+                    self._recorded_frames[-1].timestamp if self._recorded_frames else None
+                ),
                 "num_frames": len(self._recorded_frames),
-                "sample_rate_hz": self.manager.sample_rate_hz
+                "sample_rate_hz": self.manager.sample_rate_hz,
             },
-            "frames": self.export_to_dict()
+            "frames": self.export_to_dict(),
         }
 
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(data, f, indent=2)
 
         logger.info(f"Exported {len(self._recorded_frames)} frames to {filepath}")
 
 
 # Export
-__all__ = [
-    "RTPTelemetryFrame",
-    "RTPTelemetryManager",
-    "RTPTelemetryRecorder"
-]
+__all__ = ["RTPTelemetryFrame", "RTPTelemetryManager", "RTPTelemetryRecorder"]

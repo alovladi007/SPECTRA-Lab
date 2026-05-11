@@ -50,8 +50,10 @@ logger = logging.getLogger(__name__)
 # Model Registry Data Structures
 # ============================================================================
 
+
 class ModelStage(Enum):
     """Model lifecycle stages."""
+
     DEVELOPMENT = "development"
     STAGING = "staging"
     PRODUCTION = "production"
@@ -60,6 +62,7 @@ class ModelStage(Enum):
 
 class DeploymentStrategy(Enum):
     """Model deployment strategies."""
+
     DIRECT = "direct"  # Replace immediately
     SHADOW = "shadow"  # Run in parallel, log predictions
     CANARY = "canary"  # Route small % of traffic
@@ -69,6 +72,7 @@ class DeploymentStrategy(Enum):
 @dataclass
 class ModelMetadata:
     """Metadata for a registered model."""
+
     model_name: str
     model_version: str
     model_type: str  # "ion_vm", "rtp_vm"
@@ -108,6 +112,7 @@ class ModelCard:
 
     Based on Google's Model Card framework for responsible AI.
     """
+
     model_name: str
     model_version: str
 
@@ -146,6 +151,7 @@ class ModelCard:
 # Model Registry
 # ============================================================================
 
+
 class ModelRegistry:
     """Model registry for managing ML model versions and deployment."""
 
@@ -174,21 +180,20 @@ class ModelRegistry:
         for filename in os.listdir(self.metadata_dir):
             if filename.endswith(".json"):
                 filepath = os.path.join(self.metadata_dir, filename)
-                with open(filepath, 'r') as f:
+                with open(filepath, "r") as f:
                     data = json.load(f)
                     metadata = ModelMetadata(
                         **data,
                         stage=ModelStage(data["stage"]),
-                        deployment_strategy=DeploymentStrategy(data.get("deployment_strategy", "direct"))
+                        deployment_strategy=DeploymentStrategy(
+                            data.get("deployment_strategy", "direct")
+                        ),
                     )
                     key = f"{metadata.model_name}:{metadata.model_version}"
                     self.metadata_cache[key] = metadata
 
     def register_model(
-        self,
-        model_file_path: str,
-        metadata: ModelMetadata,
-        model_card: Optional[ModelCard] = None
+        self, model_file_path: str, metadata: ModelMetadata, model_card: Optional[ModelCard] = None
     ) -> str:
         """Register a new model version.
 
@@ -201,7 +206,7 @@ class ModelRegistry:
             Model key (name:version)
         """
         # Calculate file hash
-        with open(model_file_path, 'rb') as f:
+        with open(model_file_path, "rb") as f:
             file_hash = hashlib.sha256(f.read()).hexdigest()
 
         metadata.model_file_hash = file_hash
@@ -246,7 +251,7 @@ class ModelRegistry:
         data["stage"] = metadata.stage.value
         data["deployment_strategy"] = metadata.deployment_strategy.value
 
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(data, f, indent=2)
 
     def _save_model_card(self, card: ModelCard):
@@ -254,10 +259,12 @@ class ModelRegistry:
         filename = f"{card.model_name}_{card.model_version}_card.json"
         filepath = os.path.join(self.cards_dir, filename)
 
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(asdict(card), f, indent=2)
 
-    def get_model(self, model_name: str, version: Optional[str] = None, stage: Optional[ModelStage] = None) -> Optional[ModelMetadata]:
+    def get_model(
+        self, model_name: str, version: Optional[str] = None, stage: Optional[ModelStage] = None
+    ) -> Optional[ModelMetadata]:
         """Get model metadata.
 
         Args:
@@ -274,7 +281,8 @@ class ModelRegistry:
 
         # Get latest version in stage
         candidates = [
-            m for m in self.metadata_cache.values()
+            m
+            for m in self.metadata_cache.values()
             if m.model_name == model_name and (stage is None or m.stage == stage)
         ]
 
@@ -307,7 +315,7 @@ class ModelRegistry:
         model_name: str,
         version: str,
         strategy: DeploymentStrategy = DeploymentStrategy.DIRECT,
-        deployed_by: str = "system"
+        deployed_by: str = "system",
     ):
         """Deploy a model to production.
 
@@ -331,9 +339,7 @@ class ModelRegistry:
         self._save_metadata(metadata)
 
     def list_models(
-        self,
-        model_type: Optional[str] = None,
-        stage: Optional[ModelStage] = None
+        self, model_type: Optional[str] = None, stage: Optional[ModelStage] = None
     ) -> List[ModelMetadata]:
         """List models in registry.
 
@@ -370,7 +376,7 @@ class ModelRegistry:
         if not os.path.exists(filepath):
             return None
 
-        with open(filepath, 'r') as f:
+        with open(filepath, "r") as f:
             data = json.load(f)
             return ModelCard(**data)
 
@@ -384,11 +390,7 @@ class ModelRegistry:
         self.promote_model(model_name, version, ModelStage.ARCHIVED)
 
     def compare_models(
-        self,
-        model1_name: str,
-        model1_version: str,
-        model2_name: str,
-        model2_version: str
+        self, model1_name: str, model1_version: str, model2_name: str, model2_version: str
     ) -> Dict:
         """Compare two models.
 
@@ -422,7 +424,9 @@ class ModelRegistry:
                 "rmse": m2.rmse,
                 "stage": m2.stage.value,
             },
-            "winner_by_r2": m1.model_name if m1.validation_r2_score > m2.validation_r2_score else m2.model_name,
+            "winner_by_r2": (
+                m1.model_name if m1.validation_r2_score > m2.validation_r2_score else m2.model_name
+            ),
             "winner_by_rmse": m1.model_name if m1.rmse < m2.rmse else m2.model_name,
         }
 

@@ -76,7 +76,9 @@ def test_upload_and_download_bytes_roundtrip():
     store.ensure_bucket()
 
     payload = b"hello, spectra"
-    key = store.upload_bytes(payload, "exports/test/hello.bin", content_type="application/octet-stream")
+    key = store.upload_bytes(
+        payload, "exports/test/hello.bin", content_type="application/octet-stream"
+    )
     assert key == "exports/test/hello.bin"
     assert store.object_exists(key) is True
     assert store.download_bytes(key) == payload

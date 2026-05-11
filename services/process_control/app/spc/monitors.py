@@ -12,13 +12,14 @@ import time
 
 from .charts import XbarRChart, EWMAChart, CUSUMChart, SPCAlert, AlertSeverity
 
-
 # ============================================================================
 # Process Parameter Definitions
 # ============================================================================
 
+
 class IonParameter(Enum):
     """Ion implantation parameters for SPC monitoring."""
+
     BEAM_CURRENT_MA = "beam_current_mA"
     DOSE_UNIFORMITY_PCT = "dose_uniformity_pct"
     SOURCE_PRESSURE_MTORR = "source_pressure_mtorr"
@@ -32,6 +33,7 @@ class IonParameter(Enum):
 
 class RTPParameter(Enum):
     """RTP parameters for SPC monitoring."""
+
     RAMP_TRACKING_ERROR_C = "ramp_tracking_error_C"
     OVERSHOOT_PCT = "overshoot_pct"
     LAMP_POWER_PCT = "lamp_power_pct"
@@ -45,6 +47,7 @@ class RTPParameter(Enum):
 @dataclass
 class SPCConfiguration:
     """SPC monitoring configuration for a parameter."""
+
     chart_type: str  # "xbar_r", "ewma", "cusum"
     target: Optional[float] = None
     ucl: Optional[float] = None
@@ -65,6 +68,7 @@ class SPCConfiguration:
 # Ion Implantation Monitor
 # ============================================================================
 
+
 class IonImplantMonitor:
     """SPC monitor for Ion Implantation processes.
 
@@ -80,42 +84,29 @@ class IonImplantMonitor:
             chart_type="ewma",
             lambda_weight=0.2,
             alert_enabled=True,
-            critical_threshold=0.15  # ±15% deviation is critical
+            critical_threshold=0.15,  # ±15% deviation is critical
         ),
         IonParameter.DOSE_UNIFORMITY_PCT: SPCConfiguration(
             chart_type="xbar_r",
             subgroup_size=5,
             target=95.0,  # Target 95% uniformity
-            lcl=90.0,     # Critical below 90%
-            alert_enabled=True
+            lcl=90.0,  # Critical below 90%
+            alert_enabled=True,
         ),
         IonParameter.SOURCE_PRESSURE_MTORR: SPCConfiguration(
-            chart_type="cusum",
-            k_slack=0.5,
-            h_decision=5.0,
-            alert_enabled=True
+            chart_type="cusum", k_slack=0.5, h_decision=5.0, alert_enabled=True
         ),
         IonParameter.ANALYZER_PRESSURE_MTORR: SPCConfiguration(
-            chart_type="cusum",
-            k_slack=0.5,
-            h_decision=5.0,
-            alert_enabled=True
+            chart_type="cusum", k_slack=0.5, h_decision=5.0, alert_enabled=True
         ),
         IonParameter.PROCESS_PRESSURE_MTORR: SPCConfiguration(
-            chart_type="cusum",
-            k_slack=0.5,
-            h_decision=5.0,
-            alert_enabled=True
+            chart_type="cusum", k_slack=0.5, h_decision=5.0, alert_enabled=True
         ),
         IonParameter.ANALYZER_FIELD_T: SPCConfiguration(
-            chart_type="ewma",
-            lambda_weight=0.15,
-            alert_enabled=True
+            chart_type="ewma", lambda_weight=0.15, alert_enabled=True
         ),
         IonParameter.EXTRACTION_VOLTAGE_KV: SPCConfiguration(
-            chart_type="ewma",
-            lambda_weight=0.2,
-            alert_enabled=True
+            chart_type="ewma", lambda_weight=0.2, alert_enabled=True
         ),
     }
 
@@ -146,20 +137,18 @@ class IonImplantMonitor:
 
             if config.chart_type == "ewma":
                 self.charts[param] = EWMAChart(
-                    parameter_name=param_name,
-                    lambda_weight=config.lambda_weight
+                    parameter_name=param_name, lambda_weight=config.lambda_weight
                 )
             elif config.chart_type == "cusum":
                 self.charts[param] = CUSUMChart(
                     parameter_name=param_name,
                     target=config.target,
                     k=config.k_slack,
-                    h=config.h_decision
+                    h=config.h_decision,
                 )
             elif config.chart_type == "xbar_r":
                 self.charts[param] = XbarRChart(
-                    parameter_name=param_name,
-                    subgroup_size=config.subgroup_size
+                    parameter_name=param_name, subgroup_size=config.subgroup_size
                 )
 
     def update(self, measurements: Dict[IonParameter, float], timestamp: Optional[float] = None):
@@ -211,7 +200,8 @@ class IonImplantMonitor:
         cutoff_time = current_time - lookback_seconds
 
         active = [
-            alert for alert in self.all_alerts
+            alert
+            for alert in self.all_alerts
             if alert.timestamp >= cutoff_time and not alert.is_duplicate
         ]
 
@@ -227,10 +217,7 @@ class IonImplantMonitor:
 
         for param, chart in self.charts.items():
             # Check if any recent alerts
-            recent_alerts = [
-                a for a in chart.state.alerts[-5:]
-                if not a.is_duplicate
-            ]
+            recent_alerts = [a for a in chart.state.alerts[-5:] if not a.is_duplicate]
             status[param] = len(recent_alerts) == 0
 
         return status
@@ -243,7 +230,7 @@ class IonImplantMonitor:
             "total_alerts": len(self.all_alerts),
             "active_alerts": len(self.get_active_alerts()),
             "parameters_in_control": sum(self.get_control_status().values()),
-            "parameters_out_of_control": len(self.charts) - sum(self.get_control_status().values())
+            "parameters_out_of_control": len(self.charts) - sum(self.get_control_status().values()),
         }
 
         return summary
@@ -252,6 +239,7 @@ class IonImplantMonitor:
 # ============================================================================
 # RTP Monitor
 # ============================================================================
+
 
 class RTPMonitor:
     """SPC monitor for RTP processes.
@@ -270,53 +258,48 @@ class RTPMonitor:
             lambda_weight=0.2,
             target=0.0,
             critical_threshold=10.0,  # ±10°C is critical
-            alert_enabled=True
+            alert_enabled=True,
         ),
         RTPParameter.OVERSHOOT_PCT: SPCConfiguration(
             chart_type="xbar_r",
             subgroup_size=5,
             target=0.0,
             ucl=5.0,  # >5% overshoot is bad
-            alert_enabled=True
+            alert_enabled=True,
         ),
         RTPParameter.LAMP_POWER_PCT: SPCConfiguration(
             chart_type="cusum",
             k_slack=0.5,
             h_decision=5.0,
             target=50.0,  # Nominal lamp power
-            alert_enabled=True
+            alert_enabled=True,
         ),
         RTPParameter.EMISSIVITY_DRIFT: SPCConfiguration(
             chart_type="cusum",
             k_slack=0.3,  # More sensitive to drift
             h_decision=4.0,
             target=0.0,
-            alert_enabled=True
+            alert_enabled=True,
         ),
         RTPParameter.GAS_FLOW_DEVIATION_SCCM: SPCConfiguration(
             chart_type="ewma",
             lambda_weight=0.2,
             target=0.0,
             critical_threshold=500.0,  # ±500 sccm is critical
-            alert_enabled=True
+            alert_enabled=True,
         ),
         RTPParameter.CHAMBER_PRESSURE_TORR: SPCConfiguration(
-            chart_type="cusum",
-            k_slack=0.5,
-            h_decision=5.0,
-            alert_enabled=True
+            chart_type="cusum", k_slack=0.5, h_decision=5.0, alert_enabled=True
         ),
         RTPParameter.DWELL_STABILITY_C: SPCConfiguration(
             chart_type="ewma",
             lambda_weight=0.25,
             target=0.0,  # Want minimal variation
             ucl=5.0,  # >5°C std is bad
-            alert_enabled=True
+            alert_enabled=True,
         ),
         RTPParameter.COOLING_RATE_C_PER_S: SPCConfiguration(
-            chart_type="ewma",
-            lambda_weight=0.2,
-            alert_enabled=True
+            chart_type="ewma", lambda_weight=0.2, alert_enabled=True
         ),
     }
 
@@ -351,20 +334,18 @@ class RTPMonitor:
 
             if config.chart_type == "ewma":
                 self.charts[param] = EWMAChart(
-                    parameter_name=param_name,
-                    lambda_weight=config.lambda_weight
+                    parameter_name=param_name, lambda_weight=config.lambda_weight
                 )
             elif config.chart_type == "cusum":
                 self.charts[param] = CUSUMChart(
                     parameter_name=param_name,
                     target=config.target,
                     k=config.k_slack,
-                    h=config.h_decision
+                    h=config.h_decision,
                 )
             elif config.chart_type == "xbar_r":
                 self.charts[param] = XbarRChart(
-                    parameter_name=param_name,
-                    subgroup_size=config.subgroup_size
+                    parameter_name=param_name, subgroup_size=config.subgroup_size
                 )
 
     def start_recipe(self, recipe_id: str):
@@ -449,7 +430,7 @@ class RTPMonitor:
             "critical_alerts": critical_count,
             "warning_alerts": warning_count,
             "alert_rate": len(alerts) / max(1, len(alerts)),  # Normalize by time
-            "passed": critical_count == 0
+            "passed": critical_count == 0,
         }
 
     def get_active_alerts(self, lookback_seconds: float = 300) -> List[SPCAlert]:
@@ -458,7 +439,8 @@ class RTPMonitor:
         cutoff_time = current_time - lookback_seconds
 
         active = [
-            alert for alert in self.all_alerts
+            alert
+            for alert in self.all_alerts
             if alert.timestamp >= cutoff_time and not alert.is_duplicate
         ]
 
@@ -469,10 +451,7 @@ class RTPMonitor:
         status = {}
 
         for param, chart in self.charts.items():
-            recent_alerts = [
-                a for a in chart.state.alerts[-5:]
-                if not a.is_duplicate
-            ]
+            recent_alerts = [a for a in chart.state.alerts[-5:] if not a.is_duplicate]
             status[param] = len(recent_alerts) == 0
 
         return status
@@ -486,7 +465,7 @@ class RTPMonitor:
             "active_alerts": len(self.get_active_alerts()),
             "parameters_in_control": sum(self.get_control_status().values()),
             "parameters_out_of_control": len(self.charts) - sum(self.get_control_status().values()),
-            "recipes_monitored": len(self.recipe_alerts)
+            "recipes_monitored": len(self.recipe_alerts),
         }
 
         return summary

@@ -150,7 +150,9 @@ class MOCVDDriver:
         if not self.connected:
             raise ToolError("Not connected", error_code="NOT_CONNECTED")
 
-        logger.info(f"Configuring MOCVD recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}")
+        logger.info(
+            f"Configuring MOCVD recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}"
+        )
         self.state = ToolState.CONFIGURING
 
         try:
@@ -215,17 +217,15 @@ class MOCVDDriver:
             return ToolStatus(
                 state=self.state,
                 cvd_run_id=self.current_run_id,
-                chamber_temp_c=status_data.get('temperature_c'),
-                chamber_pressure_torr=status_data.get('pressure_torr'),
-                active_alarms=status_data.get('alarms', []),
+                chamber_temp_c=status_data.get("temperature_c"),
+                chamber_pressure_torr=status_data.get("pressure_torr"),
+                active_alarms=status_data.get("alarms", []),
             )
         except Exception as e:
             return ToolStatus(state=ToolState.ERROR, error_message=str(e))
 
     async def stream_telemetry(
-        self,
-        cvd_run_id: UUID,
-        interval_sec: float = 1.0
+        self, cvd_run_id: UUID, interval_sec: float = 1.0
     ) -> AsyncIterator[CVDTelemetry]:
         """Stream telemetry with V/III ratio and growth rate"""
         if self.current_run_id != cvd_run_id:
@@ -243,19 +243,21 @@ class MOCVDDriver:
                     cvd_run_id=cvd_run_id,
                     timestamp=datetime.utcnow(),
                     elapsed_time_sec=elapsed,
-                    step_number=data.get('layer_number', 1),
-                    step_name=data.get('layer_name'),
+                    step_number=data.get("layer_number", 1),
+                    step_name=data.get("layer_name"),
                     measurements={
-                        TelemetryType.TEMPERATURE: data.get('temperature_c', 0.0),
-                        TelemetryType.PRESSURE: data.get('pressure_torr', 0.0),
-                        TelemetryType.DEPOSITION_RATE: data.get('growth_rate_um_hr', 0.0),
+                        TelemetryType.TEMPERATURE: data.get("temperature_c", 0.0),
+                        TelemetryType.PRESSURE: data.get("pressure_torr", 0.0),
+                        TelemetryType.DEPOSITION_RATE: data.get("growth_rate_um_hr", 0.0),
                     },
-                    gas_flows_sccm=data.get('gas_flows', {}),
-                    thickness_nm=data.get('thickness_nm'),
-                    deposition_rate_nm_min=data.get('growth_rate_um_hr', 0.0) * 1000 / 60,  # Convert to nm/min
+                    gas_flows_sccm=data.get("gas_flows", {}),
+                    thickness_nm=data.get("thickness_nm"),
+                    deposition_rate_nm_min=data.get("growth_rate_um_hr", 0.0)
+                    * 1000
+                    / 60,  # Convert to nm/min
                     raw_data={
-                        'v_iii_ratio': data.get('v_iii_ratio'),
-                        'susceptor_rotation_rpm': data.get('rotation_rpm'),
+                        "v_iii_ratio": data.get("v_iii_ratio"),
+                        "susceptor_rotation_rpm": data.get("rotation_rpm"),
                     },
                 )
 
@@ -526,17 +528,15 @@ class AACVDDriver:
             return ToolStatus(
                 state=self.state,
                 cvd_run_id=self.current_run_id,
-                chamber_temp_c=status_data.get('temperature_c'),
-                chamber_pressure_torr=status_data.get('pressure_torr'),
-                active_alarms=status_data.get('alarms', []),
+                chamber_temp_c=status_data.get("temperature_c"),
+                chamber_pressure_torr=status_data.get("pressure_torr"),
+                active_alarms=status_data.get("alarms", []),
             )
         except Exception as e:
             return ToolStatus(state=ToolState.ERROR, error_message=str(e))
 
     async def stream_telemetry(
-        self,
-        cvd_run_id: UUID,
-        interval_sec: float = 1.0
+        self, cvd_run_id: UUID, interval_sec: float = 1.0
     ) -> AsyncIterator[CVDTelemetry]:
         """Stream telemetry with aerosol parameters"""
         if self.current_run_id != cvd_run_id:
@@ -556,14 +556,14 @@ class AACVDDriver:
                     elapsed_time_sec=elapsed,
                     step_number=1,
                     measurements={
-                        TelemetryType.TEMPERATURE: data.get('temperature_c', 0.0),
-                        TelemetryType.PRESSURE: data.get('pressure_torr', 0.0),
+                        TelemetryType.TEMPERATURE: data.get("temperature_c", 0.0),
+                        TelemetryType.PRESSURE: data.get("pressure_torr", 0.0),
                     },
-                    gas_flows_sccm=data.get('carrier_gas_flows', {}),
+                    gas_flows_sccm=data.get("carrier_gas_flows", {}),
                     raw_data={
-                        'aerosol_flow_rate_ml_min': data.get('aerosol_flow_ml_min'),
-                        'ultrasonic_power_w': data.get('ultrasonic_power_w'),
-                        'solution_level_ml': data.get('solution_level_ml'),
+                        "aerosol_flow_rate_ml_min": data.get("aerosol_flow_ml_min"),
+                        "ultrasonic_power_w": data.get("ultrasonic_power_w"),
+                        "solution_level_ml": data.get("solution_level_ml"),
                     },
                 )
 

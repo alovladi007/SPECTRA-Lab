@@ -24,7 +24,6 @@ __all__ = [
     "IonVMFeatures",
     "IonVMPrediction",
     "IonVMFeatureEngineer",
-
     # RTP VM
     "RTPVirtualMetrologyModel",
     "RTPVMFeatures",

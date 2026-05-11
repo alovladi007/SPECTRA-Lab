@@ -12,11 +12,17 @@ import uuid
 
 from services.shared.db.base import Base
 from services.shared.db.models import (
-    Organization, User, UserRole, Instrument, InstrumentStatus,
-    Calibration, CalibrationStatus, Run, RunStatus
+    Organization,
+    User,
+    UserRole,
+    Instrument,
+    InstrumentStatus,
+    Calibration,
+    CalibrationStatus,
+    Run,
+    RunStatus,
 )
 from services.shared.auth.jwt import create_token_pair, hash_password
-
 
 # Use in-memory SQLite for tests
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -90,7 +96,7 @@ def admin_user(db_session: Session, org1: Organization) -> User:
         name="Admin User",
         role=UserRole.ADMIN,
         password_hash=hash_password("admin123"),
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -107,7 +113,7 @@ def pi_user(db_session: Session, org1: Organization) -> User:
         name="PI User",
         role=UserRole.PI,
         password_hash=hash_password("pi123"),
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -124,7 +130,7 @@ def engineer_user(db_session: Session, org1: Organization) -> User:
         name="Engineer User",
         role=UserRole.ENGINEER,
         password_hash=hash_password("eng123"),
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -141,7 +147,7 @@ def technician_user(db_session: Session, org1: Organization) -> User:
         name="Tech User",
         role=UserRole.TECHNICIAN,
         password_hash=hash_password("tech123"),
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -158,7 +164,7 @@ def viewer_user(db_session: Session, org1: Organization) -> User:
         name="Viewer User",
         role=UserRole.VIEWER,
         password_hash=hash_password("view123"),
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -175,7 +181,7 @@ def org2_engineer(db_session: Session, org2: Organization) -> User:
         name="Beta Engineer",
         role=UserRole.ENGINEER,
         password_hash=hash_password("beta123"),
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -194,7 +200,7 @@ def instrument_with_valid_cal(db_session: Session, org1: Organization) -> Instru
         serial="SIMS-001",
         interface="visa_gpib",
         location="Clean Room A",
-        status=InstrumentStatus.ONLINE
+        status=InstrumentStatus.ONLINE,
     )
     db_session.add(instrument)
     db_session.commit()
@@ -209,7 +215,7 @@ def instrument_with_valid_cal(db_session: Session, org1: Organization) -> Instru
         expires_at=now + timedelta(days=335),  # Valid for 11 more months
         status=CalibrationStatus.VALID,
         performed_by="Metrology Lab Inc.",
-        extra_metadata={"accuracy": "±0.1%"}
+        extra_metadata={"accuracy": "±0.1%"},
     )
     db_session.add(calibration)
     db_session.commit()
@@ -228,7 +234,7 @@ def instrument_with_expired_cal(db_session: Session, org1: Organization) -> Inst
         serial="XRD-001",
         interface="visa_ethernet",
         location="Analysis Lab",
-        status=InstrumentStatus.ONLINE
+        status=InstrumentStatus.ONLINE,
     )
     db_session.add(instrument)
     db_session.commit()
@@ -242,7 +248,7 @@ def instrument_with_expired_cal(db_session: Session, org1: Organization) -> Inst
         issued_at=now - timedelta(days=400),
         expires_at=now - timedelta(days=35),  # Expired 35 days ago
         status=CalibrationStatus.EXPIRED,
-        performed_by="Metrology Lab Inc."
+        performed_by="Metrology Lab Inc.",
     )
     db_session.add(calibration)
     db_session.commit()
@@ -261,7 +267,7 @@ def instrument_no_cal(db_session: Session, org1: Organization) -> Instrument:
         serial="SEM-001",
         interface="visa_usb",
         location="Imaging Lab",
-        status=InstrumentStatus.ONLINE
+        status=InstrumentStatus.ONLINE,
     )
     db_session.add(instrument)
     db_session.commit()
@@ -276,7 +282,7 @@ def admin_token(admin_user: User) -> dict:
         user_id=str(admin_user.id),
         org_id=str(admin_user.organization_id),
         role=admin_user.role.value,
-        email=admin_user.email
+        email=admin_user.email,
     )
 
 
@@ -287,7 +293,7 @@ def pi_token(pi_user: User) -> dict:
         user_id=str(pi_user.id),
         org_id=str(pi_user.organization_id),
         role=pi_user.role.value,
-        email=pi_user.email
+        email=pi_user.email,
     )
 
 
@@ -298,7 +304,7 @@ def engineer_token(engineer_user: User) -> dict:
         user_id=str(engineer_user.id),
         org_id=str(engineer_user.organization_id),
         role=engineer_user.role.value,
-        email=engineer_user.email
+        email=engineer_user.email,
     )
 
 
@@ -309,7 +315,7 @@ def technician_token(technician_user: User) -> dict:
         user_id=str(technician_user.id),
         org_id=str(technician_user.organization_id),
         role=technician_user.role.value,
-        email=technician_user.email
+        email=technician_user.email,
     )
 
 
@@ -320,5 +326,5 @@ def viewer_token(viewer_user: User) -> dict:
         user_id=str(viewer_user.id),
         org_id=str(viewer_user.organization_id),
         role=viewer_user.role.value,
-        email=viewer_user.email
+        email=viewer_user.email,
     )

@@ -32,7 +32,6 @@ celery_app.conf.update(
         "app.tasks.oxidation_tasks.*": {"queue": "oxidation_runs"},
         "app.tasks.monitoring.*": {"queue": "monitoring"},
     },
-
     # Task queues
     task_queues=(
         Queue("cvd_runs", routing_key="cvd_runs"),
@@ -41,30 +40,24 @@ celery_app.conf.update(
         Queue("monitoring", routing_key="monitoring"),
         Queue("default", routing_key="default"),
     ),
-
     # Task execution
     task_serializer="json",
     result_serializer="json",
     accept_content=["json"],
     timezone="UTC",
     enable_utc=True,
-
     # Task results
     result_expires=3600,  # 1 hour
     result_extended=True,
-
     # Task tracking
     task_track_started=True,
     task_send_sent_event=True,
-
     # Worker configuration
     worker_prefetch_multiplier=1,
     worker_max_tasks_per_child=100,
-
     # Task retry
     task_acks_late=True,
     task_reject_on_worker_lost=True,
-
     # Beat schedule (for periodic tasks)
     beat_schedule={
         "monitor-running-cvd-runs": {
@@ -91,14 +84,16 @@ celery_app.conf.update(
 # the worker can be started with `-A app.tasks` but the per-module
 # tasks will not be loaded and `.delay()` calls from the API will
 # silently produce orphan jobs that nobody consumes.
-celery_app.autodiscover_tasks([
-    "app.tasks.cvd_orchestration",
-    "app.tasks.cvd_tasks",
-    "app.tasks.diffusion_tasks",
-    "app.tasks.oxidation_tasks",
-    "app.tasks.monitoring",
-    "app.tasks.retention",
-])
+celery_app.autodiscover_tasks(
+    [
+        "app.tasks.cvd_orchestration",
+        "app.tasks.cvd_tasks",
+        "app.tasks.diffusion_tasks",
+        "app.tasks.oxidation_tasks",
+        "app.tasks.monitoring",
+        "app.tasks.retention",
+    ]
+)
 
 
 # Export as 'app' for compatibility with different import patterns

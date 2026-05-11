@@ -30,7 +30,6 @@ from app.models.job import (
     job_to_response,
 )
 
-
 # ============================================================================
 # Router Setup
 # ============================================================================
@@ -45,8 +44,10 @@ router = APIRouter(
 # Response Models
 # ============================================================================
 
+
 class JobStatusResponse(BaseModel):
     """Job status response."""
+
     job_id: str
     run_id: str
     job_type: str
@@ -72,6 +73,7 @@ class JobStatusResponse(BaseModel):
 
 class JobListResponse(BaseModel):
     """List of jobs with pagination."""
+
     jobs: List[JobStatusResponse]
     total: int
     page: int
@@ -81,6 +83,7 @@ class JobListResponse(BaseModel):
 
 class CancelJobResponse(BaseModel):
     """Response for job cancellation."""
+
     job_id: str
     run_id: str
     status: str
@@ -90,6 +93,7 @@ class CancelJobResponse(BaseModel):
 # ============================================================================
 # Endpoints
 # ============================================================================
+
 
 @router.get(
     "/{job_id}",
@@ -219,6 +223,7 @@ async def list_jobs(
     if status:
         try:
             from app.models.job import JobStatus as JobStatusEnum
+
             status_filter = JobStatusEnum(status)
         except ValueError:
             raise HTTPException(
@@ -321,6 +326,7 @@ async def cancel_job(
 
     # Check if cancellable
     from app.models.job import JobStatus as JobStatusEnum
+
     if job.status not in [JobStatusEnum.QUEUED, JobStatusEnum.RUNNING]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -336,6 +342,7 @@ async def cancel_job(
 
     # Revoke Celery task
     from app.celery_app import celery_app
+
     celery_app.control.revoke(job_id, terminate=True)
 
     # Audit log
@@ -396,6 +403,7 @@ async def retry_job(
 
     # Check if retryable
     from app.models.job import JobStatus as JobStatusEnum
+
     if job.status != JobStatusEnum.FAILED:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -404,10 +412,12 @@ async def retry_job(
 
     # Create new job with same parameters
     import uuid
+
     new_job_id = f"job-{uuid.uuid4().hex}"
     new_run_id = f"{job.job_type.value.upper()}-{datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
 
     from app.models.job import Job
+
     new_job = Job(
         id=new_job_id,
         run_id=new_run_id,
@@ -422,6 +432,7 @@ async def retry_job(
     # Enqueue appropriate task
     if job.job_type == JobType.ION_IMPLANT:
         from app.tasks.ion_tasks import execute_ion_run
+
         execute_ion_run.apply_async(
             kwargs={
                 "job_id": new_job_id,
@@ -434,6 +445,7 @@ async def retry_job(
         )
     elif job.job_type == JobType.RTP:
         from app.tasks.rtp_tasks import execute_rtp_run
+
         execute_rtp_run.apply_async(
             kwargs={
                 "job_id": new_job_id,

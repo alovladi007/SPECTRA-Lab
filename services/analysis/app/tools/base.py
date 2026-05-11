@@ -14,7 +14,6 @@ import logging
 
 import numpy as np
 
-
 # ============================================================================
 # Type Definitions
 # ============================================================================
@@ -24,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 class ToolState(str, Enum):
     """Tool operational state"""
+
     OFFLINE = "OFFLINE"
     IDLE = "IDLE"
     INITIALIZING = "INITIALIZING"
@@ -39,6 +39,7 @@ class ToolState(str, Enum):
 
 class ControlMode(str, Enum):
     """Control mode for tool operation"""
+
     MANUAL = "MANUAL"
     AUTOMATIC = "AUTOMATIC"
     REMOTE = "REMOTE"
@@ -47,6 +48,7 @@ class ControlMode(str, Enum):
 @dataclass
 class ToolCapabilities:
     """Describes tool capabilities and constraints"""
+
     # Pressure capabilities (required)
     min_pressure_pa: float
     max_pressure_pa: float
@@ -97,6 +99,7 @@ class ToolCapabilities:
 @dataclass
 class TelemetryPoint:
     """Single telemetry data point"""
+
     timestamp: datetime
     temperatures: Dict[str, float]  # Zone temperatures
     pressures: Dict[str, float]  # Chamber, foreline pressures
@@ -123,6 +126,7 @@ class TelemetryPoint:
 @dataclass
 class RecipeValidationResult:
     """Result of recipe validation"""
+
     is_valid: bool
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
@@ -131,6 +135,7 @@ class RecipeValidationResult:
 @dataclass
 class ToolStatus:
     """Current tool status"""
+
     tool_id: UUID
     state: ToolState
     control_mode: ControlMode
@@ -154,6 +159,7 @@ class ToolStatus:
 # ============================================================================
 # Hardware Interface Protocol
 # ============================================================================
+
 
 class HardwareInterface(Protocol):
     """Protocol for hardware communication layer"""
@@ -182,6 +188,7 @@ class HardwareInterface(Protocol):
 # ============================================================================
 # Abstract CVD Tool Base Class
 # ============================================================================
+
 
 class CVDToolBase(ABC):
     """
@@ -626,6 +633,7 @@ class CVDToolBase(ABC):
 # ============================================================================
 # Tool Manager
 # ============================================================================
+
 
 class CVDToolManager:
     """

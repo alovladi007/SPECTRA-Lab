@@ -2,18 +2,17 @@
 PVD Module - Pydantic Schemas
 API request and response models
 """
+
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field, ConfigDict
 
-from app.modules.pvd.models import (
-    ToolType, ChamberType, TargetStatus, RunStatus, AdhesionResult
-)
-
+from app.modules.pvd.models import ToolType, ChamberType, TargetStatus, RunStatus, AdhesionResult
 
 # ============================================================================
 # Tool Schemas
 # ============================================================================
+
 
 class PVDToolBase(BaseModel):
     name: str = Field(..., max_length=100)
@@ -40,6 +39,7 @@ class PVDToolResponse(PVDToolBase):
 # Chamber Schemas
 # ============================================================================
 
+
 class PVDChamberBase(BaseModel):
     tool_id: int
     name: str = Field(..., max_length=100)
@@ -64,6 +64,7 @@ class PVDChamberResponse(PVDChamberBase):
 # ============================================================================
 # Target Schemas
 # ============================================================================
+
 
 class PVDTargetBase(BaseModel):
     chamber_id: int
@@ -90,6 +91,7 @@ class PVDTargetResponse(PVDTargetBase):
 # ============================================================================
 # Recipe Schemas
 # ============================================================================
+
 
 class PVDRecipeBase(BaseModel):
     chamber_id: int
@@ -125,6 +127,7 @@ class PVDRecipeResponse(PVDRecipeBase):
 # Run Schemas
 # ============================================================================
 
+
 class PVDRunBase(BaseModel):
     tool_id: int
     chamber_id: int
@@ -154,6 +157,7 @@ class PVDRunResponse(PVDRunBase):
 
 class RunListItem(BaseModel):
     """Compact run item for list views"""
+
     id: int
     lot_id: str
     chamber_id: int
@@ -169,6 +173,7 @@ class RunListItem(BaseModel):
 # ============================================================================
 # Run Step Schemas
 # ============================================================================
+
 
 class PVDRunStepBase(BaseModel):
     run_id: int
@@ -200,6 +205,7 @@ class PVDRunStepResponse(PVDRunStepBase):
 # ============================================================================
 # Film Measurement Schemas
 # ============================================================================
+
 
 class PVDFilmMeasurementBase(BaseModel):
     run_id: int
@@ -233,6 +239,7 @@ class PVDFilmMeasurementResponse(PVDFilmMeasurementBase):
 # SPC Config Schemas
 # ============================================================================
 
+
 class PVDSPCConfigBase(BaseModel):
     tool_id: int
     chamber_id: int
@@ -263,6 +270,7 @@ class PVDSPCConfigResponse(PVDSPCConfigBase):
 # ============================================================================
 # Analytics Response Schemas
 # ============================================================================
+
 
 class ThicknessSummary(BaseModel):
     mean_thickness_nm: float
@@ -325,6 +333,7 @@ class RunAnalyticsResponse(BaseModel):
 # SPC Response Schemas
 # ============================================================================
 
+
 class SPCViolationResponse(BaseModel):
     index: int
     value: float
@@ -357,6 +366,7 @@ class SPCChartResponse(BaseModel):
 # Ingestion Request Schemas
 # ============================================================================
 
+
 class PVDRunLogIngestionRequest(BaseModel):
     file_path: str = Field(..., description="Path to CSV file containing PVD run logs")
 
@@ -376,6 +386,7 @@ class IngestionResponse(BaseModel):
 # Training Response Schema
 # ============================================================================
 
+
 class TrainingResponse(BaseModel):
     success: bool
     model_path: str
@@ -388,18 +399,22 @@ class TrainingResponse(BaseModel):
 # Additional Response Schemas
 # ============================================================================
 
+
 class SPCConfigCreate(PVDSPCConfigCreate):
     """Alias for compatibility"""
+
     pass
 
 
 class SPCConfigResponse(PVDSPCConfigResponse):
     """Alias for compatibility"""
+
     pass
 
 
 class IngestionStatsResponse(BaseModel):
     """Statistics from data ingestion"""
+
     runs_created: int
     measurements_created: int
     errors: List[str] = []
@@ -409,6 +424,7 @@ class IngestionStatsResponse(BaseModel):
 
 class FaultClassifierTrainingResponse(BaseModel):
     """Response from fault classifier training"""
+
     success: bool
     model_path: str
     accuracy: float
@@ -422,6 +438,7 @@ class FaultClassifierTrainingResponse(BaseModel):
 
 class FaultLikelihoodResponse(BaseModel):
     """Fault likelihood prediction response"""
+
     run_id: int
     fault_probability: float
     prediction: str  # "in_control" or "fault"

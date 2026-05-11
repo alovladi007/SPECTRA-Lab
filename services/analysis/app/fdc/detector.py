@@ -17,6 +17,7 @@ from ..spc.rules import SPCViolation, SPCViolationType
 
 class FaultType(str, Enum):
     """Types of faults in CVD processes"""
+
     # Drift faults
     GRADUAL_DRIFT_UPWARD = "gradual_drift_upward"
     GRADUAL_DRIFT_DOWNWARD = "gradual_drift_downward"
@@ -44,13 +45,15 @@ class FaultType(str, Enum):
 
 class FaultSeverity(str, Enum):
     """Severity levels for faults"""
-    CRITICAL = "CRITICAL"    # Immediate action required
-    WARNING = "WARNING"      # Action required soon
-    INFO = "INFO"           # Informational
+
+    CRITICAL = "CRITICAL"  # Immediate action required
+    WARNING = "WARNING"  # Action required soon
+    INFO = "INFO"  # Informational
 
 
 class RootCause(str, Enum):
     """Potential root causes"""
+
     # Thermal
     HEATER_DEGRADATION = "heater_degradation"
     TEMPERATURE_CONTROLLER_DRIFT = "temperature_controller_drift"
@@ -87,6 +90,7 @@ class RootCause(str, Enum):
 @dataclass
 class Fault:
     """Detected fault"""
+
     fault_type: FaultType
     severity: FaultSeverity
     metric: SPCMetric
@@ -189,26 +193,32 @@ class FDCDetector:
         if SPCViolationType.RULE_1_BEYOND_3SIGMA in violation_groups:
             for v in violation_groups[SPCViolationType.RULE_1_BEYOND_3SIGMA]:
                 value = self.series.get_values()[v.point_index]
-                cl = self.spc_result.control_limits.center_line if self.spc_result else self.series.process_mean
+                cl = (
+                    self.spc_result.control_limits.center_line
+                    if self.spc_result
+                    else self.series.process_mean
+                )
 
                 if value > cl:
                     fault_type = FaultType.OUT_OF_SPEC_HIGH
                 else:
                     fault_type = FaultType.OUT_OF_SPEC_LOW
 
-                faults.append(Fault(
-                    fault_type=fault_type,
-                    severity=FaultSeverity.CRITICAL,
-                    metric=self.series.metric,
-                    description=f"{self.series.metric.value} out of control limits",
-                    detection_timestamp=datetime.now(),
-                    first_occurrence_index=v.point_index,
-                    last_occurrence_index=v.point_index,
-                    tool_id=self.series.tool_id,
-                    recipe_id=self.series.recipe_id,
-                    film_material=self.series.film_material,
-                    spc_violations=[v],
-                ))
+                faults.append(
+                    Fault(
+                        fault_type=fault_type,
+                        severity=FaultSeverity.CRITICAL,
+                        metric=self.series.metric,
+                        description=f"{self.series.metric.value} out of control limits",
+                        detection_timestamp=datetime.now(),
+                        first_occurrence_index=v.point_index,
+                        last_occurrence_index=v.point_index,
+                        tool_id=self.series.tool_id,
+                        recipe_id=self.series.recipe_id,
+                        film_material=self.series.film_material,
+                        spc_violations=[v],
+                    )
+                )
 
         # Rule 4 & 5: Trends → Gradual drift
         trend_rules = [
@@ -229,36 +239,44 @@ class FDCDetector:
                         else:
                             fault_type = FaultType.GRADUAL_DRIFT_DOWNWARD
 
-                        faults.append(Fault(
-                            fault_type=fault_type,
-                            severity=FaultSeverity.WARNING,
-                            metric=self.series.metric,
-                            description=f"{self.series.metric.value} showing gradual drift",
-                            detection_timestamp=datetime.now(),
-                            first_occurrence_index=v.related_indices[0] if v.related_indices else v.point_index,
-                            last_occurrence_index=v.point_index,
-                            tool_id=self.series.tool_id,
-                            recipe_id=self.series.recipe_id,
-                            film_material=self.series.film_material,
-                            spc_violations=[v],
-                        ))
+                        faults.append(
+                            Fault(
+                                fault_type=fault_type,
+                                severity=FaultSeverity.WARNING,
+                                metric=self.series.metric,
+                                description=f"{self.series.metric.value} showing gradual drift",
+                                detection_timestamp=datetime.now(),
+                                first_occurrence_index=(
+                                    v.related_indices[0] if v.related_indices else v.point_index
+                                ),
+                                last_occurrence_index=v.point_index,
+                                tool_id=self.series.tool_id,
+                                recipe_id=self.series.recipe_id,
+                                film_material=self.series.film_material,
+                                spc_violations=[v],
+                            )
+                        )
 
         # Rule 7: Alternating → Pattern fault
         if SPCViolationType.RULE_7_FOURTEEN_ALTERNATING in violation_groups:
             for v in violation_groups[SPCViolationType.RULE_7_FOURTEEN_ALTERNATING]:
-                faults.append(Fault(
-                    fault_type=FaultType.ALTERNATING_PATTERN,
-                    severity=FaultSeverity.WARNING,
-                    metric=self.series.metric,
-                    description=f"{self.series.metric.value} showing alternating pattern",
-                    detection_timestamp=datetime.now(),
-                    first_occurrence_index=v.related_indices[0] if v.related_indices else v.point_index,
-                    last_occurrence_index=v.point_index,
-                    tool_id=self.series.tool_id,
-                    recipe_id=self.series.recipe_id,
-                    film_material=self.series.film_material,
-                    spc_violations=[v],
-                ))
+                faults.append(
+                    Fault(
+                        fault_type=FaultType.ALTERNATING_PATTERN,
+                        severity=FaultSeverity.WARNING,
+                        metric=self.series.metric,
+                        description=f"{self.series.metric.value} showing alternating pattern",
+                        detection_timestamp=datetime.now(),
+                        first_occurrence_index=(
+                            v.related_indices[0] if v.related_indices else v.point_index
+                        ),
+                        last_occurrence_index=v.point_index,
+                        tool_id=self.series.tool_id,
+                        recipe_id=self.series.recipe_id,
+                        film_material=self.series.film_material,
+                        spc_violations=[v],
+                    )
+                )
 
         return faults
 
@@ -297,23 +315,25 @@ class FDCDetector:
                 fault_type = FaultType.GRADUAL_DRIFT_DOWNWARD
                 description = f"{self.series.metric.value} drifting downward (slope={slope:.3f}/run, R²={r_squared:.2f})"
 
-            faults.append(Fault(
-                fault_type=fault_type,
-                severity=FaultSeverity.WARNING,
-                metric=self.series.metric,
-                description=description,
-                detection_timestamp=datetime.now(),
-                first_occurrence_index=0,
-                last_occurrence_index=len(values) - 1,
-                tool_id=self.series.tool_id,
-                recipe_id=self.series.recipe_id,
-                film_material=self.series.film_material,
-                statistics={
-                    "slope": slope,
-                    "r_squared": r_squared,
-                    "drift_rate_per_run": slope,
-                },
-            ))
+            faults.append(
+                Fault(
+                    fault_type=fault_type,
+                    severity=FaultSeverity.WARNING,
+                    metric=self.series.metric,
+                    description=description,
+                    detection_timestamp=datetime.now(),
+                    first_occurrence_index=0,
+                    last_occurrence_index=len(values) - 1,
+                    tool_id=self.series.tool_id,
+                    recipe_id=self.series.recipe_id,
+                    film_material=self.series.film_material,
+                    statistics={
+                        "slope": slope,
+                        "r_squared": r_squared,
+                        "drift_rate_per_run": slope,
+                    },
+                )
+            )
 
         return faults
 
@@ -336,8 +356,8 @@ class FDCDetector:
         min_segment_size = 10
 
         for i in range(min_segment_size, len(values) - min_segment_size):
-            mean_before = np.mean(values[max(0, i-min_segment_size):i])
-            mean_after = np.mean(values[i:min(len(values), i+min_segment_size)])
+            mean_before = np.mean(values[max(0, i - min_segment_size) : i])
+            mean_after = np.mean(values[i : min(len(values), i + min_segment_size)])
 
             shift_magnitude = mean_after - mean_before
 
@@ -349,23 +369,25 @@ class FDCDetector:
                     fault_type = FaultType.SUDDEN_SHIFT_DOWNWARD
                     description = f"{self.series.metric.value} sudden decrease at run {i} (Δ={shift_magnitude:.2f})"
 
-                faults.append(Fault(
-                    fault_type=fault_type,
-                    severity=FaultSeverity.WARNING,
-                    metric=self.series.metric,
-                    description=description,
-                    detection_timestamp=datetime.now(),
-                    first_occurrence_index=i,
-                    last_occurrence_index=i,
-                    tool_id=self.series.tool_id,
-                    recipe_id=self.series.recipe_id,
-                    film_material=self.series.film_material,
-                    statistics={
-                        "shift_magnitude": shift_magnitude,
-                        "mean_before": mean_before,
-                        "mean_after": mean_after,
-                    },
-                ))
+                faults.append(
+                    Fault(
+                        fault_type=fault_type,
+                        severity=FaultSeverity.WARNING,
+                        metric=self.series.metric,
+                        description=description,
+                        detection_timestamp=datetime.now(),
+                        first_occurrence_index=i,
+                        last_occurrence_index=i,
+                        tool_id=self.series.tool_id,
+                        recipe_id=self.series.recipe_id,
+                        film_material=self.series.film_material,
+                        statistics={
+                            "shift_magnitude": shift_magnitude,
+                            "mean_before": mean_before,
+                            "mean_after": mean_after,
+                        },
+                    )
+                )
 
                 # Only report first major shift
                 break
@@ -398,42 +420,46 @@ class FDCDetector:
         # Threshold for significant change (F-distribution approximation)
         # For simplicity, use 2x or 0.5x as thresholds
         if variance_ratio > 2.0:
-            faults.append(Fault(
-                fault_type=FaultType.INCREASED_VARIATION,
-                severity=FaultSeverity.WARNING,
-                metric=self.series.metric,
-                description=f"{self.series.metric.value} variation increased ({variance_ratio:.1f}x)",
-                detection_timestamp=datetime.now(),
-                first_occurrence_index=split_idx,
-                last_occurrence_index=len(values) - 1,
-                tool_id=self.series.tool_id,
-                recipe_id=self.series.recipe_id,
-                film_material=self.series.film_material,
-                statistics={
-                    "baseline_std": baseline_std,
-                    "recent_std": recent_std,
-                    "variance_ratio": variance_ratio,
-                },
-            ))
+            faults.append(
+                Fault(
+                    fault_type=FaultType.INCREASED_VARIATION,
+                    severity=FaultSeverity.WARNING,
+                    metric=self.series.metric,
+                    description=f"{self.series.metric.value} variation increased ({variance_ratio:.1f}x)",
+                    detection_timestamp=datetime.now(),
+                    first_occurrence_index=split_idx,
+                    last_occurrence_index=len(values) - 1,
+                    tool_id=self.series.tool_id,
+                    recipe_id=self.series.recipe_id,
+                    film_material=self.series.film_material,
+                    statistics={
+                        "baseline_std": baseline_std,
+                        "recent_std": recent_std,
+                        "variance_ratio": variance_ratio,
+                    },
+                )
+            )
 
         elif variance_ratio < 0.5:
-            faults.append(Fault(
-                fault_type=FaultType.DECREASED_VARIATION,
-                severity=FaultSeverity.INFO,
-                metric=self.series.metric,
-                description=f"{self.series.metric.value} variation decreased ({variance_ratio:.1f}x)",
-                detection_timestamp=datetime.now(),
-                first_occurrence_index=split_idx,
-                last_occurrence_index=len(values) - 1,
-                tool_id=self.series.tool_id,
-                recipe_id=self.series.recipe_id,
-                film_material=self.series.film_material,
-                statistics={
-                    "baseline_std": baseline_std,
-                    "recent_std": recent_std,
-                    "variance_ratio": variance_ratio,
-                },
-            ))
+            faults.append(
+                Fault(
+                    fault_type=FaultType.DECREASED_VARIATION,
+                    severity=FaultSeverity.INFO,
+                    metric=self.series.metric,
+                    description=f"{self.series.metric.value} variation decreased ({variance_ratio:.1f}x)",
+                    detection_timestamp=datetime.now(),
+                    first_occurrence_index=split_idx,
+                    last_occurrence_index=len(values) - 1,
+                    tool_id=self.series.tool_id,
+                    recipe_id=self.series.recipe_id,
+                    film_material=self.series.film_material,
+                    statistics={
+                        "baseline_std": baseline_std,
+                        "recent_std": recent_std,
+                        "variance_ratio": variance_ratio,
+                    },
+                )
+            )
 
         return faults
 
@@ -458,34 +484,38 @@ class FDCDetector:
 
         for i, value in enumerate(values):
             if usl is not None and value > usl:
-                faults.append(Fault(
-                    fault_type=FaultType.OUT_OF_SPEC_HIGH,
-                    severity=FaultSeverity.CRITICAL,
-                    metric=self.series.metric,
-                    description=f"{self.series.metric.value} exceeds upper spec limit (USL={usl})",
-                    detection_timestamp=datetime.now(),
-                    first_occurrence_index=i,
-                    last_occurrence_index=i,
-                    tool_id=self.series.tool_id,
-                    recipe_id=self.series.recipe_id,
-                    film_material=self.series.film_material,
-                    statistics={"value": value, "spec_limit": usl},
-                ))
+                faults.append(
+                    Fault(
+                        fault_type=FaultType.OUT_OF_SPEC_HIGH,
+                        severity=FaultSeverity.CRITICAL,
+                        metric=self.series.metric,
+                        description=f"{self.series.metric.value} exceeds upper spec limit (USL={usl})",
+                        detection_timestamp=datetime.now(),
+                        first_occurrence_index=i,
+                        last_occurrence_index=i,
+                        tool_id=self.series.tool_id,
+                        recipe_id=self.series.recipe_id,
+                        film_material=self.series.film_material,
+                        statistics={"value": value, "spec_limit": usl},
+                    )
+                )
 
             if lsl is not None and value < lsl:
-                faults.append(Fault(
-                    fault_type=FaultType.OUT_OF_SPEC_LOW,
-                    severity=FaultSeverity.CRITICAL,
-                    metric=self.series.metric,
-                    description=f"{self.series.metric.value} below lower spec limit (LSL={lsl})",
-                    detection_timestamp=datetime.now(),
-                    first_occurrence_index=i,
-                    last_occurrence_index=i,
-                    tool_id=self.series.tool_id,
-                    recipe_id=self.series.recipe_id,
-                    film_material=self.series.film_material,
-                    statistics={"value": value, "spec_limit": lsl},
-                ))
+                faults.append(
+                    Fault(
+                        fault_type=FaultType.OUT_OF_SPEC_LOW,
+                        severity=FaultSeverity.CRITICAL,
+                        metric=self.series.metric,
+                        description=f"{self.series.metric.value} below lower spec limit (LSL={lsl})",
+                        detection_timestamp=datetime.now(),
+                        first_occurrence_index=i,
+                        last_occurrence_index=i,
+                        tool_id=self.series.tool_id,
+                        recipe_id=self.series.recipe_id,
+                        film_material=self.series.film_material,
+                        statistics={"value": value, "spec_limit": lsl},
+                    )
+                )
 
         return faults
 

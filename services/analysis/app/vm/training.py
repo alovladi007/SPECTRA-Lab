@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class TrainingConfig:
     """Configuration for VM model training"""
+
     # Data split
     test_size: float = 0.2
     val_size: float = 0.1
@@ -83,14 +84,16 @@ class VMTrainer:
 
         # Split data
         X_train_val, X_test, y_train_val, y_test = train_test_split(
-            X, y,
+            X,
+            y,
             test_size=self.config.test_size,
             random_state=self.config.random_state,
         )
 
         if self.config.val_size > 0:
             X_train, X_val, y_train, y_val = train_test_split(
-                X_train_val, y_train_val,
+                X_train_val,
+                y_train_val,
                 test_size=self.config.val_size / (1 - self.config.test_size),
                 random_state=self.config.random_state,
             )

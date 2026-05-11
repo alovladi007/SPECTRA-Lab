@@ -74,9 +74,7 @@ class TestDataCiteMetadata:
             publisher="Lab",
             publication_year=2025,
             resource_type="Dataset",
-            subjects=[
-                {"subject": "Semiconductor", "subjectScheme": "LCSH"}
-            ],
+            subjects=[{"subject": "Semiconductor", "subjectScheme": "LCSH"}],
             rights_list=[
                 {"rights": "CC-BY-4.0", "rightsURI": "https://creativecommons.org/licenses/by/4.0/"}
             ],
@@ -255,23 +253,23 @@ class TestFAIRDataPackage:
             package.export_hdf5(temp_path)
 
             # Verify HDF5 structure
-            with h5py.File(temp_path, 'r') as hf:
+            with h5py.File(temp_path, "r") as hf:
                 # Check root attributes
-                assert 'dataset_id' in hf.attrs
-                assert 'title' in hf.attrs
-                assert 'license' in hf.attrs
+                assert "dataset_id" in hf.attrs
+                assert "title" in hf.attrs
+                assert "license" in hf.attrs
 
                 # Check groups
-                assert 'provenance' in hf
-                assert 'context' in hf
-                assert 'data' in hf
+                assert "provenance" in hf
+                assert "context" in hf
+                assert "data" in hf
 
                 # Check data object
-                assert 'temperature' in hf['data']
-                temp_grp = hf['data']['temperature']
-                assert 'values' in temp_grp
-                assert temp_grp.attrs['type'] == 'temperature'
-                assert temp_grp.attrs['unit'] == '°C'
+                assert "temperature" in hf["data"]
+                temp_grp = hf["data"]["temperature"]
+                assert "values" in temp_grp
+                assert temp_grp.attrs["type"] == "temperature"
+                assert temp_grp.attrs["unit"] == "°C"
 
         finally:
             os.unlink(temp_path)
@@ -288,11 +286,11 @@ class TestFAIRDataPackage:
         # Verify XML structure
         assert '<?xml version="1.0"' in xml
         assert '<resource xmlns="http://datacite.org/schema/kernel-4"' in xml
-        assert '<identifier' in xml
-        assert '<creators>' in xml
-        assert '<titles>' in xml
-        assert '<publisher>' in xml
-        assert '<publicationYear>' in xml
+        assert "<identifier" in xml
+        assert "<creators>" in xml
+        assert "<titles>" in xml
+        assert "<publisher>" in xml
+        assert "<publicationYear>" in xml
 
     def test_export_ro_crate(self, package):
         """Test RO-Crate export."""
@@ -400,7 +398,7 @@ class TestFAIRPrinciples:
         assert isinstance(json_ld, dict)  # Valid JSON
 
         xml = package.export_datacite_xml()
-        assert xml.startswith('<?xml')  # Valid XML
+        assert xml.startswith("<?xml")  # Valid XML
 
     def test_interoperable(self):
         """Test Interoperable: Standard vocabularies."""

@@ -9,14 +9,15 @@ from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 import pickle
 
-
 # ============================================================================
 # Data Classes
 # ============================================================================
 
+
 @dataclass
 class RTPVMFeatures:
     """Feature vector for RTP VM model."""
+
     # Recipe parameters
     peak_temp_C: float
     total_dwell_time_s: float
@@ -54,6 +55,7 @@ class RTPVMFeatures:
 @dataclass
 class RTPVMPrediction:
     """VM prediction result for RTP."""
+
     # Predicted outcomes
     predicted_activation_fraction: float
     predicted_diffusion_depth_nm: float
@@ -77,6 +79,7 @@ class RTPVMPrediction:
 # ============================================================================
 # Feature Engineering
 # ============================================================================
+
 
 class RTPVMFeatureEngineer:
     """Feature engineering for RTP VM model."""
@@ -130,9 +133,7 @@ class RTPVMFeatureEngineer:
         feature_vector.append(features.thermal_budget)
 
         # Gas features
-        gas_code = RTPVMFeatureEngineer.GAS_TYPE_ENCODING.get(
-            features.gas_type.lower(), 0
-        )
+        gas_code = RTPVMFeatureEngineer.GAS_TYPE_ENCODING.get(features.gas_type.lower(), 0)
         feature_vector.append(gas_code)
         feature_vector.append(features.gas_flow_sccm / 5000.0)  # Normalize
         feature_vector.append(features.chamber_pressure_torr / 760.0)
@@ -158,7 +159,9 @@ class RTPVMFeatureEngineer:
 
         # Derived features
         # Temperature-time interaction (key for diffusion)
-        temp_time_product = (features.actual_peak_temp_C / 1000.0) * (features.actual_dwell_time_s / 60.0)
+        temp_time_product = (features.actual_peak_temp_C / 1000.0) * (
+            features.actual_dwell_time_s / 60.0
+        )
         feature_vector.append(temp_time_product)
 
         # Ramp asymmetry
@@ -200,6 +203,7 @@ class RTPVMFeatureEngineer:
 # ============================================================================
 # RTP VM Model
 # ============================================================================
+
 
 class RTPVirtualMetrologyModel:
     """Virtual metrology model for predicting RTP outcomes.
@@ -277,13 +281,10 @@ class RTPVirtualMetrologyModel:
             prediction_confidence=confidence,
             feature_importance=importance,
             process_quality_score=quality_score,
-            uniformity_prediction_pct=uniformity_pred
+            uniformity_prediction_pct=uniformity_pred,
         )
 
-    def _predict_activation_heuristic(
-        self,
-        features: RTPVMFeatures
-    ) -> Tuple[float, float]:
+    def _predict_activation_heuristic(self, features: RTPVMFeatures) -> Tuple[float, float]:
         """Heuristic activation prediction (Arrhenius-based)."""
         # Activation depends on thermal budget
         # activation ≈ 1 - exp(-k * thermal_budget)
@@ -325,10 +326,7 @@ class RTPVirtualMetrologyModel:
 
         return activation, activation_std
 
-    def _predict_diffusion_heuristic(
-        self,
-        features: RTPVMFeatures
-    ) -> Tuple[float, float]:
+    def _predict_diffusion_heuristic(self, features: RTPVMFeatures) -> Tuple[float, float]:
         """Heuristic diffusion depth prediction.
 
         Uses simplified Fick's 2nd law: x_diff ≈ sqrt(D * t)
@@ -367,11 +365,7 @@ class RTPVirtualMetrologyModel:
 
         return total_diffusion, diffusion_std
 
-    def _predict_rs_change_heuristic(
-        self,
-        features: RTPVMFeatures,
-        activation: float
-    ) -> float:
+    def _predict_rs_change_heuristic(self, features: RTPVMFeatures, activation: float) -> float:
         """Predict sheet resistance change.
 
         Rs_new = Rs_old * (activation_old / activation_new)
@@ -468,12 +462,12 @@ class RTPVirtualMetrologyModel:
             "version": self.model_version,
             "training_stats": self.training_stats,
         }
-        with open(filepath, 'wb') as f:
+        with open(filepath, "wb") as f:
             pickle.dump(model_data, f)
 
     def load_model(self, filepath: str):
         """Load model."""
-        with open(filepath, 'rb') as f:
+        with open(filepath, "rb") as f:
             model_data = pickle.load(f)
         self.model_version = model_data["version"]
         self.training_stats = model_data["training_stats"]

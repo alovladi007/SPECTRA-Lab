@@ -14,8 +14,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
 from db.deps import (
-    get_db, get_current_user, require_engineer_or_above,
-    check_instrument_calibration
+    get_db,
+    get_current_user,
+    require_engineer_or_above,
+    check_instrument_calibration,
 )
 from db.models import Run, RunStatus, User, Instrument, Recipe
 
@@ -25,6 +27,7 @@ router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 # ============================================================================
 # Pydantic Schemas
 # ============================================================================
+
 
 class RunBase(BaseModel):
     instrument_id: UUID4
@@ -63,11 +66,12 @@ class RunStatusUpdate(BaseModel):
 # Runs CRUD with Calibration Validation
 # ============================================================================
 
+
 @router.post("/", response_model=RunResponse, status_code=status.HTTP_201_CREATED)
 def create_run(
     run_in: RunCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Create a new analytical run.
@@ -78,10 +82,14 @@ def create_run(
     **Permissions**: engineer, pi, admin
     """
     # Verify instrument exists and belongs to org
-    instrument = db.query(Instrument).filter(
-        Instrument.id == run_in.instrument_id,
-        Instrument.organization_id == current_user.organization_id
-    ).first()
+    instrument = (
+        db.query(Instrument)
+        .filter(
+            Instrument.id == run_in.instrument_id,
+            Instrument.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not instrument:
         raise HTTPException(status_code=404, detail="Instrument not found")
@@ -97,7 +105,9 @@ def create_run(
         initial_status = RunStatus.BLOCKED
 
         if cal_status["status"] == "no_calibration":
-            blocked_reason = f"Instrument '{instrument.name}' has no calibration certificate on record"
+            blocked_reason = (
+                f"Instrument '{instrument.name}' has no calibration certificate on record"
+            )
         elif cal_status["status"] == "expired":
             cal_info = cal_status["latest_calibration"]
             blocked_reason = (
@@ -111,7 +121,7 @@ def create_run(
         organization_id=current_user.organization_id,
         created_by=current_user.id,
         status=initial_status,
-        blocked_reason=blocked_reason
+        blocked_reason=blocked_reason,
     )
     db.add(run)
     db.commit()
@@ -127,7 +137,7 @@ def list_runs(
     status_filter: Optional[RunStatus] = None,
     instrument_id: Optional[UUID4] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """
     List runs with filtering.
@@ -148,15 +158,14 @@ def list_runs(
 
 @router.get("/{run_id}", response_model=RunResponse)
 def get_run(
-    run_id: UUID4,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    run_id: UUID4, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
     """Get run by ID."""
-    run = db.query(Run).filter(
-        Run.id == run_id,
-        Run.organization_id == current_user.organization_id
-    ).first()
+    run = (
+        db.query(Run)
+        .filter(Run.id == run_id, Run.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
@@ -169,17 +178,18 @@ def update_run_status(
     run_id: UUID4,
     status_update: RunStatusUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Update run status.
 
     **Permissions**: engineer, pi, admin
     """
-    run = db.query(Run).filter(
-        Run.id == run_id,
-        Run.organization_id == current_user.organization_id
-    ).first()
+    run = (
+        db.query(Run)
+        .filter(Run.id == run_id, Run.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
@@ -191,8 +201,8 @@ def update_run_status(
             detail={
                 "code": "run_blocked",
                 "message": "Cannot start run: blocked due to calibration issue",
-                "blocked_reason": run.blocked_reason
-            }
+                "blocked_reason": run.blocked_reason,
+            },
         )
 
     run.status = status_update.status
@@ -215,17 +225,18 @@ def update_run_status(
 def unblock_run(
     run_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Attempt to unblock a run by re-checking calibration.
 
     **Permissions**: engineer, pi, admin
     """
-    run = db.query(Run).filter(
-        Run.id == run_id,
-        Run.organization_id == current_user.organization_id
-    ).first()
+    run = (
+        db.query(Run)
+        .filter(Run.id == run_id, Run.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not run:
         raise HTTPException(status_code=404, detail="Run not found")
@@ -245,8 +256,8 @@ def unblock_run(
             detail={
                 "code": "calibration_still_invalid",
                 "message": "Calibration is still invalid",
-                "calibration_status": cal_status
-            }
+                "calibration_status": cal_status,
+            },
         )
 
     db.commit()

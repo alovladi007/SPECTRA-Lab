@@ -18,6 +18,7 @@ from enum import Enum
 
 class AdhesionClass(str, Enum):
     """Adhesion quality classification"""
+
     POOR = "POOR"  # Score 0-40: Delamination likely
     MARGINAL = "MARGINAL"  # Score 40-70: May fail under stress
     GOOD = "GOOD"  # Score 70-85: Acceptable for most applications
@@ -26,6 +27,7 @@ class AdhesionClass(str, Enum):
 
 class AdhesionTest(str, Enum):
     """Adhesion test methods"""
+
     TAPE_TEST = "TAPE_TEST"  # ASTM D3359 (qualitative/semi-quantitative)
     SCRATCH_TEST = "SCRATCH_TEST"  # Progressive load scratch
     NANOINDENTATION = "NANOINDENTATION"  # Interfacial delamination energy
@@ -36,6 +38,7 @@ class AdhesionTest(str, Enum):
 
 class FailureMode(str, Enum):
     """Adhesion failure modes"""
+
     COHESIVE = "COHESIVE"  # Failure within film
     ADHESIVE = "ADHESIVE"  # Failure at film-substrate interface
     INTERFACIAL = "INTERFACIAL"  # Failure at interlayer
@@ -85,6 +88,7 @@ class AdhesionFactors:
 @dataclass
 class AdhesionTestResult:
     """Results from adhesion test"""
+
     test_method: AdhesionTest
     adhesion_score: float  # 0-100 scale
     adhesion_class: AdhesionClass
@@ -232,13 +236,13 @@ class AdhesionModel:
         # Combined adhesion score
         # ====================================================================
         adhesion_score = (
-            base_adhesion *
-            stress_factor *
-            surface_factor *
-            interlayer_factor *
-            contamination_factor *
-            microstructure_factor *
-            process_factor
+            base_adhesion
+            * stress_factor
+            * surface_factor
+            * interlayer_factor
+            * contamination_factor
+            * microstructure_factor
+            * process_factor
         )
 
         # Clamp to [0, 100]
@@ -304,30 +308,24 @@ class AdhesionModel:
         features = {
             # Predicted adhesion
             "predicted_adhesion_score": adhesion_score,
-
             # Stress factors
             "film_stress_mpa": factors.film_stress_mpa,
             "stress_magnitude_mpa": abs(factors.film_stress_mpa),
             "stress_gradient_mpa_per_nm": factors.stress_gradient_mpa_per_nm,
-
             # Surface factors
             "pre_clean_quality": factors.pre_clean_quality,
             "surface_roughness_ra_nm": factors.surface_roughness_ra_nm,
             "surface_roughness_rq_nm": factors.surface_roughness_rq_nm,
-
             # Interlayer
             "interlayer_quality": factors.interlayer_quality,
-
             # Contamination
             "particle_count_per_cm2": factors.particle_count_per_cm2,
             "moisture_content_ppm": factors.moisture_content_ppm,
             "organic_contamination_level": factors.organic_contamination_level,
-
             # Microstructure
             "film_thickness_nm": factors.film_thickness_nm,
             "film_density_g_cm3": factors.film_density_g_cm3,
             "grain_size_nm": factors.grain_size_nm,
-
             # Process
             "deposition_temp_c": factors.deposition_temp_c,
             "ion_bombardment_energy_ev": factors.ion_bombardment_energy_ev,
@@ -339,6 +337,7 @@ class AdhesionModel:
 # =============================================================================
 # Adhesion Test Simulations
 # =============================================================================
+
 
 def simulate_tape_test(
     adhesion_score: float,
@@ -424,7 +423,9 @@ def simulate_scratch_test(
     # Lc = k * adhesion_score * sqrt(hardness) * thickness
     k = 0.01  # Empirical constant
 
-    base_critical_load = k * adhesion_score * math.sqrt(film_hardness_gpa) * (film_thickness_nm / 100.0)
+    base_critical_load = (
+        k * adhesion_score * math.sqrt(film_hardness_gpa) * (film_thickness_nm / 100.0)
+    )
 
     # Add realistic noise (±10%)
     noise_factor = random.uniform(0.9, 1.1)
@@ -535,7 +536,7 @@ def simulate_stud_pull(
     pull_off_strength_mpa = base_strength_mpa * noise_factor
 
     # Convert to force (N)
-    stud_area_mm2 = math.pi * (stud_diameter_mm / 2.0)**2
+    stud_area_mm2 = math.pi * (stud_diameter_mm / 2.0) ** 2
     pull_off_force_n = pull_off_strength_mpa * stud_area_mm2
 
     # Classify

@@ -131,7 +131,9 @@ class PlasmaCVDDriverBase(ABC):
         if self.state not in [ToolState.IDLE, ToolState.ERROR]:
             raise ToolError(f"Cannot configure in state {self.state}", error_code="INVALID_STATE")
 
-        logger.info(f"Configuring recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}")
+        logger.info(
+            f"Configuring recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}"
+        )
         self.state = ToolState.CONFIGURING
 
         try:
@@ -235,9 +237,7 @@ class PlasmaCVDDriverBase(ABC):
             )
 
     async def stream_telemetry(
-        self,
-        cvd_run_id: UUID,
-        interval_sec: float = 1.0
+        self, cvd_run_id: UUID, interval_sec: float = 1.0
     ) -> AsyncIterator[CVDTelemetry]:
         """Stream real-time telemetry with plasma parameters"""
         if self.current_run_id != cvd_run_id:
@@ -362,22 +362,24 @@ class PlasmaCVDDriverBase(ABC):
 
     def _validate_recipe(self, recipe: Any) -> None:
         """Validate recipe against tool capabilities"""
-        if hasattr(recipe, 'target_temp_c'):
+        if hasattr(recipe, "target_temp_c"):
             if not (self.min_temp_c <= recipe.target_temp_c <= self.max_temp_c):
                 raise ValueError(
                     f"Temperature {recipe.target_temp_c}°C outside range "
                     f"[{self.min_temp_c}, {self.max_temp_c}]"
                 )
 
-        if hasattr(recipe, 'target_pressure_torr'):
-            if not (self.min_pressure_torr <= recipe.target_pressure_torr <= self.max_pressure_torr):
+        if hasattr(recipe, "target_pressure_torr"):
+            if not (
+                self.min_pressure_torr <= recipe.target_pressure_torr <= self.max_pressure_torr
+            ):
                 raise ValueError(
                     f"Pressure {recipe.target_pressure_torr} Torr outside range "
                     f"[{self.min_pressure_torr}, {self.max_pressure_torr}]"
                 )
 
         # Validate plasma-specific parameters
-        if hasattr(recipe, 'rf_power_w'):
+        if hasattr(recipe, "rf_power_w"):
             if recipe.rf_power_w > self.max_rf_power_w:
                 raise ValueError(
                     f"RF power {recipe.rf_power_w}W exceeds max {self.max_rf_power_w}W"
@@ -388,9 +390,9 @@ class PlasmaCVDDriverBase(ABC):
         return ToolStatus(
             state=self.state,
             cvd_run_id=self.current_run_id,
-            chamber_temp_c=data.get('temperature_c'),
-            chamber_pressure_torr=data.get('pressure_torr'),
-            active_alarms=data.get('alarms', []),
+            chamber_temp_c=data.get("temperature_c"),
+            chamber_pressure_torr=data.get("pressure_torr"),
+            active_alarms=data.get("alarms", []),
             timestamp=datetime.utcnow(),
         )
 
@@ -405,16 +407,16 @@ class PlasmaCVDDriverBase(ABC):
             cvd_run_id=cvd_run_id,
             timestamp=datetime.utcnow(),
             elapsed_time_sec=elapsed_sec,
-            step_number=data.get('step', 1),
+            step_number=data.get("step", 1),
             measurements={
-                TelemetryType.TEMPERATURE: data.get('temperature_c', 0.0),
-                TelemetryType.PRESSURE: data.get('pressure_torr', 0.0),
-                TelemetryType.POWER: data.get('rf_power_w', 0.0),
+                TelemetryType.TEMPERATURE: data.get("temperature_c", 0.0),
+                TelemetryType.PRESSURE: data.get("pressure_torr", 0.0),
+                TelemetryType.POWER: data.get("rf_power_w", 0.0),
             },
-            gas_flows_sccm=data.get('gas_flows', {}),
-            rf_forward_power_w=data.get('rf_forward_power_w'),
-            rf_reflected_power_w=data.get('rf_reflected_power_w'),
-            bias_voltage_v=data.get('bias_voltage_v'),
+            gas_flows_sccm=data.get("gas_flows", {}),
+            rf_forward_power_w=data.get("rf_forward_power_w"),
+            rf_reflected_power_w=data.get("rf_reflected_power_w"),
+            bias_voltage_v=data.get("bias_voltage_v"),
         )
 
     def _parse_alarms(self, data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -471,7 +473,9 @@ class PECVDDriver(PlasmaCVDDriverBase):
     Standard for SiO₂, SiN, a-Si, DLC films.
     """
 
-    def __init__(self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "PECVD"):
+    def __init__(
+        self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "PECVD"
+    ):
         super().__init__(tool_id, host, port, vendor, model, "PECVD")
         self.max_temp_c = 400.0
         self.min_temp_c = 150.0
@@ -566,7 +570,9 @@ class HDPCVDDriver(PlasmaCVDDriverBase):
     Used for advanced dielectrics and metallization.
     """
 
-    def __init__(self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "HDP-CVD"):
+    def __init__(
+        self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "HDP-CVD"
+    ):
         super().__init__(tool_id, host, port, vendor, model, "HDP")
         self.max_temp_c = 400.0
         self.min_temp_c = 200.0
@@ -651,7 +657,9 @@ class MPCVDDriver(PlasmaCVDDriverBase):
     High ion density, low damage, excellent for diamond/DLC.
     """
 
-    def __init__(self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "MPCVD"):
+    def __init__(
+        self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "MPCVD"
+    ):
         super().__init__(tool_id, host, port, vendor, model, "MPCVD")
         self.max_temp_c = 1200.0  # Can go high for diamond
         self.min_temp_c = 400.0
@@ -737,7 +745,9 @@ class RPCVDDriver(PlasmaCVDDriverBase):
     Used for sensitive materials and low-k dielectrics.
     """
 
-    def __init__(self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "RPCVD"):
+    def __init__(
+        self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "RPCVD"
+    ):
         super().__init__(tool_id, host, port, vendor, model, "RPCVD")
         self.max_temp_c = 300.0
         self.min_temp_c = 100.0

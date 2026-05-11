@@ -18,10 +18,10 @@ from .fair_export import (
 )
 
 __all__ = [
-    'CVDRunReportGenerator',
-    'FAIRMetadata',
-    'ProvenanceRecord',
-    'DataCiteMetadata',
-    'FAIRDataPackage',
-    'FAIRExportService',
+    "CVDRunReportGenerator",
+    "FAIRMetadata",
+    "ProvenanceRecord",
+    "DataCiteMetadata",
+    "FAIRDataPackage",
+    "FAIRExportService",
 ]

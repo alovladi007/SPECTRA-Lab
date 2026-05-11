@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class EvaluationMetrics:
     """Evaluation metrics for VM model"""
+
     # Regression metrics
     r2: float
     rmse: float

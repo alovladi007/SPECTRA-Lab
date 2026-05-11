@@ -2,15 +2,14 @@
 PVD Module - Business Logic Services
 Service layer for PVD analytics, SPC management, and ML operations
 """
+
 from typing import Dict, Any, Optional, List
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 import logging
 from datetime import datetime
 
-from app.modules.pvd.models import (
-    PVDTool, PVDChamber, PVDRun, PVDSPCConfig
-)
+from app.modules.pvd.models import PVDTool, PVDChamber, PVDRun, PVDSPCConfig
 from app.modules.pvd.analytics import (
     compute_run_thickness_summary,
     compute_run_sheet_res_summary,
@@ -19,13 +18,13 @@ from app.modules.pvd.analytics import (
     compute_run_deposition_rate,
     compute_spc_for_metric,
     train_simple_fault_classifier,
-    predict_fault_likelihood_for_run
+    predict_fault_likelihood_for_run,
 )
 from app.modules.pvd.config import (
     get_spc_config_for_metric,
     calculate_spc_limits_from_config,
     load_spc_overrides,
-    apply_spc_overrides
+    apply_spc_overrides,
 )
 
 logger = logging.getLogger(__name__)
@@ -35,13 +34,14 @@ logger = logging.getLogger(__name__)
 # SPC Configuration Services
 # ============================================================================
 
+
 def create_or_update_spc_config(
     session: Session,
     tool_id: int,
     chamber_id: int,
     metric_name: str,
     config_params: Dict[str, Any],
-    nominal_value: Optional[float] = None
+    nominal_value: Optional[float] = None,
 ) -> PVDSPCConfig:
     """
     Create or update SPC configuration for a specific tool/chamber/metric combination.
@@ -73,10 +73,7 @@ def create_or_update_spc_config(
         raise ValueError(f"Tool ID {tool_id} not found")
 
     # Validate chamber exists and belongs to tool
-    chamber = session.query(PVDChamber).filter_by(
-        id=chamber_id,
-        tool_id=tool_id
-    ).first()
+    chamber = session.query(PVDChamber).filter_by(id=chamber_id, tool_id=tool_id).first()
     if not chamber:
         raise ValueError(f"Chamber ID {chamber_id} not found for tool {tool_id}")
 
@@ -97,17 +94,21 @@ def create_or_update_spc_config(
             "ucl": merged_config.get("ucl"),
             "lcl": merged_config.get("lcl"),
             "warning_high": merged_config.get("warning_high"),
-            "warning_low": merged_config.get("warning_low")
+            "warning_low": merged_config.get("warning_low"),
         }
 
     # Check if config already exists
-    existing = session.query(PVDSPCConfig).filter(
-        and_(
-            PVDSPCConfig.tool_id == tool_id,
-            PVDSPCConfig.chamber_id == chamber_id,
-            PVDSPCConfig.metric_name == metric_name
+    existing = (
+        session.query(PVDSPCConfig)
+        .filter(
+            and_(
+                PVDSPCConfig.tool_id == tool_id,
+                PVDSPCConfig.chamber_id == chamber_id,
+                PVDSPCConfig.metric_name == metric_name,
+            )
         )
-    ).first()
+        .first()
+    )
 
     if existing:
         # Update existing config
@@ -135,7 +136,7 @@ def create_or_update_spc_config(
             warning_low=limits["warning_low"],
             window_size=merged_config.get("window_size", 50),
             ruleset=merged_config.get("ruleset", "western_electric_basic"),
-            is_active=True
+            is_active=True,
         )
         session.add(new_config)
         session.commit()
@@ -144,10 +145,7 @@ def create_or_update_spc_config(
 
 
 def get_spc_config(
-    session: Session,
-    tool_id: int,
-    chamber_id: int,
-    metric_name: str
+    session: Session, tool_id: int, chamber_id: int, metric_name: str
 ) -> Optional[Dict[str, Any]]:
     """
     Retrieve SPC configuration for a specific tool/chamber/metric.
@@ -178,17 +176,23 @@ def get_spc_config(
             "updated_at": datetime
         }
     """
-    config = session.query(PVDSPCConfig).filter(
-        and_(
-            PVDSPCConfig.tool_id == tool_id,
-            PVDSPCConfig.chamber_id == chamber_id,
-            PVDSPCConfig.metric_name == metric_name,
-            PVDSPCConfig.is_active == True
+    config = (
+        session.query(PVDSPCConfig)
+        .filter(
+            and_(
+                PVDSPCConfig.tool_id == tool_id,
+                PVDSPCConfig.chamber_id == chamber_id,
+                PVDSPCConfig.metric_name == metric_name,
+                PVDSPCConfig.is_active == True,
+            )
         )
-    ).first()
+        .first()
+    )
 
     if not config:
-        logger.warning(f"No active SPC config found for {metric_name} on tool {tool_id}, chamber {chamber_id}")
+        logger.warning(
+            f"No active SPC config found for {metric_name} on tool {tool_id}, chamber {chamber_id}"
+        )
         return None
 
     return {
@@ -205,7 +209,7 @@ def get_spc_config(
         "ruleset": config.ruleset,
         "is_active": config.is_active,
         "created_at": config.created_at,
-        "updated_at": config.updated_at
+        "updated_at": config.updated_at,
     }
 
 
@@ -214,7 +218,7 @@ def list_spc_configs(
     tool_id: Optional[int] = None,
     chamber_id: Optional[int] = None,
     metric_name: Optional[str] = None,
-    active_only: bool = True
+    active_only: bool = True,
 ) -> List[Dict[str, Any]]:
     """
     List SPC configurations with optional filtering.
@@ -257,17 +261,14 @@ def list_spc_configs(
             "ruleset": cfg.ruleset,
             "is_active": cfg.is_active,
             "created_at": cfg.created_at,
-            "updated_at": cfg.updated_at
+            "updated_at": cfg.updated_at,
         }
         for cfg in configs
     ]
 
 
 def deactivate_spc_config(
-    session: Session,
-    tool_id: int,
-    chamber_id: int,
-    metric_name: str
+    session: Session, tool_id: int, chamber_id: int, metric_name: str
 ) -> bool:
     """
     Deactivate an SPC configuration (soft delete).
@@ -281,13 +282,17 @@ def deactivate_spc_config(
     Returns:
         True if config was deactivated, False if not found
     """
-    config = session.query(PVDSPCConfig).filter(
-        and_(
-            PVDSPCConfig.tool_id == tool_id,
-            PVDSPCConfig.chamber_id == chamber_id,
-            PVDSPCConfig.metric_name == metric_name
+    config = (
+        session.query(PVDSPCConfig)
+        .filter(
+            and_(
+                PVDSPCConfig.tool_id == tool_id,
+                PVDSPCConfig.chamber_id == chamber_id,
+                PVDSPCConfig.metric_name == metric_name,
+            )
         )
-    ).first()
+        .first()
+    )
 
     if not config:
         return False
@@ -302,6 +307,7 @@ def deactivate_spc_config(
 # Run Analytics Services
 # ============================================================================
 
+
 def get_run_analytics(
     session: Session,
     run_id: int,
@@ -310,7 +316,7 @@ def get_run_analytics(
     include_stress: bool = True,
     include_adhesion: bool = True,
     include_deposition_rate: bool = True,
-    include_fault_likelihood: bool = True
+    include_fault_likelihood: bool = True,
 ) -> Dict[str, Any]:
     """
     Get comprehensive analytics for a specific PVD run.
@@ -403,7 +409,7 @@ def get_recent_runs(
     tool_id: Optional[int] = None,
     chamber_id: Optional[int] = None,
     recipe_id: Optional[int] = None,
-    limit: int = 50
+    limit: int = 50,
 ) -> List[Dict[str, Any]]:
     """
     Get recent PVD runs with optional filtering.
@@ -442,7 +448,7 @@ def get_recent_runs(
             "start_time": run.start_time,
             "end_time": run.end_time,
             "status": run.status.value,
-            "operator_id": run.operator_id
+            "operator_id": run.operator_id,
         }
         for run in runs
     ]
@@ -452,13 +458,14 @@ def get_recent_runs(
 # SPC Chart Services
 # ============================================================================
 
+
 def get_chamber_recent_spc(
     session: Session,
     tool_id: int,
     chamber_id: int,
     metric_name: str,
     window_size: int = 50,
-    use_stored_config: bool = True
+    use_stored_config: bool = True,
 ) -> Dict[str, Any]:
     """
     Get recent SPC chart data for a chamber and metric.
@@ -499,10 +506,7 @@ def get_chamber_recent_spc(
         raise ValueError(f"Tool ID {tool_id} not found")
 
     # Validate chamber exists
-    chamber = session.query(PVDChamber).filter_by(
-        id=chamber_id,
-        tool_id=tool_id
-    ).first()
+    chamber = session.query(PVDChamber).filter_by(id=chamber_id, tool_id=tool_id).first()
     if not chamber:
         raise ValueError(f"Chamber ID {chamber_id} not found for tool {tool_id}")
 
@@ -519,21 +523,19 @@ def get_chamber_recent_spc(
             chamber_id=chamber_id,
             session=session,
             window=window_size,
-            spc_config=spc_config
+            spc_config=spc_config,
         )
     except Exception as e:
-        logger.error(f"Error computing SPC for {metric_name} on tool {tool_id}, chamber {chamber_id}: {e}")
+        logger.error(
+            f"Error computing SPC for {metric_name} on tool {tool_id}, chamber {chamber_id}: {e}"
+        )
         raise
 
     return spc_result
 
 
 def get_multi_metric_spc(
-    session: Session,
-    tool_id: int,
-    chamber_id: int,
-    metric_names: List[str],
-    window_size: int = 50
+    session: Session, tool_id: int, chamber_id: int, metric_names: List[str], window_size: int = 50
 ) -> Dict[str, Dict[str, Any]]:
     """
     Get SPC charts for multiple metrics at once.
@@ -562,7 +564,7 @@ def get_multi_metric_spc(
                 tool_id=tool_id,
                 chamber_id=chamber_id,
                 metric_name=metric_name,
-                window_size=window_size
+                window_size=window_size,
             )
         except Exception as e:
             logger.error(f"Error getting SPC for {metric_name}: {e}")
@@ -575,10 +577,8 @@ def get_multi_metric_spc(
 # Machine Learning Services
 # ============================================================================
 
-def train_fault_classifier(
-    session: Session,
-    min_samples: int = 30
-) -> Dict[str, Any]:
+
+def train_fault_classifier(session: Session, min_samples: int = 30) -> Dict[str, Any]:
     """
     Train ML fault classifier on all available run data.
 
@@ -606,23 +606,24 @@ def train_fault_classifier(
     # Check if we have enough data
     run_count = session.query(PVDRun).count()
     if run_count < min_samples:
-        raise ValueError(f"Insufficient data for training. Need at least {min_samples} runs, found {run_count}")
+        raise ValueError(
+            f"Insufficient data for training. Need at least {min_samples} runs, found {run_count}"
+        )
 
     logger.info(f"Starting fault classifier training with {run_count} runs")
 
     try:
         training_results = train_simple_fault_classifier(session)
-        logger.info(f"Fault classifier training complete. Accuracy: {training_results.get('accuracy', 'N/A')}")
+        logger.info(
+            f"Fault classifier training complete. Accuracy: {training_results.get('accuracy', 'N/A')}"
+        )
         return training_results
     except Exception as e:
         logger.error(f"Error training fault classifier: {e}")
         raise
 
 
-def predict_run_fault_likelihood(
-    session: Session,
-    run_id: int
-) -> Dict[str, Any]:
+def predict_run_fault_likelihood(session: Session, run_id: int) -> Dict[str, Any]:
     """
     Predict fault likelihood for a specific run.
 
@@ -661,10 +662,8 @@ def predict_run_fault_likelihood(
 # Data Ingestion Services
 # ============================================================================
 
-def ingest_run_log_csv(
-    session: Session,
-    csv_path: str
-) -> Dict[str, Any]:
+
+def ingest_run_log_csv(session: Session, csv_path: str) -> Dict[str, Any]:
     """
     Service wrapper for CSV run log ingestion.
 
@@ -691,10 +690,7 @@ def ingest_run_log_csv(
         raise
 
 
-def ingest_measurements_csv(
-    session: Session,
-    csv_path: str
-) -> Dict[str, Any]:
+def ingest_measurements_csv(session: Session, csv_path: str) -> Dict[str, Any]:
     """
     Service wrapper for CSV measurements ingestion.
 

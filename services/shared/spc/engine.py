@@ -2,6 +2,7 @@
 SPECTRA Core Statistical Process Control (SPC) Engine
 Implements control charts and Western Electric rules
 """
+
 from typing import List, Dict, Any, Tuple, Optional
 from dataclasses import dataclass
 import numpy as np
@@ -11,6 +12,7 @@ from scipy import stats
 @dataclass
 class SPCLimits:
     """SPC control limits for a metric"""
+
     center_line: float
     ucl: float  # Upper Control Limit
     lcl: float  # Lower Control Limit
@@ -23,6 +25,7 @@ class SPCLimits:
 @dataclass
 class SPCViolation:
     """Represents an SPC rule violation"""
+
     index: int
     value: float
     rule: str
@@ -38,9 +41,7 @@ class SPCEngine:
 
     @staticmethod
     def calculate_control_limits(
-        data: List[float],
-        target: Optional[float] = None,
-        sigma_multiplier: float = 3.0
+        data: List[float], target: Optional[float] = None, sigma_multiplier: float = 3.0
     ) -> SPCLimits:
         """
         Calculate control limits from historical data.
@@ -67,18 +68,11 @@ class SPCEngine:
         warning_low = cl - warning_multiplier * std_val
 
         return SPCLimits(
-            center_line=cl,
-            ucl=ucl,
-            lcl=lcl,
-            warning_high=warning_high,
-            warning_low=warning_low
+            center_line=cl, ucl=ucl, lcl=lcl, warning_high=warning_high, warning_low=warning_low
         )
 
     @staticmethod
-    def check_western_electric_rules(
-        values: List[float],
-        limits: SPCLimits
-    ) -> List[SPCViolation]:
+    def check_western_electric_rules(values: List[float], limits: SPCLimits) -> List[SPCViolation]:
         """
         Check Western Electric rules for control chart violations.
 
@@ -111,92 +105,103 @@ class SPCEngine:
 
             # Rule 1: Point beyond UCL or LCL
             if val > limits.ucl:
-                violations.append(SPCViolation(
-                    index=i,
-                    value=val,
-                    rule="Rule 1",
-                    severity="critical",
-                    description=f"Point {i} ({val:.2f}) exceeds UCL ({limits.ucl:.2f})"
-                ))
+                violations.append(
+                    SPCViolation(
+                        index=i,
+                        value=val,
+                        rule="Rule 1",
+                        severity="critical",
+                        description=f"Point {i} ({val:.2f}) exceeds UCL ({limits.ucl:.2f})",
+                    )
+                )
             elif val < limits.lcl:
-                violations.append(SPCViolation(
-                    index=i,
-                    value=val,
-                    rule="Rule 1",
-                    severity="critical",
-                    description=f"Point {i} ({val:.2f}) below LCL ({limits.lcl:.2f})"
-                ))
+                violations.append(
+                    SPCViolation(
+                        index=i,
+                        value=val,
+                        rule="Rule 1",
+                        severity="critical",
+                        description=f"Point {i} ({val:.2f}) below LCL ({limits.lcl:.2f})",
+                    )
+                )
 
             # Rule 2: 2 out of 3 consecutive points beyond 2-sigma (warning limits)
             if i >= 2:
-                recent_3 = values[i-2:i+1]
+                recent_3 = values[i - 2 : i + 1]
                 high_warnings = sum(1 for v in recent_3 if v > limits.warning_high)
                 low_warnings = sum(1 for v in recent_3 if v < limits.warning_low)
 
                 if high_warnings >= 2:
-                    violations.append(SPCViolation(
-                        index=i,
-                        value=val,
-                        rule="Rule 2",
-                        severity="warning",
-                        description=f"2 of 3 points beyond warning high limit (points {i-2} to {i})"
-                    ))
+                    violations.append(
+                        SPCViolation(
+                            index=i,
+                            value=val,
+                            rule="Rule 2",
+                            severity="warning",
+                            description=f"2 of 3 points beyond warning high limit (points {i-2} to {i})",
+                        )
+                    )
                 elif low_warnings >= 2:
-                    violations.append(SPCViolation(
-                        index=i,
-                        value=val,
-                        rule="Rule 2",
-                        severity="warning",
-                        description=f"2 of 3 points beyond warning low limit (points {i-2} to {i})"
-                    ))
+                    violations.append(
+                        SPCViolation(
+                            index=i,
+                            value=val,
+                            rule="Rule 2",
+                            severity="warning",
+                            description=f"2 of 3 points beyond warning low limit (points {i-2} to {i})",
+                        )
+                    )
 
             # Rule 3: 4 out of 5 consecutive points beyond 1-sigma
             if i >= 4:
-                recent_5 = values[i-4:i+1]
+                recent_5 = values[i - 4 : i + 1]
                 high_1sigma = sum(1 for v in recent_5 if v > one_sigma_high)
                 low_1sigma = sum(1 for v in recent_5 if v < one_sigma_low)
 
                 if high_1sigma >= 4:
-                    violations.append(SPCViolation(
-                        index=i,
-                        value=val,
-                        rule="Rule 3",
-                        severity="warning",
-                        description=f"4 of 5 points beyond 1-sigma high (points {i-4} to {i})"
-                    ))
+                    violations.append(
+                        SPCViolation(
+                            index=i,
+                            value=val,
+                            rule="Rule 3",
+                            severity="warning",
+                            description=f"4 of 5 points beyond 1-sigma high (points {i-4} to {i})",
+                        )
+                    )
                 elif low_1sigma >= 4:
-                    violations.append(SPCViolation(
-                        index=i,
-                        value=val,
-                        rule="Rule 3",
-                        severity="warning",
-                        description=f"4 of 5 points beyond 1-sigma low (points {i-4} to {i})"
-                    ))
+                    violations.append(
+                        SPCViolation(
+                            index=i,
+                            value=val,
+                            rule="Rule 3",
+                            severity="warning",
+                            description=f"4 of 5 points beyond 1-sigma low (points {i-4} to {i})",
+                        )
+                    )
 
             # Rule 4: 8 consecutive points on same side of center line
             if i >= 7:
-                recent_8 = values[i-7:i+1]
+                recent_8 = values[i - 7 : i + 1]
                 all_above = all(v > limits.center_line for v in recent_8)
                 all_below = all(v < limits.center_line for v in recent_8)
 
                 if all_above or all_below:
                     side = "above" if all_above else "below"
-                    violations.append(SPCViolation(
-                        index=i,
-                        value=val,
-                        rule="Rule 4",
-                        severity="warning",
-                        description=f"8 consecutive points {side} center line (points {i-7} to {i})"
-                    ))
+                    violations.append(
+                        SPCViolation(
+                            index=i,
+                            value=val,
+                            rule="Rule 4",
+                            severity="warning",
+                            description=f"8 consecutive points {side} center line (points {i-7} to {i})",
+                        )
+                    )
 
         return violations
 
     @staticmethod
     def calculate_cpk(
-        values: List[float],
-        usl: float,
-        lsl: float,
-        target: Optional[float] = None
+        values: List[float], usl: float, lsl: float, target: Optional[float] = None
     ) -> Dict[str, float]:
         """
         Calculate process capability indices Cp and Cpk.
@@ -215,7 +220,12 @@ class SPCEngine:
         std_val = float(np.std(data_array, ddof=1))
 
         if std_val == 0:
-            return {"cp": float('inf'), "cpk": float('inf'), "cpu": float('inf'), "cpl": float('inf')}
+            return {
+                "cp": float("inf"),
+                "cpk": float("inf"),
+                "cpu": float("inf"),
+                "cpl": float("inf"),
+            }
 
         # Cp: Process capability (ignoring centering)
         cp = (usl - lsl) / (6 * std_val)
@@ -225,20 +235,11 @@ class SPCEngine:
         cpl = (mean_val - lsl) / (3 * std_val)
         cpk = min(cpu, cpl)
 
-        return {
-            "cp": cp,
-            "cpk": cpk,
-            "cpu": cpu,
-            "cpl": cpl,
-            "mean": mean_val,
-            "std": std_val
-        }
+        return {"cp": cp, "cpk": cpk, "cpu": cpu, "cpl": cpl, "mean": mean_val, "std": std_val}
 
     @staticmethod
     def detect_drift(
-        values: List[float],
-        window_size: int = 20,
-        significance: float = 0.05
+        values: List[float], window_size: int = 20, significance: float = 0.05
     ) -> Tuple[bool, Dict[str, Any]]:
         """
         Detect drift in process using linear regression on moving window.
@@ -267,12 +268,12 @@ class SPCEngine:
         drift_info = {
             "slope": float(slope),
             "intercept": float(intercept),
-            "r_squared": float(r_value ** 2),
+            "r_squared": float(r_value**2),
             "p_value": float(p_value),
             "std_err": float(std_err),
             "direction": "increasing" if slope > 0 else "decreasing",
             "window_size": window_size,
-            "is_significant": p_value < significance
+            "is_significant": p_value < significance,
         }
 
         return is_drifting, drift_info

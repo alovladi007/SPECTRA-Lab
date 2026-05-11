@@ -19,6 +19,7 @@ from ..physics.cvd_physics import (
 @dataclass
 class MOCVDPrecursor:
     """MOCVD precursor properties"""
+
     name: str
     formula: str
     vapor_pressure_torr: float  # At operating temperature
@@ -32,6 +33,7 @@ class MOCVDPrecursor:
 @dataclass
 class MOCVDReactorConfig:
     """MOCVD reactor configuration"""
+
     reactor_type: str  # "horizontal", "vertical", "rotating_disk", "close_coupled_showerhead"
     pressure_pa: float
     susceptor_rotation_rpm: float = 0.0
@@ -268,7 +270,7 @@ class MOCVDSimulator:
 
             # V/III ratio effect on incorporation (optimal around 100-1000)
             if v_iii_ratio < 10:
-                incorporation_eff *= (v_iii_ratio / 10.0)  # V-poor reduces incorporation
+                incorporation_eff *= v_iii_ratio / 10.0  # V-poor reduces incorporation
             elif v_iii_ratio > 5000:
                 incorporation_eff *= 0.9  # Excessive V can reduce quality
 
@@ -293,9 +295,7 @@ class MOCVDSimulator:
         wafer_area_cm2 = np.pi * (self.reactor.wafer_diameter_mm / 20.0) ** 2
 
         # nm/min = (atoms/min) / (atoms/cm³) / (area cm²) * 1e7 (cm to nm)
-        growth_rate_nm_min = (
-            total_group_iii_incorporation / atoms_per_cm3 / wafer_area_cm2 * 1e7
-        )
+        growth_rate_nm_min = total_group_iii_incorporation / atoms_per_cm3 / wafer_area_cm2 * 1e7
 
         # Temperature regime corrections
         if temperature_c < 500:
@@ -408,10 +408,7 @@ class MOCVDSimulator:
 
         # Combined parasitic fraction
         parasitic = (
-            0.02  # Base 2% loss
-            + temp_factor * 0.15
-            + pressure_factor * 0.05
-            + conc_factor * 0.03
+            0.02 + temp_factor * 0.15 + pressure_factor * 0.05 + conc_factor * 0.03  # Base 2% loss
         )
 
         return min(0.5, max(0.0, parasitic))  # Cap at 50%
@@ -437,18 +434,21 @@ class MOCVDSimulator:
             temp_noise = np.random.normal(0, 0.5)
             pressure_noise = np.random.normal(0, self.reactor.pressure_pa * 0.01)
 
-            telemetry.append({
-                "timestamp": timestamp.isoformat(),
-                "temperature_c": temperature_c + temp_noise,
-                "pressure_pa": self.reactor.pressure_pa + pressure_noise,
-                "precursor_flows": {
-                    name: flow + np.random.normal(0, flow * 0.01)
-                    for name, flow in precursor_flows.items()
-                },
-                "rotation_rpm": self.reactor.susceptor_rotation_rpm,
-                "growth_rate_nm_min": growth_rate_nm_min + np.random.normal(0, growth_rate_nm_min * 0.05),
-                "cumulative_thickness_nm": (i * self.time_step_s / 60.0) * growth_rate_nm_min,
-            })
+            telemetry.append(
+                {
+                    "timestamp": timestamp.isoformat(),
+                    "temperature_c": temperature_c + temp_noise,
+                    "pressure_pa": self.reactor.pressure_pa + pressure_noise,
+                    "precursor_flows": {
+                        name: flow + np.random.normal(0, flow * 0.01)
+                        for name, flow in precursor_flows.items()
+                    },
+                    "rotation_rpm": self.reactor.susceptor_rotation_rpm,
+                    "growth_rate_nm_min": growth_rate_nm_min
+                    + np.random.normal(0, growth_rate_nm_min * 0.05),
+                    "cumulative_thickness_nm": (i * self.time_step_s / 60.0) * growth_rate_nm_min,
+                }
+            )
 
         return telemetry
 

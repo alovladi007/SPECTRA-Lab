@@ -15,7 +15,7 @@ from services.analysis.app.physics.oxidation_physics import (
     DealGroveModel,
     OxidationRecipe,
     OxidationStep,
-    calculate_total_oxidation
+    calculate_total_oxidation,
 )
 
 
@@ -69,15 +69,15 @@ class TestDealGroveModel:
         # Expected values (approximate, from Deal & Grove 1965)
         # At 900°C dry: B ~ 0.05 μm²/hr, A ~ 0.25 μm
         assert 0.01 < B < 0.2  # μm²/hr
-        assert 0.1 < A < 1.0   # μm
+        assert 0.1 < A < 1.0  # μm
 
     def test_rate_constants_wet_1000C(self, wet_model):
         """Test rate constant calculation for wet oxidation at 1000°C."""
         A, B = wet_model.calculate_rate_constants(temperature_c=1000.0)
 
         # At 1000°C wet: B ~ 0.5-1.0 μm²/hr, A ~ 0.05 μm
-        assert 0.1 < B < 2.0    # μm²/hr
-        assert 0.01 < A < 0.2   # μm
+        assert 0.1 < B < 2.0  # μm²/hr
+        assert 0.01 < A < 0.2  # μm
 
     def test_temperature_dependence(self, dry_model):
         """Test Arrhenius temperature dependence."""
@@ -101,9 +101,7 @@ class TestDealGroveModel:
         """Test oxide thickness calculation for dry oxidation."""
         # 1 hour at 1000°C should give ~20-30 nm (from bare Si)
         thickness_nm = dry_model.calculate_thickness(
-            time_hours=1.0,
-            temperature_c=1000.0,
-            initial_thickness_nm=0.0
+            time_hours=1.0, temperature_c=1000.0, initial_thickness_nm=0.0
         )
 
         assert 10.0 < thickness_nm < 50.0
@@ -112,9 +110,7 @@ class TestDealGroveModel:
         """Test oxide thickness calculation for wet oxidation."""
         # 1 hour at 1000°C wet should give ~200-400 nm
         thickness_nm = wet_model.calculate_thickness(
-            time_hours=1.0,
-            temperature_c=1000.0,
-            initial_thickness_nm=0.0
+            time_hours=1.0, temperature_c=1000.0, initial_thickness_nm=0.0
         )
 
         assert 100.0 < thickness_nm < 600.0
@@ -143,15 +139,11 @@ class TestDealGroveModel:
         target_thickness_nm = 100.0
 
         time_hours = dry_model.calculate_time(
-            target_thickness_nm=target_thickness_nm,
-            temperature_c=1000.0,
-            initial_thickness_nm=0.0
+            target_thickness_nm=target_thickness_nm, temperature_c=1000.0, initial_thickness_nm=0.0
         )
 
         # Verify by calculating thickness for this time
-        calculated_thickness = dry_model.calculate_thickness(
-            time_hours, 1000.0, 0.0
-        )
+        calculated_thickness = dry_model.calculate_thickness(time_hours, 1000.0, 0.0)
 
         assert calculated_thickness == pytest.approx(target_thickness_nm, rel=0.01)
 
@@ -174,8 +166,7 @@ class TestDealGroveModel:
     def test_oxidation_rate(self, dry_model):
         """Test oxidation rate calculation."""
         rate_nm_hr = dry_model.calculate_oxidation_rate(
-            current_thickness_nm=50.0,
-            temperature_c=1000.0
+            current_thickness_nm=50.0, temperature_c=1000.0
         )
 
         # Rate should be positive
@@ -192,10 +183,7 @@ class TestOxidationRecipe:
     def test_single_step_recipe(self):
         """Test recipe with single oxidation step."""
         step = OxidationStep(
-            type="dry",
-            temperature_c=1000.0,
-            duration_minutes=60.0,
-            pressure_atm=1.0
+            type="dry", temperature_c=1000.0, duration_minutes=60.0, pressure_atm=1.0
         )
 
         recipe = OxidationRecipe(steps=[step])
@@ -211,25 +199,14 @@ class TestOxidationRecipe:
         """Test recipe with multiple oxidation steps."""
         steps = [
             # Step 1: Dry oxidation
-            OxidationStep(
-                type="dry",
-                temperature_c=900.0,
-                duration_minutes=30.0,
-                pressure_atm=1.0
-            ),
+            OxidationStep(type="dry", temperature_c=900.0, duration_minutes=30.0, pressure_atm=1.0),
             # Step 2: Wet oxidation
             OxidationStep(
-                type="wet",
-                temperature_c=1000.0,
-                duration_minutes=60.0,
-                pressure_atm=1.0
+                type="wet", temperature_c=1000.0, duration_minutes=60.0, pressure_atm=1.0
             ),
             # Step 3: Dry oxidation (densification)
             OxidationStep(
-                type="dry",
-                temperature_c=1100.0,
-                duration_minutes=30.0,
-                pressure_atm=1.0
+                type="dry", temperature_c=1100.0, duration_minutes=30.0, pressure_atm=1.0
             ),
         ]
 
@@ -241,7 +218,7 @@ class TestOxidationRecipe:
 
         # Each step should add thickness
         for i in range(1, len(result["steps"])):
-            assert result["steps"][i]["thickness_nm"] >= result["steps"][i-1]["thickness_nm"]
+            assert result["steps"][i]["thickness_nm"] >= result["steps"][i - 1]["thickness_nm"]
 
     def test_thermal_budget(self):
         """Test thermal budget calculation."""
@@ -263,10 +240,7 @@ class TestCalculateTotalOxidation:
     def test_calculate_total_dry(self):
         """Test total oxidation calculation for dry process."""
         result = calculate_total_oxidation(
-            oxidation_type="dry",
-            temperature_c=1000.0,
-            time_hours=1.0,
-            pressure_atm=1.0
+            oxidation_type="dry", temperature_c=1000.0, time_hours=1.0, pressure_atm=1.0
         )
 
         assert "thickness_nm" in result
@@ -276,10 +250,7 @@ class TestCalculateTotalOxidation:
     def test_calculate_total_wet(self):
         """Test total oxidation calculation for wet process."""
         result = calculate_total_oxidation(
-            oxidation_type="wet",
-            temperature_c=1000.0,
-            time_hours=1.0,
-            pressure_atm=1.0
+            oxidation_type="wet", temperature_c=1000.0, time_hours=1.0, pressure_atm=1.0
         )
 
         assert result["thickness_nm"] > 0.0

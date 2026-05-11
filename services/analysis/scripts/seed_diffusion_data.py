@@ -35,7 +35,9 @@ from app.models.diffusion import (
 )
 
 # Use environment variable or default
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5435/spectra")
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
+)
 
 
 def create_tables(engine):
@@ -515,8 +517,8 @@ def seed_runs(session: Session, org_id: str, recipe_ids: dict, furnace_ids: dict
             wafer_count=50,
             boat_position_map={"positions": list(range(1, 51))},
             status=RunStatus.SUCCEEDED,
-            start_time=base_time + timedelta(days=i+2, hours=4),
-            end_time=base_time + timedelta(days=i+2, hours=11),
+            start_time=base_time + timedelta(days=i + 2, hours=4),
+            end_time=base_time + timedelta(days=i + 2, hours=11),
             duration_seconds=25200.0,
             actual_peak_temp_c=900.0,
             actual_time_at_temp_min=45.0,
@@ -541,8 +543,8 @@ def seed_runs(session: Session, org_id: str, recipe_ids: dict, furnace_ids: dict
             wafer_ids=[str(uuid4()) for _ in range(100)],
             wafer_count=100,
             status=RunStatus.SUCCEEDED,
-            start_time=base_time + timedelta(days=i+5),
-            end_time=base_time + timedelta(days=i+5, hours=15, minutes=55),
+            start_time=base_time + timedelta(days=i + 5),
+            end_time=base_time + timedelta(days=i + 5, hours=15, minutes=55),
             duration_seconds=57300.0,
             actual_peak_temp_c=1100.0,
             actual_time_at_temp_min=120.0,
@@ -655,7 +657,9 @@ def seed_telemetry_and_results(session: Session, org_id: str, run_ids: list) -> 
                 sheet_resistance_ohm_per_sq=50.0 + (hash(wafer_id) % 10) * 0.5,
                 sheet_resistance_std_pct=2.5,
                 sheet_resistance_uniformity_pct=97.5,
-                sheet_resistance_map={"points": [{"x": i, "y": j, "value": 50.0} for i in range(5) for j in range(5)]},
+                sheet_resistance_map={
+                    "points": [{"x": i, "y": j, "value": 50.0} for i in range(5) for j in range(5)]
+                },
                 junction_depth_um=0.3,
                 junction_depth_std_um=0.015,
                 surface_concentration_cm3=1e20,
@@ -786,7 +790,9 @@ def main():
         print(f"  - Results: ~15 wafer results")
         print(f"  - SPC Series: 3")
         print("\nYou can now:")
-        print("  1. Access the Diffusion page: http://localhost:3012/dashboard/manufacturing/diffusion")
+        print(
+            "  1. Access the Diffusion page: http://localhost:3012/dashboard/manufacturing/diffusion"
+        )
         print("  2. Browse API docs: http://localhost:8001/docs")
         print("  3. View Diffusion endpoints: http://localhost:8001/api/v1/diffusion")
         print("=" * 60)

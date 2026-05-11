@@ -120,7 +120,9 @@ class ThermalCVDDriverBase(ABC):
         if self.state not in [ToolState.IDLE, ToolState.ERROR]:
             raise ToolError(f"Cannot configure in state {self.state}", error_code="INVALID_STATE")
 
-        logger.info(f"Configuring recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}")
+        logger.info(
+            f"Configuring recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}"
+        )
         self.state = ToolState.CONFIGURING
 
         try:
@@ -211,9 +213,7 @@ class ThermalCVDDriverBase(ABC):
             )
 
     async def stream_telemetry(
-        self,
-        cvd_run_id: UUID,
-        interval_sec: float = 1.0
+        self, cvd_run_id: UUID, interval_sec: float = 1.0
     ) -> AsyncIterator[CVDTelemetry]:
         """Stream real-time telemetry"""
         if self.current_run_id != cvd_run_id:
@@ -333,15 +333,17 @@ class ThermalCVDDriverBase(ABC):
 
     def _validate_recipe(self, recipe: Any) -> None:
         """Validate recipe against tool capabilities"""
-        if hasattr(recipe, 'target_temp_c'):
+        if hasattr(recipe, "target_temp_c"):
             if not (self.min_temp_c <= recipe.target_temp_c <= self.max_temp_c):
                 raise ValueError(
                     f"Temperature {recipe.target_temp_c}°C outside range "
                     f"[{self.min_temp_c}, {self.max_temp_c}]"
                 )
 
-        if hasattr(recipe, 'target_pressure_torr'):
-            if not (self.min_pressure_torr <= recipe.target_pressure_torr <= self.max_pressure_torr):
+        if hasattr(recipe, "target_pressure_torr"):
+            if not (
+                self.min_pressure_torr <= recipe.target_pressure_torr <= self.max_pressure_torr
+            ):
                 raise ValueError(
                     f"Pressure {recipe.target_pressure_torr} Torr outside range "
                     f"[{self.min_pressure_torr}, {self.max_pressure_torr}]"
@@ -352,9 +354,9 @@ class ThermalCVDDriverBase(ABC):
         return ToolStatus(
             state=self.state,
             cvd_run_id=self.current_run_id,
-            chamber_temp_c=data.get('temperature_c'),
-            chamber_pressure_torr=data.get('pressure_torr'),
-            active_alarms=data.get('alarms', []),
+            chamber_temp_c=data.get("temperature_c"),
+            chamber_pressure_torr=data.get("pressure_torr"),
+            active_alarms=data.get("alarms", []),
             timestamp=datetime.utcnow(),
         )
 
@@ -369,12 +371,12 @@ class ThermalCVDDriverBase(ABC):
             cvd_run_id=cvd_run_id,
             timestamp=datetime.utcnow(),
             elapsed_time_sec=elapsed_sec,
-            step_number=data.get('step', 1),
+            step_number=data.get("step", 1),
             measurements={
-                TelemetryType.TEMPERATURE: data.get('temperature_c', 0.0),
-                TelemetryType.PRESSURE: data.get('pressure_torr', 0.0),
+                TelemetryType.TEMPERATURE: data.get("temperature_c", 0.0),
+                TelemetryType.PRESSURE: data.get("pressure_torr", 0.0),
             },
-            gas_flows_sccm=data.get('gas_flows', {}),
+            gas_flows_sccm=data.get("gas_flows", {}),
         )
 
     def _parse_alarms(self, data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -423,7 +425,9 @@ class APCVDDriver(ThermalCVDDriverBase):
     Common for oxide and nitride films.
     """
 
-    def __init__(self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "APCVD"):
+    def __init__(
+        self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "APCVD"
+    ):
         super().__init__(tool_id, host, port, vendor, model, "APCVD")
         self.max_pressure_torr = 1000.0
         self.min_pressure_torr = 500.0
@@ -489,7 +493,9 @@ class LPCVDDriver(ThermalCVDDriverBase):
     Excellent uniformity and conformality.
     """
 
-    def __init__(self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "LPCVD"):
+    def __init__(
+        self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "LPCVD"
+    ):
         super().__init__(tool_id, host, port, vendor, model, "LPCVD")
         self.max_pressure_torr = 10.0
         self.min_pressure_torr = 0.1
@@ -555,7 +561,9 @@ class UHVCVDDriver(ThermalCVDDriverBase):
     Ultra-clean deposition for advanced devices.
     """
 
-    def __init__(self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "UHVCVD"):
+    def __init__(
+        self, tool_id: str, host: str, port: int, vendor: str = "Generic", model: str = "UHVCVD"
+    ):
         super().__init__(tool_id, host, port, vendor, model, "UHVCVD")
         self.max_pressure_torr = 0.01
         self.min_pressure_torr = 1e-7

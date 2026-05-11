@@ -1,6 +1,7 @@
 """
 Analysis Service - Port 8001
 """
+
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -235,9 +236,10 @@ async def root():
             "pvd": "/api/pvd",
             "pvd_docs": "/api/pvd/docs (See /docs for full API - Physical Vapor Deposition Analytics)",
             "cmp": "/api/cmp",
-            "cmp_docs": "/api/cmp/docs (See /docs for full API - Chemical Mechanical Planarization Analytics)"
-        }
+            "cmp_docs": "/api/cmp/docs (See /docs for full API - Chemical Mechanical Planarization Analytics)",
+        },
     }
+
 
 @app.get("/health")
 async def health():

@@ -15,7 +15,6 @@ from scipy import stats
 from scipy.optimize import minimize
 from sklearn.ensemble import IsolationForest
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -23,8 +22,10 @@ logger = logging.getLogger(__name__)
 # SPC Control Charts
 # ============================================================================
 
+
 class ControlChartType(str, Enum):
     """SPC control chart types"""
+
     XBAR = "xbar"  # X-bar chart
     INDIVIDUALS = "individuals"  # I-chart
     EWMA = "ewma"  # Exponentially Weighted Moving Average
@@ -36,6 +37,7 @@ class ControlChartType(str, Enum):
 @dataclass
 class ControlLimits:
     """Control chart limits"""
+
     ucl: float  # Upper Control Limit
     lcl: float  # Lower Control Limit
     center_line: float  # Center line (target or mean)
@@ -46,6 +48,7 @@ class ControlLimits:
 @dataclass
 class SPCViolation:
     """SPC rule violation"""
+
     rule_name: str
     description: str
     severity: str  # 'WARNING', 'ALARM', 'CRITICAL'
@@ -331,7 +334,9 @@ class XBarChart(SPCChart):
 
         # Reshape data into subgroups
         n_subgroups = len(data) // self.subgroup_size
-        data_reshaped = data[: n_subgroups * self.subgroup_size].reshape(n_subgroups, self.subgroup_size)
+        data_reshaped = data[: n_subgroups * self.subgroup_size].reshape(
+            n_subgroups, self.subgroup_size
+        )
 
         # Calculate subgroup means and ranges
         means = np.mean(data_reshaped, axis=1)
@@ -512,6 +517,7 @@ class CUSUMChart(SPCChart):
 # Process Capability Analysis
 # ============================================================================
 
+
 class ProcessCapability:
     """Process capability indices (Cp, Cpk, Pp, Ppk)"""
 
@@ -620,6 +626,7 @@ class ProcessCapability:
 # Fault Detection & Classification (FDC)
 # ============================================================================
 
+
 class FaultDetector:
     """
     Fault Detection and Classification using statistical methods and ML.
@@ -702,9 +709,9 @@ class FaultDetector:
         ]
 
         # Extract features in correct order
-        feature_vector = np.array([
-            features.get(name, 0.0) for name in feature_names
-        ]).reshape(1, -1)
+        feature_vector = np.array([features.get(name, 0.0) for name in feature_names]).reshape(
+            1, -1
+        )
 
         # Try to use trained ML classifier if available
         try:
@@ -728,10 +735,7 @@ class FaultDetector:
                 # Get top 3 predictions
                 top_indices = np.argsort(probabilities)[-3:][::-1]
                 top_predictions = [
-                    {
-                        "fault_type": fault_types[i],
-                        "probability": float(probabilities[i])
-                    }
+                    {"fault_type": fault_types[i], "probability": float(probabilities[i])}
                     for i in top_indices
                 ]
 
@@ -782,12 +786,14 @@ class FaultDetector:
             severity_score = max(severity_score, temp_std / 5)
 
         # Multi-fault detection
-        num_faults = sum([
-            temp_dev > 10,
-            pressure_dev > 20,
-            flow_dev > 5,
-            temp_std > 5,
-        ])
+        num_faults = sum(
+            [
+                temp_dev > 10,
+                pressure_dev > 20,
+                flow_dev > 5,
+                temp_std > 5,
+            ]
+        )
 
         if num_faults > 1:
             fault_type = "multiple_faults"
@@ -877,6 +883,7 @@ class FDCClassifier:
 # ============================================================================
 # Run-to-Run (R2R) Control
 # ============================================================================
+
 
 class R2RController:
     """Base class for Run-to-Run controllers"""
@@ -1069,6 +1076,7 @@ class MPCController(R2RController):
 # Drift Detection and Compensation
 # ============================================================================
 
+
 class DriftDetector:
     """Detect and compensate for process drift"""
 
@@ -1104,7 +1112,7 @@ class DriftDetector:
         return {
             "is_drifting": is_significant,
             "drift_rate_per_hour": drift_rate,
-            "r_squared": r_value ** 2,
+            "r_squared": r_value**2,
             "p_value": p_value,
             "slope": slope,
             "intercept": intercept,
@@ -1137,9 +1145,11 @@ class DriftDetector:
 # Adaptive SPC Limits
 # ============================================================================
 
+
 @dataclass
 class AdaptiveLimitHistory:
     """Record of adaptive limit adjustment"""
+
     timestamp: datetime
     old_limits: ControlLimits
     new_limits: ControlLimits
@@ -1215,8 +1225,8 @@ class AdaptiveSPCController:
 
         # Trim to window size
         if len(self.data_history) > self.window_size:
-            self.data_history = self.data_history[-self.window_size:]
-            self.timestamp_history = self.timestamp_history[-self.window_size:]
+            self.data_history = self.data_history[-self.window_size :]
+            self.timestamp_history = self.timestamp_history[-self.window_size :]
 
         # Check if we should update limits
         should_update, drift_info = self._should_update_limits()
@@ -1243,10 +1253,9 @@ class AdaptiveSPCController:
             return True, None
 
         # Check for drift
-        timestamps_array = np.array([
-            (ts - self.timestamp_history[0]).total_seconds()
-            for ts in self.timestamp_history
-        ])
+        timestamps_array = np.array(
+            [(ts - self.timestamp_history[0]).total_seconds() for ts in self.timestamp_history]
+        )
         values_array = np.array(self.data_history)
 
         drift_info = DriftDetector.detect_linear_drift(
@@ -1352,7 +1361,9 @@ class AdaptiveSPCController:
             "data_min": float(np.min(data_array)),
             "data_max": float(np.max(data_array)),
             "limits_updated_count": len(self.limit_history),
-            "limits_last_updated": self.limits_last_updated.isoformat() if self.limits_last_updated else None,
+            "limits_last_updated": (
+                self.limits_last_updated.isoformat() if self.limits_last_updated else None
+            ),
         }
 
         if self.current_limits:

@@ -32,7 +32,6 @@ from app.spc.monitors import IonImplantMonitor, IonParameter
 from app.spc.charts import SPCAlert
 from app.vm.ion_vm import IonVirtualMetrologyModel, IonVMFeatures
 
-
 # ============================================================================
 # Configuration
 # ============================================================================
@@ -52,6 +51,7 @@ os.makedirs(LOGS_STORAGE, exist_ok=True)
 # Custom Task Base Class
 # ============================================================================
 
+
 class CancellableTask(Task):
     """Base task with cancellation support."""
 
@@ -69,6 +69,7 @@ class CancellableTask(Task):
 # ============================================================================
 # Recipe Validation
 # ============================================================================
+
 
 def validate_ion_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
     """Validate ion implantation recipe against SOP and calibration.
@@ -149,6 +150,7 @@ def validate_ion_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
 # Telemetry Storage
 # ============================================================================
 
+
 def store_telemetry(run_id: str, telemetry: Dict[str, Any]) -> str:
     """Store telemetry data to filesystem.
 
@@ -225,6 +227,7 @@ def store_logs(run_id: str, logs: List[str]) -> str:
 # ============================================================================
 # Main Ion Implantation Task
 # ============================================================================
+
 
 @celery_app.task(
     bind=True,
@@ -443,12 +446,14 @@ def execute_ion_run(
                 if alerts:
                     for alert in alerts:
                         log(f"SPC ALERT: {alert.parameter.value} - {alert.message}")
-                        spc_alerts.append({
-                            "parameter": alert.parameter.value,
-                            "message": alert.message,
-                            "severity": alert.severity.value,
-                            "timestamp": alert.timestamp.isoformat(),
-                        })
+                        spc_alerts.append(
+                            {
+                                "parameter": alert.parameter.value,
+                                "message": alert.message,
+                                "severity": alert.severity.value,
+                                "timestamp": alert.timestamp.isoformat(),
+                            }
+                        )
 
             # Beam drift FDC
             fdc_alert = beam_fdc.check_drift(beam_current, t)
@@ -458,7 +463,9 @@ def execute_ion_run(
             # Update progress (20% to 80% during run)
             progress = 20.0 + (step / num_steps) * 60.0
             if step % 10 == 0:
-                update_progress(progress, f"Implanting ({current_dose / dose_atoms_cm2 * 100:.1f}% dose)")
+                update_progress(
+                    progress, f"Implanting ({current_dose / dose_atoms_cm2 * 100:.1f}% dose)"
+                )
 
             # Simulate real-time execution
             time.sleep(dt / 10)  # Speed up 10x for demo
@@ -482,7 +489,9 @@ def execute_ion_run(
             target_dose=dose_atoms_cm2,
             measured_dose=current_dose,
         )
-        log(f"R2R: Recommended beam current adjustment: {r2r_recommendation.dose_adjustment_pct:+.2f}%")
+        log(
+            f"R2R: Recommended beam current adjustment: {r2r_recommendation.dose_adjustment_pct:+.2f}%"
+        )
 
         # =====================================================================
         # Step 6: Generate 2D Dose Profile (85%)
@@ -510,9 +519,11 @@ def execute_ion_run(
         )
 
         vm_prediction = vm_model.predict(vm_features)
-        log(f"VM Prediction: Rs={vm_prediction.sheet_resistance_ohm_sq:.1f} Ω/sq, "
+        log(
+            f"VM Prediction: Rs={vm_prediction.sheet_resistance_ohm_sq:.1f} Ω/sq, "
             f"Xj={vm_prediction.junction_depth_um:.3f} μm, "
-            f"Activation={vm_prediction.activation_pct:.1f}%")
+            f"Activation={vm_prediction.activation_pct:.1f}%"
+        )
 
         # =====================================================================
         # Step 8: Store Artifacts (95%)
@@ -539,13 +550,17 @@ def execute_ion_run(
             log(f"SPC alerts stored: {alerts_artifact['uri']}")
 
         # VM predictions
-        vm_artifact = store_artifact(run_id, "vm_prediction", {
-            "sheet_resistance_ohm_sq": vm_prediction.sheet_resistance_ohm_sq,
-            "junction_depth_um": vm_prediction.junction_depth_um,
-            "activation_pct": vm_prediction.activation_pct,
-            "confidence_score": vm_prediction.confidence_score,
-            "features": vm_features.dict(),
-        })
+        vm_artifact = store_artifact(
+            run_id,
+            "vm_prediction",
+            {
+                "sheet_resistance_ohm_sq": vm_prediction.sheet_resistance_ohm_sq,
+                "junction_depth_um": vm_prediction.junction_depth_um,
+                "activation_pct": vm_prediction.activation_pct,
+                "confidence_score": vm_prediction.confidence_score,
+                "features": vm_features.dict(),
+            },
+        )
         artifacts.append(vm_artifact)
         log(f"VM prediction stored: {vm_artifact['uri']}")
 
@@ -617,6 +632,7 @@ def execute_ion_run(
 # Simulation Task (Synchronous Dose Profile Calculator)
 # ============================================================================
 
+
 @celery_app.task(
     name="app.tasks.ion_tasks.simulate_dose_profile",
     time_limit=30,
@@ -665,8 +681,17 @@ def simulate_dose_profile(
     # Calculate straggle as standard deviation of the depth distribution
     # Weight depths by concentration
     total_dose = np.trapz(profile_1d.concentration_cm3, profile_1d.depth_nm)
-    mean_depth = np.trapz(profile_1d.depth_nm * profile_1d.concentration_cm3, profile_1d.depth_nm) / total_dose
-    variance = np.trapz((profile_1d.depth_nm - mean_depth)**2 * profile_1d.concentration_cm3, profile_1d.depth_nm) / total_dose
+    mean_depth = (
+        np.trapz(profile_1d.depth_nm * profile_1d.concentration_cm3, profile_1d.depth_nm)
+        / total_dose
+    )
+    variance = (
+        np.trapz(
+            (profile_1d.depth_nm - mean_depth) ** 2 * profile_1d.concentration_cm3,
+            profile_1d.depth_nm,
+        )
+        / total_dose
+    )
     straggle_nm = float(np.sqrt(variance))
 
     # 2D lateral profile (simplified)
@@ -676,7 +701,7 @@ def simulate_dose_profile(
 
     # Gaussian distribution with edge roll-off
     r = np.sqrt(X**2 + Y**2)
-    profile_2d = dose_atoms_cm2 * np.exp(-(r / 50)**2)
+    profile_2d = dose_atoms_cm2 * np.exp(-((r / 50) ** 2))
 
     return {
         "profile_1d": {

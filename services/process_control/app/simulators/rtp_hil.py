@@ -8,8 +8,15 @@ import logging
 import math
 
 from app.drivers.rtp_driver import (
-    RTPDriver, RTPStatus, AmbientGas, TemperatureControlMode,
-    RampSegment, GasFlowParameters, LampParameters, EmissivitySettings, TemperatureRecipe
+    RTPDriver,
+    RTPStatus,
+    AmbientGas,
+    TemperatureControlMode,
+    RampSegment,
+    GasFlowParameters,
+    LampParameters,
+    EmissivitySettings,
+    TemperatureRecipe,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,6 +44,7 @@ WAFER_MASS_KG = WAFER_AREA_M2 * WAFER_THICKNESS_M * SI_DENSITY
 @dataclass
 class ThermalZoneState:
     """State of a single thermal zone."""
+
     temperature_C: float
     lamp_power_pct: float
     time_constant_s: float
@@ -45,11 +53,7 @@ class ThermalZoneState:
 class ThermalPlantModel:
     """Physics-based thermal plant model for RTP."""
 
-    def __init__(
-        self,
-        num_zones: int = 4,
-        random_seed: Optional[int] = None
-    ):
+    def __init__(self, num_zones: int = 4, random_seed: Optional[int] = None):
         """
         Initialize thermal plant model.
 
@@ -65,7 +69,7 @@ class ThermalPlantModel:
             ThermalZoneState(
                 temperature_C=25.0,
                 lamp_power_pct=0.0,
-                time_constant_s=2.0 + i * 0.5  # Zones have different time constants
+                time_constant_s=2.0 + i * 0.5,  # Zones have different time constants
             )
             for i in range(num_zones)
         ]
@@ -145,7 +149,12 @@ class ThermalPlantModel:
             # Radiative cooling (Stefan-Boltzmann)
             T_kelvin = zone.temperature_C + 273.15
             T_ambient_kelvin = 298.15  # 25°C
-            radiative_loss = self.emissivity * STEFAN_BOLTZMANN * WAFER_AREA_M2 * (T_kelvin**4 - T_ambient_kelvin**4)
+            radiative_loss = (
+                self.emissivity
+                * STEFAN_BOLTZMANN
+                * WAFER_AREA_M2
+                * (T_kelvin**4 - T_ambient_kelvin**4)
+            )
 
             # Convective cooling (depends on gas flow and pressure)
             convective_coeff = self._calculate_convective_coefficient()
@@ -160,15 +169,21 @@ class ThermalPlantModel:
 
             # Update zone temperature with time constant
             zone_target_temp = zone.temperature_C + temp_rate * dt
-            zone.temperature_C += (zone_target_temp - zone.temperature_C) * (dt / zone.time_constant_s)
+            zone.temperature_C += (zone_target_temp - zone.temperature_C) * (
+                dt / zone.time_constant_s
+            )
 
             # Thermal coupling between zones (heat diffusion)
             if i > 0:
                 coupling_strength = 0.1  # 10% coupling
-                zone.temperature_C += coupling_strength * (zone_temps[i-1] - zone.temperature_C) * dt
+                zone.temperature_C += (
+                    coupling_strength * (zone_temps[i - 1] - zone.temperature_C) * dt
+                )
             if i < self.num_zones - 1:
                 coupling_strength = 0.1
-                zone.temperature_C += coupling_strength * (zone_temps[i+1] - zone.temperature_C) * dt
+                zone.temperature_C += (
+                    coupling_strength * (zone_temps[i + 1] - zone.temperature_C) * dt
+                )
 
             # Add process noise
             noise = self.rng.normal(0, 0.5)  # ±0.5°C noise
@@ -176,7 +191,7 @@ class ThermalPlantModel:
 
         # Calculate wafer temperature (weighted average)
         # Center zones typically hotter due to edge losses
-        weights = np.array([0.8, 1.0, 1.0, 0.8][:self.num_zones])
+        weights = np.array([0.8, 1.0, 1.0, 0.8][: self.num_zones])
         weights /= weights.sum()
         self.wafer_temp_C = sum(w * z.temperature_C for w, z in zip(weights, self.zones))
 
@@ -208,7 +223,7 @@ class ThermalPlantModel:
             AmbientGas.ARGON: 0.7,  # Lower thermal conductivity
             AmbientGas.OXYGEN: 1.1,
             AmbientGas.FORMING_GAS: 1.3,  # H2 increases conductivity
-            AmbientGas.VACUUM: 0.01  # Minimal convection
+            AmbientGas.VACUUM: 0.01,  # Minimal convection
         }
 
         gas_factor = gas_factors.get(self.gas_type, 1.0)
@@ -229,10 +244,12 @@ class ThermalPlantModel:
         # With wrong emissivity: T_measured = T_true * (ε_true/ε_set)^0.25
 
         emissivity_error = 1.0  # Assume correct for now (could add drift)
-        apparent_temp = self.wafer_temp_C * (emissivity_error ** 0.25)
+        apparent_temp = self.wafer_temp_C * (emissivity_error**0.25)
 
         # First-order lag
-        self.pyrometer_temp_C += (apparent_temp - self.pyrometer_temp_C) * (dt / self.pyrometer_lag_s)
+        self.pyrometer_temp_C += (apparent_temp - self.pyrometer_temp_C) * (
+            dt / self.pyrometer_lag_s
+        )
 
         # Add measurement noise
         pyrometer_noise = self.rng.normal(0, 2.0)  # ±2°C
@@ -240,7 +257,9 @@ class ThermalPlantModel:
 
         # Thermocouple (slower, but direct contact measurement)
         # Thermocouple lags behind due to thermal mass
-        self.thermocouple_temp_C += (self.wafer_temp_C - self.thermocouple_temp_C) * (dt / self.thermocouple_lag_s)
+        self.thermocouple_temp_C += (self.wafer_temp_C - self.thermocouple_temp_C) * (
+            dt / self.thermocouple_lag_s
+        )
 
         # Thermocouple noise (less than pyrometer)
         tc_noise = self.rng.normal(0, 1.0)  # ±1°C
@@ -285,6 +304,7 @@ class ThermalPlantModel:
 # HIL Driver Implementation
 # ============================================================================
 
+
 class RTPHILDriver(RTPDriver):
     """Hardware-in-Loop driver with thermal plant simulation."""
 
@@ -293,7 +313,7 @@ class RTPHILDriver(RTPDriver):
         equipment_id: str,
         num_zones: int = 4,
         random_seed: Optional[int] = None,
-        simulation_timestep_s: float = 0.1
+        simulation_timestep_s: float = 0.1,
     ):
         super().__init__(equipment_id)
         self.num_zones = num_zones
@@ -359,7 +379,9 @@ class RTPHILDriver(RTPDriver):
         self._last_sim_update = now
 
     # Temperature control
-    async def set_target_temperature(self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None) -> bool:
+    async def set_target_temperature(
+        self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None
+    ) -> bool:
         logger.info(f"HIL: Setting target temperature: {temp_C}°C")
         self.thermal_plant.set_setpoint(temp_C)
 
@@ -382,7 +404,7 @@ class RTPHILDriver(RTPDriver):
             "thermocouple_C": self.thermal_plant.thermocouple_temp_C,
             "setpoint_C": self.thermal_plant.setpoint_C,
             "deviation_C": abs(self.thermal_plant.wafer_temp_C - self.thermal_plant.setpoint_C),
-            "zone_temps_C": [z.temperature_C for z in self.thermal_plant.zones]
+            "zone_temps_C": [z.temperature_C for z in self.thermal_plant.zones],
         }
 
     async def set_emissivity(self, emissivity: float) -> bool:
@@ -433,9 +455,7 @@ class RTPHILDriver(RTPDriver):
     async def get_gas_flow(self) -> GasFlowParameters:
         if self._gas_params is None:
             return GasFlowParameters(
-                gas_type=AmbientGas.NITROGEN,
-                flow_rate_sccm=0.0,
-                chamber_pressure_torr=760.0
+                gas_type=AmbientGas.NITROGEN, flow_rate_sccm=0.0, chamber_pressure_torr=760.0
             )
         return self._gas_params
 
@@ -480,7 +500,9 @@ class RTPHILDriver(RTPDriver):
         # Start first segment
         if self._current_recipe.segments:
             first_segment = self._current_recipe.segments[0]
-            await self.set_target_temperature(first_segment.target_temp_C, first_segment.ramp_rate_C_per_s)
+            await self.set_target_temperature(
+                first_segment.target_temp_C, first_segment.ramp_rate_C_per_s
+            )
 
         return self._run_id
 
@@ -512,10 +534,14 @@ class RTPHILDriver(RTPDriver):
                 "current_segment": 0,
                 "total_segments": 0,
                 "elapsed_time_s": 0.0,
-                "progress_pct": 0.0
+                "progress_pct": 0.0,
             }
 
-        elapsed = (datetime.now() - self._recipe_start_time).total_seconds() if self._recipe_start_time else 0.0
+        elapsed = (
+            (datetime.now() - self._recipe_start_time).total_seconds()
+            if self._recipe_start_time
+            else 0.0
+        )
         num_segments = len(self._current_recipe.segments)
 
         # Check if we should advance to next segment
@@ -526,7 +552,11 @@ class RTPHILDriver(RTPDriver):
             # Estimate time to reach target
             current_temp = self.thermal_plant.wafer_temp_C
             temp_diff = abs(segment.target_temp_C - current_temp)
-            ramp_time = temp_diff / max(segment.ramp_rate_C_per_s, 0.1) if segment.ramp_rate_C_per_s > 0 else 0
+            ramp_time = (
+                temp_diff / max(segment.ramp_rate_C_per_s, 0.1)
+                if segment.ramp_rate_C_per_s > 0
+                else 0
+            )
 
             # If reached target and dwell complete, move to next segment
             if temp_diff < 5.0 and segment_elapsed >= ramp_time + segment.dwell_time_s:
@@ -535,7 +565,9 @@ class RTPHILDriver(RTPDriver):
 
                 if self._current_segment_index < num_segments:
                     next_segment = self._current_recipe.segments[self._current_segment_index]
-                    await self.set_target_temperature(next_segment.target_temp_C, next_segment.ramp_rate_C_per_s)
+                    await self.set_target_temperature(
+                        next_segment.target_temp_C, next_segment.ramp_rate_C_per_s
+                    )
                 else:
                     # Recipe complete
                     await self.stop_recipe()
@@ -547,10 +579,12 @@ class RTPHILDriver(RTPDriver):
             "current_segment": self._current_segment_index,
             "total_segments": num_segments,
             "elapsed_time_s": elapsed,
-            "progress_pct": (self._current_segment_index / num_segments * 100) if num_segments > 0 else 0.0,
+            "progress_pct": (
+                (self._current_segment_index / num_segments * 100) if num_segments > 0 else 0.0
+            ),
             "current_temp_C": self.thermal_plant.wafer_temp_C,
             "target_temp_C": self.thermal_plant.setpoint_C,
-            "overshoot_pct": self.thermal_plant.get_overshoot()
+            "overshoot_pct": self.thermal_plant.get_overshoot(),
         }
 
     # Status and diagnostics
@@ -566,7 +600,7 @@ class RTPHILDriver(RTPDriver):
             "lamp_overtemp": not self.thermal_plant.lamp_saturation_reached,
             "pyrometer_valid": True,
             "pressure_ok": True,
-            "e_stop": True
+            "e_stop": True,
         }
 
     # Additional HIL-specific methods
@@ -576,8 +610,4 @@ class RTPHILDriver(RTPDriver):
 
 
 # Export
-__all__ = [
-    "RTPHILDriver",
-    "ThermalPlantModel",
-    "ThermalZoneState"
-]
+__all__ = ["RTPHILDriver", "ThermalPlantModel", "ThermalZoneState"]

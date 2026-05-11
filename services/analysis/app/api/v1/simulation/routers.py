@@ -28,7 +28,7 @@ from .schemas import (
     CalibrationRequest,
     CalibrationResponse,
     SimulationJob,
-    ErrorResponse
+    ErrorResponse,
 )
 
 # Import diffusion simulation functions
@@ -45,8 +45,9 @@ try:
     from app.simulation.database import (
         save_simulation,
         get_simulation,
-        health_check as db_health_check
+        health_check as db_health_check,
     )
+
     DATABASE_AVAILABLE = True
     logger = logging.getLogger(__name__)
     logger.info("Database integration enabled")
@@ -66,7 +67,14 @@ results_db: Dict[str, Dict] = {}
 # HELPER FUNCTIONS
 # ============================================================================
 
-def save_simulation_result(simulation_id: str, simulation_type: str, parameters: dict, results: dict, execution_time_ms: int = None):
+
+def save_simulation_result(
+    simulation_id: str,
+    simulation_type: str,
+    parameters: dict,
+    results: dict,
+    execution_time_ms: int = None,
+):
     """
     Save simulation result to database (if available) or in-memory storage
 
@@ -79,16 +87,18 @@ def save_simulation_result(simulation_id: str, simulation_type: str, parameters:
     """
     if DATABASE_AVAILABLE:
         try:
-            save_simulation({
-                "simulation_id": simulation_id,
-                "simulation_type": simulation_type,
-                "parameters": parameters,
-                "results": results,
-                "status": "completed",
-                "execution_time_ms": execution_time_ms,
-                "module_version": "1.12.0",
-                "created_at": datetime.utcnow()
-            })
+            save_simulation(
+                {
+                    "simulation_id": simulation_id,
+                    "simulation_type": simulation_type,
+                    "parameters": parameters,
+                    "results": results,
+                    "status": "completed",
+                    "execution_time_ms": execution_time_ms,
+                    "module_version": "1.12.0",
+                    "created_at": datetime.utcnow(),
+                }
+            )
             logger.debug(f"Simulation {simulation_id} saved to database")
         except Exception as e:
             logger.warning(f"Failed to save to database, using memory: {e}")
@@ -114,6 +124,7 @@ def get_simulation_result(simulation_id: str) -> Optional[dict]:
 # DIFFUSION SIMULATION ENDPOINTS
 # ============================================================================
 
+
 @router.post("/diffusion", response_model=DiffusionResponse)
 async def run_diffusion_simulation(request: DiffusionRequest):
     """
@@ -127,6 +138,7 @@ async def run_diffusion_simulation(request: DiffusionRequest):
     Uses Session 2 implementation - Production ready!
     """
     import time
+
     try:
         # Generate unique ID and start timer
         simulation_id = str(uuid.uuid4())
@@ -144,7 +156,7 @@ async def run_diffusion_simulation(request: DiffusionRequest):
             dopant_params = {
                 "boron": (0.76, 3.46),
                 "phosphorus": (3.85, 3.66),
-                "arsenic": (0.066, 3.44)
+                "arsenic": (0.066, 3.44),
             }
 
             D0, Ea = dopant_params.get(request.dopant, (0.76, 3.46))
@@ -157,7 +169,7 @@ async def run_diffusion_simulation(request: DiffusionRequest):
                 D0=D0,
                 Ea=Ea,
                 Cs=request.initial_concentration,
-                NA0=1e15  # Background doping
+                NA0=1e15,  # Background doping
             )
 
             # Calculate junction depth
@@ -174,10 +186,7 @@ async def run_diffusion_simulation(request: DiffusionRequest):
             response = DiffusionResponse(
                 simulation_id=simulation_id,
                 status="completed",
-                profile=DiffusionProfile(
-                    depth=x.tolist(),
-                    concentration=C.tolist()
-                ),
+                profile=DiffusionProfile(depth=x.tolist(), concentration=C.tolist()),
                 junction_depth=float(xj) if xj is not None else None,
                 sheet_resistance=float(Rs),
                 metadata={
@@ -187,8 +196,8 @@ async def run_diffusion_simulation(request: DiffusionRequest):
                     "dopant": request.dopant,
                     "D0": D0,
                     "Ea": Ea,
-                    "implementation": "Session 2 - Production Ready"
-                }
+                    "implementation": "Session 2 - Production Ready",
+                },
             )
         else:
             raise ValueError(f"Model '{request.model}' not yet implemented. Use 'fick' or 'erfc'.")
@@ -200,10 +209,12 @@ async def run_diffusion_simulation(request: DiffusionRequest):
             simulation_type="diffusion",
             parameters=request.dict(),
             results=response.dict(),
-            execution_time_ms=execution_time_ms
+            execution_time_ms=execution_time_ms,
         )
 
-        logger.info(f"Diffusion simulation {simulation_id} completed in {execution_time_ms}ms using {request.model} model")
+        logger.info(
+            f"Diffusion simulation {simulation_id} completed in {execution_time_ms}ms using {request.model} model"
+        )
         return response
 
     except Exception as e:
@@ -225,6 +236,7 @@ async def get_diffusion_result(simulation_id: str):
 # OXIDATION SIMULATION ENDPOINTS
 # ============================================================================
 
+
 @router.post("/oxidation", response_model=OxidationResponse)
 async def run_oxidation_simulation(request: OxidationRequest):
     """
@@ -235,6 +247,7 @@ async def run_oxidation_simulation(request: OxidationRequest):
     **Implementation will be completed when oxidation modules are integrated.**
     """
     import time
+
     try:
         # Generate unique ID and start timer
         simulation_id = str(uuid.uuid4())
@@ -243,9 +256,7 @@ async def run_oxidation_simulation(request: OxidationRequest):
         # Placeholder response
         # TODO: Replace with actual Deal-Grove simulation call
         time_points = [i * request.time / 100 for i in range(101)]
-        thickness_profile = [
-            request.initial_oxide_thickness + (i * 0.5) for i in range(101)
-        ]
+        thickness_profile = [request.initial_oxide_thickness + (i * 0.5) for i in range(101)]
 
         response = OxidationResponse(
             simulation_id=simulation_id,
@@ -257,8 +268,8 @@ async def run_oxidation_simulation(request: OxidationRequest):
             deal_grove_params={
                 "B": 0.1,  # Linear rate constant
                 "B_over_A": 0.5,  # Parabolic rate constant / linear rate constant
-                "tau": 0.0  # Time offset
-            }
+                "tau": 0.0,  # Time offset
+            },
         )
 
         # Store result (database or in-memory)
@@ -268,7 +279,7 @@ async def run_oxidation_simulation(request: OxidationRequest):
             simulation_type="oxidation",
             parameters=request.dict(),
             results=response.dict(),
-            execution_time_ms=execution_time_ms
+            execution_time_ms=execution_time_ms,
         )
 
         logger.info(f"Oxidation simulation {simulation_id} completed in {execution_time_ms}ms")
@@ -293,6 +304,7 @@ async def get_oxidation_result(simulation_id: str):
 # MODEL CALIBRATION ENDPOINTS
 # ============================================================================
 
+
 @router.post("/calibrate", response_model=CalibrationResponse)
 async def calibrate_model(request: CalibrationRequest):
     """
@@ -311,13 +323,9 @@ async def calibrate_model(request: CalibrationRequest):
         response = CalibrationResponse(
             calibration_id=calibration_id,
             status="completed",
-            calibrated_params={
-                "B": 0.12,
-                "B_over_A": 0.45,
-                "activation_energy": 1.2
-            },
+            calibrated_params={"B": 0.12, "B_over_A": 0.45, "activation_energy": 1.2},
             rmse=2.5,
-            r_squared=0.98
+            r_squared=0.98,
         )
 
         # Store result
@@ -334,6 +342,7 @@ async def calibrate_model(request: CalibrationRequest):
 # ============================================================================
 # JOB MANAGEMENT ENDPOINTS
 # ============================================================================
+
 
 @router.get("/jobs/{job_id}", response_model=SimulationJob)
 async def get_job_status(job_id: str):
@@ -354,6 +363,7 @@ async def list_jobs(limit: int = 50):
 # UTILITY ENDPOINTS
 # ============================================================================
 
+
 @router.get("/health")
 async def health_check():
     """Health check for simulation service"""
@@ -369,9 +379,11 @@ async def health_check():
         "status": "healthy",
         "service": "simulation",
         "database_status": db_status,
-        "storage_mode": "database" if (DATABASE_AVAILABLE and db_status == "connected") else "memory",
+        "storage_mode": (
+            "database" if (DATABASE_AVAILABLE and db_status == "connected") else "memory"
+        ),
         "simulations_completed": len(results_db),
-        "active_jobs": len([j for j in jobs_db.values() if j.get("status") == "running"])
+        "active_jobs": len([j for j in jobs_db.values() if j.get("status") == "running"]),
     }
 
 

@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 # In-Memory Token Bucket Rate Limiter
 # ============================================================================
 
+
 class TokenBucket:
     """
     Token bucket algorithm for rate limiting.
@@ -99,6 +100,7 @@ class TokenBucket:
 # Sliding Window Rate Limiter
 # ============================================================================
 
+
 class SlidingWindowRateLimiter:
     """
     Sliding window rate limiter using timestamps.
@@ -170,6 +172,7 @@ class SlidingWindowRateLimiter:
 # ============================================================================
 # Redis-Based Distributed Rate Limiter
 # ============================================================================
+
 
 class RedisRateLimiter:
     """
@@ -255,6 +258,7 @@ class RedisRateLimiter:
 # ============================================================================
 # Rate Limiting Middleware
 # ============================================================================
+
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """
@@ -491,6 +495,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 # ============================================================================
 # Endpoint-Specific Rate Limiting Decorator
 # ============================================================================
+
 
 def rate_limit(
     max_requests: int,

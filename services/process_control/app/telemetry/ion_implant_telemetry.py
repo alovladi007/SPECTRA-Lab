@@ -15,9 +15,11 @@ logger = logging.getLogger(__name__)
 # Telemetry Data Classes
 # ============================================================================
 
+
 @dataclass
 class IonImplantTelemetryFrame:
     """Single frame of ion implant telemetry data."""
+
     timestamp: str
     run_id: Optional[str]
     status: str
@@ -71,14 +73,12 @@ class IonImplantTelemetryFrame:
 # Telemetry Manager
 # ============================================================================
 
+
 class IonImplantTelemetryManager:
     """Manages telemetry streaming for ion implanter."""
 
     def __init__(
-        self,
-        driver: IonImplantDriver,
-        sample_rate_hz: float = 10.0,
-        max_buffer_size: int = 1000
+        self, driver: IonImplantDriver, sample_rate_hz: float = 10.0, max_buffer_size: int = 1000
     ):
         """
         Initialize telemetry manager.
@@ -173,7 +173,7 @@ class IonImplantTelemetryManager:
             wafer_rotation_deg=wafer_pos.rotation_angle_deg,
             # Interlocks
             interlocks_ok=all_interlocks_ok,
-            interlock_status=interlocks
+            interlock_status=interlocks,
         )
 
         # Add to buffer
@@ -237,7 +237,7 @@ class IonImplantTelemetryManager:
                 return {
                     "buffer_size": 0,
                     "sample_rate_hz": self.sample_rate_hz,
-                    "is_streaming": self._is_streaming
+                    "is_streaming": self._is_streaming,
                 }
 
             # Calculate statistics from buffer
@@ -254,18 +254,27 @@ class IonImplantTelemetryManager:
                     "mean_mA": sum(beam_currents) / len(beam_currents),
                     "min_mA": min(beam_currents),
                     "max_mA": max(beam_currents),
-                    "std_mA": (sum((x - sum(beam_currents)/len(beam_currents))**2 for x in beam_currents) / len(beam_currents))**0.5
+                    "std_mA": (
+                        sum(
+                            (x - sum(beam_currents) / len(beam_currents)) ** 2
+                            for x in beam_currents
+                        )
+                        / len(beam_currents)
+                    )
+                    ** 0.5,
                 },
                 "dose_stats": {
                     "latest_cm2": doses[-1],
-                    "rate_cm2_per_s": (doses[-1] - doses[0]) / max(1.0, len(self._buffer) * self.sample_period_s)
-                }
+                    "rate_cm2_per_s": (doses[-1] - doses[0])
+                    / max(1.0, len(self._buffer) * self.sample_period_s),
+                },
             }
 
 
 # ============================================================================
 # Batch Telemetry Recorder
 # ============================================================================
+
 
 class IonImplantTelemetryRecorder:
     """Records telemetry to file for batch processing."""
@@ -324,23 +333,23 @@ class IonImplantTelemetryRecorder:
 
         data = {
             "metadata": {
-                "recording_start": self._recorded_frames[0].timestamp if self._recorded_frames else None,
-                "recording_end": self._recorded_frames[-1].timestamp if self._recorded_frames else None,
+                "recording_start": (
+                    self._recorded_frames[0].timestamp if self._recorded_frames else None
+                ),
+                "recording_end": (
+                    self._recorded_frames[-1].timestamp if self._recorded_frames else None
+                ),
                 "num_frames": len(self._recorded_frames),
-                "sample_rate_hz": self.manager.sample_rate_hz
+                "sample_rate_hz": self.manager.sample_rate_hz,
             },
-            "frames": self.export_to_dict()
+            "frames": self.export_to_dict(),
         }
 
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(data, f, indent=2)
 
         logger.info(f"Exported {len(self._recorded_frames)} frames to {filepath}")
 
 
 # Export
-__all__ = [
-    "IonImplantTelemetryFrame",
-    "IonImplantTelemetryManager",
-    "IonImplantTelemetryRecorder"
-]
+__all__ = ["IonImplantTelemetryFrame", "IonImplantTelemetryManager", "IonImplantTelemetryRecorder"]

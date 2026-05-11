@@ -73,6 +73,7 @@ def get_engine():
 
         # Configure 30-second statement timeout for PostgreSQL connections only
         if database_url.startswith("postgresql"):
+
             @event.listens_for(_engine, "connect")
             def _set_postgres_pragmas(dbapi_connection, connection_record):
                 cursor = dbapi_connection.cursor()
@@ -112,15 +113,16 @@ SessionLocal = _SessionLocalProxy()
 # Session Management
 # ============================================================================
 
+
 def get_db() -> Session:
     """
     FastAPI dependency for database sessions.
-    
+
     Usage:
         @app.get("/items")
         async def list_items(db: Session = Depends(get_db)):
             return db.query(Item).all()
-    
+
     Yields:
         Session: SQLAlchemy session
     """
@@ -139,13 +141,13 @@ def get_db() -> Session:
 def session_scope():
     """
     Context manager for standalone session usage.
-    
+
     Usage:
         with session_scope() as session:
             user = session.query(User).first()
             user.name = "Updated"
             session.commit()
-    
+
     Yields:
         Session: SQLAlchemy session with automatic commit/rollback
     """
@@ -165,10 +167,11 @@ def session_scope():
 # Health Check
 # ============================================================================
 
+
 def check_database_health() -> dict:
     """
     Verify database connectivity and basic operations.
-    
+
     Returns:
         dict: Health status with connection info
     """
@@ -177,24 +180,17 @@ def check_database_health() -> dict:
             result = session.execute("SELECT 1").scalar()
             if result != 1:
                 raise Exception("Unexpected query result")
-        
-        return {
-            "status": "healthy",
-            "database": "postgresql",
-            "connection": "active"
-        }
+
+        return {"status": "healthy", "database": "postgresql", "connection": "active"}
     except Exception as e:
         logger.error(f"Database health check failed: {e}")
-        return {
-            "status": "unhealthy",
-            "database": "postgresql",
-            "error": str(e)
-        }
+        return {"status": "unhealthy", "database": "postgresql", "error": str(e)}
 
 
 # ============================================================================
 # Testing Helpers
 # ============================================================================
+
 
 def create_all_tables():
     """Create all tables (for testing only)."""
@@ -209,6 +205,7 @@ def drop_all_tables():
 # ============================================================================
 # Cleanup
 # ============================================================================
+
 
 def dispose_engine():
     """Dispose of the engine connection pool (no-op if never built)."""

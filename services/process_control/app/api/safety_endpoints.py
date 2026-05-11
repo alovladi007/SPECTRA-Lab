@@ -7,14 +7,27 @@ from datetime import datetime, timedelta
 from pydantic import BaseModel
 
 from app.safety import (
-    CalibrationRecord, SafetyApproval, AuditRecord, SOPGate,
-    UncertaintyBudget, IonImplantUncertaintyBudget, RTPUncertaintyBudget,
-    HazardLevel, CalibrationStatus, ApprovalStatus, InstrumentType,
-    check_calibration_status, check_safety_approval, create_audit_record,
-    calculate_ion_implant_uncertainty, calculate_rtp_uncertainty,
-    _calibration_records, _safety_approvals, _audit_records, _sop_gates
+    CalibrationRecord,
+    SafetyApproval,
+    AuditRecord,
+    SOPGate,
+    UncertaintyBudget,
+    IonImplantUncertaintyBudget,
+    RTPUncertaintyBudget,
+    HazardLevel,
+    CalibrationStatus,
+    ApprovalStatus,
+    InstrumentType,
+    check_calibration_status,
+    check_safety_approval,
+    create_audit_record,
+    calculate_ion_implant_uncertainty,
+    calculate_rtp_uncertainty,
+    _calibration_records,
+    _safety_approvals,
+    _audit_records,
+    _sop_gates,
 )
-
 
 # Create router
 safety_router = APIRouter(prefix="/api/v1/safety", tags=["Safety & Calibration"])
@@ -24,8 +37,10 @@ safety_router = APIRouter(prefix="/api/v1/safety", tags=["Safety & Calibration"]
 # Request/Response Schemas
 # ============================================================================
 
+
 class CalibrationCreateRequest(BaseModel):
     """Request to create calibration record."""
+
     instrument_id: UUID
     instrument_type: InstrumentType
     instrument_name: str
@@ -39,6 +54,7 @@ class CalibrationCreateRequest(BaseModel):
 
 class ApprovalRequest(BaseModel):
     """Request for safety approval."""
+
     run_id: UUID
     process_type: str
     hazard_level: HazardLevel
@@ -49,6 +65,7 @@ class ApprovalRequest(BaseModel):
 
 class ApprovalDecision(BaseModel):
     """Approval or rejection decision."""
+
     approver: str
     approved: bool
     reason: Optional[str] = None
@@ -57,6 +74,7 @@ class ApprovalDecision(BaseModel):
 
 class IonImplantUncertaintyRequest(BaseModel):
     """Request to calculate ion implant uncertainty."""
+
     energy_keV: float
     dose_cm2: float
     current_mA: float
@@ -65,6 +83,7 @@ class IonImplantUncertaintyRequest(BaseModel):
 
 class RTPUncertaintyRequest(BaseModel):
     """Request to calculate RTP uncertainty."""
+
     temperature_C: float
     emissivity: float
     instrument_ids: List[UUID]
@@ -73,6 +92,7 @@ class RTPUncertaintyRequest(BaseModel):
 # ============================================================================
 # Calibration Endpoints
 # ============================================================================
+
 
 @safety_router.post("/calibration/records", response_model=CalibrationRecord)
 async def create_calibration_record(request: CalibrationCreateRequest):
@@ -90,7 +110,7 @@ async def create_calibration_record(request: CalibrationCreateRequest):
         uncertainty_pct=request.uncertainty_pct,
         standard_used=request.standard_used,
         next_cal_due=now + timedelta(days=request.validity_days - 30),  # 30 days before expiry
-        notes=request.notes
+        notes=request.notes,
     )
 
     _calibration_records[request.instrument_id] = record
@@ -100,8 +120,7 @@ async def create_calibration_record(request: CalibrationCreateRequest):
 
 @safety_router.get("/calibration/records", response_model=List[CalibrationRecord])
 async def list_calibration_records(
-    status: Optional[CalibrationStatus] = None,
-    instrument_type: Optional[InstrumentType] = None
+    status: Optional[CalibrationStatus] = None, instrument_type: Optional[InstrumentType] = None
 ):
     """List all calibration records with optional filters."""
     records = list(_calibration_records.values())
@@ -123,8 +142,8 @@ async def get_calibration_record(instrument_id: UUID):
             status_code=404,
             detail={
                 "error_code": "CALIBRATION_NOT_FOUND",
-                "message": f"No calibration record found for instrument {instrument_id}"
-            }
+                "message": f"No calibration record found for instrument {instrument_id}",
+            },
         )
 
     return _calibration_records[instrument_id]
@@ -146,10 +165,10 @@ async def check_calibrations(instrument_ids: List[UUID]):
                     "status": cal.status,
                     "expiry_date": cal.expiry_date.isoformat(),
                     "days_until_expiry": cal.days_until_expiry,
-                    "uncertainty_pct": cal.uncertainty_pct
+                    "uncertainty_pct": cal.uncertainty_pct,
                 }
                 for inst_id, cal in calibrations.items()
-            }
+            },
         }
     except HTTPException as e:
         # Re-raise with same detail
@@ -160,6 +179,7 @@ async def check_calibrations(instrument_ids: List[UUID]):
 # Safety Approval Endpoints
 # ============================================================================
 
+
 @safety_router.post("/approvals/request", response_model=SafetyApproval)
 async def request_safety_approval(request: ApprovalRequest):
     """Submit a safety approval request."""
@@ -169,7 +189,7 @@ async def request_safety_approval(request: ApprovalRequest):
         hazard_level=request.hazard_level,
         requested_by=request.requested_by,
         hazards=request.hazards,
-        mitigations=request.mitigations
+        mitigations=request.mitigations,
     )
 
     _safety_approvals[approval.id] = approval
@@ -182,8 +202,8 @@ async def request_safety_approval(request: ApprovalRequest):
         details={
             "approval_id": str(approval.id),
             "hazard_level": request.hazard_level,
-            "hazards": request.hazards
-        }
+            "hazards": request.hazards,
+        },
     )
 
     return approval
@@ -206,11 +226,8 @@ async def approve_safety_request(approval_id: UUID, decision: ApprovalDecision):
             run_id=approval.run_id,
             event_type="approval_rejected",
             user=decision.approver,
-            details={
-                "approval_id": str(approval_id),
-                "reason": decision.reason
-            },
-            e_signature=decision.e_signature
+            details={"approval_id": str(approval_id), "reason": decision.reason},
+            e_signature=decision.e_signature,
         )
 
         return approval
@@ -223,16 +240,12 @@ async def approve_safety_request(approval_id: UUID, decision: ApprovalDecision):
         # Second approver
         if decision.approver == approval.approver_1:
             raise HTTPException(
-                status_code=400,
-                detail="Second approver must be different from first approver"
+                status_code=400, detail="Second approver must be different from first approver"
             )
         approval.approver_2 = decision.approver
         approval.approved_at_2 = datetime.now()
     else:
-        raise HTTPException(
-            status_code=400,
-            detail="Approval already has sufficient approvers"
-        )
+        raise HTTPException(status_code=400, detail="Approval already has sufficient approvers")
 
     # Check if fully approved
     if approval.is_fully_approved:
@@ -245,9 +258,9 @@ async def approve_safety_request(approval_id: UUID, decision: ApprovalDecision):
         details={
             "approval_id": str(approval_id),
             "approver_number": 1 if approval.approver_2 is None else 2,
-            "fully_approved": approval.is_fully_approved
+            "fully_approved": approval.is_fully_approved,
         },
-        e_signature=decision.e_signature
+        e_signature=decision.e_signature,
     )
 
     return approval
@@ -255,8 +268,7 @@ async def approve_safety_request(approval_id: UUID, decision: ApprovalDecision):
 
 @safety_router.get("/approvals", response_model=List[SafetyApproval])
 async def list_approvals(
-    status: Optional[ApprovalStatus] = None,
-    process_type: Optional[str] = None
+    status: Optional[ApprovalStatus] = None, process_type: Optional[str] = None
 ):
     """List all safety approval requests."""
     approvals = list(_safety_approvals.values())
@@ -291,9 +303,7 @@ async def get_approval_by_run(run_id: UUID):
 
 @safety_router.post("/approvals/run/{run_id}/check")
 async def check_approval_for_run(
-    run_id: UUID,
-    process_type: str,
-    hazard_level: Optional[HazardLevel] = None
+    run_id: UUID, process_type: str, hazard_level: Optional[HazardLevel] = None
 ):
     """
     Check if run has required approvals.
@@ -302,14 +312,8 @@ async def check_approval_for_run(
     try:
         approval = await check_safety_approval(run_id, process_type, hazard_level)
         if approval is None:
-            return {
-                "status": "no_approval_required",
-                "hazard_level": hazard_level
-            }
-        return {
-            "status": "approved",
-            "approval": approval
-        }
+            return {"status": "no_approval_required", "hazard_level": hazard_level}
+        return {"status": "approved", "approval": approval}
     except HTTPException as e:
         raise e
 
@@ -317,6 +321,7 @@ async def check_approval_for_run(
 # ============================================================================
 # SOP Gate Endpoints
 # ============================================================================
+
 
 @safety_router.get("/sop-gates", response_model=List[SOPGate])
 async def list_sop_gates():
@@ -337,6 +342,7 @@ async def get_sop_gate(gate_key: str):
 # Uncertainty Budget Endpoints
 # ============================================================================
 
+
 @safety_router.post("/uncertainty/ion-implant", response_model=IonImplantUncertaintyBudget)
 async def calculate_ion_uncertainty(request: IonImplantUncertaintyRequest):
     """Calculate uncertainty budget for ion implantation."""
@@ -351,16 +357,13 @@ async def calculate_ion_uncertainty(request: IonImplantUncertaintyRequest):
             break
 
     if integrator_cal is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Beam current integrator calibration not found"
-        )
+        raise HTTPException(status_code=400, detail="Beam current integrator calibration not found")
 
     budget = calculate_ion_implant_uncertainty(
         energy_keV=request.energy_keV,
         dose_cm2=request.dose_cm2,
         current_mA=request.current_mA,
-        calibration_uncertainty=integrator_cal.uncertainty_pct / 100.0
+        calibration_uncertainty=integrator_cal.uncertainty_pct / 100.0,
     )
 
     return budget
@@ -380,10 +383,7 @@ async def calculate_rtp_uncertainty_endpoint(request: RTPUncertaintyRequest):
             break
 
     if pyrometer_cal is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Pyrometer calibration not found"
-        )
+        raise HTTPException(status_code=400, detail="Pyrometer calibration not found")
 
     # Convert percentage to absolute temperature uncertainty
     pyrometer_uncertainty_C = request.temperature_C * (pyrometer_cal.uncertainty_pct / 100.0)
@@ -391,7 +391,7 @@ async def calculate_rtp_uncertainty_endpoint(request: RTPUncertaintyRequest):
     budget = calculate_rtp_uncertainty(
         temperature_C=request.temperature_C,
         emissivity=request.emissivity,
-        pyrometer_cal_uncertainty=pyrometer_uncertainty_C
+        pyrometer_cal_uncertainty=pyrometer_uncertainty_C,
     )
 
     return budget
@@ -401,12 +401,13 @@ async def calculate_rtp_uncertainty_endpoint(request: RTPUncertaintyRequest):
 # Audit Trail Endpoints
 # ============================================================================
 
+
 @safety_router.get("/audit/records", response_model=List[AuditRecord])
 async def list_audit_records(
     run_id: Optional[UUID] = None,
     event_type: Optional[str] = None,
     user: Optional[str] = None,
-    limit: int = 100
+    limit: int = 100,
 ):
     """List audit records with optional filters."""
     records = _audit_records.copy()
@@ -438,29 +439,21 @@ async def get_audit_record(record_id: UUID):
 
 @safety_router.post("/audit/e-sign")
 async def create_e_signature(
-    run_id: UUID,
-    user: str,
-    role: str,
-    signature: str,
-    comments: Optional[str] = None
+    run_id: UUID, user: str, role: str, signature: str, comments: Optional[str] = None
 ):
     """Create an e-signature audit record."""
     record = create_audit_record(
         run_id=run_id,
         event_type="e_signature",
         user=user,
-        details={
-            "role": role,
-            "comments": comments,
-            "timestamp": datetime.now().isoformat()
-        },
-        e_signature=signature
+        details={"role": role, "comments": comments, "timestamp": datetime.now().isoformat()},
+        e_signature=signature,
     )
 
     return {
         "record_id": str(record.id),
         "message": "E-signature recorded",
-        "timestamp": record.timestamp.isoformat()
+        "timestamp": record.timestamp.isoformat(),
     }
 
 
@@ -468,25 +461,29 @@ async def create_e_signature(
 # Compliance Summary Endpoint
 # ============================================================================
 
+
 @safety_router.get("/compliance/summary")
 async def get_compliance_summary():
     """Get overall compliance summary."""
     # Calibration status
     total_instruments = len(_calibration_records)
-    expired = sum(1 for cal in _calibration_records.values()
-                  if cal.status == CalibrationStatus.EXPIRED)
-    expiring_soon = sum(1 for cal in _calibration_records.values()
-                       if cal.status == CalibrationStatus.EXPIRING_SOON)
+    expired = sum(
+        1 for cal in _calibration_records.values() if cal.status == CalibrationStatus.EXPIRED
+    )
+    expiring_soon = sum(
+        1 for cal in _calibration_records.values() if cal.status == CalibrationStatus.EXPIRING_SOON
+    )
     valid = total_instruments - expired - expiring_soon
 
     # Approval status
     total_approvals = len(_safety_approvals)
-    pending = sum(1 for appr in _safety_approvals.values()
-                 if appr.status == ApprovalStatus.PENDING)
-    approved = sum(1 for appr in _safety_approvals.values()
-                  if appr.status == ApprovalStatus.APPROVED)
-    rejected = sum(1 for appr in _safety_approvals.values()
-                  if appr.status == ApprovalStatus.REJECTED)
+    pending = sum(1 for appr in _safety_approvals.values() if appr.status == ApprovalStatus.PENDING)
+    approved = sum(
+        1 for appr in _safety_approvals.values() if appr.status == ApprovalStatus.APPROVED
+    )
+    rejected = sum(
+        1 for appr in _safety_approvals.values() if appr.status == ApprovalStatus.REJECTED
+    )
 
     # Audit trail
     total_audits = len(_audit_records)
@@ -498,21 +495,23 @@ async def get_compliance_summary():
             "valid": valid,
             "expiring_soon": expiring_soon,
             "expired": expired,
-            "compliance_rate": (valid / total_instruments * 100) if total_instruments > 0 else 100.0
+            "compliance_rate": (
+                (valid / total_instruments * 100) if total_instruments > 0 else 100.0
+            ),
         },
         "approvals": {
             "total": total_approvals,
             "pending": pending,
             "approved": approved,
             "rejected": rejected,
-            "approval_rate": (approved / total_approvals * 100) if total_approvals > 0 else 0.0
+            "approval_rate": (approved / total_approvals * 100) if total_approvals > 0 else 0.0,
         },
         "audit": {
             "total_records": total_audits,
             "e_signatures": e_signatures,
-            "chain_integrity": "verified"  # In production, verify chain
+            "chain_integrity": "verified",  # In production, verify chain
         },
-        "overall_status": "COMPLIANT" if expired == 0 and pending == 0 else "NEEDS_ATTENTION"
+        "overall_status": "COMPLIANT" if expired == 0 and pending == 0 else "NEEDS_ATTENTION",
     }
 
 

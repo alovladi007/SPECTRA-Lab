@@ -12,13 +12,14 @@ from datetime import datetime, timedelta
 from enum import Enum
 import time
 
-
 # ============================================================================
 # Retraining Scheduler Data Structures
 # ============================================================================
 
+
 class RetrainingTrigger(Enum):
     """Types of retraining triggers."""
+
     TIME_BASED = "time_based"  # Periodic retraining (e.g., weekly)
     DRIFT_BASED = "drift_based"  # Triggered by drift alerts
     PERFORMANCE_BASED = "performance_based"  # Triggered by performance degradation
@@ -27,6 +28,7 @@ class RetrainingTrigger(Enum):
 
 class RetrainingStatus(Enum):
     """Status of retraining job."""
+
     SCHEDULED = "scheduled"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -37,6 +39,7 @@ class RetrainingStatus(Enum):
 @dataclass
 class RetrainingPolicy:
     """Policy for model retraining."""
+
     model_name: str
     model_type: str  # "ion_vm", "rtp_vm"
 
@@ -66,6 +69,7 @@ class RetrainingPolicy:
 @dataclass
 class RetrainingJob:
     """Retraining job record."""
+
     job_id: str
     model_name: str
     model_type: str
@@ -96,6 +100,7 @@ class RetrainingJob:
 # ============================================================================
 # Retraining Scheduler
 # ============================================================================
+
 
 class RetrainingScheduler:
     """Automated retraining scheduler for VM models.
@@ -134,7 +139,7 @@ class RetrainingScheduler:
         for filename in os.listdir(self.policies_dir):
             if filename.endswith(".json"):
                 filepath = os.path.join(self.policies_dir, filename)
-                with open(filepath, 'r') as f:
+                with open(filepath, "r") as f:
                     data = json.load(f)
                     policy = RetrainingPolicy(**data)
                     self.policies[policy.model_name] = policy
@@ -144,12 +149,12 @@ class RetrainingScheduler:
         for filename in os.listdir(self.jobs_dir):
             if filename.endswith(".json"):
                 filepath = os.path.join(self.jobs_dir, filename)
-                with open(filepath, 'r') as f:
+                with open(filepath, "r") as f:
                     data = json.load(f)
                     job = RetrainingJob(
                         **data,
                         trigger=RetrainingTrigger(data["trigger"]),
-                        status=RetrainingStatus(data["status"])
+                        status=RetrainingStatus(data["status"]),
                     )
                     self.jobs[job.job_id] = job
 
@@ -163,7 +168,7 @@ class RetrainingScheduler:
 
         # Save to disk
         filepath = os.path.join(self.policies_dir, f"{policy.model_name}_policy.json")
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(asdict(policy), f, indent=2)
 
     def set_training_callback(self, callback: Callable):
@@ -219,21 +224,16 @@ class RetrainingScheduler:
             return False
 
         # Check last N alerts
-        last_n = recent_alerts[-policy.consecutive_drift_alerts:]
+        last_n = recent_alerts[-policy.consecutive_drift_alerts :]
 
         # All must exceed threshold
         all_exceed = all(
-            alert.get("psi_score", 0) >= policy.drift_threshold_psi
-            for alert in last_n
+            alert.get("psi_score", 0) >= policy.drift_threshold_psi for alert in last_n
         )
 
         return all_exceed
 
-    def check_performance_based_trigger(
-        self,
-        model_name: str,
-        current_performance: float
-    ) -> bool:
+    def check_performance_based_trigger(self, model_name: str, current_performance: float) -> bool:
         """Check if performance degradation triggers retraining.
 
         Args:
@@ -253,12 +253,18 @@ class RetrainingScheduler:
         # Calculate degradation percentage
         if policy.performance_metric in ["mae", "rmse"]:
             # Lower is better
-            degradation_pct = ((current_performance - policy.baseline_performance)
-                             / policy.baseline_performance * 100)
+            degradation_pct = (
+                (current_performance - policy.baseline_performance)
+                / policy.baseline_performance
+                * 100
+            )
         else:  # r2
             # Higher is better
-            degradation_pct = ((policy.baseline_performance - current_performance)
-                             / policy.baseline_performance * 100)
+            degradation_pct = (
+                (policy.baseline_performance - current_performance)
+                / policy.baseline_performance
+                * 100
+            )
 
         return degradation_pct >= policy.performance_threshold
 
@@ -277,7 +283,8 @@ class RetrainingScheduler:
         # Keep only recent alerts (last 24 hours)
         cutoff = time.time() - 86400
         self.drift_alert_history[model_name] = [
-            alert for alert in self.drift_alert_history[model_name]
+            alert
+            for alert in self.drift_alert_history[model_name]
             if alert.get("timestamp", 0) >= cutoff
         ]
 
@@ -286,7 +293,7 @@ class RetrainingScheduler:
         model_name: str,
         trigger: RetrainingTrigger,
         trigger_reason: str = "",
-        created_by: str = "system"
+        created_by: str = "system",
     ) -> str:
         """Schedule a retraining job.
 
@@ -315,7 +322,7 @@ class RetrainingScheduler:
             status=RetrainingStatus.SCHEDULED,
             scheduled_time=datetime.now().isoformat(),
             trigger_reason=trigger_reason,
-            created_by=created_by
+            created_by=created_by,
         )
 
         self.jobs[job_id] = job
@@ -352,7 +359,7 @@ class RetrainingScheduler:
             config = {
                 "min_samples": policy.min_training_samples,
                 "data_date_range_days": policy.data_date_range_days,
-                "auto_deploy": policy.auto_deploy
+                "auto_deploy": policy.auto_deploy,
             }
 
             # Execute training callback
@@ -408,7 +415,7 @@ class RetrainingScheduler:
                 job_id = self.schedule_retraining(
                     model_name,
                     RetrainingTrigger.TIME_BASED,
-                    f"Scheduled retraining (interval: {policy.retraining_interval_days} days)"
+                    f"Scheduled retraining (interval: {policy.retraining_interval_days} days)",
                 )
                 scheduled_jobs.append(job_id)
                 continue
@@ -418,7 +425,7 @@ class RetrainingScheduler:
                 job_id = self.schedule_retraining(
                     model_name,
                     RetrainingTrigger.DRIFT_BASED,
-                    f"Drift threshold exceeded (PSI ≥ {policy.drift_threshold_psi})"
+                    f"Drift threshold exceeded (PSI ≥ {policy.drift_threshold_psi})",
                 )
                 scheduled_jobs.append(job_id)
                 continue
@@ -431,10 +438,7 @@ class RetrainingScheduler:
         Returns:
             List of RetrainingJob objects
         """
-        return [
-            job for job in self.jobs.values()
-            if job.status == RetrainingStatus.SCHEDULED
-        ]
+        return [job for job in self.jobs.values() if job.status == RetrainingStatus.SCHEDULED]
 
     def get_job_status(self, job_id: str) -> Optional[RetrainingJob]:
         """Get status of a retraining job.
@@ -459,9 +463,7 @@ class RetrainingScheduler:
             self._save_job(job)
 
     def get_retraining_history(
-        self,
-        model_name: Optional[str] = None,
-        limit: int = 10
+        self, model_name: Optional[str] = None, limit: int = 10
     ) -> List[RetrainingJob]:
         """Get retraining history.
 
@@ -485,7 +487,7 @@ class RetrainingScheduler:
     def _save_policy(self, policy: RetrainingPolicy):
         """Save policy to disk."""
         filepath = os.path.join(self.policies_dir, f"{policy.model_name}_policy.json")
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(asdict(policy), f, indent=2)
 
     def _save_job(self, job: RetrainingJob):
@@ -496,13 +498,14 @@ class RetrainingScheduler:
         data["trigger"] = job.trigger.value
         data["status"] = job.status.value
 
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(data, f, indent=2)
 
 
 # ============================================================================
 # Helper Functions
 # ============================================================================
+
 
 def create_default_ion_vm_policy() -> RetrainingPolicy:
     """Create default retraining policy for Ion VM."""
@@ -519,7 +522,7 @@ def create_default_ion_vm_policy() -> RetrainingPolicy:
         performance_threshold=20.0,  # 20% degradation
         min_training_samples=1000,
         data_date_range_days=90,
-        auto_deploy=False  # Require manual approval for production
+        auto_deploy=False,  # Require manual approval for production
     )
 
 
@@ -538,7 +541,7 @@ def create_default_rtp_vm_policy() -> RetrainingPolicy:
         performance_threshold=20.0,  # 20% degradation
         min_training_samples=1000,
         data_date_range_days=90,
-        auto_deploy=False
+        auto_deploy=False,
     )
 
 

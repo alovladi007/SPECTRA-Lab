@@ -18,6 +18,7 @@ router = APIRouter(prefix="/api/sops", tags=["sops"])
 # Pydantic Schemas
 # ============================================================================
 
+
 class SOPBase(BaseModel):
     number: str
     title: str
@@ -44,21 +45,19 @@ class SOPResponse(SOPBase):
 # SOPs CRUD
 # ============================================================================
 
+
 @router.post("/", response_model=SOPResponse, status_code=status.HTTP_201_CREATED)
 def create_sop(
     sop_in: SOPCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Create a new SOP.
 
     **Permissions**: engineer, pi, admin
     """
-    sop = SOP(
-        **sop_in.dict(),
-        organization_id=current_user.organization_id
-    )
+    sop = SOP(**sop_in.dict(), organization_id=current_user.organization_id)
     db.add(sop)
     db.commit()
     db.refresh(sop)
@@ -70,31 +69,35 @@ def list_sops(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """
     List SOPs.
 
     **Auto-scoped to user's organization**
     """
-    sops = db.query(SOP).filter(
-        SOP.organization_id == current_user.organization_id
-    ).order_by(SOP.number).offset(skip).limit(limit).all()
+    sops = (
+        db.query(SOP)
+        .filter(SOP.organization_id == current_user.organization_id)
+        .order_by(SOP.number)
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
     return sops
 
 
 @router.get("/{sop_id}", response_model=SOPResponse)
 def get_sop(
-    sop_id: UUID4,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    sop_id: UUID4, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
     """Get SOP by ID."""
-    sop = db.query(SOP).filter(
-        SOP.id == sop_id,
-        SOP.organization_id == current_user.organization_id
-    ).first()
+    sop = (
+        db.query(SOP)
+        .filter(SOP.id == sop_id, SOP.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not sop:
         raise HTTPException(status_code=404, detail="SOP not found")

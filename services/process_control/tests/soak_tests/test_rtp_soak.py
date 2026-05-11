@@ -7,11 +7,17 @@ from datetime import datetime, timedelta
 from typing import List, Dict
 
 import sys
-sys.path.insert(0, '/Users/vladimirantoine/SPECTRA LAB/SPECTRA-Lab/services/process_control')
+
+sys.path.insert(0, "/Users/vladimirantoine/SPECTRA LAB/SPECTRA-Lab/services/process_control")
 
 from app.drivers.rtp_driver import (
-    AmbientGas, RampSegment, GasFlowParameters, LampParameters,
-    EmissivitySettings, TemperatureRecipe, TemperatureControlMode
+    AmbientGas,
+    RampSegment,
+    GasFlowParameters,
+    LampParameters,
+    EmissivitySettings,
+    TemperatureRecipe,
+    TemperatureControlMode,
 )
 from app.simulators.rtp_hil import RTPHILDriver
 from app.telemetry.rtp_telemetry import RTPTelemetryManager
@@ -19,6 +25,7 @@ from app.telemetry.rtp_telemetry import RTPTelemetryManager
 
 class SoakTestConfig:
     """Configuration for soak tests."""
+
     # Time acceleration factor (1000x = 1 hour simulated in 3.6 seconds)
     TIME_ACCELERATION = 1000.0
 
@@ -38,12 +45,11 @@ async def rtp_system():
         equipment_id="SOAK-TEST-RTP-01",
         num_zones=4,
         random_seed=42,  # Deterministic
-        simulation_timestep_s=0.1
+        simulation_timestep_s=0.1,
     )
 
     telemetry_manager = RTPTelemetryManager(
-        driver=driver,
-        sample_rate_hz=SoakTestConfig.TELEMETRY_RATE_HZ
+        driver=driver, sample_rate_hz=SoakTestConfig.TELEMETRY_RATE_HZ
     )
 
     await driver.connect()
@@ -70,15 +76,15 @@ async def test_rtp_12h_thermal_stability(rtp_system):
     """
     driver, telemetry = rtp_system
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("RTP 12-Hour Thermal Stability Test (Accelerated)")
-    print("="*80)
+    print("=" * 80)
 
     # Setup gas flow
     gas_params = GasFlowParameters(
         gas_type=AmbientGas.NITROGEN,
         flow_rate_sccm=5000.0,
-        chamber_pressure_torr=760.0  # Atmospheric
+        chamber_pressure_torr=760.0,  # Atmospheric
     )
     await driver.set_gas_flow(gas_params)
 
@@ -126,8 +132,10 @@ async def test_rtp_12h_thermal_stability(rtp_system):
         if len(telemetry_frames) % 1000 == 0:
             elapsed_real = (datetime.now() - start_time).total_seconds()
             elapsed_sim = elapsed_real * SoakTestConfig.TIME_ACCELERATION
-            print(f"  Progress: {elapsed_sim/3600:.1f}h simulated ({elapsed_real:.1f}s real) | "
-                  f"Temp: {frame.pyrometer_temp_C:.1f}°C | Deviation: {frame.temp_deviation_C:.1f}°C")
+            print(
+                f"  Progress: {elapsed_sim/3600:.1f}h simulated ({elapsed_real:.1f}s real) | "
+                f"Temp: {frame.pyrometer_temp_C:.1f}°C | Deviation: {frame.temp_deviation_C:.1f}°C"
+            )
 
         await asyncio.sleep(sample_interval)
 
@@ -160,7 +168,7 @@ async def test_rtp_12h_thermal_stability(rtp_system):
     # Control performance
     mean_deviation = np.mean(deviations)
     max_deviation = np.max(deviations)
-    rms_deviation = np.sqrt(np.mean(np.array(deviations)**2))
+    rms_deviation = np.sqrt(np.mean(np.array(deviations) ** 2))
 
     print(f"\nControl Performance:")
     print(f"  Mean deviation: {mean_deviation:.2f}°C")
@@ -188,15 +196,13 @@ async def test_rtp_24h_thermal_cycling(rtp_system):
     """
     driver, telemetry = rtp_system
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("RTP 24-Hour Thermal Cycling Test (Accelerated)")
-    print("="*80)
+    print("=" * 80)
 
     # Setup gas flow
     gas_params = GasFlowParameters(
-        gas_type=AmbientGas.NITROGEN,
-        flow_rate_sccm=5000.0,
-        chamber_pressure_torr=760.0
+        gas_type=AmbientGas.NITROGEN, flow_rate_sccm=5000.0, chamber_pressure_torr=760.0
     )
     await driver.set_gas_flow(gas_params)
     await driver.set_emissivity(0.65)
@@ -215,11 +221,7 @@ async def test_rtp_24h_thermal_cycling(rtp_system):
         print(f"\nCycle {cycle_num}")
 
         cycle_start = datetime.now()
-        cycle_data = {
-            "cycle_num": cycle_num,
-            "overshoots": [],
-            "settle_times": []
-        }
+        cycle_data = {"cycle_num": cycle_num, "overshoots": [], "settle_times": []}
 
         for temp_idx, target_temp in enumerate(temps):
             print(f"  Step {temp_idx + 1}: {target_temp}°C")
@@ -232,7 +234,9 @@ async def test_rtp_24h_thermal_cycling(rtp_system):
             max_temp = target_temp
             settled = False
 
-            while (datetime.now() - step_start).total_seconds() < (dwell_time / SoakTestConfig.TIME_ACCELERATION):
+            while (datetime.now() - step_start).total_seconds() < (
+                dwell_time / SoakTestConfig.TIME_ACCELERATION
+            ):
                 temp_data = await driver.get_temperature()
                 current_temp = temp_data["pyrometer_C"]
 
@@ -242,7 +246,9 @@ async def test_rtp_24h_thermal_cycling(rtp_system):
 
                 # Check if settled (within 5°C)
                 if not settled and abs(current_temp - target_temp) < 5.0:
-                    settle_time = (datetime.now() - step_start).total_seconds() * SoakTestConfig.TIME_ACCELERATION
+                    settle_time = (
+                        datetime.now() - step_start
+                    ).total_seconds() * SoakTestConfig.TIME_ACCELERATION
                     cycle_data["settle_times"].append(settle_time)
                     settled = True
 
@@ -261,9 +267,11 @@ async def test_rtp_24h_thermal_cycling(rtp_system):
             break
 
     # Analysis
-    total_sim_hours = (datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600
+    total_sim_hours = (
+        (datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600
+    )
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("24-Hour Thermal Cycling Results:")
     print(f"  Total cycles completed: {len(cycle_results)}")
     print(f"  Simulated time: {total_sim_hours:.1f} hours")
@@ -287,8 +295,8 @@ async def test_rtp_24h_thermal_cycling(rtp_system):
     print(f"  Max settle time: {max_settle_time:.1f}s")
 
     # Check for degradation over time
-    early_cycles = cycle_results[:len(cycle_results)//2]
-    late_cycles = cycle_results[len(cycle_results)//2:]
+    early_cycles = cycle_results[: len(cycle_results) // 2]
+    late_cycles = cycle_results[len(cycle_results) // 2 :]
 
     early_overshoot = np.mean([os for cycle in early_cycles for os in cycle["overshoots"]])
     late_overshoot = np.mean([os for cycle in late_cycles for os in cycle["overshoots"]])
@@ -322,9 +330,9 @@ async def test_rtp_72h_recipe_stress(rtp_system):
     """
     driver, telemetry = rtp_system
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("RTP 72-Hour Recipe Stress Test (Accelerated)")
-    print("="*80)
+    print("=" * 80)
 
     start_time = datetime.now()
     recipe_results = []
@@ -339,7 +347,7 @@ async def test_rtp_72h_recipe_stress(rtp_system):
                 RampSegment(target_temp_C=1000.0, ramp_rate_C_per_s=20.0, dwell_time_s=60.0),
                 RampSegment(target_temp_C=400.0, ramp_rate_C_per_s=30.0, dwell_time_s=10.0),
             ],
-            "gas": AmbientGas.OXYGEN
+            "gas": AmbientGas.OXYGEN,
         },
         # Annealing recipe
         {
@@ -348,7 +356,7 @@ async def test_rtp_72h_recipe_stress(rtp_system):
                 RampSegment(target_temp_C=1050.0, ramp_rate_C_per_s=100.0, dwell_time_s=5.0),
                 RampSegment(target_temp_C=25.0, ramp_rate_C_per_s=50.0, dwell_time_s=0.0),
             ],
-            "gas": AmbientGas.NITROGEN
+            "gas": AmbientGas.NITROGEN,
         },
         # Nitridation recipe
         {
@@ -357,7 +365,7 @@ async def test_rtp_72h_recipe_stress(rtp_system):
                 RampSegment(target_temp_C=900.0, ramp_rate_C_per_s=50.0, dwell_time_s=120.0),
                 RampSegment(target_temp_C=25.0, ramp_rate_C_per_s=40.0, dwell_time_s=0.0),
             ],
-            "gas": AmbientGas.FORMING_GAS
+            "gas": AmbientGas.FORMING_GAS,
         },
     ]
 
@@ -374,12 +382,10 @@ async def test_rtp_72h_recipe_stress(rtp_system):
             recipe_name=recipe_spec["name"],
             segments=recipe_spec["segments"],
             gas_params=GasFlowParameters(
-                gas_type=recipe_spec["gas"],
-                flow_rate_sccm=5000.0,
-                chamber_pressure_torr=760.0
+                gas_type=recipe_spec["gas"], flow_rate_sccm=5000.0, chamber_pressure_torr=760.0
             ),
             emissivity=EmissivitySettings(emissivity=0.65),
-            control_mode=TemperatureControlMode.PYROMETER
+            control_mode=TemperatureControlMode.PYROMETER,
         )
 
         # Load and start recipe
@@ -400,7 +406,9 @@ async def test_rtp_72h_recipe_stress(rtp_system):
             timeout = expected_time * 2 / SoakTestConfig.TIME_ACCELERATION
 
             if (datetime.now() - recipe_start).total_seconds() > timeout:
-                print(f"  Recipe timeout at segment {progress['current_segment']}/{progress['total_segments']}")
+                print(
+                    f"  Recipe timeout at segment {progress['current_segment']}/{progress['total_segments']}"
+                )
                 await driver.stop_recipe()
                 break
 
@@ -415,7 +423,8 @@ async def test_rtp_72h_recipe_stress(rtp_system):
             "final_segment": progress["current_segment"],
             "total_segments": progress["total_segments"],
             "overshoot_pct": progress.get("overshoot_pct", 0.0),
-            "elapsed_time_s": (datetime.now() - recipe_start).total_seconds() * SoakTestConfig.TIME_ACCELERATION
+            "elapsed_time_s": (datetime.now() - recipe_start).total_seconds()
+            * SoakTestConfig.TIME_ACCELERATION,
         }
         recipe_results.append(recipe_result)
 
@@ -424,9 +433,11 @@ async def test_rtp_72h_recipe_stress(rtp_system):
         print(f"  Elapsed: {recipe_result['elapsed_time_s']:.1f}s")
 
     # Results
-    total_sim_hours = (datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600
+    total_sim_hours = (
+        (datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600
+    )
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("72-Hour Recipe Stress Test Results:")
     print(f"  Total simulated time: {total_sim_hours:.1f} hours")
     print(f"  Recipes executed: {len(recipe_results)}")

@@ -15,10 +15,7 @@ class TestDoseIntegrator:
 
     def test_initialization(self):
         """Test integrator initializes correctly."""
-        integrator = DoseIntegrator(
-            wafer_area_cm2=707.0,
-            charge_state=1
-        )
+        integrator = DoseIntegrator(wafer_area_cm2=707.0, charge_state=1)
 
         assert integrator.wafer_area_cm2 == 707.0
         assert integrator.charge_state == 1
@@ -170,7 +167,7 @@ class TestScanUniformityController:
 
         # Radial rolloff
         R = np.sqrt(X**2 + Y**2)
-        dose_map = 1e15 * np.exp(-((R - 120) / 30)**2)  # Drops at edges
+        dose_map = 1e15 * np.exp(-(((R - 120) / 30) ** 2))  # Drops at edges
 
         result = controller.analyze_uniformity(dose_map, x, y)
 
@@ -232,9 +229,7 @@ class TestR2RController:
         controller = R2RController()
 
         controller.update(
-            measured_dose_cm2=1e15,
-            target_dose_cm2=1e15,
-            measured_uniformity_pct=95.0
+            measured_dose_cm2=1e15, target_dose_cm2=1e15, measured_uniformity_pct=95.0
         )
 
         assert controller.state.run_count == 1
@@ -245,9 +240,7 @@ class TestR2RController:
 
         # Measured dose is 10% low
         controller.update(
-            measured_dose_cm2=0.9e15,
-            target_dose_cm2=1.0e15,
-            measured_uniformity_pct=95.0
+            measured_dose_cm2=0.9e15, target_dose_cm2=1.0e15, measured_uniformity_pct=95.0
         )
 
         recommendation = controller.get_recommendation()
@@ -264,7 +257,7 @@ class TestR2RController:
             controller.update(
                 measured_dose_cm2=0.95e15,  # Consistently 5% low
                 target_dose_cm2=1.0e15,
-                measured_uniformity_pct=95.0
+                measured_uniformity_pct=95.0,
             )
 
         recommendation = controller.get_recommendation()
@@ -278,9 +271,7 @@ class TestR2RController:
 
         # Good uniformity
         controller.update(
-            measured_dose_cm2=1e15,
-            target_dose_cm2=1e15,
-            measured_uniformity_pct=98.0
+            measured_dose_cm2=1e15, target_dose_cm2=1e15, measured_uniformity_pct=98.0
         )
 
         rec1 = controller.get_recommendation()
@@ -289,9 +280,7 @@ class TestR2RController:
         # Poor uniformity
         for _ in range(5):
             controller.update(
-                measured_dose_cm2=1e15,
-                target_dose_cm2=1e15,
-                measured_uniformity_pct=85.0
+                measured_dose_cm2=1e15, target_dose_cm2=1e15, measured_uniformity_pct=85.0
             )
 
         rec2 = controller.get_recommendation()
@@ -316,11 +305,7 @@ class TestBeamDriftDetector:
 
         # Simulate stable beam
         for i in range(100):
-            result = detector.update(
-                x_position_mm=0.0,
-                y_position_mm=0.0,
-                timestamp=i * 0.1
-            )
+            result = detector.update(x_position_mm=0.0, y_position_mm=0.0, timestamp=i * 0.1)
 
         assert result.drift_detected == False
         assert result.recommended_action == "none"
@@ -332,11 +317,7 @@ class TestBeamDriftDetector:
         # Simulate slow drift
         for i in range(200):
             x_pos = 0.01 * i  # 0.01 mm/step drift
-            result = detector.update(
-                x_position_mm=x_pos,
-                y_position_mm=0.0,
-                timestamp=i * 0.1
-            )
+            result = detector.update(x_position_mm=x_pos, y_position_mm=0.0, timestamp=i * 0.1)
 
         # Should eventually detect drift
         assert result.drift_detected == True

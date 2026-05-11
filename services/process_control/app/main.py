@@ -36,7 +36,9 @@ async def startup_hardware(app: FastAPI) -> None:
         "started_at": None,
     }
     if sim:
-        logger.info("startup_hardware: SIMULATION_MODE=true; HIL drivers will be lazily constructed by Celery tasks")
+        logger.info(
+            "startup_hardware: SIMULATION_MODE=true; HIL drivers will be lazily constructed by Celery tasks"
+        )
     else:
         # Production hardware path — verify drivers can be imported and
         # at least construct without hitting the wire. Real connection
@@ -44,7 +46,10 @@ async def startup_hardware(app: FastAPI) -> None:
         try:
             from app.drivers.ion_implant_driver import IonImplantDriver  # noqa: F401
             from app.drivers.rtp_driver import RTPDriver  # noqa: F401
-            logger.info("startup_hardware: SIMULATION_MODE=false; production driver modules importable")
+
+            logger.info(
+                "startup_hardware: SIMULATION_MODE=false; production driver modules importable"
+            )
         except ImportError as exc:
             logger.error("startup_hardware: failed to import production drivers: %s", exc)
             raise

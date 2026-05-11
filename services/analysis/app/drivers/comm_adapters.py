@@ -281,12 +281,7 @@ class OPCUAAdapter:
         await asyncio.sleep(0.01)
         return True
 
-    async def subscribe_to_nodes(
-        self,
-        node_ids: List[str],
-        callback,
-        interval_ms: int = 1000
-    ):
+    async def subscribe_to_nodes(self, node_ids: List[str], callback, interval_ms: int = 1000):
         """
         Subscribe to node value changes
 
@@ -455,11 +450,7 @@ class SECS2Adapter:
         reply = await self.send_message(1, 3, {"SVID": svids})
         return reply
 
-    async def send_s2f41_remote_command(
-        self,
-        rcmd: str,
-        params: List[Dict[str, Any]]
-    ) -> int:
+    async def send_s2f41_remote_command(self, rcmd: str, params: List[Dict[str, Any]]) -> int:
         """
         Send S2F41 (Host Command Send)
 
@@ -473,17 +464,10 @@ class SECS2Adapter:
                 1 = Command rejected
         """
         logger.debug(f"[STUB] Sending S2F41 (Remote Command): {rcmd}")
-        reply = await self.send_message(
-            2, 41,
-            {"RCMD": rcmd, "PARAMS": params}
-        )
+        reply = await self.send_message(2, 41, {"RCMD": rcmd, "PARAMS": params})
         return reply.get("HCACK", 1)
 
-    async def send_s2f49_process_program_send(
-        self,
-        ppid: str,
-        ppbody: str
-    ) -> int:
+    async def send_s2f49_process_program_send(self, ppid: str, ppbody: str) -> int:
         """
         Send S2F49 (Enhanced Remote Command)
 
@@ -495,10 +479,7 @@ class SECS2Adapter:
             ACKC5 acknowledge code
         """
         logger.debug(f"[STUB] Sending S2F49 (Process Program Send): {ppid}")
-        reply = await self.send_message(
-            2, 49,
-            {"PPID": ppid, "PPBODY": ppbody}
-        )
+        reply = await self.send_message(2, 49, {"PPID": ppid, "PPBODY": ppbody})
         return reply.get("ACKC5", 0)
 
     async def wait_for_event(self, ceid: int, timeout_sec: float = 30.0) -> Dict[str, Any]:
@@ -520,13 +501,7 @@ class SECS2Adapter:
         await asyncio.sleep(0.1)
 
         # Mock event data
-        return {
-            "DATAID": 1,
-            "CEID": ceid,
-            "RPT": [
-                {"RPTID": 100, "V": [850.0, 0.5, 1200.0]}
-            ]
-        }
+        return {"DATAID": 1, "CEID": ceid, "RPT": [{"RPTID": 100, "V": [850.0, 0.5, 1200.0]}]}
 
     async def enable_alarm(self, alid: int) -> bool:
         """
@@ -586,19 +561,14 @@ class CommAdapterFactory:
         protocol = protocol.upper()
 
         if protocol == "SCPI":
-            return SCPIAdapter(
-                host=kwargs.get("host"),
-                port=kwargs.get("port", 5025)
-            )
+            return SCPIAdapter(host=kwargs.get("host"), port=kwargs.get("port", 5025))
         elif protocol == "OPC-UA":
-            return OPCUAAdapter(
-                endpoint_url=kwargs.get("endpoint_url")
-            )
+            return OPCUAAdapter(endpoint_url=kwargs.get("endpoint_url"))
         elif protocol in ["SECS-II", "SECS2", "GEM"]:
             return SECS2Adapter(
                 host=kwargs.get("host"),
                 port=kwargs.get("port", 5000),
-                device_id=kwargs.get("device_id", 0)
+                device_id=kwargs.get("device_id", 0),
             )
         else:
             raise ValueError(f"Unsupported protocol: {protocol}")
@@ -607,6 +577,7 @@ class CommAdapterFactory:
 # =============================================================================
 # Example Usage
 # =============================================================================
+
 
 async def example_scpi_usage():
     """Example: Using SCPI adapter"""
@@ -642,11 +613,7 @@ async def example_opcua_usage():
     await adapter.write_node("ns=2;s=TemperatureSetpoint", 850.0)
 
     # Call start method
-    result = await adapter.call_method(
-        "ns=2;s=CVDTool",
-        "ns=2;s=StartProcess",
-        "recipe123"
-    )
+    result = await adapter.call_method("ns=2;s=CVDTool", "ns=2;s=StartProcess", "recipe123")
 
     await adapter.disconnect()
 

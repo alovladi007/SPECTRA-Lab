@@ -14,10 +14,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Database connection URL from environment
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5434/diffusion"
-)
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5434/diffusion")
 
 # Create engine with connection pooling
 # Use NullPool for development to avoid connection issues
@@ -27,10 +24,7 @@ engine = create_engine(
     poolclass=NullPool,  # For development - no connection pooling
     echo=True if os.getenv("ENVIRONMENT") == "development" else False,
     pool_pre_ping=True,  # Verify connections before using
-    connect_args={
-        "connect_timeout": 10,
-        "options": "-c timezone=utc"
-    }
+    connect_args={"connect_timeout": 10, "options": "-c timezone=utc"},
 )
 
 # Session factory
@@ -101,9 +95,9 @@ def get_simulation(simulation_id: str) -> Optional[Dict]:
     from .models import SimulationAudit
 
     with get_db() as db:
-        sim = db.query(SimulationAudit).filter(
-            SimulationAudit.simulation_id == simulation_id
-        ).first()
+        sim = (
+            db.query(SimulationAudit).filter(SimulationAudit.simulation_id == simulation_id).first()
+        )
 
         if not sim:
             return None

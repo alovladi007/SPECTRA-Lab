@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 # Request Logging Middleware
 # ============================================================================
 
+
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """
     Middleware to log all HTTP requests and responses.
@@ -168,7 +169,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             f"[ID: {request_id}] "
             f"[Status: {response.status_code}] "
             f"[Duration: {duration_ms:.2f}ms] "
-            f"[User: {user_email or 'anonymous'}]"
+            f"[User: {user_email or 'anonymous'}]",
         )
 
         # Create audit trail entry
@@ -270,6 +271,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 # Performance Monitoring Middleware
 # ============================================================================
 
+
 class PerformanceMonitoringMiddleware(BaseHTTPMiddleware):
     """
     Middleware for monitoring API performance metrics.
@@ -314,11 +316,13 @@ class PerformanceMonitoringMiddleware(BaseHTTPMiddleware):
         if endpoint_key not in self.request_stats:
             self.request_stats[endpoint_key] = []
 
-        self.request_stats[endpoint_key].append({
-            "duration_ms": duration_ms,
-            "status_code": response.status_code,
-            "timestamp": datetime.utcnow(),
-        })
+        self.request_stats[endpoint_key].append(
+            {
+                "duration_ms": duration_ms,
+                "status_code": response.status_code,
+                "timestamp": datetime.utcnow(),
+            }
+        )
 
         # Warn on slow requests
         if duration_ms > self.slow_request_threshold_ms:
@@ -374,6 +378,7 @@ class PerformanceMonitoringMiddleware(BaseHTTPMiddleware):
 # ============================================================================
 # User Action Tracking
 # ============================================================================
+
 
 class UserActionTracker:
     """
@@ -450,6 +455,7 @@ class UserActionTracker:
 # ============================================================================
 # Audit Log Query Utilities
 # ============================================================================
+
 
 class AuditLogQuery:
     """Helper class for querying audit logs"""

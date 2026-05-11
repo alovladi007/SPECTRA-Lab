@@ -29,7 +29,9 @@ from app.models.cvd import (
 )
 
 # Use environment variable or default
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5435/spectra")
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
+)
 
 
 def create_tables(engine):
@@ -353,8 +355,8 @@ def seed_runs(session: Session, org_id: str, recipe_ids: dict, process_mode_ids:
             operator_id=org_id,
             run_number=f"PECVD-{2024010 + i}",
             status="succeeded",
-            start_time=base_time + timedelta(days=i+2, hours=3),
-            end_time=base_time + timedelta(days=i+2, hours=3, minutes=15),
+            start_time=base_time + timedelta(days=i + 2, hours=3),
+            end_time=base_time + timedelta(days=i + 2, hours=3, minutes=15),
             duration_seconds=910.0,
             custom_metadata={
                 "lot_id": f"LOT-PECVD-{i+1}",

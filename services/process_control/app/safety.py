@@ -7,13 +7,14 @@ from uuid import UUID, uuid4
 from datetime import datetime, timedelta
 from enum import Enum
 
-
 # ============================================================================
 # Enums
 # ============================================================================
 
+
 class HazardLevel(str, Enum):
     """Hazard levels for safety classification."""
+
     LOW = "LOW"
     MEDIUM = "MEDIUM"
     HIGH = "HIGH"
@@ -22,6 +23,7 @@ class HazardLevel(str, Enum):
 
 class CalibrationStatus(str, Enum):
     """Calibration status."""
+
     VALID = "VALID"
     EXPIRING_SOON = "EXPIRING_SOON"  # Within 30 days
     EXPIRED = "EXPIRED"
@@ -30,6 +32,7 @@ class CalibrationStatus(str, Enum):
 
 class ApprovalStatus(str, Enum):
     """Approval status for safety gates."""
+
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
@@ -37,6 +40,7 @@ class ApprovalStatus(str, Enum):
 
 class InstrumentType(str, Enum):
     """Types of instruments requiring calibration."""
+
     # Ion Implantation
     BEAM_CURRENT_INTEGRATOR = "beam_current_integrator"
     ANALYZER_MAGNET_PROBE = "analyzer_magnet_probe"
@@ -53,8 +57,10 @@ class InstrumentType(str, Enum):
 # Schemas
 # ============================================================================
 
+
 class CalibrationRecord(BaseModel):
     """Calibration record for instruments."""
+
     id: UUID = Field(default_factory=uuid4)
     instrument_id: UUID
     instrument_type: InstrumentType
@@ -86,6 +92,7 @@ class CalibrationRecord(BaseModel):
 
 class UncertaintyBudget(BaseModel):
     """Uncertainty budget for measurements."""
+
     parameter: str
     nominal_value: float
     unit: str
@@ -99,6 +106,7 @@ class UncertaintyBudget(BaseModel):
 
 class IonImplantUncertaintyBudget(BaseModel):
     """Uncertainty budget for ion implantation."""
+
     dose_uncertainty: UncertaintyBudget
     range_uncertainty: UncertaintyBudget
     straggle_uncertainty: UncertaintyBudget
@@ -106,22 +114,16 @@ class IonImplantUncertaintyBudget(BaseModel):
         "dose": {
             "current_integrator_accuracy": 0.0,
             "scan_uniformity": 0.0,
-            "charge_collection": 0.0
+            "charge_collection": 0.0,
         },
-        "range": {
-            "energy_uncertainty": 0.0,
-            "species_purity": 0.0,
-            "tilt_angle_error": 0.0
-        },
-        "straggle": {
-            "energy_spread": 0.0,
-            "target_composition": 0.0
-        }
+        "range": {"energy_uncertainty": 0.0, "species_purity": 0.0, "tilt_angle_error": 0.0},
+        "straggle": {"energy_spread": 0.0, "target_composition": 0.0},
     }
 
 
 class RTPUncertaintyBudget(BaseModel):
     """Uncertainty budget for RTP."""
+
     temperature_uncertainty: UncertaintyBudget
     ramp_rate_uncertainty: UncertaintyBudget
     contributors: Dict[str, Dict[str, float]] = {
@@ -129,18 +131,15 @@ class RTPUncertaintyBudget(BaseModel):
             "emissivity_error": 0.0,
             "pyrometer_calibration": 0.0,
             "sensor_lag": 0.0,
-            "spatial_nonuniformity": 0.0
+            "spatial_nonuniformity": 0.0,
         },
-        "ramp_rate": {
-            "setpoint_tracking": 0.0,
-            "power_control": 0.0,
-            "thermal_inertia": 0.0
-        }
+        "ramp_rate": {"setpoint_tracking": 0.0, "power_control": 0.0, "thermal_inertia": 0.0},
     }
 
 
 class SafetyApproval(BaseModel):
     """Safety approval record."""
+
     id: UUID = Field(default_factory=uuid4)
     run_id: UUID
     process_type: Literal["ion_implant", "rtp"]
@@ -173,11 +172,19 @@ class SafetyApproval(BaseModel):
 
 class AuditRecord(BaseModel):
     """Immutable audit record."""
+
     id: UUID = Field(default_factory=uuid4)
     timestamp: datetime = Field(default_factory=datetime.now)
     run_id: UUID
-    event_type: Literal["approval_request", "approval_granted", "approval_rejected",
-                        "run_start", "run_complete", "run_abort", "e_signature"]
+    event_type: Literal[
+        "approval_request",
+        "approval_granted",
+        "approval_rejected",
+        "run_start",
+        "run_complete",
+        "run_abort",
+        "e_signature",
+    ]
     user: str
     details: Dict[str, Any]
     e_signature: Optional[str] = None  # Cryptographic signature
@@ -186,6 +193,7 @@ class AuditRecord(BaseModel):
 
 class SOPGate(BaseModel):
     """Standard Operating Procedure gate definition."""
+
     id: UUID = Field(default_factory=uuid4)
     process_type: Literal["ion_implant", "rtp"]
     name: str
@@ -224,7 +232,7 @@ _sop_gates: Dict[str, SOPGate] = {
             "Vacuum hazard",
             "Ionizing radiation (X-rays)",
             "Toxic/flammable gases",
-            "Electrical shock"
+            "Electrical shock",
         ],
         required_ppe=["Safety glasses", "Lab coat", "Closed-toe shoes"],
         lockout_tagout_required=True,
@@ -232,18 +240,18 @@ _sop_gates: Dict[str, SOPGate] = {
             "Chamber door interlock",
             "Beam current interlock",
             "Vacuum level interlock",
-            "Cooling water flow"
+            "Cooling water flow",
         ],
         emergency_procedures=[
             "Press EMERGENCY STOP button",
             "Evacuate area if gas leak detected",
-            "Contact radiation safety officer if X-ray alarm"
+            "Contact radiation safety officer if X-ray alarm",
         ],
         required_calibrations=[
             InstrumentType.BEAM_CURRENT_INTEGRATOR,
             InstrumentType.ANALYZER_MAGNET_PROBE,
-            InstrumentType.VACUUM_GAUGE
-        ]
+            InstrumentType.VACUUM_GAUGE,
+        ],
     ),
     "rtp_high_temp": SOPGate(
         process_type="rtp",
@@ -255,7 +263,7 @@ _sop_gates: Dict[str, SOPGate] = {
             "Hot surfaces",
             "Thermal radiation",
             "Reactive gases",
-            "Thermal shock hazard"
+            "Thermal shock hazard",
         ],
         required_ppe=["Heat-resistant gloves", "Safety glasses", "Lab coat"],
         lockout_tagout_required=True,
@@ -263,20 +271,20 @@ _sop_gates: Dict[str, SOPGate] = {
             "Chamber door interlock",
             "Temperature limit interlock",
             "Cooling water flow",
-            "Gas flow interlocks"
+            "Gas flow interlocks",
         ],
         emergency_procedures=[
             "Press EMERGENCY STOP button",
             "Allow system to cool naturally",
-            "Do not open chamber until temperature < 50°C"
+            "Do not open chamber until temperature < 50°C",
         ],
         required_calibrations=[
             InstrumentType.PYROMETER,
             InstrumentType.THERMOCOUPLE,
             InstrumentType.PRESSURE_GAUGE,
-            InstrumentType.MASS_FLOW_CONTROLLER
-        ]
-    )
+            InstrumentType.MASS_FLOW_CONTROLLER,
+        ],
+    ),
 }
 
 
@@ -284,9 +292,8 @@ _sop_gates: Dict[str, SOPGate] = {
 # Safety Dependencies
 # ============================================================================
 
-async def check_calibration_status(
-    instrument_ids: List[UUID]
-) -> Dict[UUID, CalibrationRecord]:
+
+async def check_calibration_status(instrument_ids: List[UUID]) -> Dict[UUID, CalibrationRecord]:
     """
     Check calibration status for required instruments.
     Raises HTTPException if any calibration is expired.
@@ -302,8 +309,8 @@ async def check_calibration_status(
                 detail={
                     "error_code": "CALIBRATION_NOT_FOUND",
                     "message": f"No calibration record found for instrument {inst_id}",
-                    "instrument_id": str(inst_id)
-                }
+                    "instrument_id": str(inst_id),
+                },
             )
 
         cal = _calibration_records[inst_id]
@@ -326,12 +333,12 @@ async def check_calibration_status(
                         "name": cal.instrument_name,
                         "type": cal.instrument_type,
                         "expired_date": cal.expiry_date.isoformat(),
-                        "days_overdue": -cal.days_until_expiry
+                        "days_overdue": -cal.days_until_expiry,
                     }
                     for cal in expired
                 ],
-                "action_required": "Update instrument calibrations before proceeding"
-            }
+                "action_required": "Update instrument calibrations before proceeding",
+            },
         )
 
     # Warning for expiring soon (but allow to proceed)
@@ -345,7 +352,7 @@ async def check_calibration_status(
 async def check_safety_approval(
     run_id: UUID,
     process_type: Literal["ion_implant", "rtp"],
-    hazard_level: Optional[HazardLevel] = None
+    hazard_level: Optional[HazardLevel] = None,
 ) -> SafetyApproval:
     """
     Check if safety approval is obtained for the run.
@@ -382,8 +389,8 @@ async def check_safety_approval(
                 "hazard_level": hazard_level,
                 "process_type": process_type,
                 "run_id": str(run_id),
-                "action_required": "Submit safety approval request before proceeding"
-            }
+                "action_required": "Submit safety approval request before proceeding",
+            },
         )
 
     if approval.status == ApprovalStatus.REJECTED:
@@ -393,8 +400,8 @@ async def check_safety_approval(
                 "error_code": "APPROVAL_REJECTED",
                 "message": "Safety approval was rejected",
                 "rejection_reason": approval.rejection_reason,
-                "run_id": str(run_id)
-            }
+                "run_id": str(run_id),
+            },
         )
 
     if approval.status == ApprovalStatus.PENDING:
@@ -407,16 +414,13 @@ async def check_safety_approval(
                 "approver_1": approval.approver_1,
                 "approver_2": approval.approver_2,
                 "requires_dual_approval": approval.requires_dual_approval,
-                "run_id": str(run_id)
-            }
+                "run_id": str(run_id),
+            },
         )
 
     if not approval.is_fully_approved:
         required_approvals = 2 if approval.requires_dual_approval else 1
-        obtained_approvals = sum([
-            approval.approver_1 is not None,
-            approval.approver_2 is not None
-        ])
+        obtained_approvals = sum([approval.approver_1 is not None, approval.approver_2 is not None])
 
         raise HTTPException(
             status_code=403,
@@ -425,8 +429,8 @@ async def check_safety_approval(
                 "message": f"Insufficient approvals: {obtained_approvals}/{required_approvals}",
                 "required_approvals": required_approvals,
                 "obtained_approvals": obtained_approvals,
-                "run_id": str(run_id)
-            }
+                "run_id": str(run_id),
+            },
         )
 
     return approval
@@ -437,7 +441,7 @@ def create_audit_record(
     event_type: str,
     user: str,
     details: Dict[str, Any],
-    e_signature: Optional[str] = None
+    e_signature: Optional[str] = None,
 ) -> AuditRecord:
     """Create an immutable audit record."""
     # Get hash of previous record for chain integrity
@@ -452,7 +456,7 @@ def create_audit_record(
         user=user,
         details=details,
         e_signature=e_signature,
-        previous_record_hash=previous_hash
+        previous_record_hash=previous_hash,
     )
 
     _audit_records.append(record)
@@ -463,11 +467,9 @@ def create_audit_record(
 # Helper Functions
 # ============================================================================
 
+
 def calculate_ion_implant_uncertainty(
-    energy_keV: float,
-    dose_cm2: float,
-    current_mA: float,
-    calibration_uncertainty: float
+    energy_keV: float, dose_cm2: float, current_mA: float, calibration_uncertainty: float
 ) -> IonImplantUncertaintyBudget:
     """Calculate uncertainty budget for ion implantation."""
     # Dose uncertainty
@@ -475,7 +477,7 @@ def calculate_ion_implant_uncertainty(
     uniformity_error = 0.02  # 2% typical
     collection_error = 0.01  # 1% typical
 
-    dose_combined = (integrator_error**2 + uniformity_error**2 + collection_error**2)**0.5
+    dose_combined = (integrator_error**2 + uniformity_error**2 + collection_error**2) ** 0.5
 
     dose_unc = UncertaintyBudget(
         parameter="dose",
@@ -488,8 +490,8 @@ def calculate_ion_implant_uncertainty(
         contributors={
             "current_integrator": integrator_error,
             "scan_uniformity": uniformity_error,
-            "charge_collection": collection_error
-        }
+            "charge_collection": collection_error,
+        },
     )
 
     # Range uncertainty (simplified model)
@@ -497,7 +499,7 @@ def calculate_ion_implant_uncertainty(
     species_error = 0.005  # 0.5%
 
     range_nm = energy_keV * 0.3  # Simplified
-    range_combined = (energy_error**2 + species_error**2)**0.5
+    range_combined = (energy_error**2 + species_error**2) ** 0.5
 
     range_unc = UncertaintyBudget(
         parameter="projected_range",
@@ -507,10 +509,7 @@ def calculate_ion_implant_uncertainty(
         type_b_uncertainty=range_combined * range_nm,
         combined_uncertainty=range_combined * range_nm,
         expanded_uncertainty=2.0 * range_combined * range_nm,
-        contributors={
-            "energy_uncertainty": energy_error,
-            "species_purity": species_error
-        }
+        contributors={"energy_uncertainty": energy_error, "species_purity": species_error},
     )
 
     # Straggle uncertainty
@@ -525,23 +524,16 @@ def calculate_ion_implant_uncertainty(
         type_b_uncertainty=straggle_error * straggle_nm,
         combined_uncertainty=straggle_error * straggle_nm,
         expanded_uncertainty=2.0 * straggle_error * straggle_nm,
-        contributors={
-            "energy_spread": 0.10,
-            "target_composition": 0.05
-        }
+        contributors={"energy_spread": 0.10, "target_composition": 0.05},
     )
 
     return IonImplantUncertaintyBudget(
-        dose_uncertainty=dose_unc,
-        range_uncertainty=range_unc,
-        straggle_uncertainty=straggle_unc
+        dose_uncertainty=dose_unc, range_uncertainty=range_unc, straggle_uncertainty=straggle_unc
     )
 
 
 def calculate_rtp_uncertainty(
-    temperature_C: float,
-    emissivity: float,
-    pyrometer_cal_uncertainty: float
+    temperature_C: float, emissivity: float, pyrometer_cal_uncertainty: float
 ) -> RTPUncertaintyBudget:
     """Calculate uncertainty budget for RTP."""
     # Temperature uncertainty
@@ -552,24 +544,25 @@ def calculate_rtp_uncertainty(
     sensor_lag_error = 2.0  # °C typical lag error
     spatial_error = 5.0  # °C typical spatial non-uniformity
 
-    temp_combined = (temp_from_emissivity**2 + pyrometer_error**2 +
-                     sensor_lag_error**2 + spatial_error**2)**0.5
+    temp_combined = (
+        temp_from_emissivity**2 + pyrometer_error**2 + sensor_lag_error**2 + spatial_error**2
+    ) ** 0.5
 
     temp_unc = UncertaintyBudget(
         parameter="temperature",
         nominal_value=temperature_C,
         unit="°C",
         type_a_uncertainty=spatial_error,
-        type_b_uncertainty=(temp_from_emissivity**2 + pyrometer_error**2 +
-                           sensor_lag_error**2)**0.5,
+        type_b_uncertainty=(temp_from_emissivity**2 + pyrometer_error**2 + sensor_lag_error**2)
+        ** 0.5,
         combined_uncertainty=temp_combined,
         expanded_uncertainty=2.0 * temp_combined,
         contributors={
             "emissivity_error": temp_from_emissivity,
             "pyrometer_calibration": pyrometer_error,
             "sensor_lag": sensor_lag_error,
-            "spatial_nonuniformity": spatial_error
-        }
+            "spatial_nonuniformity": spatial_error,
+        },
     )
 
     # Ramp rate uncertainty
@@ -583,14 +576,7 @@ def calculate_rtp_uncertainty(
         type_b_uncertainty=4.0,
         combined_uncertainty=ramp_error,
         expanded_uncertainty=2.0 * ramp_error,
-        contributors={
-            "setpoint_tracking": 3.0,
-            "power_control": 2.0,
-            "thermal_inertia": 2.0
-        }
+        contributors={"setpoint_tracking": 3.0, "power_control": 2.0, "thermal_inertia": 2.0},
     )
 
-    return RTPUncertaintyBudget(
-        temperature_uncertainty=temp_unc,
-        ramp_rate_uncertainty=ramp_unc
-    )
+    return RTPUncertaintyBudget(temperature_uncertainty=temp_unc, ramp_rate_uncertainty=ramp_unc)

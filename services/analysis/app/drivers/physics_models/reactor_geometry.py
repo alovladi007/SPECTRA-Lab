@@ -14,6 +14,7 @@ import numpy as np
 
 class ReactorType(str, Enum):
     """CVD reactor configurations"""
+
     SHOWERHEAD = "SHOWERHEAD"  # Top-down injection through perforated plate
     HORIZONTAL_FLOW = "HORIZONTAL_FLOW"  # Side injection, laminar flow
     BATCH_FURNACE = "BATCH_FURNACE"  # Hot-wall tube furnace
@@ -25,6 +26,7 @@ class ReactorType(str, Enum):
 @dataclass
 class ReactorGeometry:
     """Base reactor geometry parameters"""
+
     reactor_type: ReactorType
     wafer_diameter_mm: float
     chamber_height_mm: Optional[float] = None
@@ -144,7 +146,7 @@ class ShowerheadReactor:
         # Depletion is minimal in showerhead reactors due to uniform injection
         # But some depletion occurs if flow is insufficient
 
-        area_cm2 = math.pi * (self.wafer_diameter_mm / 10.0)**2
+        area_cm2 = math.pi * (self.wafer_diameter_mm / 10.0) ** 2
         consumption_rate = deposition_rate_nm_min * area_cm2 / 1000.0  # Arbitrary units
 
         depletion_ratio = consumption_rate / (flow_rate_sccm + 1.0)
@@ -300,7 +302,7 @@ class BatchFurnaceReactor:
         # Temperature gradient along tube
         # Typically center is hottest, ends are cooler
         temp_gradient_c = 5.0  # ±5°C variation
-        temp_offset = -temp_gradient_c * (2 * pos_norm - 1)**2
+        temp_offset = -temp_gradient_c * (2 * pos_norm - 1) ** 2
         effective_temp = temperature_c + temp_offset
 
         # Arrhenius temperature effect on rate
@@ -311,7 +313,7 @@ class BatchFurnaceReactor:
         T_nom_K = temperature_c + 273.15
         T_eff_K = effective_temp + 273.15
 
-        temp_factor = math.exp(-Ea_eV / k_eV_K * (1/T_eff_K - 1/T_nom_K))
+        temp_factor = math.exp(-Ea_eV / k_eV_K * (1 / T_eff_K - 1 / T_nom_K))
 
         # Gas depletion along boat
         # Precursor consumed as it flows past wafers
@@ -344,7 +346,7 @@ class BatchFurnaceReactor:
 
         # Wafers near tube ends have slightly worse uniformity
         pos_norm = wafer_index / (self.num_wafers - 1)
-        end_effect = 0.05 * (2 * pos_norm - 1)**2  # Quadratic, max at ends
+        end_effect = 0.05 * (2 * pos_norm - 1) ** 2  # Quadratic, max at ends
 
         uniformity = wiw_uniformity * (1.0 - end_effect)
 
@@ -375,6 +377,7 @@ class BatchFurnaceReactor:
 # =============================================================================
 # Utility Functions
 # =============================================================================
+
 
 def create_reactor(reactor_type: ReactorType, **kwargs):
     """

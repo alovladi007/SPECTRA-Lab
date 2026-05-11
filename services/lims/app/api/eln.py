@@ -39,6 +39,7 @@ router = APIRouter(prefix="/api/eln", tags=["eln"])
 # Pydantic Schemas
 # ============================================================================
 
+
 class ELNEntryBase(BaseModel):
     title: str
     body_markdown: str
@@ -87,6 +88,7 @@ class SignatureResponse(BaseModel):
 # ELN CRUD
 # ============================================================================
 
+
 @router.post("/", response_model=ELNEntryResponse, status_code=status.HTTP_201_CREATED)
 def create_eln_entry(
     entry_in: ELNEntryCreate,
@@ -116,9 +118,16 @@ def list_eln_entries(
     current_user: User = Depends(get_current_user),
 ):
     """List ELN entries (auto-scoped to user's organization)."""
-    entries = db.query(ELNEntry).filter(
-        ELNEntry.organization_id == current_user.organization_id,
-    ).order_by(ELNEntry.created_at.desc()).offset(skip).limit(limit).all()
+    entries = (
+        db.query(ELNEntry)
+        .filter(
+            ELNEntry.organization_id == current_user.organization_id,
+        )
+        .order_by(ELNEntry.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
     return entries
 
@@ -130,10 +139,14 @@ def get_eln_entry(
     current_user: User = Depends(get_current_user),
 ):
     """Get an ELN entry by ID."""
-    entry = db.query(ELNEntry).filter(
-        ELNEntry.id == entry_id,
-        ELNEntry.organization_id == current_user.organization_id,
-    ).first()
+    entry = (
+        db.query(ELNEntry)
+        .filter(
+            ELNEntry.id == entry_id,
+            ELNEntry.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not entry:
         raise HTTPException(status_code=404, detail="ELN entry not found")
@@ -141,8 +154,9 @@ def get_eln_entry(
     return entry
 
 
-@router.post("/{entry_id}/sign", response_model=SignatureResponse,
-             status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{entry_id}/sign", response_model=SignatureResponse, status_code=status.HTTP_201_CREATED
+)
 def sign_eln_entry(
     entry_id: UUID4,
     sig_in: SignatureRequest,
@@ -157,10 +171,14 @@ def sign_eln_entry(
 
     **Note**: Once signed, an entry cannot be re-signed.
     """
-    entry = db.query(ELNEntry).filter(
-        ELNEntry.id == entry_id,
-        ELNEntry.organization_id == current_user.organization_id,
-    ).first()
+    entry = (
+        db.query(ELNEntry)
+        .filter(
+            ELNEntry.id == entry_id,
+            ELNEntry.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not entry:
         raise HTTPException(status_code=404, detail="ELN entry not found")

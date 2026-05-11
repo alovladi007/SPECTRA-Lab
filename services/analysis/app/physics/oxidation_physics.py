@@ -11,14 +11,15 @@ import numpy as np
 from scipy.optimize import fsolve
 from scipy.integrate import quad
 
-
 # ============================================================================
 # Physical Constants
 # ============================================================================
 
+
 @dataclass
 class OxidationConstants:
     """Physical constants for silicon oxidation"""
+
     R_GAS = 8.314  # J/(mol·K) - Universal gas constant
     AVOGADRO = 6.02214076e23  # 1/mol
 
@@ -40,6 +41,7 @@ CONST = OxidationConstants()
 # ============================================================================
 # Deal-Grove Model
 # ============================================================================
+
 
 class DealGroveModel:
     """
@@ -280,6 +282,7 @@ class DealGroveModel:
 # Extended Models
 # ============================================================================
 
+
 class ExtendedDealGroveModel(DealGroveModel):
     """
     Extended Deal-Grove model with corrections for:
@@ -343,6 +346,7 @@ class ExtendedDealGroveModel(DealGroveModel):
 # Multi-Step Oxidation
 # ============================================================================
 
+
 class MultiStepOxidation:
     """
     Handle multi-step oxidation processes with varying conditions.
@@ -388,15 +392,17 @@ class MultiStepOxidation:
 
             growth = final_thickness - current_thickness
 
-            step_results.append({
-                "step": i + 1,
-                "initial_thickness_nm": current_thickness,
-                "final_thickness_nm": final_thickness,
-                "growth_nm": growth,
-                "temperature_c": temperature_c,
-                "time_hours": time_hours,
-                "pressure_atm": pressure_atm,
-            })
+            step_results.append(
+                {
+                    "step": i + 1,
+                    "initial_thickness_nm": current_thickness,
+                    "final_thickness_nm": final_thickness,
+                    "growth_nm": growth,
+                    "temperature_c": temperature_c,
+                    "time_hours": time_hours,
+                    "pressure_atm": pressure_atm,
+                }
+            )
 
             current_thickness = final_thickness
 
@@ -410,6 +416,7 @@ class MultiStepOxidation:
 # ============================================================================
 # Oxidation Profile Calculator
 # ============================================================================
+
 
 class OxidationProfileCalculator:
     """
@@ -459,6 +466,7 @@ class OxidationProfileCalculator:
 # ============================================================================
 # Oxidation Process Simulator
 # ============================================================================
+
 
 class OxidationSimulator:
     """
@@ -530,6 +538,7 @@ class OxidationSimulator:
 # ============================================================================
 # Utility Functions
 # ============================================================================
+
 
 def calculate_silicon_consumption(oxide_thickness_nm: float) -> float:
     """

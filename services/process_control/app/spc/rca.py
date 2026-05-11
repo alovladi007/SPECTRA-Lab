@@ -12,13 +12,14 @@ import re
 from .charts import SPCAlert, RuleViolation, AlertSeverity
 from .monitors import IonParameter, RTPParameter
 
-
 # ============================================================================
 # RCA Data Structures
 # ============================================================================
 
+
 class RootCause(Enum):
     """Common root causes in semiconductor processing."""
+
     # Ion Implantation
     ION_SOURCE_DEGRADATION = "ion_source_degradation"
     ION_OPTICS_MISALIGNMENT = "ion_optics_misalignment"
@@ -48,6 +49,7 @@ class RootCause(Enum):
 @dataclass
 class CorrectiveAction:
     """A corrective action to resolve an issue."""
+
     action_id: str
     description: str
     priority: int  # 1 = highest
@@ -60,6 +62,7 @@ class CorrectiveAction:
 @dataclass
 class RCAPlaybook:
     """Root cause analysis playbook for a specific symptom."""
+
     symptom_pattern: str  # Regex pattern to match alert messages
     parameter_types: List[str]  # Affected parameter types
     likely_causes: List[RootCause]
@@ -70,6 +73,7 @@ class RCAPlaybook:
 @dataclass
 class TriageResult:
     """Result of alert triage."""
+
     alert: SPCAlert
     matched_playbooks: List[RCAPlaybook]
     recommended_causes: List[RootCause]
@@ -99,21 +103,21 @@ ION_PLAYBOOKS = [
                 description="Check ion source filament/cathode condition and hours",
                 priority=1,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_002",
                 description="Verify extraction and acceleration voltages are at setpoint",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_003",
                 description="Check vacuum levels in source, analyzer, and process chambers",
                 priority=2,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_004",
@@ -121,12 +125,11 @@ ION_PLAYBOOKS = [
                 priority=3,
                 estimated_time_minutes=120,
                 requires_maintenance=True,
-                requires_approval=True
+                requires_approval=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_3": 2, "consecutive_alerts_5": 3}
+        severity_escalation={"consecutive_alerts_3": 2, "consecutive_alerts_5": 3},
     ),
-
     # Dose uniformity issues
     RCAPlaybook(
         symptom_pattern=r"dose_uniformity.*beyond|uniformity.*low",
@@ -142,21 +145,21 @@ ION_PLAYBOOKS = [
                 description="Check scan waveforms (X and Y) for proper amplitude and frequency",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_011",
                 description="Verify wafer tilt and rotation settings (should be 7° tilt)",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_012",
                 description="Run uniformity calibration wafer and analyze dose map",
                 priority=2,
                 estimated_time_minutes=30,
-                requires_calibration=True
+                requires_calibration=True,
             ),
             CorrectiveAction(
                 action_id="ION_CA_013",
@@ -164,12 +167,11 @@ ION_PLAYBOOKS = [
                 priority=3,
                 estimated_time_minutes=60,
                 requires_calibration=True,
-                requires_approval=True
+                requires_approval=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_2": 2, "consecutive_alerts_4": 3}
+        severity_escalation={"consecutive_alerts_2": 2, "consecutive_alerts_4": 3},
     ),
-
     # Vacuum issues
     RCAPlaybook(
         symptom_pattern=r"pressure.*beyond|pressure.*high",
@@ -189,33 +191,32 @@ ION_PLAYBOOKS = [
                 description="Check cryopump and turbopump operation",
                 priority=1,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_021",
                 description="Inspect O-rings and seals on chamber doors",
                 priority=2,
                 estimated_time_minutes=20,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_022",
                 description="Perform helium leak check on vacuum system",
                 priority=2,
                 estimated_time_minutes=45,
-                requires_maintenance=True
+                requires_maintenance=True,
             ),
             CorrectiveAction(
                 action_id="ION_CA_023",
                 description="Calibrate vacuum gauges against reference standard",
                 priority=3,
                 estimated_time_minutes=30,
-                requires_calibration=True
+                requires_calibration=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_2": 3, "consecutive_alerts_3": 4}
+        severity_escalation={"consecutive_alerts_2": 3, "consecutive_alerts_3": 4},
     ),
-
     # Analyzer magnet drift
     RCAPlaybook(
         symptom_pattern=r"analyzer_field.*beyond|analyzer.*drift",
@@ -231,21 +232,21 @@ ION_PLAYBOOKS = [
                 description="Check magnet power supply current and voltage",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_031",
                 description="Verify Hall probe calibration and position",
                 priority=2,
                 estimated_time_minutes=15,
-                requires_calibration=True
+                requires_calibration=True,
             ),
             CorrectiveAction(
                 action_id="ION_CA_032",
                 description="Check cooling water temperature (magnet stability)",
                 priority=2,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="ION_CA_033",
@@ -253,10 +254,10 @@ ION_PLAYBOOKS = [
                 priority=3,
                 estimated_time_minutes=60,
                 requires_calibration=True,
-                requires_approval=True
+                requires_approval=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_3": 2, "consecutive_alerts_5": 3}
+        severity_escalation={"consecutive_alerts_3": 2, "consecutive_alerts_5": 3},
     ),
 ]
 
@@ -282,21 +283,21 @@ RTP_PLAYBOOKS = [
                 description="Verify all lamps are operational (check for failures)",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_002",
                 description="Check pyrometer signal quality and lens cleanliness",
                 priority=1,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_003",
                 description="Verify PID controller gains (Kp, Ki, Kd) are appropriate",
                 priority=2,
                 estimated_time_minutes=15,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_004",
@@ -304,12 +305,11 @@ RTP_PLAYBOOKS = [
                 priority=3,
                 estimated_time_minutes=45,
                 requires_calibration=True,
-                requires_approval=True
+                requires_approval=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_2": 2, "consecutive_alerts_4": 3}
+        severity_escalation={"consecutive_alerts_2": 2, "consecutive_alerts_4": 3},
     ),
-
     # Overshoot issues
     RCAPlaybook(
         symptom_pattern=r"overshoot.*beyond|overshoot.*high",
@@ -326,33 +326,32 @@ RTP_PLAYBOOKS = [
                 description="Review recipe ramp rate (reduce if too aggressive)",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_011",
                 description="Reduce PID integral gain (Ki) to minimize overshoot",
                 priority=1,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_012",
                 description="Check wafer emissivity setting (should match actual surface)",
                 priority=2,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_013",
                 description="Enable MPC (Model Predictive Control) for overshoot constraints",
                 priority=3,
                 estimated_time_minutes=20,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
         ],
-        severity_escalation={"consecutive_alerts_3": 2, "consecutive_alerts_5": 3}
+        severity_escalation={"consecutive_alerts_3": 2, "consecutive_alerts_5": 3},
     ),
-
     # Lamp power issues
     RCAPlaybook(
         symptom_pattern=r"lamp_power.*beyond|lamp.*high|lamp.*low",
@@ -369,21 +368,21 @@ RTP_PLAYBOOKS = [
                 description="Check individual lamp power outputs (identify failed lamps)",
                 priority=1,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_021",
                 description="Inspect quartz window for contamination or damage",
                 priority=2,
                 estimated_time_minutes=15,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_022",
                 description="Clean chamber and quartz window",
                 priority=2,
                 estimated_time_minutes=60,
-                requires_maintenance=True
+                requires_maintenance=True,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_023",
@@ -391,12 +390,11 @@ RTP_PLAYBOOKS = [
                 priority=3,
                 estimated_time_minutes=120,
                 requires_maintenance=True,
-                requires_approval=True
+                requires_approval=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_2": 3, "consecutive_alerts_3": 4}
+        severity_escalation={"consecutive_alerts_2": 3, "consecutive_alerts_3": 4},
     ),
-
     # Emissivity drift
     RCAPlaybook(
         symptom_pattern=r"emissivity.*drift|emissivity.*beyond",
@@ -412,21 +410,21 @@ RTP_PLAYBOOKS = [
                 description="Verify wafer backside coating/condition (oxidation affects emissivity)",
                 priority=1,
                 estimated_time_minutes=10,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_031",
                 description="Update emissivity setting in recipe based on R2R data",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_032",
                 description="Clean pyrometer optics and verify signal quality",
                 priority=2,
                 estimated_time_minutes=20,
-                requires_maintenance=True
+                requires_maintenance=True,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_033",
@@ -434,12 +432,11 @@ RTP_PLAYBOOKS = [
                 priority=3,
                 estimated_time_minutes=45,
                 requires_calibration=True,
-                requires_approval=True
+                requires_approval=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_4": 2, "consecutive_alerts_6": 3}
+        severity_escalation={"consecutive_alerts_4": 2, "consecutive_alerts_6": 3},
     ),
-
     # Gas flow deviations
     RCAPlaybook(
         symptom_pattern=r"gas_flow.*deviation|gas.*beyond",
@@ -455,21 +452,21 @@ RTP_PLAYBOOKS = [
                 description="Check MFC (Mass Flow Controller) setpoint vs actual",
                 priority=1,
                 estimated_time_minutes=5,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_041",
                 description="Inspect gas lines for restrictions or leaks",
                 priority=2,
                 estimated_time_minutes=20,
-                requires_maintenance=False
+                requires_maintenance=False,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_042",
                 description="Calibrate MFCs against reference flow meter",
                 priority=2,
                 estimated_time_minutes=30,
-                requires_calibration=True
+                requires_calibration=True,
             ),
             CorrectiveAction(
                 action_id="RTP_CA_043",
@@ -477,10 +474,10 @@ RTP_PLAYBOOKS = [
                 priority=3,
                 estimated_time_minutes=90,
                 requires_maintenance=True,
-                requires_approval=True
+                requires_approval=True,
             ),
         ],
-        severity_escalation={"consecutive_alerts_2": 2, "consecutive_alerts_4": 3}
+        severity_escalation={"consecutive_alerts_2": 2, "consecutive_alerts_4": 3},
     ),
 ]
 
@@ -488,6 +485,7 @@ RTP_PLAYBOOKS = [
 # ============================================================================
 # Alert Triage Engine
 # ============================================================================
+
 
 class AlertTriageEngine:
     """Engine for triaging SPC alerts and recommending RCA playbooks."""
@@ -532,10 +530,7 @@ class AlertTriageEngine:
 
         # Deduplicate and sort by priority
         recommended_causes = list(set(recommended_causes))
-        recommended_actions = sorted(
-            recommended_actions,
-            key=lambda a: a.priority
-        )
+        recommended_actions = sorted(recommended_actions, key=lambda a: a.priority)
 
         # Calculate escalation level
         escalation_level = self._calculate_escalation(alert, matched_playbooks)
@@ -553,7 +548,7 @@ class AlertTriageEngine:
             recommended_actions=recommended_actions[:5],  # Top 5 actions
             escalation_level=escalation_level,
             auto_resolvable=auto_resolvable,
-            notes=notes
+            notes=notes,
         )
 
         # Store in history
@@ -596,7 +591,8 @@ class AlertTriageEngine:
         param_key = alert.parameter_name
         if param_key in self.alert_history:
             recent_alerts = [
-                a for a in self.alert_history[param_key][-10:]
+                a
+                for a in self.alert_history[param_key][-10:]
                 if a.rule_violated == alert.rule_violated
             ]
 
@@ -621,10 +617,7 @@ class AlertTriageEngine:
         return not (top_action.requires_maintenance or top_action.requires_approval)
 
     def _generate_notes(
-        self,
-        alert: SPCAlert,
-        playbooks: List[RCAPlaybook],
-        escalation_level: int
+        self, alert: SPCAlert, playbooks: List[RCAPlaybook], escalation_level: int
     ) -> str:
         """Generate triage notes."""
         notes = []
@@ -657,8 +650,12 @@ class AlertTriageEngine:
         for alerts in self.alert_history.values():
             recent_all.extend(alerts[-lookback_count:])
 
-        summary["recent_critical"] = sum(1 for a in recent_all if a.severity == AlertSeverity.CRITICAL)
-        summary["recent_warning"] = sum(1 for a in recent_all if a.severity == AlertSeverity.WARNING)
+        summary["recent_critical"] = sum(
+            1 for a in recent_all if a.severity == AlertSeverity.CRITICAL
+        )
+        summary["recent_warning"] = sum(
+            1 for a in recent_all if a.severity == AlertSeverity.WARNING
+        )
 
         return summary
 

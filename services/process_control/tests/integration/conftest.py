@@ -76,10 +76,10 @@ from services.shared.tests.conftest import (  # noqa: F401
 
 from services.shared.db.deps import get_db
 
-
 # ----------------------------------------------------------------------------
 # FastAPI app + TestClient
 # ----------------------------------------------------------------------------
+
 
 @pytest.fixture
 def pc_client(db_session: Session) -> Generator[TestClient, None, None]:
@@ -112,6 +112,7 @@ def pc_client(db_session: Session) -> Generator[TestClient, None, None]:
 # Auth header helpers
 # ----------------------------------------------------------------------------
 
+
 def _bearer(token: str | dict) -> dict:
     """Return Authorization header for either a raw string or a token-pair dict."""
     if isinstance(token, dict):
@@ -132,6 +133,7 @@ def shared_auth_header():
 # `create_access_token` so the modern ion/rtp/jobs routers' RBAC
 # checks pass. The org_id is taken from the shared `org1` fixture so
 # the same Organization row backs both auth systems in a given test.
+
 
 @pytest.fixture
 def pc_admin_token(org1) -> str:

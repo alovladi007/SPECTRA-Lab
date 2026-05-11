@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import pytest
 
-
 pytestmark = pytest.mark.integration
 
 
@@ -34,12 +33,11 @@ pytestmark = pytest.mark.integration
 # Samples
 # ----------------------------------------------------------------------------
 
+
 class TestSamplesRouter:
     """Happy paths and key edge cases for /api/samples."""
 
-    def test_create_and_list_sample(
-        self, lims_client, auth_header, engineer_user, engineer_token
-    ):
+    def test_create_and_list_sample(self, lims_client, auth_header, engineer_user, engineer_token):
         """An engineer can create a sample and see it in the list."""
         response = lims_client.post(
             "/api/samples/",
@@ -59,9 +57,7 @@ class TestSamplesRouter:
         assert sample["is_deleted"] is False
 
         # Listing returns the new sample
-        list_response = lims_client.get(
-            "/api/samples/", headers=auth_header(engineer_token)
-        )
+        list_response = lims_client.get("/api/samples/", headers=auth_header(engineer_token))
         assert list_response.status_code == 200
         ids = [s["id"] for s in list_response.json()]
         assert sample["id"] in ids
@@ -76,12 +72,11 @@ class TestSamplesRouter:
 # Recipes (incl. approval workflow)
 # ----------------------------------------------------------------------------
 
+
 class TestRecipesRouter:
     """Happy paths for /api/recipes and the approval workflow."""
 
-    def test_create_recipe_starts_in_draft(
-        self, lims_client, auth_header, engineer_token
-    ):
+    def test_create_recipe_starts_in_draft(self, lims_client, auth_header, engineer_token):
         """A fresh recipe is created with status=draft.
 
         Method name and arbitrary measurement parameters are stored
@@ -154,14 +149,10 @@ class TestRecipesRouter:
         assert approval["comment"] == "LGTM"
 
         # Recipe flips to APPROVED.
-        get_resp = lims_client.get(
-            f"/api/recipes/{recipe_id}", headers=auth_header(engineer_token)
-        )
+        get_resp = lims_client.get(f"/api/recipes/{recipe_id}", headers=auth_header(engineer_token))
         assert get_resp.json()["status"] == "approved"
 
-    def test_engineer_cannot_approve(
-        self, lims_client, auth_header, engineer_token
-    ):
+    def test_engineer_cannot_approve(self, lims_client, auth_header, engineer_token):
         """Engineers can request approval but cannot perform it themselves."""
         create_resp = lims_client.post(
             "/api/recipes/",
@@ -188,12 +179,11 @@ class TestRecipesRouter:
 # SOPs
 # ----------------------------------------------------------------------------
 
+
 class TestSopsRouter:
     """Happy paths for /api/sops."""
 
-    def test_create_and_get_sop(
-        self, lims_client, auth_header, engineer_token, engineer_user
-    ):
+    def test_create_and_get_sop(self, lims_client, auth_header, engineer_token, engineer_user):
         """An engineer can create an SOP and retrieve it by ID."""
         create_resp = lims_client.post(
             "/api/sops/",
@@ -211,9 +201,7 @@ class TestSopsRouter:
         assert sop["number"] == "SOP-CVD-001"
         assert sop["organization_id"] == str(engineer_user.organization_id)
 
-        get_resp = lims_client.get(
-            f"/api/sops/{sop['id']}", headers=auth_header(engineer_token)
-        )
+        get_resp = lims_client.get(f"/api/sops/{sop['id']}", headers=auth_header(engineer_token))
         assert get_resp.status_code == 200
         assert get_resp.json()["version"] == "2.0"
 
@@ -222,12 +210,11 @@ class TestSopsRouter:
 # ELN
 # ----------------------------------------------------------------------------
 
+
 class TestElnRouter:
     """Happy paths for /api/eln (electronic lab notebook)."""
 
-    def test_create_and_sign_entry(
-        self, lims_client, auth_header, engineer_token
-    ):
+    def test_create_and_sign_entry(self, lims_client, auth_header, engineer_token):
         """Author creates an ELN entry with linked entities, then signs it.
 
         `linked_entities` is a free-form JSON dict. Convention is to
@@ -263,9 +250,7 @@ class TestElnRouter:
         assert signature["signature_blob_uri"].startswith("sha256:")
 
         # Entry now reads as signed.
-        get_resp = lims_client.get(
-            f"/api/eln/{entry['id']}", headers=auth_header(engineer_token)
-        )
+        get_resp = lims_client.get(f"/api/eln/{entry['id']}", headers=auth_header(engineer_token))
         body = get_resp.json()
         assert body["signed"] is True
         assert body["signed_at"] is not None
@@ -294,6 +279,7 @@ class TestElnRouter:
 # ----------------------------------------------------------------------------
 # Cross-cutting: health and auth scaffolding
 # ----------------------------------------------------------------------------
+
 
 def test_health_endpoint_unauthenticated(lims_client):
     """/health is unauthenticated and returns service identity."""

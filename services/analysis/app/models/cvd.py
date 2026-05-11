@@ -10,7 +10,17 @@ NOTE: For CVD tool drivers and HIL simulators, see:
     - Communication adapters (SCPI, OPC-UA, SECS-II)
 """
 
-from sqlalchemy import Column, String, Float, Integer, Boolean, Text, DateTime, ForeignKey, Enum as SQLEnum
+from sqlalchemy import (
+    Column,
+    String,
+    Float,
+    Integer,
+    Boolean,
+    Text,
+    DateTime,
+    ForeignKey,
+    Enum as SQLEnum,
+)
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -30,6 +40,7 @@ from db.base import Base
 # Enums for CVD classifications
 class PressureMode(str, Enum):
     """CVD pressure regimes"""
+
     APCVD = "APCVD"  # Atmospheric pressure
     LPCVD = "LPCVD"  # Low pressure
     UHVCVD = "UHVCVD"  # Ultra-high vacuum
@@ -40,6 +51,7 @@ class PressureMode(str, Enum):
 
 class EnergyMode(str, Enum):
     """CVD energy/activation methods"""
+
     THERMAL = "thermal"
     PLASMA = "plasma"
     HOT_WIRE = "hot_wire"
@@ -52,6 +64,7 @@ class EnergyMode(str, Enum):
 
 class ReactorType(str, Enum):
     """CVD reactor configurations"""
+
     COLD_WALL = "cold_wall"
     HOT_WALL = "hot_wall"
     HORIZONTAL = "horizontal"
@@ -64,6 +77,7 @@ class ReactorType(str, Enum):
 
 class ChemistryType(str, Enum):
     """CVD chemistry classifications"""
+
     MOCVD = "MOCVD"  # Metal-organic
     OMCVD = "OMCVD"  # Organo-metallic
     HCVD = "HCVD"  # Halide
@@ -76,6 +90,7 @@ class ChemistryType(str, Enum):
 
 class RunStatus(str, Enum):
     """CVD run status"""
+
     QUEUED = "queued"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
@@ -87,6 +102,7 @@ class RunStatus(str, Enum):
 
 class AdhesionClass(str, Enum):
     """Film adhesion classification"""
+
     POOR = "POOR"
     MARGINAL = "MARGINAL"
     GOOD = "GOOD"
@@ -95,6 +111,7 @@ class AdhesionClass(str, Enum):
 
 class StressType(str, Enum):
     """Film stress classification"""
+
     TENSILE = "TENSILE"  # Positive stress
     COMPRESSIVE = "COMPRESSIVE"  # Negative stress
     MIXED = "MIXED"  # Both tensile and compressive regions
@@ -106,6 +123,7 @@ class CVDProcessMode(Base):
     CVD process mode definition
     Represents a specific combination of pressure/energy/reactor/chemistry
     """
+
     __tablename__ = "cvd_process_modes"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -121,7 +139,11 @@ class CVDProcessMode(Base):
     description = Column(Text, nullable=True)
     default_recipes = Column(JSONB, nullable=True)
     capabilities = Column(JSONB, nullable=True)
-    default_targets = Column(JSONB, nullable=True, comment='Default film types and typical thickness/stress/adhesion ranges')
+    default_targets = Column(
+        JSONB,
+        nullable=True,
+        comment="Default film types and typical thickness/stress/adhesion ranges",
+    )
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -136,8 +158,12 @@ class CVDProcessMode(Base):
     @property
     def full_classification(self) -> str:
         """Get full classification string"""
-        parts = [self.pressure_mode.value, self.energy_mode.value,
-                self.reactor_type.value, self.chemistry_type.value]
+        parts = [
+            self.pressure_mode.value,
+            self.energy_mode.value,
+            self.reactor_type.value,
+            self.chemistry_type.value,
+        ]
         if self.variant:
             parts.append(self.variant)
         return " - ".join(parts)
@@ -148,6 +174,7 @@ class CVDRecipe(Base):
     CVD recipe definition
     Supports all CVD variants with flexible JSONB fields
     """
+
     __tablename__ = "cvd_recipes"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -155,22 +182,35 @@ class CVDRecipe(Base):
 
     name = Column(String(255), nullable=False)
     version = Column(Integer, nullable=False, default=1)
-    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id', ondelete='RESTRICT'), nullable=False)
+    process_mode_id = Column(
+        UUID(as_uuid=True), ForeignKey("cvd_process_modes.id", ondelete="RESTRICT"), nullable=False
+    )
 
     # Film targets
     film_target = Column(String(100), nullable=False)
-    film_material = Column(String(100), nullable=True, comment='Specific film material (e.g., SiO₂, Si₃N₄, TiN, GaN, DLC)', index=True)
+    film_material = Column(
+        String(100),
+        nullable=True,
+        comment="Specific film material (e.g., SiO₂, Si₃N₄, TiN, GaN, DLC)",
+        index=True,
+    )
     thickness_target_nm = Column(Float, nullable=False)
     uniformity_target_pct = Column(Float, nullable=False)
-    target_stress_mpa = Column(Float, nullable=True, comment='Target film stress in MPa (tensile>0, compressive<0)')
-    target_stress_type = Column(SQLEnum(StressType), nullable=True, comment='Expected stress type')
-    target_adhesion_class = Column(SQLEnum(AdhesionClass), nullable=True, comment='Target adhesion class')
-    target_adhesion_score = Column(Float, nullable=True, comment='Target adhesion score (0-100)')
+    target_stress_mpa = Column(
+        Float, nullable=True, comment="Target film stress in MPa (tensile>0, compressive<0)"
+    )
+    target_stress_type = Column(SQLEnum(StressType), nullable=True, comment="Expected stress type")
+    target_adhesion_class = Column(
+        SQLEnum(AdhesionClass), nullable=True, comment="Target adhesion class"
+    )
+    target_adhesion_score = Column(Float, nullable=True, comment="Target adhesion score (0-100)")
 
     # Process parameters (JSONB for flexibility)
     temperature_profile = Column(JSONB, nullable=False)
     pressure_setpoints = Column(JSONB, nullable=False)
-    pressure_profile_torr = Column(JSONB, nullable=True, comment='Detailed pressure profile vs time')
+    pressure_profile_torr = Column(
+        JSONB, nullable=True, comment="Detailed pressure profile vs time"
+    )
     gas_flows = Column(JSONB, nullable=False)
 
     # Variant-specific settings
@@ -187,7 +227,7 @@ class CVDRecipe(Base):
     required_interlocks = Column(JSONB, nullable=True)
 
     # Metadata
-    status = Column(String(50), nullable=False, default='draft')
+    status = Column(String(50), nullable=False, default="draft")
     approval_date = Column(DateTime(timezone=True), nullable=True)
     approved_by_id = Column(UUID(as_uuid=True), nullable=True)
     custom_metadata = Column(JSONB, nullable=True)
@@ -209,6 +249,7 @@ class CVDRun(Base):
     CVD run execution
     Tracks a single CVD process run
     """
+
     __tablename__ = "cvd_runs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -216,8 +257,12 @@ class CVDRun(Base):
     run_number = Column(String(100), nullable=False, unique=True)
 
     # Relationships
-    cvd_recipe_id = Column(UUID(as_uuid=True), ForeignKey('cvd_recipes.id', ondelete='RESTRICT'), nullable=False)
-    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id', ondelete='RESTRICT'), nullable=False)
+    cvd_recipe_id = Column(
+        UUID(as_uuid=True), ForeignKey("cvd_recipes.id", ondelete="RESTRICT"), nullable=False
+    )
+    process_mode_id = Column(
+        UUID(as_uuid=True), ForeignKey("cvd_process_modes.id", ondelete="RESTRICT"), nullable=False
+    )
     instrument_id = Column(UUID(as_uuid=True), nullable=False)
     sample_id = Column(UUID(as_uuid=True), nullable=True)
     wafer_id = Column(UUID(as_uuid=True), nullable=True)
@@ -256,7 +301,9 @@ class CVDRun(Base):
     recipe = relationship("CVDRecipe", back_populates="runs")
     process_mode = relationship("CVDProcessMode", back_populates="runs")
     telemetry = relationship("CVDTelemetry", back_populates="run", cascade="all, delete-orphan")
-    result = relationship("CVDResult", back_populates="run", uselist=False, cascade="all, delete-orphan")
+    result = relationship(
+        "CVDResult", back_populates="run", uselist=False, cascade="all, delete-orphan"
+    )
 
     def __repr__(self):
         return f"<CVDRun {self.run_number} ({self.status.value})>"
@@ -275,11 +322,17 @@ class CVDTelemetry(Base):
     CVD telemetry time-series data
     High-frequency sensor data during run
     """
+
     __tablename__ = "cvd_telemetry"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    cvd_run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id', ondelete='CASCADE'), nullable=False, index=True)
+    cvd_run_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("cvd_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     ts = Column(DateTime(timezone=True), nullable=False, index=True)
 
     # Core measurements
@@ -331,11 +384,17 @@ class CVDResult(Base):
     CVD run results
     Post-process measurements and analysis
     """
+
     __tablename__ = "cvd_results"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    cvd_run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id', ondelete='CASCADE'), nullable=False, unique=True)
+    cvd_run_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("cvd_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
 
     # Film properties
     film_material = Column(String(100), nullable=False, index=True)
@@ -346,54 +405,76 @@ class CVDResult(Base):
     thickness_mean_nm = Column(Float, nullable=True)
     thickness_std_nm = Column(Float, nullable=True)
     thickness_uniformity_pct = Column(Float, nullable=True)
-    thickness_wiw_uniformity_pct = Column(Float, nullable=True, comment='Within-wafer uniformity %')
-    thickness_wtw_uniformity_pct = Column(Float, nullable=True, comment='Wafer-to-wafer uniformity %')
+    thickness_wiw_uniformity_pct = Column(Float, nullable=True, comment="Within-wafer uniformity %")
+    thickness_wtw_uniformity_pct = Column(
+        Float, nullable=True, comment="Wafer-to-wafer uniformity %"
+    )
     thickness_min_nm = Column(Float, nullable=True)
     thickness_max_nm = Column(Float, nullable=True)
-    thickness_map = Column(JSONB, nullable=True, comment='Thickness map data')
-    thickness_map_uri = Column(String(500), nullable=True, comment='URI to wafer map file')
-    conformality_ratio = Column(Float, nullable=True, comment='Bottom/top step coverage ratio')
+    thickness_map = Column(JSONB, nullable=True, comment="Thickness map data")
+    thickness_map_uri = Column(String(500), nullable=True, comment="URI to wafer map file")
+    conformality_ratio = Column(Float, nullable=True, comment="Bottom/top step coverage ratio")
 
     # =========================================================================
     # Stress Characterization
     # =========================================================================
-    stress_mpa = Column(Float, nullable=True, comment='Legacy single stress value')
-    stress_mpa_mean = Column(Float, nullable=True, comment='Mean film stress in MPa')
-    stress_mpa_std = Column(Float, nullable=True, comment='Standard deviation of stress')
-    stress_mpa_min = Column(Float, nullable=True, comment='Minimum stress value')
-    stress_mpa_max = Column(Float, nullable=True, comment='Maximum stress value')
-    stress_type = Column(SQLEnum(StressType), nullable=True, comment='Stress classification', index=True)
-    stress_measurement_method = Column(String(100), nullable=True, comment='Method: wafer_curvature_Stoney, XRD, nanoindentation')
-    stress_distribution_uri = Column(String(500), nullable=True, comment='URI to stress distribution map')
-    stress_gradient_mpa_per_nm = Column(Float, nullable=True, comment='Stress gradient through film')
+    stress_mpa = Column(Float, nullable=True, comment="Legacy single stress value")
+    stress_mpa_mean = Column(Float, nullable=True, comment="Mean film stress in MPa")
+    stress_mpa_std = Column(Float, nullable=True, comment="Standard deviation of stress")
+    stress_mpa_min = Column(Float, nullable=True, comment="Minimum stress value")
+    stress_mpa_max = Column(Float, nullable=True, comment="Maximum stress value")
+    stress_type = Column(
+        SQLEnum(StressType), nullable=True, comment="Stress classification", index=True
+    )
+    stress_measurement_method = Column(
+        String(100), nullable=True, comment="Method: wafer_curvature_Stoney, XRD, nanoindentation"
+    )
+    stress_distribution_uri = Column(
+        String(500), nullable=True, comment="URI to stress distribution map"
+    )
+    stress_gradient_mpa_per_nm = Column(
+        Float, nullable=True, comment="Stress gradient through film"
+    )
 
     # =========================================================================
     # Adhesion Characterization (NEW)
     # =========================================================================
-    adhesion_score = Column(Float, nullable=True, comment='Adhesion score (0-100)')
-    adhesion_class = Column(SQLEnum(AdhesionClass), nullable=True, comment='Adhesion classification', index=True)
-    adhesion_test_method = Column(String(100), nullable=True, comment='Method: tape_test, scratch_test, four_point_bend, nanoindentation, stud_pull')
-    adhesion_critical_load_n = Column(Float, nullable=True, comment='Critical load at failure (N)')
-    adhesion_failure_mode = Column(String(50), nullable=True, comment='Failure mode: cohesive, adhesive, interfacial, mixed')
-    adhesion_test_date = Column(DateTime(timezone=True), nullable=True, comment='Date adhesion test performed')
-    adhesion_notes = Column(Text, nullable=True, comment='Additional adhesion test notes')
+    adhesion_score = Column(Float, nullable=True, comment="Adhesion score (0-100)")
+    adhesion_class = Column(
+        SQLEnum(AdhesionClass), nullable=True, comment="Adhesion classification", index=True
+    )
+    adhesion_test_method = Column(
+        String(100),
+        nullable=True,
+        comment="Method: tape_test, scratch_test, four_point_bend, nanoindentation, stud_pull",
+    )
+    adhesion_critical_load_n = Column(Float, nullable=True, comment="Critical load at failure (N)")
+    adhesion_failure_mode = Column(
+        String(50), nullable=True, comment="Failure mode: cohesive, adhesive, interfacial, mixed"
+    )
+    adhesion_test_date = Column(
+        DateTime(timezone=True), nullable=True, comment="Date adhesion test performed"
+    )
+    adhesion_notes = Column(Text, nullable=True, comment="Additional adhesion test notes")
 
     # =========================================================================
     # Optical Properties
     # =========================================================================
-    refractive_index = Column(Float, nullable=True, comment='Refractive index at single wavelength')
+    refractive_index = Column(Float, nullable=True, comment="Refractive index at single wavelength")
     extinction_coefficient = Column(Float, nullable=True)
-    refractive_index_spectrum = Column(JSONB, nullable=True, comment='n and k vs wavelength')
-    optical_bandgap_ev = Column(Float, nullable=True, comment='Optical bandgap in eV')
+    refractive_index_spectrum = Column(JSONB, nullable=True, comment="n and k vs wavelength")
+    optical_bandgap_ev = Column(Float, nullable=True, comment="Optical bandgap in eV")
 
     # =========================================================================
     # Roughness Characterization
     # =========================================================================
-    roughness_ra_nm = Column(Float, nullable=True, comment='Average roughness (Ra)')
-    roughness_rq_nm = Column(Float, nullable=True, comment='RMS roughness (Rq)')
-    roughness_rms_nm = Column(Float, nullable=True, comment='Legacy RMS roughness')
-    roughness_rz_nm = Column(Float, nullable=True, comment='Ten-point height (Rz)')
-    roughness_measurement_method = Column(String(100), nullable=True, comment='Method: AFM, profilometer, optical')
+    roughness_ra_nm = Column(Float, nullable=True, comment="Average roughness (Ra)")
+    roughness_rq_nm = Column(Float, nullable=True, comment="RMS roughness (Rq)")
+    roughness_rms_nm = Column(Float, nullable=True, comment="Legacy RMS roughness")
+    roughness_rz_nm = Column(Float, nullable=True, comment="Ten-point height (Rz)")
+    roughness_measurement_method = Column(
+        String(100), nullable=True, comment="Method: AFM, profilometer, optical"
+    )
 
     # =========================================================================
     # Quality Metrics
@@ -406,11 +487,11 @@ class CVDResult(Base):
     # =========================================================================
     # Additional Film Properties
     # =========================================================================
-    density_g_cm3 = Column(Float, nullable=True, comment='Film density in g/cm³')
-    hardness_gpa = Column(Float, nullable=True, comment='Film hardness in GPa')
-    resistivity_ohm_cm = Column(Float, nullable=True, comment='Film resistivity in Ω·cm')
-    crystallinity_pct = Column(Float, nullable=True, comment='Degree of crystallinity %')
-    grain_size_nm = Column(Float, nullable=True, comment='Average grain size in nm')
+    density_g_cm3 = Column(Float, nullable=True, comment="Film density in g/cm³")
+    hardness_gpa = Column(Float, nullable=True, comment="Film hardness in GPa")
+    resistivity_ohm_cm = Column(Float, nullable=True, comment="Film resistivity in Ω·cm")
+    crystallinity_pct = Column(Float, nullable=True, comment="Degree of crystallinity %")
+    grain_size_nm = Column(Float, nullable=True, comment="Average grain size in nm")
 
     # Composition (for MOCVD/alloys)
     composition = Column(JSONB, nullable=True)
@@ -436,6 +517,7 @@ class CVDResult(Base):
 
 class CVDSPCSeries(Base):
     """SPC chart series for CVD parameters"""
+
     __tablename__ = "cvd_spc_series"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -446,7 +528,9 @@ class CVDSPCSeries(Base):
     # Tier-2 (deferred): make this NOT NULL with a backfill plan.
     # Tier-1 ondelete decision: SET NULL — keep the SPC series alive even if
     # the referenced process mode is retired.
-    process_mode_id = Column(UUID(as_uuid=True), ForeignKey('cvd_process_modes.id', ondelete='SET NULL'), nullable=True)
+    process_mode_id = Column(
+        UUID(as_uuid=True), ForeignKey("cvd_process_modes.id", ondelete="SET NULL"), nullable=True
+    )
     instrument_id = Column(UUID(as_uuid=True), nullable=True)
 
     # Control limits
@@ -474,12 +558,17 @@ class CVDSPCSeries(Base):
 
 class CVDSPCPoint(Base):
     """Individual SPC data point"""
+
     __tablename__ = "cvd_spc_points"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    series_id = Column(UUID(as_uuid=True), ForeignKey('cvd_spc_series.id', ondelete='CASCADE'), nullable=False)
-    cvd_run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id', ondelete='SET NULL'), nullable=True)
+    series_id = Column(
+        UUID(as_uuid=True), ForeignKey("cvd_spc_series.id", ondelete="CASCADE"), nullable=False
+    )
+    cvd_run_id = Column(
+        UUID(as_uuid=True), ForeignKey("cvd_runs.id", ondelete="SET NULL"), nullable=True
+    )
 
     value = Column(Float, nullable=False)
     ts = Column(DateTime(timezone=True), nullable=False)
@@ -490,21 +579,36 @@ class CVDSPCPoint(Base):
     series = relationship("CVDSPCSeries", back_populates="points")
 
     def __repr__(self):
-        return f"<CVDSPCPoint series={self.series_id} value={self.value} violation={self.violation}>"
+        return (
+            f"<CVDSPCPoint series={self.series_id} value={self.value} violation={self.violation}>"
+        )
 
 
 class CVDControlAction(Base):
     """Run-to-Run (R2R) control action records"""
+
     __tablename__ = "cvd_control_actions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    run_id = Column(UUID(as_uuid=True), ForeignKey('cvd_runs.id', ondelete='CASCADE'), nullable=False, index=True)
-    cvd_recipe_id = Column(UUID(as_uuid=True), ForeignKey('cvd_recipes.id', ondelete='RESTRICT'), nullable=False, index=True)
+    run_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("cvd_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    cvd_recipe_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("cvd_recipes.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
 
     # Control metadata
     controller_type = Column(String(50), nullable=False, comment="e.g., 'R2R_EWMA', 'MPC', 'PID'")
-    action_type = Column(String(50), nullable=False, comment="e.g., 'adjust_temperature', 'adjust_time'")
+    action_type = Column(
+        String(50), nullable=False, comment="e.g., 'adjust_temperature', 'adjust_time'"
+    )
 
     # Measurement and target
     target_value = Column(Float, nullable=False)
@@ -517,7 +621,9 @@ class CVDControlAction(Base):
     # Application status
     applied = Column(Boolean, nullable=False, default=False)
     applied_at = Column(DateTime(timezone=True), nullable=True)
-    applied_to_run_id = Column(UUID(as_uuid=True), nullable=True, comment="Run where adjustment was applied")
+    applied_to_run_id = Column(
+        UUID(as_uuid=True), nullable=True, comment="Run where adjustment was applied"
+    )
 
     # Timestamps
     timestamp = Column(DateTime(timezone=True), nullable=False)

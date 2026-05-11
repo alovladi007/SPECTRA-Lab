@@ -192,10 +192,9 @@ def train_classifier(df):
     logger.info("\n" + str(confusion_matrix(y_test, y_pred)))
 
     # Feature importance
-    feature_importance = pd.DataFrame({
-        'feature': feature_columns,
-        'importance': clf.feature_importances_
-    }).sort_values('importance', ascending=False)
+    feature_importance = pd.DataFrame(
+        {"feature": feature_columns, "importance": clf.feature_importances_}
+    ).sort_values("importance", ascending=False)
 
     logger.info("\nFeature Importance:")
     logger.info("\n" + str(feature_importance))

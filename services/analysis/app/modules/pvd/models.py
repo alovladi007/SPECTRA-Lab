@@ -2,10 +2,19 @@
 PVD Module - SQLAlchemy ORM Models
 Physical Vapor Deposition process tracking and analytics
 """
+
 from datetime import datetime
 from sqlalchemy import (
-    Column, Integer, String, Float, DateTime, ForeignKey,
-    Text, Boolean, Enum as SQLEnum, JSON
+    Column,
+    Integer,
+    String,
+    Float,
+    DateTime,
+    ForeignKey,
+    Text,
+    Boolean,
+    Enum as SQLEnum,
+    JSON,
 )
 from sqlalchemy.orm import relationship
 import enum
@@ -21,12 +30,14 @@ class TimestampMixin:
     columns. Aligning with the timezone-aware shared mixin is scoped for
     Phase 3 (schema audit) of docs/BUILD_PLAN.md.
     """
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
 class ToolType(str, enum.Enum):
     """PVD tool types"""
+
     SPUTTER_CLUSTER = "sputter_cluster"
     EBEAM_EVAPORATION = "ebeam_evaporation"
     ION_BEAM = "ion_beam"
@@ -36,6 +47,7 @@ class ToolType(str, enum.Enum):
 
 class ChamberType(str, enum.Enum):
     """PVD chamber types"""
+
     METAL_SPUTTER = "metal_sputter"
     BARRIER = "barrier"
     CAP = "cap"
@@ -45,6 +57,7 @@ class ChamberType(str, enum.Enum):
 
 class TargetStatus(str, enum.Enum):
     """Target installation status"""
+
     ACTIVE = "active"
     RETIRED = "retired"
     MAINTENANCE = "maintenance"
@@ -52,6 +65,7 @@ class TargetStatus(str, enum.Enum):
 
 class RunStatus(str, enum.Enum):
     """PVD run status"""
+
     COMPLETED = "completed"
     ABORTED = "aborted"
     HOLD = "hold"
@@ -60,6 +74,7 @@ class RunStatus(str, enum.Enum):
 
 class AdhesionResult(str, enum.Enum):
     """Adhesion test result"""
+
     PASS = "pass"
     FAIL = "fail"
     NOT_TESTED = "not_tested"
@@ -67,6 +82,7 @@ class AdhesionResult(str, enum.Enum):
 
 class PVDTool(Base, TimestampMixin):
     """PVD Tool (e.g., Applied Materials Endura)"""
+
     __tablename__ = "pvd_tools"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -87,6 +103,7 @@ class PVDTool(Base, TimestampMixin):
 
 class PVDChamber(Base, TimestampMixin):
     """PVD Processing Chamber within a tool"""
+
     __tablename__ = "pvd_chambers"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -110,6 +127,7 @@ class PVDChamber(Base, TimestampMixin):
 
 class PVDTarget(Base, TimestampMixin):
     """Sputter Target or Evaporation Source"""
+
     __tablename__ = "pvd_targets"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -130,6 +148,7 @@ class PVDTarget(Base, TimestampMixin):
 
 class PVDRecipe(Base, TimestampMixin):
     """PVD Process Recipe"""
+
     __tablename__ = "pvd_recipes"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -163,6 +182,7 @@ class PVDRecipe(Base, TimestampMixin):
 
 class PVDRun(Base, TimestampMixin):
     """PVD Process Run"""
+
     __tablename__ = "pvd_runs"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -190,7 +210,9 @@ class PVDRun(Base, TimestampMixin):
     chamber = relationship("PVDChamber", back_populates="runs")
     recipe = relationship("PVDRecipe", back_populates="runs")
     steps = relationship("PVDRunStep", back_populates="run", cascade="all, delete-orphan")
-    measurements = relationship("PVDFilmMeasurement", back_populates="run", cascade="all, delete-orphan")
+    measurements = relationship(
+        "PVDFilmMeasurement", back_populates="run", cascade="all, delete-orphan"
+    )
 
     def __repr__(self):
         return f"<PVDRun(lot_id='{self.lot_id}', status='{self.status}')>"
@@ -198,6 +220,7 @@ class PVDRun(Base, TimestampMixin):
 
 class PVDRunStep(Base, TimestampMixin):
     """Individual step within a PVD run"""
+
     __tablename__ = "pvd_run_steps"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -222,11 +245,14 @@ class PVDRunStep(Base, TimestampMixin):
     run = relationship("PVDRun", back_populates="steps")
 
     def __repr__(self):
-        return f"<PVDRunStep(run_id={self.run_id}, step={self.step_index}, name='{self.step_name}')>"
+        return (
+            f"<PVDRunStep(run_id={self.run_id}, step={self.step_index}, name='{self.step_name}')>"
+        )
 
 
 class PVDFilmMeasurement(Base, TimestampMixin):
     """Post-deposition film measurements"""
+
     __tablename__ = "pvd_film_measurements"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -261,12 +287,15 @@ class PVDFilmMeasurement(Base, TimestampMixin):
 
 class PVDSPCConfig(Base, TimestampMixin):
     """SPC configuration for PVD metrics"""
+
     __tablename__ = "pvd_spc_configs"
 
     id = Column(Integer, primary_key=True, index=True)
     tool_id = Column(Integer, ForeignKey("pvd_tools.id"), nullable=False, index=True)
     chamber_id = Column(Integer, ForeignKey("pvd_chambers.id"), nullable=False, index=True)
-    metric_name = Column(String(100), nullable=False, index=True)  # e.g., "thickness_nm", "stress_mpa"
+    metric_name = Column(
+        String(100), nullable=False, index=True
+    )  # e.g., "thickness_nm", "stress_mpa"
 
     # Control limits
     lcl = Column(Float, nullable=False)  # Lower Control Limit

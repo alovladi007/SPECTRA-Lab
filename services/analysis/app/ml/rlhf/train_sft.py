@@ -4,6 +4,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM, TrainingArguments,
 from app.utils.data_utils import sft_collate
 from app.utils.logging_utils import log_section, info
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", type=str, required=True)
@@ -21,9 +22,12 @@ def main():
     ds = load_dataset("json", data_files=data_files)
 
     extra_kwargs = {}
-    if cfg.get('deepspeed'): extra_kwargs['deepspeed'] = cfg['deepspeed']
-    if cfg.get('fsdp'): extra_kwargs['fsdp'] = cfg['fsdp']
-    if cfg.get('fsdp_config'): extra_kwargs['fsdp_config'] = cfg['fsdp_config']
+    if cfg.get("deepspeed"):
+        extra_kwargs["deepspeed"] = cfg["deepspeed"]
+    if cfg.get("fsdp"):
+        extra_kwargs["fsdp"] = cfg["fsdp"]
+    if cfg.get("fsdp_config"):
+        extra_kwargs["fsdp_config"] = cfg["fsdp_config"]
     training_args = TrainingArguments(
         output_dir=cfg["output_dir"],
         per_device_train_batch_size=cfg["batch_size"],
@@ -37,7 +41,7 @@ def main():
         eval_steps=200,
         save_steps=200,
         save_total_limit=2,
-        report_to="none"
+        report_to="none",
     )
 
     trainer = Trainer(
@@ -51,6 +55,7 @@ def main():
     trainer.train()
     trainer.save_model(cfg["output_dir"])
     info(f"Saved SFT policy to {cfg['output_dir']}")
+
 
 if __name__ == "__main__":
     main()

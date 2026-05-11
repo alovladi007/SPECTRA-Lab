@@ -11,7 +11,6 @@ from enum import Enum
 import math
 from collections import deque
 
-
 # ============================================================================
 # Constants
 # ============================================================================
@@ -29,9 +28,11 @@ ACTIVATION_ENERGIES = {
 # Data Classes
 # ============================================================================
 
+
 @dataclass
 class PIDGains:
     """PID controller gains."""
+
     Kp: float  # Proportional gain
     Ki: float  # Integral gain
     Kd: float  # Derivative gain
@@ -47,6 +48,7 @@ class PIDGains:
 @dataclass
 class PIDState:
     """PID controller state."""
+
     integral: float = 0.0
     previous_error: float = 0.0
     previous_setpoint: float = 0.0
@@ -60,6 +62,7 @@ class PIDState:
 @dataclass
 class MPCParameters:
     """Model Predictive Control parameters."""
+
     prediction_horizon: int = 20  # Steps ahead to predict
     control_horizon: int = 10  # Steps ahead to optimize
 
@@ -80,6 +83,7 @@ class MPCParameters:
 @dataclass
 class MPCState:
     """MPC controller state."""
+
     predicted_trajectory: np.ndarray = field(default_factory=lambda: np.array([]))
     optimal_control_sequence: np.ndarray = field(default_factory=lambda: np.array([]))
     constraint_violations: int = 0
@@ -91,6 +95,7 @@ class MPCState:
 @dataclass
 class R2RState:
     """Run-to-Run controller state."""
+
     run_count: int = 0
 
     # EWMA tracking
@@ -109,6 +114,7 @@ class R2RState:
 @dataclass
 class ThermalBudget:
     """Thermal budget calculation results."""
+
     dopant_species: str
     activation_energy_eV: float
     integrated_budget: float  # ∫ exp(-Ea/kT) dt
@@ -119,6 +125,7 @@ class ThermalBudget:
 @dataclass
 class RampFidelity:
     """Ramp quality metrics."""
+
     segment_id: int
     target_ramp_rate_C_per_s: float
     actual_ramp_rate_C_per_s: float
@@ -141,6 +148,7 @@ class RampFidelity:
 @dataclass
 class ControllerPerformance:
     """Complete controller performance report."""
+
     recipe_id: str
     run_id: str
 
@@ -168,6 +176,7 @@ class ControllerPerformance:
 # PID Controller with Anti-Windup
 # ============================================================================
 
+
 class PIDController:
     """PID controller with anti-windup and feed-forward.
 
@@ -191,7 +200,7 @@ class PIDController:
         setpoint: float,
         measured: float,
         dt: float,
-        output_limits: Tuple[float, float] = (0.0, 100.0)
+        output_limits: Tuple[float, float] = (0.0, 100.0),
     ) -> float:
         """Update PID controller for one time step.
 
@@ -215,9 +224,7 @@ class PIDController:
             self.state.integral += error * dt
             # Clamp integral
             self.state.integral = np.clip(
-                self.state.integral,
-                -self.gains.windup_limit,
-                self.gains.windup_limit
+                self.state.integral, -self.gains.windup_limit, self.gains.windup_limit
             )
 
         I = self.gains.Ki * self.state.integral
@@ -243,7 +250,7 @@ class PIDController:
         output_clamped = np.clip(output, output_limits[0], output_limits[1])
 
         # Check if saturated
-        self.state.saturated = (output != output_clamped)
+        self.state.saturated = output != output_clamped
 
         # Update state
         self.state.previous_error = error
@@ -278,6 +285,7 @@ class PIDController:
 # Model Predictive Control (MPC)
 # ============================================================================
 
+
 class MPCController:
     """Model Predictive Controller for RTP temperature control.
 
@@ -307,7 +315,7 @@ class MPCController:
         current_temp: float,
         current_lamp_power: float,
         setpoint_trajectory: np.ndarray,
-        dt: float
+        dt: float,
     ) -> np.ndarray:
         """Predict temperature trajectory using simple model.
 
@@ -348,7 +356,7 @@ class MPCController:
         current_temp: float,
         current_lamp_power: np.ndarray,
         setpoint_trajectory: np.ndarray,
-        dt: float
+        dt: float,
     ) -> np.ndarray:
         """Optimize control sequence using constrained optimization.
 
@@ -380,7 +388,7 @@ class MPCController:
                 control_gain = 2.0
                 # Reduce gain if approaching setpoint
                 if error < self.params.max_overshoot_C:
-                    control_gain *= (error / self.params.max_overshoot_C)
+                    control_gain *= error / self.params.max_overshoot_C
             else:
                 # Cooling
                 control_gain = 1.5
@@ -390,17 +398,15 @@ class MPCController:
 
             # Apply constraints
             lamp_constrained = np.clip(
-                lamp_desired,
-                self.params.min_lamp_power_pct,
-                self.params.max_lamp_power_pct
+                lamp_desired, self.params.min_lamp_power_pct, self.params.max_lamp_power_pct
             )
 
             # Apply rate limit
             if i > 0:
                 max_change = self.params.max_lamp_rate_pct_per_s * dt
-                lamp_change = lamp_constrained - lamp_sequence[i-1]
+                lamp_change = lamp_constrained - lamp_sequence[i - 1]
                 lamp_change_limited = np.clip(lamp_change, -max_change, max_change)
-                lamp_constrained = lamp_sequence[i-1] + lamp_change_limited
+                lamp_constrained = lamp_sequence[i - 1] + lamp_change_limited
 
             lamp_sequence[i] = lamp_constrained
 
@@ -424,7 +430,7 @@ class MPCController:
         current_lamp_power: np.ndarray,
         setpoint: float,
         future_setpoints: List[float],
-        dt: float
+        dt: float,
     ) -> np.ndarray:
         """Update MPC controller.
 
@@ -443,19 +449,13 @@ class MPCController:
 
         # Predict trajectory
         predicted = self.predict_trajectory(
-            current_temp,
-            np.mean(current_lamp_power),
-            setpoint_traj,
-            dt
+            current_temp, np.mean(current_lamp_power), setpoint_traj, dt
         )
         self.state.predicted_trajectory = predicted
 
         # Optimize control
         optimal_sequence = self.optimize_control(
-            current_temp,
-            current_lamp_power,
-            setpoint_traj,
-            dt
+            current_temp, current_lamp_power, setpoint_traj, dt
         )
 
         # Return first control action
@@ -469,6 +469,7 @@ class MPCController:
 # ============================================================================
 # Run-to-Run (R2R) Controller
 # ============================================================================
+
 
 class R2RController:
     """Run-to-Run controller for wafer-to-wafer adjustments.
@@ -499,7 +500,7 @@ class R2RController:
         measured_emissivity: Optional[float] = None,
         lamp_powers_used: Optional[np.ndarray] = None,
         overshoot_observed: Optional[float] = None,
-        target_overshoot: float = 0.0
+        target_overshoot: float = 0.0,
     ):
         """Update R2R controller after a run.
 
@@ -515,10 +516,7 @@ class R2RController:
         # Update EWMA for emissivity
         if measured_emissivity is not None:
             self.state.emissivity_history.append(measured_emissivity)
-            self.ewma_emissivity = (
-                alpha * measured_emissivity +
-                (1 - alpha) * self.ewma_emissivity
-            )
+            self.ewma_emissivity = alpha * measured_emissivity + (1 - alpha) * self.ewma_emissivity
 
             # Calculate adjustment (if emissivity is drifting)
             # Pyrometer reads low when emissivity is high
@@ -528,10 +526,7 @@ class R2RController:
         # Update EWMA for lamp power
         if lamp_powers_used is not None:
             self.state.lamp_power_history.append(lamp_powers_used.copy())
-            self.ewma_lamp_power = (
-                alpha * lamp_powers_used +
-                (1 - alpha) * self.ewma_lamp_power
-            )
+            self.ewma_lamp_power = alpha * lamp_powers_used + (1 - alpha) * self.ewma_lamp_power
 
             # Calculate trim (normalize to mean = 1.0)
             mean_power = np.mean(self.ewma_lamp_power)
@@ -541,10 +536,7 @@ class R2RController:
         # Update EWMA for overshoot
         if overshoot_observed is not None:
             self.state.overshoot_history.append(overshoot_observed)
-            self.ewma_overshoot = (
-                alpha * overshoot_observed +
-                (1 - alpha) * self.ewma_overshoot
-            )
+            self.ewma_overshoot = alpha * overshoot_observed + (1 - alpha) * self.ewma_overshoot
 
     def get_adjustments(self) -> Dict[str, any]:
         """Get recommended adjustments for next run.
@@ -577,6 +569,7 @@ class R2RController:
 # ============================================================================
 # Thermal Budget Calculator
 # ============================================================================
+
 
 class ThermalBudgetCalculator:
     """Calculate thermal budget: ∫ exp(-Ea/kT(t)) dt
@@ -632,7 +625,7 @@ class ThermalBudgetCalculator:
                 activation_energy_eV=self.activation_energy_eV,
                 integrated_budget=0.0,
                 equivalent_time_at_1000C_s=0.0,
-                peak_activation_rate=0.0
+                peak_activation_rate=0.0,
             )
 
         # Integrate using trapezoidal rule
@@ -656,7 +649,7 @@ class ThermalBudgetCalculator:
             activation_energy_eV=self.activation_energy_eV,
             integrated_budget=integrated_budget,
             equivalent_time_at_1000C_s=equivalent_time_s,
-            peak_activation_rate=peak_rate
+            peak_activation_rate=peak_rate,
         )
 
     def reset(self):
@@ -670,6 +663,7 @@ class ThermalBudgetCalculator:
 # Performance Analysis
 # ============================================================================
 
+
 class PerformanceAnalyzer:
     """Analyze RTP controller performance and generate reports."""
 
@@ -681,7 +675,7 @@ class PerformanceAnalyzer:
         measured_history: np.ndarray,
         time_history: np.ndarray,
         dwell_start_idx: Optional[int] = None,
-        dwell_end_idx: Optional[int] = None
+        dwell_end_idx: Optional[int] = None,
     ) -> RampFidelity:
         """Analyze a single ramp segment.
 
@@ -752,7 +746,7 @@ class PerformanceAnalyzer:
             max_error_C=max_error_C,
             settling_time_s=settling_time_s,
             dwell_std_C=dwell_std_C,
-            dwell_drift_C_per_s=dwell_drift_C_per_s
+            dwell_drift_C_per_s=dwell_drift_C_per_s,
         )
 
     @staticmethod
@@ -764,7 +758,7 @@ class PerformanceAnalyzer:
         saturation_events: int,
         constraint_violations: int,
         start_time: float,
-        end_time: float
+        end_time: float,
     ) -> ControllerPerformance:
         """Generate complete performance report.
 
@@ -805,10 +799,14 @@ class PerformanceAnalyzer:
         drift_flags = []
         for rf in ramp_fidelities:
             if abs(rf.dwell_drift_C_per_s) > 0.5:
-                drift_flags.append(f"Segment {rf.segment_id}: High drift {rf.dwell_drift_C_per_s:.2f} °C/s")
+                drift_flags.append(
+                    f"Segment {rf.segment_id}: High drift {rf.dwell_drift_C_per_s:.2f} °C/s"
+                )
 
             if rf.dwell_std_C > 5.0:
-                drift_flags.append(f"Segment {rf.segment_id}: High noise {rf.dwell_std_C:.2f} °C std")
+                drift_flags.append(
+                    f"Segment {rf.segment_id}: High noise {rf.dwell_std_C:.2f} °C std"
+                )
 
         return ControllerPerformance(
             recipe_id=recipe_id,
@@ -823,7 +821,7 @@ class PerformanceAnalyzer:
             drift_flags=drift_flags,
             start_time=start_time,
             end_time=end_time,
-            total_duration_s=end_time - start_time
+            total_duration_s=end_time - start_time,
         )
 
 

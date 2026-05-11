@@ -78,7 +78,11 @@ def run_cvd_simulation(
         )
 
         # Create simulator
-        sim_params = SimulationParameters(**simulation_config) if simulation_config else SimulationParameters()
+        sim_params = (
+            SimulationParameters(**simulation_config)
+            if simulation_config
+            else SimulationParameters()
+        )
 
         simulator = HILCVDSimulator(
             mode=recipe_params.get("mode", "thermal"),
@@ -142,11 +146,13 @@ def run_cvd_simulation(
                 params=dep_params,
             )
 
-            results_history.append({
-                "time_sec": elapsed,
-                "thickness_nm": current_thickness,
-                "rate_nm_min": current_rate,
-            })
+            results_history.append(
+                {
+                    "time_sec": elapsed,
+                    "thickness_nm": current_thickness,
+                    "rate_nm_min": current_rate,
+                }
+            )
 
             # Update task state
             self.update_state(
@@ -155,7 +161,7 @@ def run_cvd_simulation(
                     "progress": progress,
                     "current_thickness": current_thickness,
                     "elapsed": elapsed,
-                }
+                },
             )
 
             elapsed += step_time
@@ -239,50 +245,60 @@ def check_risk_indicators(
 
     # High compressive stress risk
     if stress_mpa < -400.0:
-        warnings.append({
-            "type": "high_compressive_stress",
-            "severity": "WARNING",
-            "message": f"High compressive stress detected: {stress_mpa:.1f} MPa",
-            "value": stress_mpa,
-        })
+        warnings.append(
+            {
+                "type": "high_compressive_stress",
+                "severity": "WARNING",
+                "message": f"High compressive stress detected: {stress_mpa:.1f} MPa",
+                "value": stress_mpa,
+            }
+        )
 
     # High tensile stress risk
     elif stress_mpa > 300.0:
-        warnings.append({
-            "type": "high_tensile_stress",
-            "severity": "WARNING",
-            "message": f"High tensile stress detected: {stress_mpa:.1f} MPa",
-            "value": stress_mpa,
-        })
+        warnings.append(
+            {
+                "type": "high_tensile_stress",
+                "severity": "WARNING",
+                "message": f"High tensile stress detected: {stress_mpa:.1f} MPa",
+                "value": stress_mpa,
+            }
+        )
 
     # Adhesion risk check (simplified - would use actual pre-clean data)
     if abs(stress_mpa) > 500.0:
-        warnings.append({
-            "type": "adhesion_risk",
-            "severity": "WARNING",
-            "message": f"Adhesion risk due to high stress: {stress_mpa:.1f} MPa",
-            "recommendation": "Consider stress relief anneal or reduce deposition rate",
-        })
+        warnings.append(
+            {
+                "type": "adhesion_risk",
+                "severity": "WARNING",
+                "message": f"Adhesion risk due to high stress: {stress_mpa:.1f} MPa",
+                "recommendation": "Consider stress relief anneal or reduce deposition rate",
+            }
+        )
 
     # Rate anomaly check
     expected_rate_min = 40.0
     expected_rate_max = 60.0
 
     if rate_nm_min < expected_rate_min:
-        warnings.append({
-            "type": "low_deposition_rate",
-            "severity": "INFO",
-            "message": f"Low deposition rate: {rate_nm_min:.1f} nm/min",
-            "expected_range": f"{expected_rate_min}-{expected_rate_max}",
-        })
+        warnings.append(
+            {
+                "type": "low_deposition_rate",
+                "severity": "INFO",
+                "message": f"Low deposition rate: {rate_nm_min:.1f} nm/min",
+                "expected_range": f"{expected_rate_min}-{expected_rate_max}",
+            }
+        )
 
     elif rate_nm_min > expected_rate_max:
-        warnings.append({
-            "type": "high_deposition_rate",
-            "severity": "INFO",
-            "message": f"High deposition rate: {rate_nm_min:.1f} nm/min",
-            "expected_range": f"{expected_rate_min}-{expected_rate_max}",
-        })
+        warnings.append(
+            {
+                "type": "high_deposition_rate",
+                "severity": "INFO",
+                "message": f"High deposition rate: {rate_nm_min:.1f} nm/min",
+                "expected_range": f"{expected_rate_min}-{expected_rate_max}",
+            }
+        )
 
     # Emit warnings
     if warnings:

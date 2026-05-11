@@ -32,7 +32,6 @@ from app.controllers.rtp import (
 from app.spc.monitors import RTPMonitor, RTPParameter
 from app.vm.rtp_vm import RTPVirtualMetrologyModel, RTPVMFeatures
 
-
 # ============================================================================
 # Configuration
 # ============================================================================
@@ -51,6 +50,7 @@ os.makedirs(LOGS_STORAGE, exist_ok=True)
 # Custom Task Base Class
 # ============================================================================
 
+
 class CancellableTask(Task):
     """Base task with cancellation support."""
 
@@ -68,6 +68,7 @@ class CancellableTask(Task):
 # ============================================================================
 # Recipe Validation
 # ============================================================================
+
 
 def validate_rtp_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
     """Validate RTP recipe against thermal budgets and system limits.
@@ -102,15 +103,11 @@ def validate_rtp_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
 
         # Temperature range check
         if not (400 <= target_temp <= 1200):
-            errors.append(
-                f"Segment {i+1}: Temperature {target_temp}°C out of range [400, 1200]"
-            )
+            errors.append(f"Segment {i+1}: Temperature {target_temp}°C out of range [400, 1200]")
 
         # Duration check
         if duration_s < 0 or duration_s > 300:
-            errors.append(
-                f"Segment {i+1}: Duration {duration_s}s out of range [0, 300]"
-            )
+            errors.append(f"Segment {i+1}: Duration {duration_s}s out of range [0, 300]")
 
         # Ramp rate check
         if i > 0 or "ramp_rate_c_s" in seg:
@@ -141,8 +138,7 @@ def validate_rtp_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
 
     # Thermal budget warning
     total_thermal_budget = sum(
-        seg.get("duration_s", 0) * np.exp(seg.get("target_temp_c", 0) / 100)
-        for seg in segments
+        seg.get("duration_s", 0) * np.exp(seg.get("target_temp_c", 0) / 100) for seg in segments
     )
 
     if total_thermal_budget > 1e6:
@@ -165,6 +161,7 @@ def validate_rtp_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
 # ============================================================================
 # Storage Utilities (Shared with ion_tasks)
 # ============================================================================
+
 
 def store_telemetry(run_id: str, telemetry: Dict[str, Any]) -> str:
     """Store telemetry data to filesystem."""
@@ -214,6 +211,7 @@ def store_logs(run_id: str, logs: List[str]) -> str:
 # ============================================================================
 # Main RTP Task
 # ============================================================================
+
 
 @celery_app.task(
     bind=True,
@@ -412,8 +410,14 @@ def execute_rtp_run(
             segment_elapsed = current_time - segment_start_time
             if segment_elapsed < segment_duration:
                 # Ramp phase
-                prev_temp = current_temp if current_segment == 0 else segments[current_segment - 1]["target_temp_c"]
-                setpoint = prev_temp + (target_temp - prev_temp) * (segment_elapsed / segment_duration)
+                prev_temp = (
+                    current_temp
+                    if current_segment == 0
+                    else segments[current_segment - 1]["target_temp_c"]
+                )
+                setpoint = prev_temp + (target_temp - prev_temp) * (
+                    segment_elapsed / segment_duration
+                )
             else:
                 # Hold at target
                 setpoint = target_temp
@@ -486,19 +490,21 @@ def execute_rtp_run(
                 if alerts:
                     for alert in alerts:
                         log(f"SPC ALERT: {alert.parameter.value} - {alert.message}")
-                        spc_alerts.append({
-                            "parameter": alert.parameter.value,
-                            "message": alert.message,
-                            "severity": alert.severity.value,
-                            "timestamp": alert.timestamp.isoformat(),
-                        })
+                        spc_alerts.append(
+                            {
+                                "parameter": alert.parameter.value,
+                                "message": alert.message,
+                                "severity": alert.severity.value,
+                                "timestamp": alert.timestamp.isoformat(),
+                            }
+                        )
 
             # Update progress (20% to 80% during run)
             progress = 20.0 + (current_time / total_duration) * 60.0
             if int(current_time * 10) % 10 == 0:
                 update_progress(
                     progress,
-                    f"RTP segment {current_segment + 1}/{len(segments)} ({measured_temp:.1f}°C)"
+                    f"RTP segment {current_segment + 1}/{len(segments)} ({measured_temp:.1f}°C)",
                 )
 
             # Advance time
@@ -559,9 +565,11 @@ def execute_rtp_run(
         )
 
         vm_prediction = vm_model.predict(vm_features)
-        log(f"VM Prediction: Activation={vm_prediction.activation_pct:.1f}%, "
+        log(
+            f"VM Prediction: Activation={vm_prediction.activation_pct:.1f}%, "
             f"Diffusion={vm_prediction.diffusion_depth_um:.3f} μm, "
-            f"Oxide={vm_prediction.oxide_thickness_nm:.1f} nm")
+            f"Oxide={vm_prediction.oxide_thickness_nm:.1f} nm"
+        )
 
         # =====================================================================
         # Step 7: Store Artifacts (90%)
@@ -576,20 +584,28 @@ def execute_rtp_run(
         artifacts = []
 
         # Temperature profile chart
-        profile_artifact = store_artifact(run_id, "temperature_profile", {
-            "time_s": telemetry_history["time_s"],
-            "setpoint_temp_c": telemetry_history["setpoint_temp_c"],
-            "measured_temp_c": telemetry_history["measured_temp_c"],
-        })
+        profile_artifact = store_artifact(
+            run_id,
+            "temperature_profile",
+            {
+                "time_s": telemetry_history["time_s"],
+                "setpoint_temp_c": telemetry_history["setpoint_temp_c"],
+                "measured_temp_c": telemetry_history["measured_temp_c"],
+            },
+        )
         artifacts.append(profile_artifact)
         log(f"Temperature profile stored: {profile_artifact['uri']}")
 
         # Control chart (lamp power)
-        control_artifact = store_artifact(run_id, "control_chart", {
-            "time_s": telemetry_history["time_s"],
-            "lamp_power_pct": telemetry_history["lamp_power_pct"],
-            "ramp_error_c": telemetry_history["ramp_error_c"],
-        })
+        control_artifact = store_artifact(
+            run_id,
+            "control_chart",
+            {
+                "time_s": telemetry_history["time_s"],
+                "lamp_power_pct": telemetry_history["lamp_power_pct"],
+                "ramp_error_c": telemetry_history["ramp_error_c"],
+            },
+        )
         artifacts.append(control_artifact)
         log(f"Control chart stored: {control_artifact['uri']}")
 
@@ -600,15 +616,19 @@ def execute_rtp_run(
             log(f"SPC alerts stored: {alerts_artifact['uri']}")
 
         # VM prediction
-        vm_artifact = store_artifact(run_id, "vm_prediction", {
-            "activation_pct": vm_prediction.activation_pct,
-            "diffusion_depth_um": vm_prediction.diffusion_depth_um,
-            "sheet_resistance_ohm_sq": vm_prediction.sheet_resistance_ohm_sq,
-            "junction_depth_um": vm_prediction.junction_depth_um,
-            "oxide_thickness_nm": vm_prediction.oxide_thickness_nm,
-            "confidence_score": vm_prediction.confidence_score,
-            "features": vm_features.dict(),
-        })
+        vm_artifact = store_artifact(
+            run_id,
+            "vm_prediction",
+            {
+                "activation_pct": vm_prediction.activation_pct,
+                "diffusion_depth_um": vm_prediction.diffusion_depth_um,
+                "sheet_resistance_ohm_sq": vm_prediction.sheet_resistance_ohm_sq,
+                "junction_depth_um": vm_prediction.junction_depth_um,
+                "oxide_thickness_nm": vm_prediction.oxide_thickness_nm,
+                "confidence_score": vm_prediction.confidence_score,
+                "features": vm_features.dict(),
+            },
+        )
         artifacts.append(vm_artifact)
         log(f"VM prediction stored: {vm_artifact['uri']}")
 
@@ -697,6 +717,7 @@ def execute_rtp_run(
 # ============================================================================
 # Controller Tuning Task
 # ============================================================================
+
 
 @celery_app.task(
     name="app.tasks.rtp_tasks.tune_controller",

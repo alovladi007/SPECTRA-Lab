@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import pytest
 
-
 pytestmark = pytest.mark.integration
 
 
 # ============================================================================
 # SPC
 # ============================================================================
+
 
 class TestSPCRoutes:
     """Happy paths for /api/v1/spc/*."""
@@ -198,6 +198,7 @@ class TestSPCRoutes:
 # ============================================================================
 # VM
 # ============================================================================
+
 
 class TestVMRoutes:
     """Happy paths for /api/v1/vm/*."""

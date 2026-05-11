@@ -1,6 +1,8 @@
 import json, argparse, random, pathlib
 
-RUBRIC = (pathlib.Path(__file__).resolve().parents[1] / "src" / "prompts" / "reward_rubric.md").read_text()
+RUBRIC = (
+    pathlib.Path(__file__).resolve().parents[1] / "src" / "prompts" / "reward_rubric.md"
+).read_text()
 
 TEMPLATE = """You are a strict expert judge. Given a user prompt and two candidate answers,
 pick the better one following this rubric:
@@ -18,9 +20,15 @@ Candidate B:
 {b}
 """
 
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pairs", type=str, required=True, help="JSONL with prompt, chosen, rejected (order will be shuffled)")
+    ap.add_argument(
+        "--pairs",
+        type=str,
+        required=True,
+        help="JSONL with prompt, chosen, rejected (order will be shuffled)",
+    )
     ap.add_argument("--out", type=str, required=True)
     args = ap.parse_args()
 
@@ -41,6 +49,7 @@ def main():
         for r in out:
             f.write(json.dumps(r) + "\n")
     print("Wrote judge prompts to", args.out)
+
 
 if __name__ == "__main__":
     main()

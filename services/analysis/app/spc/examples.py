@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 # Example 1: X-bar/R Chart for Thickness Mean
 # =============================================================================
 
+
 def example_xbar_chart():
     """
     Demonstrate X-bar/R chart for thickness monitoring
@@ -33,7 +34,7 @@ def example_xbar_chart():
     np.random.seed(42)
     n_runs = 50
     process_mean = 100.0  # nm
-    process_std = 2.0     # nm
+    process_std = 2.0  # nm
 
     timestamps = [datetime.now() + timedelta(hours=i) for i in range(n_runs)]
     run_ids = [f"RUN_{i:03d}" for i in range(n_runs)]
@@ -79,6 +80,7 @@ def example_xbar_chart():
 # Example 2: EWMA Chart for Detecting Gradual Drift
 # =============================================================================
 
+
 def example_ewma_chart():
     """
     Demonstrate EWMA chart for detecting gradual drift in stress
@@ -91,7 +93,7 @@ def example_ewma_chart():
     np.random.seed(43)
     n_runs = 60
     process_mean = -250.0  # MPa (compressive)
-    process_std = 10.0     # MPa
+    process_std = 10.0  # MPa
 
     timestamps = [datetime.now() + timedelta(hours=i) for i in range(n_runs)]
     run_ids = [f"RUN_{i:03d}" for i in range(n_runs)]
@@ -141,6 +143,7 @@ def example_ewma_chart():
 # =============================================================================
 # Example 3: CUSUM Chart for Detecting Small Shifts
 # =============================================================================
+
 
 def example_cusum_chart():
     """
@@ -198,6 +201,7 @@ def example_cusum_chart():
 # =============================================================================
 # Example 4: Western Electric Rules Demonstration
 # =============================================================================
+
 
 def example_western_electric_rules():
     """
@@ -271,6 +275,7 @@ def example_western_electric_rules():
 # Example 5: Multi-Tool Comparison
 # =============================================================================
 
+
 def example_multi_tool_comparison():
     """
     Demonstrate SPC monitoring across multiple tools
@@ -296,7 +301,10 @@ def example_multi_tool_comparison():
         tool_std = 2.0
 
         values = np.random.normal(tool_mean, tool_std, n_runs_per_tool)
-        timestamps = [datetime.now() + timedelta(hours=tool_idx * n_runs_per_tool + i) for i in range(n_runs_per_tool)]
+        timestamps = [
+            datetime.now() + timedelta(hours=tool_idx * n_runs_per_tool + i)
+            for i in range(n_runs_per_tool)
+        ]
         run_ids = [f"{tool_id}_RUN_{i:03d}" for i in range(n_runs_per_tool)]
 
         all_values.extend(values)
@@ -307,7 +315,9 @@ def example_multi_tool_comparison():
     # Create overall series
     overall_series = SPCSeries(metric=SPCMetric.THICKNESS_MEAN, recipe_id="SiN_LPCVD")
 
-    for value, timestamp, run_id, tool_id in zip(all_values, all_timestamps, all_run_ids, all_tools):
+    for value, timestamp, run_id, tool_id in zip(
+        all_values, all_timestamps, all_run_ids, all_tools
+    ):
         point = SPCDataPoint(
             timestamp=timestamp,
             value=value,
@@ -341,6 +351,7 @@ def example_multi_tool_comparison():
 # =============================================================================
 # Main: Run All Examples
 # =============================================================================
+
 
 def main():
     """Run all SPC examples"""

@@ -43,13 +43,11 @@ __all__ = [
     "FaultSeverity",
     "Fault",
     "detect_faults",
-
     # Classifiers
     "ThicknessFaultClassifier",
     "StressFaultClassifier",
     "AdhesionFaultClassifier",
     "classify_fault_root_cause",
-
     # Patterns
     "PatternDetector",
     "TrendPattern",

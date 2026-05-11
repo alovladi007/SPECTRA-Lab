@@ -2,13 +2,23 @@
 CMP Module - SQLAlchemy ORM Models
 Complete data models for Chemical Mechanical Planarization process analytics
 """
+
 from datetime import datetime
 from typing import List, Optional
 import enum
 
 from sqlalchemy import (
-    Column, Integer, String, Float, DateTime, ForeignKey, Boolean,
-    Enum as SQLEnum, Text, JSON, Index
+    Column,
+    Integer,
+    String,
+    Float,
+    DateTime,
+    ForeignKey,
+    Boolean,
+    Enum as SQLEnum,
+    Text,
+    JSON,
+    Index,
 )
 from sqlalchemy.orm import relationship
 
@@ -23,6 +33,7 @@ class TimestampMixin:
     columns. Aligning with the timezone-aware shared mixin is scoped for
     Phase 3 (schema audit) of docs/BUILD_PLAN.md.
     """
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -31,8 +42,10 @@ class TimestampMixin:
 # Enums
 # ============================================================================
 
+
 class ToolType(str, enum.Enum):
     """CMP tool types"""
+
     POLISHER = "polisher"
     CLEANER = "cleaner"
     POLISHER_CLEANER_CLUSTER = "polisher_cleaner_cluster"
@@ -40,6 +53,7 @@ class ToolType(str, enum.Enum):
 
 class PlatenRole(str, enum.Enum):
     """Platen role in CMP process"""
+
     BULK = "bulk"
     BUFF = "buff"
     BARRIER = "barrier"
@@ -48,6 +62,7 @@ class PlatenRole(str, enum.Enum):
 
 class CarrierType(str, enum.Enum):
     """Head carrier type"""
+
     MULTI_ZONE = "multi_zone"
     SINGLE_ZONE = "single_zone"
     EDGE_ONLY = "edge_only"
@@ -55,6 +70,7 @@ class CarrierType(str, enum.Enum):
 
 class ZoneType(str, enum.Enum):
     """Zone type within CMP head"""
+
     CENTER = "center"
     MIDDLE = "middle"
     EDGE = "edge"
@@ -63,6 +79,7 @@ class ZoneType(str, enum.Enum):
 
 class SlurryType(str, enum.Enum):
     """CMP slurry types"""
+
     OXIDE = "oxide"
     METAL = "metal"
     BARRIER = "barrier"
@@ -72,6 +89,7 @@ class SlurryType(str, enum.Enum):
 
 class PadType(str, enum.Enum):
     """CMP pad types"""
+
     HARD = "hard"
     SOFT = "soft"
     SUBPAD = "subpad"
@@ -80,6 +98,7 @@ class PadType(str, enum.Enum):
 
 class LayerType(str, enum.Enum):
     """Device layer types for CMP"""
+
     ILD = "ILD"  # Inter-Layer Dielectric
     STI = "STI"  # Shallow Trench Isolation
     PMD = "PMD"  # Pre-Metal Dielectric
@@ -93,6 +112,7 @@ class LayerType(str, enum.Enum):
 
 class RunStatus(str, enum.Enum):
     """CMP run status"""
+
     COMPLETED = "completed"
     ABORTED = "aborted"
     HOLD = "hold"
@@ -101,6 +121,7 @@ class RunStatus(str, enum.Enum):
 
 class DefectBin(str, enum.Enum):
     """Defect classification bins"""
+
     GOOD = "good"
     MARGINAL = "marginal"
     BAD = "bad"
@@ -109,6 +130,7 @@ class DefectBin(str, enum.Enum):
 
 class FdcSignalType(str, enum.Enum):
     """FDC signal types"""
+
     FRICTION = "friction"
     MOTOR_CURRENT = "motor_current"
     PAD_TEMPERATURE = "pad_temperature"
@@ -121,8 +143,10 @@ class FdcSignalType(str, enum.Enum):
 # Equipment Models
 # ============================================================================
 
+
 class CMPTool(Base, TimestampMixin):
     """CMP polishing tool"""
+
     __tablename__ = "cmp_tools"
 
     id = Column(Integer, primary_key=True)
@@ -141,13 +165,12 @@ class CMPTool(Base, TimestampMixin):
     recipes = relationship("CMPRecipe", back_populates="tool")
     runs = relationship("CMPRun", back_populates="tool")
 
-    __table_args__ = (
-        Index('idx_cmp_tool_name_location', 'name', 'location'),
-    )
+    __table_args__ = (Index("idx_cmp_tool_name_location", "name", "location"),)
 
 
 class CMPPlaten(Base, TimestampMixin):
     """CMP platen/table"""
+
     __tablename__ = "cmp_platens"
 
     id = Column(Integer, primary_key=True)
@@ -164,13 +187,12 @@ class CMPPlaten(Base, TimestampMixin):
     runs = relationship("CMPRun", back_populates="platen")
     pads = relationship("CMPPad", back_populates="platen")
 
-    __table_args__ = (
-        Index('idx_cmp_platen_tool_name', 'tool_id', 'name'),
-    )
+    __table_args__ = (Index("idx_cmp_platen_tool_name", "tool_id", "name"),)
 
 
 class CMPHead(Base, TimestampMixin):
     """CMP polishing head/carrier"""
+
     __tablename__ = "cmp_heads"
 
     id = Column(Integer, primary_key=True)
@@ -186,13 +208,12 @@ class CMPHead(Base, TimestampMixin):
     recipes = relationship("CMPRecipe", back_populates="head")
     runs = relationship("CMPRun", back_populates="head")
 
-    __table_args__ = (
-        Index('idx_cmp_head_tool_name', 'tool_id', 'name'),
-    )
+    __table_args__ = (Index("idx_cmp_head_tool_name", "tool_id", "name"),)
 
 
 class CMPHeadZone(Base, TimestampMixin):
     """Pressure zone within a CMP head"""
+
     __tablename__ = "cmp_head_zones"
 
     id = Column(Integer, primary_key=True)
@@ -207,17 +228,17 @@ class CMPHeadZone(Base, TimestampMixin):
     head = relationship("CMPHead", back_populates="zones")
     recipe_params = relationship("CMPRecipeZoneParam", back_populates="zone")
 
-    __table_args__ = (
-        Index('idx_cmp_zone_head_index', 'head_id', 'zone_index'),
-    )
+    __table_args__ = (Index("idx_cmp_zone_head_index", "head_id", "zone_index"),)
 
 
 # ============================================================================
 # Consumables Models
 # ============================================================================
 
+
 class CMPSlurry(Base, TimestampMixin):
     """CMP slurry/chemical"""
+
     __tablename__ = "cmp_slurries"
 
     id = Column(Integer, primary_key=True)
@@ -242,6 +263,7 @@ class CMPSlurry(Base, TimestampMixin):
 
 class CMPPad(Base, TimestampMixin):
     """CMP polishing pad"""
+
     __tablename__ = "cmp_pads"
 
     id = Column(Integer, primary_key=True)
@@ -274,6 +296,7 @@ class CMPPad(Base, TimestampMixin):
 
 class CMPConditioner(Base, TimestampMixin):
     """CMP pad conditioner"""
+
     __tablename__ = "cmp_conditioners"
 
     id = Column(Integer, primary_key=True)
@@ -298,6 +321,7 @@ class CMPConditioner(Base, TimestampMixin):
 
 class CMPConsumableUsage(Base, TimestampMixin):
     """Track consumable usage per run"""
+
     __tablename__ = "cmp_consumable_usage"
 
     id = Column(Integer, primary_key=True)
@@ -322,8 +346,10 @@ class CMPConsumableUsage(Base, TimestampMixin):
 # Recipe Models
 # ============================================================================
 
+
 class CMPRecipe(Base, TimestampMixin):
     """CMP process recipe"""
+
     __tablename__ = "cmp_recipes"
 
     id = Column(Integer, primary_key=True)
@@ -351,16 +377,19 @@ class CMPRecipe(Base, TimestampMixin):
     tool = relationship("CMPTool", back_populates="recipes")
     platen = relationship("CMPPlaten", back_populates="recipes")
     head = relationship("CMPHead", back_populates="recipes")
-    zone_params = relationship("CMPRecipeZoneParam", back_populates="recipe", cascade="all, delete-orphan")
+    zone_params = relationship(
+        "CMPRecipeZoneParam", back_populates="recipe", cascade="all, delete-orphan"
+    )
     runs = relationship("CMPRun", back_populates="recipe")
 
     __table_args__ = (
-        Index('idx_cmp_recipe_tool_platen_layer', 'tool_id', 'platen_id', 'layer_type'),
+        Index("idx_cmp_recipe_tool_platen_layer", "tool_id", "platen_id", "layer_type"),
     )
 
 
 class CMPRecipeZoneParam(Base, TimestampMixin):
     """Zone-specific parameters within a recipe"""
+
     __tablename__ = "cmp_recipe_zone_params"
 
     id = Column(Integer, primary_key=True)
@@ -377,17 +406,17 @@ class CMPRecipeZoneParam(Base, TimestampMixin):
     recipe = relationship("CMPRecipe", back_populates="zone_params")
     zone = relationship("CMPHeadZone", back_populates="recipe_params")
 
-    __table_args__ = (
-        Index('idx_cmp_zone_param_recipe', 'recipe_id', 'zone_id'),
-    )
+    __table_args__ = (Index("idx_cmp_zone_param_recipe", "recipe_id", "zone_id"),)
 
 
 # ============================================================================
 # Run Models
 # ============================================================================
 
+
 class CMPRun(Base, TimestampMixin):
     """CMP process run"""
+
     __tablename__ = "cmp_runs"
 
     id = Column(Integer, primary_key=True)
@@ -435,17 +464,20 @@ class CMPRun(Base, TimestampMixin):
 
     wafers = relationship("CMPRunWafer", back_populates="run", cascade="all, delete-orphan")
     fdc_traces = relationship("CMPFdcTrace", back_populates="run", cascade="all, delete-orphan")
-    consumable_usage = relationship("CMPConsumableUsage", back_populates="run", cascade="all, delete-orphan")
+    consumable_usage = relationship(
+        "CMPConsumableUsage", back_populates="run", cascade="all, delete-orphan"
+    )
     doe_runs = relationship("CMPDoeRun", back_populates="run")
 
     __table_args__ = (
-        Index('idx_cmp_run_lot_time', 'lot_id', 'start_time'),
-        Index('idx_cmp_run_tool_platen_time', 'tool_id', 'platen_id', 'start_time'),
+        Index("idx_cmp_run_lot_time", "lot_id", "start_time"),
+        Index("idx_cmp_run_tool_platen_time", "tool_id", "platen_id", "start_time"),
     )
 
 
 class CMPRunWafer(Base, TimestampMixin):
     """Per-wafer results for a CMP run"""
+
     __tablename__ = "cmp_run_wafers"
 
     id = Column(Integer, primary_key=True)
@@ -473,15 +505,16 @@ class CMPRunWafer(Base, TimestampMixin):
 
     # Relationships
     run = relationship("CMPRun", back_populates="wafers")
-    site_measurements = relationship("CMPRunSiteMeasurement", back_populates="wafer", cascade="all, delete-orphan")
-
-    __table_args__ = (
-        Index('idx_cmp_wafer_run_id', 'run_id', 'wafer_id'),
+    site_measurements = relationship(
+        "CMPRunSiteMeasurement", back_populates="wafer", cascade="all, delete-orphan"
     )
+
+    __table_args__ = (Index("idx_cmp_wafer_run_id", "run_id", "wafer_id"),)
 
 
 class CMPRunSiteMeasurement(Base, TimestampMixin):
     """Per-site metrology measurements"""
+
     __tablename__ = "cmp_run_site_measurements"
 
     id = Column(Integer, primary_key=True)
@@ -509,17 +542,17 @@ class CMPRunSiteMeasurement(Base, TimestampMixin):
     # Relationships
     wafer = relationship("CMPRunWafer", back_populates="site_measurements")
 
-    __table_args__ = (
-        Index('idx_cmp_site_wafer_site', 'run_wafer_id', 'site_id'),
-    )
+    __table_args__ = (Index("idx_cmp_site_wafer_site", "run_wafer_id", "site_id"),)
 
 
 # ============================================================================
 # FDC & Timeseries Models
 # ============================================================================
 
+
 class CMPFdcTrace(Base, TimestampMixin):
     """In-situ FDC (Fault Detection & Classification) traces"""
+
     __tablename__ = "cmp_fdc_traces"
 
     id = Column(Integer, primary_key=True)
@@ -543,17 +576,17 @@ class CMPFdcTrace(Base, TimestampMixin):
     # Relationships
     run = relationship("CMPRun", back_populates="fdc_traces")
 
-    __table_args__ = (
-        Index('idx_cmp_fdc_run_signal', 'run_id', 'signal_type'),
-    )
+    __table_args__ = (Index("idx_cmp_fdc_run_signal", "run_id", "signal_type"),)
 
 
 # ============================================================================
 # DOE Models
 # ============================================================================
 
+
 class CMPDoePlan(Base, TimestampMixin):
     """Design of Experiments plan"""
+
     __tablename__ = "cmp_doe_plans"
 
     id = Column(Integer, primary_key=True)
@@ -576,6 +609,7 @@ class CMPDoePlan(Base, TimestampMixin):
 
 class CMPDoeRun(Base, TimestampMixin):
     """Individual run within a DOE plan"""
+
     __tablename__ = "cmp_doe_runs"
 
     id = Column(Integer, primary_key=True)
@@ -604,17 +638,17 @@ class CMPDoeRun(Base, TimestampMixin):
     doe_plan = relationship("CMPDoePlan", back_populates="doe_runs")
     run = relationship("CMPRun", back_populates="doe_runs")
 
-    __table_args__ = (
-        Index('idx_cmp_doe_run_plan', 'doe_plan_id', 'run_id'),
-    )
+    __table_args__ = (Index("idx_cmp_doe_run_plan", "doe_plan_id", "run_id"),)
 
 
 # ============================================================================
 # Modeling Entities
 # ============================================================================
 
+
 class CMPPrestonModel(Base, TimestampMixin):
     """Fitted Preston equation model: MRR = k * P * V"""
+
     __tablename__ = "cmp_preston_models"
 
     id = Column(Integer, primary_key=True)
@@ -645,12 +679,13 @@ class CMPPrestonModel(Base, TimestampMixin):
     notes = Column(Text)
 
     __table_args__ = (
-        Index('idx_cmp_preston_tool_platen_layer', 'tool_id', 'platen_id', 'layer_type'),
+        Index("idx_cmp_preston_tool_platen_layer", "tool_id", "platen_id", "layer_type"),
     )
 
 
 class CMPResponseSurfaceModel(Base, TimestampMixin):
     """Response surface model from DOE"""
+
     __tablename__ = "cmp_response_surface_models"
 
     id = Column(Integer, primary_key=True)
@@ -682,17 +717,17 @@ class CMPResponseSurfaceModel(Base, TimestampMixin):
     # Relationships
     doe_plan = relationship("CMPDoePlan", back_populates="response_models")
 
-    __table_args__ = (
-        Index('idx_cmp_rsm_doe_metric', 'doe_plan_id', 'target_metric'),
-    )
+    __table_args__ = (Index("idx_cmp_rsm_doe_metric", "doe_plan_id", "target_metric"),)
 
 
 # ============================================================================
 # SPC Configuration
 # ============================================================================
 
+
 class CMPSPCConfig(Base, TimestampMixin):
     """Statistical Process Control configuration"""
+
     __tablename__ = "cmp_spc_configs"
 
     id = Column(Integer, primary_key=True)
@@ -715,5 +750,11 @@ class CMPSPCConfig(Base, TimestampMixin):
     is_active = Column(Boolean, default=True, nullable=False)
 
     __table_args__ = (
-        Index('idx_cmp_spc_tool_platen_layer_metric', 'tool_id', 'platen_id', 'layer_type', 'metric_name'),
+        Index(
+            "idx_cmp_spc_tool_platen_layer_metric",
+            "tool_id",
+            "platen_id",
+            "layer_type",
+            "metric_name",
+        ),
     )

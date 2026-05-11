@@ -25,11 +25,7 @@ class TestTokenBucket:
     @pytest.fixture
     def bucket(self):
         """Create test token bucket."""
-        return TokenBucket(
-            capacity=10,
-            refill_rate=5.0,  # 5 tokens per second
-            refill_interval=1.0
-        )
+        return TokenBucket(capacity=10, refill_rate=5.0, refill_interval=1.0)  # 5 tokens per second
 
     def test_initialization(self, bucket):
         """Test bucket initialization."""
@@ -98,10 +94,7 @@ class TestSlidingWindowRateLimiter:
     @pytest.fixture
     def limiter(self):
         """Create test sliding window limiter."""
-        return SlidingWindowRateLimiter(
-            max_requests=10,
-            window_seconds=60
-        )
+        return SlidingWindowRateLimiter(max_requests=10, window_seconds=60)
 
     def test_within_limit(self, limiter):
         """Test requests within rate limit."""
@@ -191,7 +184,7 @@ class TestRedisRateLimiter:
             redis_client=mock_redis,
             max_requests=100,
             window_seconds=60,
-            key_prefix="test_ratelimit"
+            key_prefix="test_ratelimit",
         )
 
     def test_initialization(self, limiter, mock_redis):
@@ -212,7 +205,9 @@ class TestRedisRateLimiter:
     def test_denied_request(self, limiter, mock_redis):
         """Test denied request (over limit)."""
         mock_redis.execute.return_value = [None, 100, None, None]  # At limit
-        mock_redis.zrange.return_value = [(b"timestamp", time.time() - 30.0)]  # Oldest request 30s ago
+        mock_redis.zrange.return_value = [
+            (b"timestamp", time.time() - 30.0)
+        ]  # Oldest request 30s ago
 
         allowed, retry_after = limiter.is_allowed("user:123")
 
@@ -223,6 +218,7 @@ class TestRedisRateLimiter:
     def test_redis_error_failopen(self, limiter, mock_redis):
         """Test fail-open behavior when Redis is down."""
         import redis
+
         mock_redis.execute.side_effect = redis.RedisError("Connection failed")
 
         # Should allow request even though Redis is down
