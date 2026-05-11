@@ -1,9 +1,12 @@
 "use client";
 
-import { AuthProvider } from '@/contexts/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 
+// Session 7.1: AuthProvider removed. The auth store hydrates from
+// localStorage at module load time (services/web/src/stores/useAuthStore.ts),
+// so no provider boundary is needed. QueryClient still needs one
+// because react-query carries its cache in component context.
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
@@ -16,7 +19,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      {children}
     </QueryClientProvider>
   );
 }

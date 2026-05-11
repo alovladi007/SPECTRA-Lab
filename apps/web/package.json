@@ -25,7 +25,8 @@
     "recharts": "^3.3.0",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.4.0",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "zustand": "^4.5.0"
   },
   "devDependencies": {
     "@types/node": "^20.10.5",
