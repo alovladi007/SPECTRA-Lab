@@ -8,7 +8,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, func, select, case
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 import logging
@@ -24,14 +24,13 @@ from ..models.predictive_maintenance import (
     EquipmentHealth,
     MaintenanceEvent,
     EquipmentStatus,
-    MaintenanceEventType
+    MaintenanceEventType,
 )
 from ..schemas.predictive_maintenance import (
     EquipmentHealthCreate,
     EquipmentHealthUpdate,
     EquipmentHealthSchema,
     MaintenanceEventCreate,
-    MaintenanceEventUpdate,
     MaintenanceEventSchema,
     PredictiveMaintenanceDashboard,
     FailurePrediction,
@@ -47,6 +46,7 @@ router = APIRouter(prefix="/api/v1/predictive-maintenance", tags=["Predictive Ma
 # Helper Functions
 # ============================================================================
 
+
 def update_equipment_status(equipment_health: EquipmentHealth):
     """Update equipment status based on health_score"""
     equipment_health.update_status()
@@ -55,6 +55,7 @@ def update_equipment_status(equipment_health: EquipmentHealth):
 # ============================================================================
 # Equipment Health Records
 # ============================================================================
+
 
 @router.post("/health", response_model=EquipmentHealthSchema, status_code=status.HTTP_201_CREATED)
 def create_equipment_health(
@@ -93,8 +94,12 @@ def list_equipment_health(
     ),
     equipment_type: Optional[str] = Query(None, description="Filter by equipment type"),
     equipment_id: Optional[UUID] = Query(None, description="Filter by specific equipment"),
-    min_health_score: Optional[float] = Query(None, ge=0.0, le=100.0, description="Minimum health score"),
-    max_health_score: Optional[float] = Query(None, ge=0.0, le=100.0, description="Maximum health score"),
+    min_health_score: Optional[float] = Query(
+        None, ge=0.0, le=100.0, description="Minimum health score"
+    ),
+    max_health_score: Optional[float] = Query(
+        None, ge=0.0, le=100.0, description="Maximum health score"
+    ),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records to return"),
     sort_by: str = Query("health_score", description="Field to sort by"),
@@ -204,7 +209,7 @@ def update_equipment_health(
             setattr(health_record, key, value)
 
         # Recalculate status if health_score changed
-        if 'health_score' in update_dict:
+        if "health_score" in update_dict:
             update_equipment_status(health_record)
 
         db.commit()
@@ -244,8 +249,7 @@ def get_latest_equipment_health(
 
         if not health_record:
             raise HTTPException(
-                status_code=404,
-                detail=f"No health records found for equipment {equipment_id}"
+                status_code=404, detail=f"No health records found for equipment {equipment_id}"
             )
 
         # Update status
@@ -264,6 +268,7 @@ def get_latest_equipment_health(
 # ============================================================================
 # Maintenance Events
 # ============================================================================
+
 
 @router.post("/events", response_model=MaintenanceEventSchema, status_code=status.HTTP_201_CREATED)
 def create_maintenance_event(
@@ -295,8 +300,12 @@ def list_maintenance_events(
     org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
     equipment_id: Optional[UUID] = Query(None, description="Filter by equipment ID"),
     event_type: Optional[MaintenanceEventType] = Query(None, description="Filter by event type"),
-    performed_date_from: Optional[datetime] = Query(None, description="Filter events from this date"),
-    performed_date_to: Optional[datetime] = Query(None, description="Filter events until this date"),
+    performed_date_from: Optional[datetime] = Query(
+        None, description="Filter events from this date"
+    ),
+    performed_date_to: Optional[datetime] = Query(
+        None, description="Filter events until this date"
+    ),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records to return"),
     sort_by: str = Query("performed_date", description="Field to sort by"),
@@ -352,6 +361,7 @@ def list_maintenance_events(
 # Dashboard & Analytics
 # ============================================================================
 
+
 @router.get("/dashboard", response_model=PredictiveMaintenanceDashboard)
 def get_predictive_maintenance_dashboard(
     org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
@@ -400,9 +410,9 @@ def get_predictive_maintenance_dashboard(
         now = datetime.now()
         month_end = now + timedelta(days=30)
         predictions_this_month = sum(
-            1 for h in all_health
-            if h.predicted_failure_date
-            and now <= h.predicted_failure_date <= month_end
+            1
+            for h in all_health
+            if h.predicted_failure_date and now <= h.predicted_failure_date <= month_end
         )
 
         # Get maintenance events from last 30 days
@@ -503,9 +513,7 @@ def get_failure_predictions(
         failure_predictions = []
         for pred in predictions:
             days_until = (
-                (pred.predicted_failure_date - now).days
-                if pred.predicted_failure_date
-                else 0
+                (pred.predicted_failure_date - now).days if pred.predicted_failure_date else 0
             )
             failure_predictions.append(
                 FailurePrediction(
@@ -533,6 +541,7 @@ def get_failure_predictions(
 # Health Check
 # ============================================================================
 
+
 @router.get("/health-api/health")
 def health_check():
     """Health check endpoint for predictive maintenance service"""
@@ -540,5 +549,5 @@ def health_check():
         "status": "healthy",
         "service": "predictive-maintenance",
         "timestamp": datetime.utcnow().isoformat(),
-        "version": "1.0.0"
+        "version": "1.0.0",
     }

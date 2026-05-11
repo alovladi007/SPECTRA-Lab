@@ -10,13 +10,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from enum import Enum
 
-
 # ============================================================================
 # Enums
 # ============================================================================
 
+
 class CalibrationStatus(str, Enum):
     """Calibration status based on next calibration date"""
+
     VALID = "valid"
     DUE_SOON = "due_soon"
     EXPIRED = "expired"
@@ -26,11 +27,15 @@ class CalibrationStatus(str, Enum):
 # Calibration Schemas
 # ============================================================================
 
+
 class CalibrationBase(BaseModel):
     """Base schema for Calibration"""
+
     equipment_id: UUID = Field(..., description="Equipment UUID")
     equipment_name: str = Field(..., min_length=1, max_length=255, description="Equipment name")
-    equipment_type: Optional[str] = Field(None, max_length=100, description="Equipment type/category")
+    equipment_type: Optional[str] = Field(
+        None, max_length=100, description="Equipment type/category"
+    )
 
     # Calibration dates
     calibration_date: datetime = Field(..., description="Date calibration was performed")
@@ -39,20 +44,16 @@ class CalibrationBase(BaseModel):
 
     # Calibration details
     calibration_standard: Optional[str] = Field(
-        None,
-        max_length=255,
-        description="Calibration standard (e.g., NIST, ISO 17025)"
+        None, max_length=255, description="Calibration standard (e.g., NIST, ISO 17025)"
     )
     performed_by: str = Field(
         ...,
         min_length=1,
         max_length=255,
-        description="Technician or company that performed calibration"
+        description="Technician or company that performed calibration",
     )
     certificate_number: Optional[str] = Field(
-        None,
-        max_length=100,
-        description="Calibration certificate number"
+        None, max_length=100, description="Calibration certificate number"
     )
 
     # Additional information
@@ -60,14 +61,16 @@ class CalibrationBase(BaseModel):
     metadata_json: Optional[Dict[str, Any]] = Field(
         None,
         description="Additional metadata as JSON",
-        examples=[{
-            "temperature_range": {"min": -20, "max": 100},
-            "accuracy": "±0.1°C",
-            "lab_name": "National Metrology Lab"
-        }]
+        examples=[
+            {
+                "temperature_range": {"min": -20, "max": 100},
+                "accuracy": "±0.1°C",
+                "lab_name": "National Metrology Lab",
+            }
+        ],
     )
 
-    @field_validator('interval_days')
+    @field_validator("interval_days")
     @classmethod
     def validate_interval(cls, v: int) -> int:
         """Validate calibration interval is reasonable"""
@@ -77,11 +80,11 @@ class CalibrationBase(BaseModel):
             raise ValueError("Calibration interval cannot exceed 10 years (3650 days)")
         return v
 
-    @field_validator('next_calibration_date')
+    @field_validator("next_calibration_date")
     @classmethod
     def validate_next_date(cls, v: datetime, info) -> datetime:
         """Validate next calibration date is after calibration date"""
-        calibration_date = info.data.get('calibration_date')
+        calibration_date = info.data.get("calibration_date")
         if calibration_date and v <= calibration_date:
             raise ValueError("Next calibration date must be after calibration date")
         return v
@@ -89,11 +92,13 @@ class CalibrationBase(BaseModel):
 
 class CalibrationCreate(CalibrationBase):
     """Schema for creating a Calibration record"""
+
     org_id: UUID = Field(..., description="Organization UUID")
 
 
 class CalibrationUpdate(BaseModel):
     """Schema for updating a Calibration record"""
+
     equipment_name: Optional[str] = Field(None, min_length=1, max_length=255)
     equipment_type: Optional[str] = Field(None, max_length=100)
     calibration_date: Optional[datetime] = None
@@ -108,6 +113,7 @@ class CalibrationUpdate(BaseModel):
 
 class CalibrationSchema(CalibrationBase):
     """Schema for Calibration response"""
+
     id: UUID
     org_id: UUID
     status: CalibrationStatus = Field(..., description="Calculated calibration status")
@@ -121,8 +127,10 @@ class CalibrationSchema(CalibrationBase):
 # Status Check Schema
 # ============================================================================
 
+
 class CalibrationStatusCheck(BaseModel):
     """Schema for equipment calibration status check"""
+
     equipment_id: UUID
     equipment_name: str
     status: CalibrationStatus
@@ -141,8 +149,10 @@ class CalibrationStatusCheck(BaseModel):
 # Dashboard Summary Schema
 # ============================================================================
 
+
 class CalibrationDashboard(BaseModel):
     """Schema for calibration dashboard statistics"""
+
     total: int = Field(..., description="Total calibration records")
     valid: int = Field(..., description="Number of valid calibrations")
     due_soon: int = Field(..., description="Number of calibrations due soon (within 30 days)")
@@ -155,13 +165,9 @@ class CalibrationDashboard(BaseModel):
     upcoming_this_quarter: int = Field(..., description="Calibrations due this quarter")
 
     # Optional breakdown by equipment type
-    by_status: Dict[str, int] = Field(
-        default_factory=dict,
-        description="Breakdown by status"
-    )
+    by_status: Dict[str, int] = Field(default_factory=dict, description="Breakdown by status")
     by_equipment_type: Dict[str, int] = Field(
-        default_factory=dict,
-        description="Breakdown by equipment type"
+        default_factory=dict, description="Breakdown by equipment type"
     )
 
 
@@ -169,8 +175,10 @@ class CalibrationDashboard(BaseModel):
 # Query Schemas
 # ============================================================================
 
+
 class CalibrationQuery(BaseModel):
     """Schema for querying calibrations"""
+
     org_id: Optional[UUID] = None
     equipment_id: Optional[UUID] = None
     status: Optional[CalibrationStatus] = None

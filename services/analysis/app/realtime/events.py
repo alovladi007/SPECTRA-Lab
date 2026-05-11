@@ -9,10 +9,11 @@ import logging
 from enum import Enum
 from typing import Dict, Any, List, Optional
 from datetime import datetime
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 
 try:
     import redis
+
     REDIS_AVAILABLE = True
 except ImportError:
     REDIS_AVAILABLE = False
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 class RunEventType(str, Enum):
     """Types of run events"""
+
     RUN_STARTED = "run_started"
     PROGRESS_UPDATE = "progress_update"
     METRICS_UPDATE = "metrics_update"
@@ -41,6 +43,7 @@ class RunEventType(str, Enum):
 @dataclass
 class RunEvent:
     """Real-time run event"""
+
     run_id: str
     event_type: RunEventType
     timestamp: str
@@ -250,12 +253,14 @@ def get_run_events(
         events = []
         for event_json in event_jsons:
             event_dict = json.loads(event_json)
-            events.append(RunEvent(
-                run_id=event_dict["run_id"],
-                event_type=RunEventType(event_dict["event_type"]),
-                timestamp=event_dict["timestamp"],
-                data=event_dict["data"],
-            ))
+            events.append(
+                RunEvent(
+                    run_id=event_dict["run_id"],
+                    event_type=RunEventType(event_dict["event_type"]),
+                    timestamp=event_dict["timestamp"],
+                    data=event_dict["data"],
+                )
+            )
 
         return events
 

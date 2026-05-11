@@ -7,7 +7,6 @@ from app.models.ion_range import (
     ChannelingRiskPredictor,
     SheetResistanceEstimator,
     IonSpecies,
-    DopantType,
 )
 
 
@@ -18,9 +17,7 @@ class TestSRIMEstimator:
         """Test range estimation for boron."""
         estimator = SRIMEstimator()
         result = estimator.estimate_range(
-            ion_species=IonSpecies.BORON,
-            energy_keV=10.0,
-            tilt_angle_deg=7.0
+            ion_species=IonSpecies.BORON, energy_keV=10.0, tilt_angle_deg=7.0
         )
 
         # Basic sanity checks
@@ -34,9 +31,7 @@ class TestSRIMEstimator:
         """Test range estimation for phosphorus."""
         estimator = SRIMEstimator()
         result = estimator.estimate_range(
-            ion_species=IonSpecies.PHOSPHORUS,
-            energy_keV=30.0,
-            tilt_angle_deg=7.0
+            ion_species=IonSpecies.PHOSPHORUS, energy_keV=30.0, tilt_angle_deg=7.0
         )
 
         assert result.projected_range_nm > 0
@@ -46,16 +41,12 @@ class TestSRIMEstimator:
         """Test range estimation for arsenic (heavy ion)."""
         estimator = SRIMEstimator()
         result = estimator.estimate_range(
-            ion_species=IonSpecies.ARSENIC,
-            energy_keV=50.0,
-            tilt_angle_deg=7.0
+            ion_species=IonSpecies.ARSENIC, energy_keV=50.0, tilt_angle_deg=7.0
         )
 
         # Arsenic is heavier, should have shorter range than boron at same energy
         boron_result = estimator.estimate_range(
-            ion_species=IonSpecies.BORON,
-            energy_keV=50.0,
-            tilt_angle_deg=7.0
+            ion_species=IonSpecies.BORON, energy_keV=50.0, tilt_angle_deg=7.0
         )
 
         assert result.projected_range_nm < boron_result.projected_range_nm
@@ -64,13 +55,9 @@ class TestSRIMEstimator:
         """Test that range increases with energy."""
         estimator = SRIMEstimator()
 
-        range_10keV = estimator.estimate_range(
-            IonSpecies.BORON, 10.0, 7.0
-        ).projected_range_nm
+        range_10keV = estimator.estimate_range(IonSpecies.BORON, 10.0, 7.0).projected_range_nm
 
-        range_50keV = estimator.estimate_range(
-            IonSpecies.BORON, 50.0, 7.0
-        ).projected_range_nm
+        range_50keV = estimator.estimate_range(IonSpecies.BORON, 50.0, 7.0).projected_range_nm
 
         assert range_50keV > range_10keV
 
@@ -78,10 +65,7 @@ class TestSRIMEstimator:
         """Test depth profile generation."""
         estimator = SRIMEstimator()
         profile = estimator.predict_depth_profile(
-            ion_species=IonSpecies.BORON,
-            energy_keV=10.0,
-            dose_cm2=1e15,
-            tilt_angle_deg=7.0
+            ion_species=IonSpecies.BORON, energy_keV=10.0, dose_cm2=1e15, tilt_angle_deg=7.0
         )
 
         assert len(profile.depth_nm) > 0
@@ -125,7 +109,7 @@ class TestChannelingRiskPredictor:
             ion_species=IonSpecies.BORON,
             energy_keV=10.0,
             tilt_angle_deg=0.5,  # Low tilt
-            twist_angle_deg=0.0
+            twist_angle_deg=0.0,
         )
 
         assert risk.risk_level == "HIGH"
@@ -138,7 +122,7 @@ class TestChannelingRiskPredictor:
             ion_species=IonSpecies.BORON,
             energy_keV=10.0,
             tilt_angle_deg=7.0,  # Standard tilt
-            twist_angle_deg=0.0
+            twist_angle_deg=0.0,
         )
 
         assert risk.risk_level == "LOW"
@@ -148,13 +132,9 @@ class TestChannelingRiskPredictor:
         """Test critical angle increases with energy."""
         predictor = ChannelingRiskPredictor()
 
-        risk_10keV = predictor.assess_channeling_risk(
-            IonSpecies.BORON, 10.0, 1.0, 0.0
-        )
+        risk_10keV = predictor.assess_channeling_risk(IonSpecies.BORON, 10.0, 1.0, 0.0)
 
-        risk_50keV = predictor.assess_channeling_risk(
-            IonSpecies.BORON, 50.0, 1.0, 0.0
-        )
+        risk_50keV = predictor.assess_channeling_risk(IonSpecies.BORON, 50.0, 1.0, 0.0)
 
         # Higher energy -> larger critical angle -> lower risk at same tilt
         assert risk_50keV.channeling_probability < risk_10keV.channeling_probability
@@ -163,9 +143,7 @@ class TestChannelingRiskPredictor:
         """Test that twist angle reduces channeling."""
         predictor = ChannelingRiskPredictor()
 
-        risk_no_twist = predictor.assess_channeling_risk(
-            IonSpecies.BORON, 10.0, 1.0, 0.0
-        )
+        risk_no_twist = predictor.assess_channeling_risk(IonSpecies.BORON, 10.0, 1.0, 0.0)
 
         risk_with_twist = predictor.assess_channeling_risk(
             IonSpecies.BORON, 10.0, 1.0, 22.0  # Twist off axis
@@ -185,7 +163,7 @@ class TestSheetResistanceEstimator:
             energy_keV=10.0,
             dose_cm2=1e15,
             anneal_temp_C=1000.0,
-            anneal_time_s=30.0
+            anneal_time_s=30.0,
         )
 
         assert result.sheet_resistance_ohm_per_sq > 0
@@ -239,9 +217,7 @@ class TestSheetResistanceEstimator:
         """Test that n-type (P) has higher mobility than p-type (B)."""
         estimator = SheetResistanceEstimator()
 
-        boron = estimator.estimate_sheet_resistance(
-            IonSpecies.BORON, 10.0, 1e15, 1000.0, 30.0
-        )
+        boron = estimator.estimate_sheet_resistance(IonSpecies.BORON, 10.0, 1e15, 1000.0, 30.0)
 
         phosphorus = estimator.estimate_sheet_resistance(
             IonSpecies.PHOSPHORUS, 10.0, 1e15, 1000.0, 30.0
@@ -254,9 +230,7 @@ class TestSheetResistanceEstimator:
         """Test that high doping reduces mobility (Caughey-Thomas)."""
         estimator = SheetResistanceEstimator()
 
-        result_low = estimator.estimate_sheet_resistance(
-            IonSpecies.BORON, 10.0, 1e14, 1000.0, 30.0
-        )
+        result_low = estimator.estimate_sheet_resistance(IonSpecies.BORON, 10.0, 1e14, 1000.0, 30.0)
 
         result_high = estimator.estimate_sheet_resistance(
             IonSpecies.BORON, 10.0, 5e15, 1000.0, 30.0

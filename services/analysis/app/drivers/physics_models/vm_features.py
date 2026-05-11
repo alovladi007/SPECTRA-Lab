@@ -13,13 +13,14 @@ from typing import Dict, List, Optional
 from dataclasses import dataclass
 
 from .thickness import ThicknessModel, DepositionParameters
-from .stress import StressModel, ProcessConditions, MaterialProperties
+from .stress import StressModel, ProcessConditions
 from .adhesion import AdhesionModel, AdhesionFactors
 
 
 @dataclass
 class TelemetryData:
     """Process telemetry time series"""
+
     time_sec: np.ndarray
     temperature_c: np.ndarray
     pressure_torr: np.ndarray
@@ -102,9 +103,9 @@ class VMFeatureExtractor:
             "carrier_flow_sccm": params.carrier_gas_flow_sccm,
             "dilution_flow_sccm": params.dilution_gas_flow_sccm,
             "total_flow_sccm": (
-                params.precursor_flow_sccm +
-                params.carrier_gas_flow_sccm +
-                params.dilution_gas_flow_sccm
+                params.precursor_flow_sccm
+                + params.carrier_gas_flow_sccm
+                + params.dilution_gas_flow_sccm
             ),
             "rf_power_w": params.rf_power_w,
             "rf_frequency_mhz": params.rf_frequency_mhz,
@@ -212,13 +213,13 @@ class VMFeatureExtractor:
 
         # Flow-related ratios
         if "precursor_flow_sccm" in features and "total_flow_sccm" in features:
-            derived["precursor_fraction"] = (
-                features["precursor_flow_sccm"] / (features["total_flow_sccm"] + 1e-6)
+            derived["precursor_fraction"] = features["precursor_flow_sccm"] / (
+                features["total_flow_sccm"] + 1e-6
             )
 
         # Power density (for PECVD)
         if "rf_power_w" in features and "wafer_diameter_mm" in features:
-            wafer_area_cm2 = np.pi * (features["wafer_diameter_mm"] / 20.0)**2
+            wafer_area_cm2 = np.pi * (features["wafer_diameter_mm"] / 20.0) ** 2
             derived["power_density_w_cm2"] = features["rf_power_w"] / wafer_area_cm2
 
         # Stress-thickness interaction

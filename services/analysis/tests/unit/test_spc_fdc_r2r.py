@@ -50,23 +50,17 @@ from services.analysis.app.control.spc_fdc_r2r import (  # noqa: E402
     AdaptiveSPCController,
 )
 
-
 # ============================================================================
 # SPC Chart Tests
 # ============================================================================
+
 
 class TestControlLimits:
     """Test control limits calculations."""
 
     def test_control_limits_creation(self):
         """Test creating control limits."""
-        limits = ControlLimits(
-            ucl=110.0,
-            lcl=90.0,
-            center_line=100.0,
-            usl=115.0,
-            lsl=85.0
-        )
+        limits = ControlLimits(ucl=110.0, lcl=90.0, center_line=100.0, usl=115.0, lsl=85.0)
 
         assert limits.ucl == 110.0
         assert limits.lcl == 90.0
@@ -82,20 +76,17 @@ class TestControlLimits:
         assert limits.is_in_control(105.0) == True
         assert limits.is_in_control(95.0) == True
         assert limits.is_in_control(111.0) == False  # Above UCL
-        assert limits.is_in_control(89.0) == False   # Below LCL
+        assert limits.is_in_control(89.0) == False  # Below LCL
 
     def test_is_in_spec(self):
         """Test checking if value is in specification."""
-        limits = ControlLimits(
-            ucl=110.0, lcl=90.0, center_line=100.0,
-            usl=115.0, lsl=85.0
-        )
+        limits = ControlLimits(ucl=110.0, lcl=90.0, center_line=100.0, usl=115.0, lsl=85.0)
 
         assert limits.is_in_spec(100.0) == True
         assert limits.is_in_spec(114.0) == True
         assert limits.is_in_spec(86.0) == True
         assert limits.is_in_spec(116.0) == False  # Above USL
-        assert limits.is_in_spec(84.0) == False   # Below LSL
+        assert limits.is_in_spec(84.0) == False  # Below LSL
 
 
 class TestIndividualsChart:
@@ -105,10 +96,7 @@ class TestIndividualsChart:
     def chart(self):
         """Create test I-MR chart."""
         return IndividualsChart(
-            process_id=str(uuid4()),
-            metric_name="thickness_nm",
-            target=100.0,
-            tolerance=10.0
+            process_id=str(uuid4()), metric_name="thickness_nm", target=100.0, tolerance=10.0
         )
 
     def test_calculate_limits(self, chart):
@@ -192,7 +180,7 @@ class TestEWMAChart:
             metric_name="dose_atoms_cm2",
             target=1e15,
             tolerance=5e13,
-            lambda_param=0.2  # EWMA smoothing parameter
+            lambda_param=0.2,  # EWMA smoothing parameter
         )
 
     def test_calculate_limits(self, chart):
@@ -231,7 +219,7 @@ class TestCUSUMChart:
             target=1000.0,
             tolerance=20.0,
             k=0.5,  # Reference value (half sigma)
-            h=5.0   # Decision interval (5 sigma)
+            h=5.0,  # Decision interval (5 sigma)
         )
 
     def test_cusum_calculation(self, chart):
@@ -261,17 +249,14 @@ class TestCUSUMChart:
 # FDC Tests
 # ============================================================================
 
+
 class TestFDCClassifier:
     """Test Fault Detection and Classification."""
 
     @pytest.fixture
     def classifier(self):
         """Create test FDC classifier."""
-        return FDCClassifier(
-            process_type="cvd",
-            model_type="random_forest",
-            n_estimators=50
-        )
+        return FDCClassifier(process_type="cvd", model_type="random_forest", n_estimators=50)
 
     def test_training(self, classifier):
         """Test FDC model training."""
@@ -281,15 +266,13 @@ class TestFDCClassifier:
 
         # Feature matrix: [temperature, pressure, flow_rate, thickness]
         X_normal = np.random.multivariate_normal(
-            mean=[600, 5, 100, 500],
-            cov=np.diag([10, 0.5, 5, 20]),
-            size=n_samples // 2
+            mean=[600, 5, 100, 500], cov=np.diag([10, 0.5, 5, 20]), size=n_samples // 2
         )
 
         X_fault = np.random.multivariate_normal(
             mean=[650, 4, 90, 450],  # Different mean for faults
             cov=np.diag([15, 0.8, 8, 30]),
-            size=n_samples // 2
+            size=n_samples // 2,
         )
 
         X = np.vstack([X_normal, X_fault])
@@ -338,6 +321,7 @@ class TestFDCClassifier:
 # R2R Control Tests
 # ============================================================================
 
+
 class TestR2RController:
     """Test Run-to-Run control."""
 
@@ -345,11 +329,7 @@ class TestR2RController:
     def controller(self):
         """Create test R2R controller."""
         return R2RController(
-            process_id=str(uuid4()),
-            metric_name="dose",
-            target=1e15,
-            lambda_ewma=0.3,
-            kp=0.8
+            process_id=str(uuid4()), metric_name="dose", target=1e15, lambda_ewma=0.3, kp=0.8
         )
 
     def test_initialization(self, controller):
@@ -394,6 +374,7 @@ class TestR2RController:
 # Adaptive SPC Tests
 # ============================================================================
 
+
 class TestAdaptiveSPCController:
     """Test Adaptive SPC with drift detection."""
 
@@ -401,10 +382,7 @@ class TestAdaptiveSPCController:
     def base_chart(self):
         """Create base SPC chart."""
         chart = IndividualsChart(
-            process_id=str(uuid4()),
-            metric_name="test_metric",
-            target=100.0,
-            tolerance=10.0
+            process_id=str(uuid4()), metric_name="test_metric", target=100.0, tolerance=10.0
         )
         chart.limits = ControlLimits(ucl=110.0, lcl=90.0, center_line=100.0)
         return chart
@@ -412,11 +390,7 @@ class TestAdaptiveSPCController:
     @pytest.fixture
     def controller(self, base_chart):
         """Create adaptive SPC controller."""
-        return AdaptiveSPCController(
-            spc_chart=base_chart,
-            window_size=20,
-            drift_confidence=0.95
-        )
+        return AdaptiveSPCController(spc_chart=base_chart, window_size=20, drift_confidence=0.95)
 
     def test_no_drift(self, controller):
         """Test stable process (no drift)."""
@@ -467,6 +441,7 @@ class TestAdaptiveSPCController:
 # Integration Tests
 # ============================================================================
 
+
 class TestSPCFDCIntegration:
     """Test SPC and FDC integration."""
 
@@ -474,10 +449,7 @@ class TestSPCFDCIntegration:
         """Test that SPC violations can trigger FDC analysis."""
         # Create SPC chart
         chart = IndividualsChart(
-            process_id=str(uuid4()),
-            metric_name="thickness",
-            target=100.0,
-            tolerance=10.0
+            process_id=str(uuid4()), metric_name="thickness", target=100.0, tolerance=10.0
         )
         chart.limits = ControlLimits(ucl=110.0, lcl=90.0, center_line=100.0)
 

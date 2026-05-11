@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any, List
 from dataclasses import dataclass
 from datetime import datetime
 import asyncio
@@ -15,8 +15,10 @@ logger = logging.getLogger(__name__)
 # Enums and Data Classes
 # ============================================================================
 
+
 class AmbientGas(str, Enum):
     """Ambient gas types."""
+
     NITROGEN = "N2"
     ARGON = "Ar"
     OXYGEN = "O2"
@@ -26,6 +28,7 @@ class AmbientGas(str, Enum):
 
 class RTPStatus(str, Enum):
     """RTP system status."""
+
     IDLE = "idle"
     HEATING = "heating"
     AT_TEMPERATURE = "at_temperature"
@@ -37,6 +40,7 @@ class RTPStatus(str, Enum):
 
 class TemperatureControlMode(str, Enum):
     """Temperature control modes."""
+
     PYROMETER = "pyrometer"
     THERMOCOUPLE = "thermocouple"
     DUAL = "dual"  # Use both sensors
@@ -45,6 +49,7 @@ class TemperatureControlMode(str, Enum):
 @dataclass
 class RampSegment:
     """Single ramp segment in temperature recipe."""
+
     target_temp_C: float
     ramp_rate_C_per_s: float
     dwell_time_s: float = 0.0  # Hold at target for this duration
@@ -53,6 +58,7 @@ class RampSegment:
 @dataclass
 class GasFlowParameters:
     """Gas flow control parameters."""
+
     gas_type: AmbientGas
     flow_rate_sccm: float
     chamber_pressure_torr: float
@@ -61,6 +67,7 @@ class GasFlowParameters:
 @dataclass
 class LampParameters:
     """Lamp power control parameters."""
+
     zone_powers_pct: List[float]  # Power for each lamp zone (0-100%)
     max_power_W: float = 10000.0  # Maximum lamp power
 
@@ -68,6 +75,7 @@ class LampParameters:
 @dataclass
 class EmissivitySettings:
     """Emissivity correction settings."""
+
     emissivity: float = 0.65  # Silicon emissivity (0.65 at 950°C typical)
     wavelength_nm: float = 950.0  # Pyrometer wavelength
     use_correction: bool = True
@@ -76,6 +84,7 @@ class EmissivitySettings:
 @dataclass
 class TemperatureRecipe:
     """Complete temperature recipe."""
+
     recipe_name: str
     segments: List[RampSegment]
     gas_params: GasFlowParameters
@@ -86,6 +95,7 @@ class TemperatureRecipe:
 # ============================================================================
 # Abstract Driver Interface
 # ============================================================================
+
 
 class RTPDriver(ABC):
     """Abstract interface for RTP system control."""
@@ -117,7 +127,9 @@ class RTPDriver(ABC):
 
     # Temperature control
     @abstractmethod
-    async def set_target_temperature(self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None) -> bool:
+    async def set_target_temperature(
+        self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None
+    ) -> bool:
         """Set target temperature with optional ramp rate."""
         pass
 
@@ -215,6 +227,7 @@ class RTPDriver(ABC):
 # Mock Hardware Implementation
 # ============================================================================
 
+
 class RTPMockDriver(RTPDriver):
     """Mock driver for testing (returns realistic values)."""
 
@@ -265,7 +278,9 @@ class RTPMockDriver(RTPDriver):
         return True
 
     # Temperature control
-    async def set_target_temperature(self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None) -> bool:
+    async def set_target_temperature(
+        self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None
+    ) -> bool:
         logger.info(f"Setting target temperature: {temp_C}°C")
         self._target_temp_C = temp_C
 
@@ -294,13 +309,14 @@ class RTPMockDriver(RTPDriver):
 
         # Add some noise
         import random
+
         noise = random.uniform(-2.0, 2.0)
 
         return {
             "pyrometer_C": self._current_temp_C + noise,
             "thermocouple_C": self._current_temp_C + noise * 0.5,
             "setpoint_C": self._target_temp_C,
-            "deviation_C": abs(self._current_temp_C - self._target_temp_C)
+            "deviation_C": abs(self._current_temp_C - self._target_temp_C),
         }
 
     async def set_emissivity(self, emissivity: float) -> bool:
@@ -318,7 +334,9 @@ class RTPMockDriver(RTPDriver):
     # Lamp control
     async def set_lamp_power(self, params: LampParameters) -> bool:
         if len(params.zone_powers_pct) != self.num_lamp_zones:
-            raise ValueError(f"Expected {self.num_lamp_zones} zone powers, got {len(params.zone_powers_pct)}")
+            raise ValueError(
+                f"Expected {self.num_lamp_zones} zone powers, got {len(params.zone_powers_pct)}"
+            )
 
         logger.info(f"Setting lamp powers: {params.zone_powers_pct}")
         self._lamp_powers = params.zone_powers_pct.copy()
@@ -326,10 +344,7 @@ class RTPMockDriver(RTPDriver):
         return True
 
     async def get_lamp_power(self) -> Dict[str, float]:
-        return {
-            f"zone_{i+1}_pct": power
-            for i, power in enumerate(self._lamp_powers)
-        }
+        return {f"zone_{i+1}_pct": power for i, power in enumerate(self._lamp_powers)}
 
     # Gas control
     async def set_gas_flow(self, params: GasFlowParameters) -> bool:
@@ -342,9 +357,7 @@ class RTPMockDriver(RTPDriver):
     async def get_gas_flow(self) -> GasFlowParameters:
         if self._gas_params is None:
             return GasFlowParameters(
-                gas_type=AmbientGas.NITROGEN,
-                flow_rate_sccm=0.0,
-                chamber_pressure_torr=760.0
+                gas_type=AmbientGas.NITROGEN, flow_rate_sccm=0.0, chamber_pressure_torr=760.0
             )
         return self._gas_params
 
@@ -416,10 +429,14 @@ class RTPMockDriver(RTPDriver):
                 "current_segment": 0,
                 "total_segments": 0,
                 "elapsed_time_s": 0.0,
-                "progress_pct": 0.0
+                "progress_pct": 0.0,
             }
 
-        elapsed = (datetime.now() - self._recipe_start_time).total_seconds() if self._recipe_start_time else 0.0
+        elapsed = (
+            (datetime.now() - self._recipe_start_time).total_seconds()
+            if self._recipe_start_time
+            else 0.0
+        )
         num_segments = len(self._current_recipe.segments)
 
         return {
@@ -429,9 +446,11 @@ class RTPMockDriver(RTPDriver):
             "current_segment": self._current_segment_index,
             "total_segments": num_segments,
             "elapsed_time_s": elapsed,
-            "progress_pct": (self._current_segment_index / num_segments * 100) if num_segments > 0 else 0.0,
+            "progress_pct": (
+                (self._current_segment_index / num_segments * 100) if num_segments > 0 else 0.0
+            ),
             "current_temp_C": self._current_temp_C,
-            "target_temp_C": self._target_temp_C
+            "target_temp_C": self._target_temp_C,
         }
 
     # Status and diagnostics
@@ -446,7 +465,7 @@ class RTPMockDriver(RTPDriver):
             "lamp_overtemp": True,
             "pyrometer_valid": True,
             "pressure_ok": True,
-            "e_stop": True
+            "e_stop": True,
         }
 
 
@@ -461,5 +480,5 @@ __all__ = [
     "GasFlowParameters",
     "LampParameters",
     "EmissivitySettings",
-    "TemperatureRecipe"
+    "TemperatureRecipe",
 ]

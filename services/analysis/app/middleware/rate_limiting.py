@@ -6,7 +6,6 @@ Token bucket and sliding window rate limiting for API protection
 import time
 import logging
 from typing import Callable, Optional, Dict, Tuple
-from datetime import datetime, timedelta
 from collections import defaultdict, deque
 
 from fastapi import Request, Response, HTTPException, status
@@ -20,6 +19,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 # In-Memory Token Bucket Rate Limiter
 # ============================================================================
+
 
 class TokenBucket:
     """
@@ -99,6 +99,7 @@ class TokenBucket:
 # Sliding Window Rate Limiter
 # ============================================================================
 
+
 class SlidingWindowRateLimiter:
     """
     Sliding window rate limiter using timestamps.
@@ -170,6 +171,7 @@ class SlidingWindowRateLimiter:
 # ============================================================================
 # Redis-Based Distributed Rate Limiter
 # ============================================================================
+
 
 class RedisRateLimiter:
     """
@@ -255,6 +257,7 @@ class RedisRateLimiter:
 # ============================================================================
 # Rate Limiting Middleware
 # ============================================================================
+
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """
@@ -491,6 +494,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 # ============================================================================
 # Endpoint-Specific Rate Limiting Decorator
 # ============================================================================
+
 
 def rate_limit(
     max_requests: int,

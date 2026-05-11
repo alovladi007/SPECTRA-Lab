@@ -16,14 +16,13 @@ Features:
 import asyncio
 import math
 import random
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import datetime
 from typing import AsyncIterator, Optional, Dict, Any, List
 from uuid import UUID
 import logging
 
 from .cvd_tool import (
-    CVDTool,
     ToolState,
     ToolStatus,
     ToolCapabilities,
@@ -231,7 +230,9 @@ class HILCVDSimulator:
         if self.state not in [ToolState.IDLE, ToolState.ERROR]:
             raise ToolError(f"Cannot configure in state {self.state}")
 
-        logger.info(f"Configuring recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}")
+        logger.info(
+            f"Configuring recipe: {recipe.recipe_name if hasattr(recipe, 'recipe_name') else 'Unknown'}"
+        )
         self.state = ToolState.CONFIGURING
 
         # Validate recipe compatibility
@@ -258,9 +259,9 @@ class HILCVDSimulator:
         self.state = ToolState.RUNNING
 
         # Initialize process conditions from recipe
-        if hasattr(self.current_recipe, 'target_temp_c'):
+        if hasattr(self.current_recipe, "target_temp_c"):
             self.chamber_temp_c = self.current_recipe.target_temp_c
-        if hasattr(self.current_recipe, 'target_pressure_torr'):
+        if hasattr(self.current_recipe, "target_pressure_torr"):
             self.chamber_pressure_torr = self.current_recipe.target_pressure_torr
 
         logger.info(f"Run {cvd_run_id} started")
@@ -319,9 +320,7 @@ class HILCVDSimulator:
         )
 
     async def stream_telemetry(
-        self,
-        cvd_run_id: UUID,
-        interval_sec: float = 1.0
+        self, cvd_run_id: UUID, interval_sec: float = 1.0
     ) -> AsyncIterator[CVDTelemetry]:
         """
         Stream simulated telemetry with physics-based deposition model
@@ -374,7 +373,9 @@ class HILCVDSimulator:
                 noise_std=self.physics.pressure_noise_std_torr,
                 drift_offset=self.pressure_drift_offset_torr,
             )
-            self.pressure_drift_offset_torr += self.physics.pressure_drift_rate_torr_min * (interval_sec / 60.0)
+            self.pressure_drift_offset_torr += self.physics.pressure_drift_rate_torr_min * (
+                interval_sec / 60.0
+            )
 
             thickness_noisy = self._add_noise_drift(
                 value=self.deposited_thickness_nm,
@@ -563,13 +564,9 @@ class HILCVDSimulator:
             Adhesion score (0-100)
         """
         stress_magnitude = abs(stress_mpa)
-        stress_penalty = 1.0 / (
-            1.0 + self.physics.stress_adhesion_penalty * stress_magnitude
-        )
+        stress_penalty = 1.0 / (1.0 + self.physics.stress_adhesion_penalty * stress_magnitude)
 
-        adhesion = (
-            self.physics.base_adhesion_score * surface_quality * stress_penalty
-        )
+        adhesion = self.physics.base_adhesion_score * surface_quality * stress_penalty
 
         return max(0.0, min(100.0, adhesion))
 
@@ -598,9 +595,9 @@ class HILCVDSimulator:
         """
         # Gaussian-like radial profile
         # thickness(r) = thickness_center * (center_edge_ratio - (ratio-1)*r^n)
-        factor = self.physics.center_edge_ratio - (
-            self.physics.center_edge_ratio - 1.0
-        ) * math.pow(radial_position, self.physics.radial_profile_exponent)
+        factor = self.physics.center_edge_ratio - (self.physics.center_edge_ratio - 1.0) * math.pow(
+            radial_position, self.physics.radial_profile_exponent
+        )
         return factor
 
     # =========================================================================
@@ -648,7 +645,7 @@ class HILCVDSimulator:
 
     def _estimate_remaining_time(self) -> Optional[float]:
         """Estimate remaining process time"""
-        if not self.current_recipe or not hasattr(self.current_recipe, 'target_thickness_nm'):
+        if not self.current_recipe or not hasattr(self.current_recipe, "target_thickness_nm"):
             return None
 
         target_thickness = self.current_recipe.target_thickness_nm

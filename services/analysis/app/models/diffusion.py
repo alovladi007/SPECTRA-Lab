@@ -3,14 +3,22 @@ SQLAlchemy models for Diffusion Manufacturing Module
 Manufacturing-grade diffusion with equipment tracking, recipes, runs, telemetry, and SPC
 """
 
-from sqlalchemy import Column, String, Float, Integer, Boolean, Text, DateTime, ForeignKey, Enum as SQLEnum
+from sqlalchemy import (
+    Column,
+    String,
+    Float,
+    Integer,
+    Boolean,
+    Text,
+    DateTime,
+    ForeignKey,
+    Enum as SQLEnum,
+)
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from enum import Enum
 import uuid
-from datetime import datetime
-from typing import Optional, Dict, List, Any
 import sys
 from pathlib import Path
 
@@ -23,6 +31,7 @@ from db.base import Base
 # Enums for Diffusion classifications
 class FurnaceType(str, Enum):
     """Diffusion furnace types"""
+
     HORIZONTAL = "horizontal"  # Horizontal tube furnace
     VERTICAL = "vertical"  # Vertical furnace
     BATCH = "batch"  # Batch processing furnace
@@ -32,6 +41,7 @@ class FurnaceType(str, Enum):
 
 class DopantType(str, Enum):
     """Dopant species for diffusion"""
+
     BORON = "boron"  # B (p-type)
     PHOSPHORUS = "phosphorus"  # P (n-type)
     ARSENIC = "arsenic"  # As (n-type)
@@ -42,6 +52,7 @@ class DopantType(str, Enum):
 
 class DiffusionType(str, Enum):
     """Diffusion process types"""
+
     PREDEPOSITION = "predeposition"  # High concentration, short time
     DRIVE_IN = "drive_in"  # Lower temp, long time redistribution
     TWO_STEP = "two_step"  # Predeposition + drive-in
@@ -51,6 +62,7 @@ class DiffusionType(str, Enum):
 
 class DopantSource(str, Enum):
     """Dopant delivery methods"""
+
     SOLID_SOURCE = "solid_source"  # BN, P2O5 wafers
     LIQUID_SOURCE = "liquid_source"  # BBr3, POCl3 bubblers
     GAS_SOURCE = "gas_source"  # B2H6, PH3
@@ -60,6 +72,7 @@ class DopantSource(str, Enum):
 
 class AmbientGas(str, Enum):
     """Furnace ambient atmospheres"""
+
     N2 = "N2"  # Nitrogen
     O2 = "O2"  # Oxygen (oxidizing)
     AR = "Ar"  # Argon (inert)
@@ -70,6 +83,7 @@ class AmbientGas(str, Enum):
 
 class RunStatus(str, Enum):
     """Diffusion run status"""
+
     QUEUED = "queued"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
@@ -84,6 +98,7 @@ class DiffusionFurnace(Base):
     Diffusion furnace equipment
     Represents a physical diffusion furnace with zones and capabilities
     """
+
     __tablename__ = "diffusion_furnaces"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -135,6 +150,7 @@ class DiffusionRecipe(Base):
     Diffusion recipe definition
     Process recipes with temperature profiles, ambient control, and safety
     """
+
     __tablename__ = "diffusion_recipes"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -142,7 +158,9 @@ class DiffusionRecipe(Base):
 
     name = Column(String(255), nullable=False)
     version = Column(Integer, nullable=False, default=1)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id', ondelete='RESTRICT'), nullable=False)
+    furnace_id = Column(
+        UUID(as_uuid=True), ForeignKey("diffusion_furnaces.id", ondelete="RESTRICT"), nullable=False
+    )
 
     # Process type
     diffusion_type = Column(SQLEnum(DiffusionType), nullable=False)
@@ -179,7 +197,7 @@ class DiffusionRecipe(Base):
     max_time_limit_min = Column(Float, nullable=True)
 
     # Metadata
-    status = Column(String(50), nullable=False, default='draft')
+    status = Column(String(50), nullable=False, default="draft")
     approval_date = Column(DateTime(timezone=True), nullable=True)
     approved_by_id = Column(UUID(as_uuid=True), nullable=True)
     description = Column(Text, nullable=True)
@@ -194,7 +212,9 @@ class DiffusionRecipe(Base):
     runs = relationship("DiffusionRun", back_populates="recipe")
 
     def __repr__(self):
-        return f"<DiffusionRecipe {self.name} v{self.version} ({self.dopant}-{self.diffusion_type})>"
+        return (
+            f"<DiffusionRecipe {self.name} v{self.version} ({self.dopant}-{self.diffusion_type})>"
+        )
 
 
 class DiffusionRun(Base):
@@ -202,6 +222,7 @@ class DiffusionRun(Base):
     Diffusion run execution
     Tracks a single diffusion process run
     """
+
     __tablename__ = "diffusion_runs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -209,8 +230,12 @@ class DiffusionRun(Base):
     run_number = Column(String(100), nullable=False, unique=True)
 
     # Relationships
-    recipe_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_recipes.id', ondelete='RESTRICT'), nullable=False)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id', ondelete='RESTRICT'), nullable=False)
+    recipe_id = Column(
+        UUID(as_uuid=True), ForeignKey("diffusion_recipes.id", ondelete="RESTRICT"), nullable=False
+    )
+    furnace_id = Column(
+        UUID(as_uuid=True), ForeignKey("diffusion_furnaces.id", ondelete="RESTRICT"), nullable=False
+    )
     lot_id = Column(UUID(as_uuid=True), nullable=True)
 
     # Wafer tracking
@@ -255,7 +280,9 @@ class DiffusionRun(Base):
     # Relationships
     recipe = relationship("DiffusionRecipe", back_populates="runs")
     furnace = relationship("DiffusionFurnace", back_populates="runs")
-    telemetry = relationship("DiffusionTelemetry", back_populates="run", cascade="all, delete-orphan")
+    telemetry = relationship(
+        "DiffusionTelemetry", back_populates="run", cascade="all, delete-orphan"
+    )
     results = relationship("DiffusionResult", back_populates="run", cascade="all, delete-orphan")
 
     def __repr__(self):
@@ -275,11 +302,17 @@ class DiffusionTelemetry(Base):
     Diffusion telemetry time-series data
     High-frequency sensor data during run (temperature zones, ambient, flow)
     """
+
     __tablename__ = "diffusion_telemetry"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    run_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_runs.id', ondelete='CASCADE'), nullable=False, index=True)
+    run_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("diffusion_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     ts = Column(DateTime(timezone=True), nullable=False, index=True)
 
     # Temperature measurements
@@ -326,11 +359,17 @@ class DiffusionResult(Base):
     Diffusion run results
     Post-process metrology: sheet resistance, junction depth, dopant profiles
     """
+
     __tablename__ = "diffusion_results"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    run_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_runs.id', ondelete='CASCADE'), nullable=False, index=True)
+    run_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("diffusion_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     wafer_id = Column(UUID(as_uuid=True), nullable=False)  # Individual wafer result
 
     # Electrical measurements
@@ -382,6 +421,7 @@ class DiffusionResult(Base):
 
 class DiffusionSPCSeries(Base):
     """SPC chart series for diffusion parameters"""
+
     __tablename__ = "diffusion_spc_series"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -395,8 +435,12 @@ class DiffusionSPCSeries(Base):
     # Tier-1 ondelete decision: SET NULL — these are audit-style references on a
     # SPC-series row, and we'd rather keep the series with a null pointer than
     # cascade-delete an entire SPC history because a recipe was retired.
-    recipe_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_recipes.id', ondelete='SET NULL'), nullable=True)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_furnaces.id', ondelete='SET NULL'), nullable=True)
+    recipe_id = Column(
+        UUID(as_uuid=True), ForeignKey("diffusion_recipes.id", ondelete="SET NULL"), nullable=True
+    )
+    furnace_id = Column(
+        UUID(as_uuid=True), ForeignKey("diffusion_furnaces.id", ondelete="SET NULL"), nullable=True
+    )
 
     # Control limits
     target = Column(Float, nullable=True)
@@ -416,7 +460,9 @@ class DiffusionSPCSeries(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     # Relationships
-    points = relationship("DiffusionSPCPoint", back_populates="series", cascade="all, delete-orphan")
+    points = relationship(
+        "DiffusionSPCPoint", back_populates="series", cascade="all, delete-orphan"
+    )
 
     def __repr__(self):
         return f"<DiffusionSPCSeries {self.name} ({self.parameter})>"
@@ -424,12 +470,19 @@ class DiffusionSPCSeries(Base):
 
 class DiffusionSPCPoint(Base):
     """Individual SPC data point"""
+
     __tablename__ = "diffusion_spc_points"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    series_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_spc_series.id', ondelete='CASCADE'), nullable=False)
-    run_id = Column(UUID(as_uuid=True), ForeignKey('diffusion_runs.id', ondelete='SET NULL'), nullable=True)
+    series_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("diffusion_spc_series.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    run_id = Column(
+        UUID(as_uuid=True), ForeignKey("diffusion_runs.id", ondelete="SET NULL"), nullable=True
+    )
 
     value = Column(Float, nullable=False)
     ts = Column(DateTime(timezone=True), nullable=False)

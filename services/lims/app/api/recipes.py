@@ -32,12 +32,12 @@ from pydantic import BaseModel, UUID4
 from datetime import datetime
 
 from services.shared.db.deps import (
-    get_db, get_current_user, require_engineer_or_above,
+    get_db,
+    get_current_user,
+    require_engineer_or_above,
     require_pi_or_admin,
 )
-from services.shared.db.models import (
-    Recipe, RecipeStatus, RecipeApproval, ApprovalState, User
-)
+from services.shared.db.models import Recipe, RecipeStatus, RecipeApproval, ApprovalState, User
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 
@@ -45,6 +45,7 @@ router = APIRouter(prefix="/api/recipes", tags=["recipes"])
 # ============================================================================
 # Pydantic Schemas
 # ============================================================================
+
 
 class RecipeBase(BaseModel):
     name: str
@@ -95,6 +96,7 @@ class ApprovalResponse(BaseModel):
 # Recipes CRUD
 # ============================================================================
 
+
 @router.post("/", response_model=RecipeResponse, status_code=status.HTTP_201_CREATED)
 def create_recipe(
     recipe_in: RecipeCreate,
@@ -142,10 +144,14 @@ def get_recipe(
     current_user: User = Depends(get_current_user),
 ):
     """Get recipe by ID."""
-    recipe = db.query(Recipe).filter(
-        Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id,
-    ).first()
+    recipe = (
+        db.query(Recipe)
+        .filter(
+            Recipe.id == recipe_id,
+            Recipe.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
@@ -167,10 +173,14 @@ def update_recipe(
     **Permissions**: engineer, pi, admin (and recipe must be owned by
     the requester unless they are pi/admin).
     """
-    recipe = db.query(Recipe).filter(
-        Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id,
-    ).first()
+    recipe = (
+        db.query(Recipe)
+        .filter(
+            Recipe.id == recipe_id,
+            Recipe.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
@@ -205,10 +215,14 @@ def delete_recipe(
 
     **Permissions**: pi, admin
     """
-    recipe = db.query(Recipe).filter(
-        Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id,
-    ).first()
+    recipe = (
+        db.query(Recipe)
+        .filter(
+            Recipe.id == recipe_id,
+            Recipe.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
@@ -227,8 +241,12 @@ def delete_recipe(
 # Approval workflow
 # ============================================================================
 
-@router.post("/{recipe_id}/request-approval", response_model=ApprovalResponse,
-             status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/{recipe_id}/request-approval",
+    response_model=ApprovalResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 def request_approval(
     recipe_id: UUID4,
     db: Session = Depends(get_db),
@@ -241,10 +259,14 @@ def request_approval(
 
     **Permissions**: engineer, pi, admin
     """
-    recipe = db.query(Recipe).filter(
-        Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id,
-    ).first()
+    recipe = (
+        db.query(Recipe)
+        .filter(
+            Recipe.id == recipe_id,
+            Recipe.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
@@ -256,10 +278,14 @@ def request_approval(
         )
 
     # Reject duplicate open approvals
-    existing = db.query(RecipeApproval).filter(
-        RecipeApproval.recipe_id == recipe_id,
-        RecipeApproval.state == ApprovalState.PENDING,
-    ).first()
+    existing = (
+        db.query(RecipeApproval)
+        .filter(
+            RecipeApproval.recipe_id == recipe_id,
+            RecipeApproval.state == ApprovalState.PENDING,
+        )
+        .first()
+    )
     if existing:
         raise HTTPException(
             status_code=409,
@@ -278,8 +304,9 @@ def request_approval(
     return approval
 
 
-@router.post("/{recipe_id}/approve", response_model=ApprovalResponse,
-             status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{recipe_id}/approve", response_model=ApprovalResponse, status_code=status.HTTP_201_CREATED
+)
 def approve_recipe(
     recipe_id: UUID4,
     approval_in: ApprovalRequest,
@@ -290,18 +317,26 @@ def approve_recipe(
 
     **Permissions**: pi, admin
     """
-    recipe = db.query(Recipe).filter(
-        Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id,
-    ).first()
+    recipe = (
+        db.query(Recipe)
+        .filter(
+            Recipe.id == recipe_id,
+            Recipe.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    pending = db.query(RecipeApproval).filter(
-        RecipeApproval.recipe_id == recipe_id,
-        RecipeApproval.state == ApprovalState.PENDING,
-    ).first()
+    pending = (
+        db.query(RecipeApproval)
+        .filter(
+            RecipeApproval.recipe_id == recipe_id,
+            RecipeApproval.state == ApprovalState.PENDING,
+        )
+        .first()
+    )
 
     if not pending:
         raise HTTPException(
@@ -321,8 +356,9 @@ def approve_recipe(
     return pending
 
 
-@router.post("/{recipe_id}/reject", response_model=ApprovalResponse,
-             status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{recipe_id}/reject", response_model=ApprovalResponse, status_code=status.HTTP_201_CREATED
+)
 def reject_recipe(
     recipe_id: UUID4,
     approval_in: ApprovalRequest,
@@ -333,18 +369,26 @@ def reject_recipe(
 
     **Permissions**: pi, admin
     """
-    recipe = db.query(Recipe).filter(
-        Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id,
-    ).first()
+    recipe = (
+        db.query(Recipe)
+        .filter(
+            Recipe.id == recipe_id,
+            Recipe.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    pending = db.query(RecipeApproval).filter(
-        RecipeApproval.recipe_id == recipe_id,
-        RecipeApproval.state == ApprovalState.PENDING,
-    ).first()
+    pending = (
+        db.query(RecipeApproval)
+        .filter(
+            RecipeApproval.recipe_id == recipe_id,
+            RecipeApproval.state == ApprovalState.PENDING,
+        )
+        .first()
+    )
 
     if not pending:
         raise HTTPException(
@@ -369,16 +413,25 @@ def get_recipe_approvals(
     current_user: User = Depends(get_current_user),
 ):
     """Get all approval rows (history) for a recipe."""
-    recipe = db.query(Recipe).filter(
-        Recipe.id == recipe_id,
-        Recipe.organization_id == current_user.organization_id,
-    ).first()
+    recipe = (
+        db.query(Recipe)
+        .filter(
+            Recipe.id == recipe_id,
+            Recipe.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
-    approvals = db.query(RecipeApproval).filter(
-        RecipeApproval.recipe_id == recipe_id,
-    ).order_by(RecipeApproval.created_at.desc()).all()
+    approvals = (
+        db.query(RecipeApproval)
+        .filter(
+            RecipeApproval.recipe_id == recipe_id,
+        )
+        .order_by(RecipeApproval.created_at.desc())
+        .all()
+    )
 
     return approvals

@@ -5,13 +5,11 @@ conversion for ion implantation processes.
 """
 
 import numpy as np
-from typing import Dict, List, Tuple, Optional
+from typing import List
 from dataclasses import dataclass
 from enum import Enum
-import math
 
 from app.drivers.ion_implant_driver import IonSpecies
-
 
 # ============================================================================
 # Constants and Material Properties
@@ -29,9 +27,11 @@ ION_MASSES = {
     IonSpecies.SILICON: 28.0,
 }
 
+
 # Dopant types
 class DopantType(str, Enum):
     """Dopant type classification."""
+
     N_TYPE = "n_type"  # Donors (P, As, Sb)
     P_TYPE = "p_type"  # Acceptors (B)
     NEUTRAL = "neutral"  # Non-dopants (N, O, Ar, Si)
@@ -75,9 +75,11 @@ SOLUBILITY_LIMITS = {
 # Data Classes
 # ============================================================================
 
+
 @dataclass
 class RangeParameters:
     """Ion range parameters from SRIM calculation."""
+
     projected_range_nm: float  # Mean projected range (Rp)
     range_straggle_nm: float  # Standard deviation (ΔRp)
     lateral_straggle_nm: float  # Lateral spread
@@ -88,6 +90,7 @@ class RangeParameters:
 @dataclass
 class ChannelingRisk:
     """Channeling risk assessment."""
+
     risk_level: str  # "low", "medium", "high"
     probability: float  # 0.0 to 1.0
     critical_angle_deg: float  # Critical channeling angle
@@ -98,6 +101,7 @@ class ChannelingRisk:
 @dataclass
 class SheetResistanceEstimate:
     """Post-anneal sheet resistance estimate."""
+
     sheet_resistance_ohm_per_sq: float
     junction_depth_nm: float
     peak_concentration_cm3: float
@@ -110,6 +114,7 @@ class SheetResistanceEstimate:
 @dataclass
 class DepthProfile:
     """Concentration vs depth profile."""
+
     depth_nm: np.ndarray
     concentration_cm3: np.ndarray
     dose_cm2: float
@@ -120,6 +125,7 @@ class DepthProfile:
 # ============================================================================
 # SRIM-like Range Estimator
 # ============================================================================
+
 
 class SRIMEstimator:
     """SRIM-like ion range estimator using LSS theory."""
@@ -134,7 +140,7 @@ class SRIMEstimator:
         energy_keV: float,
         tilt_angle_deg: float = 0.0,
         twist_angle_deg: float = 0.0,
-        target_material: str = "Si"
+        target_material: str = "Si",
     ) -> RangeParameters:
         """
         Estimate ion range parameters using LSS theory.
@@ -163,19 +169,19 @@ class SRIMEstimator:
         a_TF = 0.8853 * 0.529 / (SI_ATOMIC_NUMBER**0.23 + SI_ATOMIC_NUMBER**0.23)
 
         # Reduced energy (Lindhard units)
-        epsilon = 32.53 * M2 * energy_keV / (
-            SI_ATOMIC_NUMBER * SI_ATOMIC_NUMBER * (M1 + M2)
-        )
+        epsilon = 32.53 * M2 * energy_keV / (SI_ATOMIC_NUMBER * SI_ATOMIC_NUMBER * (M1 + M2))
 
         # Electronic and nuclear stopping (simplified)
         k_e = 0.15  # Electronic stopping coefficient
-        k_n = 0.5   # Nuclear stopping coefficient
+        k_n = 0.5  # Nuclear stopping coefficient
 
         if epsilon < 0.1:
             s_n = k_n * 3.441 * np.sqrt(epsilon) * np.log(epsilon + 2.718)
         else:
-            s_n = k_n * np.log(1 + 1.1383 * epsilon) / (
-                2 * (epsilon + 0.01321 * epsilon**0.21226 + 0.19593 * epsilon**0.5)
+            s_n = (
+                k_n
+                * np.log(1 + 1.1383 * epsilon)
+                / (2 * (epsilon + 0.01321 * epsilon**0.21226 + 0.19593 * epsilon**0.5))
             )
 
         s_e = k_e * epsilon**0.45
@@ -193,7 +199,7 @@ class SRIMEstimator:
             A = 1.0
             n = 1.5
 
-        Rp_nm = A * (energy_keV ** n)
+        Rp_nm = A * (energy_keV**n)
 
         # Range straggle (typically 20-40% of Rp)
         straggle_ratio = 0.3 if ion_mass < SI_ATOMIC_MASS else 0.25
@@ -212,9 +218,9 @@ class SRIMEstimator:
 
         if eff_tilt > 0:
             # Tilting reduces channeling, increases range slightly
-            Rp_nm *= (1.0 + 0.1 * np.sin(eff_tilt_rad))
-            delta_Rp_nm *= (1.0 + 0.05 * np.sin(eff_tilt_rad))
-            lateral_straggle_nm *= (1.0 + 0.03 * np.sin(eff_tilt_rad))
+            Rp_nm *= 1.0 + 0.1 * np.sin(eff_tilt_rad)
+            delta_Rp_nm *= 1.0 + 0.05 * np.sin(eff_tilt_rad)
+            lateral_straggle_nm *= 1.0 + 0.03 * np.sin(eff_tilt_rad)
 
         # Profile shape parameters
         # Low tilt = more channeling = negative skewness (tail to deeper depths)
@@ -228,7 +234,7 @@ class SRIMEstimator:
             range_straggle_nm=delta_Rp_nm,
             lateral_straggle_nm=lateral_straggle_nm,
             skewness=skewness,
-            kurtosis=kurtosis
+            kurtosis=kurtosis,
         )
 
     def predict_depth_profile(
@@ -237,7 +243,7 @@ class SRIMEstimator:
         energy_keV: float,
         dose_cm2: float,
         tilt_angle_deg: float = 0.0,
-        resolution_nm: float = 1.0
+        resolution_nm: float = 1.0,
     ) -> DepthProfile:
         """
         Predict full concentration vs depth profile.
@@ -287,13 +293,14 @@ class SRIMEstimator:
             concentration_cm3=concentration_cm3,
             dose_cm2=dose_cm2,
             ion_species=ion_species,
-            energy_keV=energy_keV
+            energy_keV=energy_keV,
         )
 
 
 # ============================================================================
 # Channeling Risk Predictor
 # ============================================================================
+
 
 class ChannelingRiskPredictor:
     """Predict channeling risk based on crystal orientation and beam alignment."""
@@ -315,7 +322,7 @@ class ChannelingRiskPredictor:
         energy_keV: float,
         tilt_angle_deg: float,
         twist_angle_deg: float,
-        crystal_orientation: str = "<100>"
+        crystal_orientation: str = "<100>",
     ) -> ChannelingRisk:
         """
         Assess channeling risk for given implant conditions.
@@ -342,11 +349,11 @@ class ChannelingRiskPredictor:
         # Calculate channeling probability
         # Lindhard model: P_channeling ≈ (ψ_c / ψ)^2 for ψ < ψ_c
         if eff_tilt < psi_c:
-            channeling_prob = (psi_c / max(eff_tilt, 0.1))**2
+            channeling_prob = (psi_c / max(eff_tilt, 0.1)) ** 2
             channeling_prob = min(channeling_prob, 1.0)
             risk_level = "high" if channeling_prob > 0.5 else "medium"
         else:
-            channeling_prob = (psi_c / eff_tilt)**2
+            channeling_prob = (psi_c / eff_tilt) ** 2
             risk_level = "low"
 
         # Recommended tilt to avoid channeling (typically 7° is standard)
@@ -370,13 +377,14 @@ class ChannelingRiskPredictor:
             probability=channeling_prob,
             critical_angle_deg=psi_c,
             recommended_tilt_deg=recommended_tilt,
-            warnings=warnings
+            warnings=warnings,
         )
 
 
 # ============================================================================
 # Sheet Resistance Estimator
 # ============================================================================
+
 
 class SheetResistanceEstimator:
     """Estimate post-anneal sheet resistance from implant conditions."""
@@ -392,7 +400,7 @@ class SheetResistanceEstimator:
         dose_cm2: float,
         anneal_temp_C: float,
         anneal_time_s: float,
-        tilt_angle_deg: float = 7.0
+        tilt_angle_deg: float = 7.0,
     ) -> SheetResistanceEstimate:
         """
         Estimate post-anneal sheet resistance.
@@ -454,9 +462,7 @@ class SheetResistanceEstimator:
             sheet_resistance = 1e6  # Very high resistance (essentially insulating)
 
         # Confidence assessment
-        confidence = self._assess_confidence(
-            ion_species, dose_cm2, anneal_temp_C, anneal_time_s
-        )
+        confidence = self._assess_confidence(ion_species, dose_cm2, anneal_temp_C, anneal_time_s)
 
         # Document assumptions
         assumptions = [
@@ -475,7 +481,7 @@ class SheetResistanceEstimator:
             activation_fraction=activation_fraction,
             carrier_mobility_cm2_per_Vs=mobility,
             confidence_level=confidence,
-            assumptions=assumptions
+            assumptions=assumptions,
         )
 
     def _calculate_activation(
@@ -483,7 +489,7 @@ class SheetResistanceEstimator:
         ion_species: IonSpecies,
         anneal_temp_C: float,
         anneal_time_s: float,
-        profile: DepthProfile
+        profile: DepthProfile,
     ) -> float:
         """Calculate dopant activation fraction after annealing."""
         # Activation depends on:
@@ -518,10 +524,7 @@ class SheetResistanceEstimator:
         return activation_fraction
 
     def _calculate_mobility(
-        self,
-        ion_species: IonSpecies,
-        concentration_cm3: float,
-        temp_C: float = 25.0
+        self, ion_species: IonSpecies, concentration_cm3: float, temp_C: float = 25.0
     ) -> float:
         """
         Calculate carrier mobility (concentration-dependent).
@@ -544,20 +547,16 @@ class SheetResistanceEstimator:
 
         # Caughey-Thomas model
         N = concentration_cm3
-        mobility = mu_min + (mu_max - mu_min) / (1 + (N / N_ref)**alpha)
+        mobility = mu_min + (mu_max - mu_min) / (1 + (N / N_ref) ** alpha)
 
         # Temperature dependence (simplified)
         T_ratio = (temp_C + 273.15) / 300.0
-        mobility *= T_ratio**(-2.5)
+        mobility *= T_ratio ** (-2.5)
 
         return mobility
 
     def _assess_confidence(
-        self,
-        ion_species: IonSpecies,
-        dose_cm2: float,
-        anneal_temp_C: float,
-        anneal_time_s: float
+        self, ion_species: IonSpecies, dose_cm2: float, anneal_temp_C: float, anneal_time_s: float
     ) -> str:
         """Assess confidence level in the estimate."""
         # High confidence conditions:

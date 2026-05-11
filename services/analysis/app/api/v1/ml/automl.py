@@ -2,20 +2,18 @@
 AutoML API Router
 Provides endpoints for automated machine learning pipelines
 """
+
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional, Any
 import logging
 import uuid
 from datetime import datetime
-from pathlib import Path
 import json
 
 # Import AutoML modules
 from app.ml.automl.train_automl import AutoMLPipeline
 from app.ml.automl.model_selection.auto_selector import AutoModelSelector
-from app.ml.automl.hyperopt.tuner import AutoHyperparameterTuner
-from app.ml.automl.nas.architecture_search import NeuralArchitectureSearch
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +22,18 @@ router = APIRouter(prefix="/automl", tags=["AutoML"])
 # In-memory job storage (use Redis/database in production)
 jobs = {}
 
+
 # Pydantic models for request/response
 class AutoMLConfig(BaseModel):
     """AutoML pipeline configuration - Updated to match frontend parameters"""
 
     # Data configuration
-    data_type: str = Field("synthetic_yield", description="Type of data: synthetic_yield, synthetic_defect, or custom")
-    data_path: Optional[str] = Field(None, description="Path to training data CSV (for custom data)")
+    data_type: str = Field(
+        "synthetic_yield", description="Type of data: synthetic_yield, synthetic_defect, or custom"
+    )
+    data_path: Optional[str] = Field(
+        None, description="Path to training data CSV (for custom data)"
+    )
     target_column: str = Field("target", description="Target variable column name")
 
     # Pipeline stages (matching frontend booleans)
@@ -47,19 +50,25 @@ class AutoMLConfig(BaseModel):
     # Advanced configuration
     output_dir: str = Field("automl_results", description="Output directory for results")
     max_time_minutes: int = Field(30, description="Maximum training time in minutes")
-    algorithms: Optional[List[str]] = Field(None, description="List of specific algorithms to try (None = all)")
+    algorithms: Optional[List[str]] = Field(
+        None, description="List of specific algorithms to try (None = all)"
+    )
     preset: Optional[str] = Field(None, description="Legacy configuration preset")
+
 
 class ModelSelectionConfig(BaseModel):
     """Model selection configuration"""
+
     data_path: str = Field(..., description="Path to training data CSV")
     target_column: str = Field(..., description="Target variable column name")
     algorithms: Optional[List[str]] = Field(None, description="Algorithms to evaluate")
     cv_folds: int = Field(5, description="Number of cross-validation folds")
     output_dir: str = Field("model_selection_results", description="Output directory")
 
+
 class HyperoptConfig(BaseModel):
     """Hyperparameter tuning configuration"""
+
     data_path: str = Field(..., description="Path to training data CSV")
     target_column: str = Field(..., description="Target variable column name")
     algorithm: str = Field(..., description="Algorithm to optimize")
@@ -67,8 +76,10 @@ class HyperoptConfig(BaseModel):
     cv_folds: int = Field(5, description="Number of cross-validation folds")
     output_dir: str = Field("hyperopt_results", description="Output directory")
 
+
 class NASConfig(BaseModel):
     """Neural Architecture Search configuration"""
+
     data_path: str = Field(..., description="Path to training data CSV")
     target_column: str = Field(..., description="Target variable column name")
     search_method: str = Field("evolutionary", description="Search method: random, evolutionary")
@@ -76,15 +87,19 @@ class NASConfig(BaseModel):
     n_generations: int = Field(10, description="Number of generations")
     output_dir: str = Field("nas_results", description="Output directory")
 
+
 class JobResponse(BaseModel):
     """Job submission response"""
+
     job_id: str
     status: str
     created_at: str
     message: str
 
+
 class JobStatus(BaseModel):
     """Job status response"""
+
     job_id: str
     status: str  # pending, running, completed, failed
     created_at: str
@@ -94,8 +109,10 @@ class JobStatus(BaseModel):
     message: Optional[str] = None
     error: Optional[str] = None
 
+
 class JobResults(BaseModel):
     """Job results response"""
+
     job_id: str
     status: str
     results: Optional[Dict[str, Any]] = None
@@ -122,40 +139,50 @@ def run_automl_pipeline(job_id: str, config: AutoMLConfig):
                 "path": config.data_path,
                 "target_column": config.target_column,
                 "test_size": 0.2,
-                "val_size": 0.1
+                "val_size": 0.1,
             },
-
             # Model selection configuration
             "run_model_selection": config.model_selection,
-            "model_selection": {
-                "task_type": "regression" if config.metric in ["r2", "rmse", "mae"] else "classification",
-                "metric": config.metric,
-                "cv_folds": config.cv_folds,
-                "algorithms": config.algorithms  # None means try all
-            } if config.model_selection else {},
-
+            "model_selection": (
+                {
+                    "task_type": (
+                        "regression" if config.metric in ["r2", "rmse", "mae"] else "classification"
+                    ),
+                    "metric": config.metric,
+                    "cv_folds": config.cv_folds,
+                    "algorithms": config.algorithms,  # None means try all
+                }
+                if config.model_selection
+                else {}
+            ),
             # Hyperparameter tuning configuration
             "run_hyperparameter_tuning": config.hyperparameter_tuning,
-            "hyperparameter_tuning": {
-                "n_trials": config.n_trials,
-                "metric": config.metric,
-                "cv_folds": config.cv_folds,
-                "device": config.device,
-                "max_time_minutes": config.max_time_minutes
-            } if config.hyperparameter_tuning else {},
-
+            "hyperparameter_tuning": (
+                {
+                    "n_trials": config.n_trials,
+                    "metric": config.metric,
+                    "cv_folds": config.cv_folds,
+                    "device": config.device,
+                    "max_time_minutes": config.max_time_minutes,
+                }
+                if config.hyperparameter_tuning
+                else {}
+            ),
             # Neural Architecture Search configuration
             "run_nas": config.neural_architecture_search,
-            "nas": {
-                "search_method": "evolutionary",
-                "population_size": 20,
-                "n_generations": 10,
-                "device": config.device
-            } if config.neural_architecture_search else {},
-
+            "nas": (
+                {
+                    "search_method": "evolutionary",
+                    "population_size": 20,
+                    "n_generations": 10,
+                    "device": config.device,
+                }
+                if config.neural_architecture_search
+                else {}
+            ),
             # Output configuration
             "output_dir": config.output_dir,
-            "max_time_minutes": config.max_time_minutes
+            "max_time_minutes": config.max_time_minutes,
         }
 
         logger.info(f"Transformed config for pipeline: {json.dumps(config_dict, indent=2)}")
@@ -183,7 +210,7 @@ def run_automl_pipeline(job_id: str, config: AutoMLConfig):
             frontend_results["modelSelection"] = {
                 "bestModel": ms_results.get("best_model", "Unknown"),
                 "bestScore": float(ms_results.get("best_score", 0)),
-                "allCandidates": ms_results.get("all_candidates", [])
+                "allCandidates": ms_results.get("all_candidates", []),
             }
 
         # Hyperparameter tuning results
@@ -195,11 +222,14 @@ def run_automl_pipeline(job_id: str, config: AutoMLConfig):
                 "nTrials": hp_results.get("n_trials", config.n_trials),
                 "bestParams": hp_results.get("best_params", {}),
                 "testMetrics": hp_results.get("test_metrics", {}),
-                "paramImportance": hp_results.get("param_importance", {})
+                "paramImportance": hp_results.get("param_importance", {}),
             }
 
         # Optimization history
-        if "hyperparameter_tuning" in results and "optimization_history" in results["hyperparameter_tuning"]:
+        if (
+            "hyperparameter_tuning" in results
+            and "optimization_history" in results["hyperparameter_tuning"]
+        ):
             hp_hist = results["hyperparameter_tuning"]["optimization_history"]
             frontend_results["optimizationHistory"] = [
                 {"trial": item.get("trial", idx + 1), "score": float(item.get("value", 0))}
@@ -224,7 +254,7 @@ def run_automl_pipeline(job_id: str, config: AutoMLConfig):
             "best_score": float(best_score),
             "total_time_seconds": results.get("total_time", 0),
             "model_path": str(results.get("model_path", "")),
-            "report_path": str(results.get("report_path", ""))
+            "report_path": str(results.get("report_path", "")),
         }
 
         jobs[job_id]["results"] = frontend_results
@@ -252,7 +282,7 @@ def run_model_selection(job_id: str, config: ModelSelectionConfig):
             target_column=config.target_column,
             algorithms=config.algorithms,
             cv_folds=config.cv_folds,
-            output_dir=config.output_dir
+            output_dir=config.output_dir,
         )
 
         results = selector.select_best_model()
@@ -264,7 +294,7 @@ def run_model_selection(job_id: str, config: ModelSelectionConfig):
             "best_algorithm": results.get("best_algorithm"),
             "best_score": float(results.get("best_score", 0)),
             "all_scores": results.get("all_scores", {}),
-            "rankings": results.get("rankings", [])
+            "rankings": results.get("rankings", []),
         }
 
         logger.info(f"Model selection job {job_id} completed")
@@ -290,7 +320,7 @@ def run_hyperopt(job_id: str, config: HyperoptConfig):
             algorithm=config.algorithm,
             n_trials=config.n_trials,
             cv_folds=config.cv_folds,
-            output_dir=config.output_dir
+            output_dir=config.output_dir,
         )
 
         results = tuner.optimize()
@@ -302,7 +332,7 @@ def run_hyperopt(job_id: str, config: HyperoptConfig):
             "best_params": results.get("best_params", {}),
             "best_score": float(results.get("best_score", 0)),
             "optimization_history": results.get("history", []),
-            "param_importance": results.get("param_importance", {})
+            "param_importance": results.get("param_importance", {}),
         }
 
         logger.info(f"Hyperparameter tuning job {job_id} completed")
@@ -328,7 +358,7 @@ def run_nas(job_id: str, config: NASConfig):
             search_method=config.search_method,
             population_size=config.population_size,
             n_generations=config.n_generations,
-            output_dir=config.output_dir
+            output_dir=config.output_dir,
         )
 
         results = nas.search()
@@ -340,7 +370,7 @@ def run_nas(job_id: str, config: NASConfig):
             "best_architecture": results.get("best_architecture", {}),
             "best_score": float(results.get("best_score", 0)),
             "search_history": results.get("history", []),
-            "architecture_path": str(results.get("architecture_path", ""))
+            "architecture_path": str(results.get("architecture_path", "")),
         }
 
         logger.info(f"NAS job {job_id} completed")
@@ -353,6 +383,7 @@ def run_nas(job_id: str, config: NASConfig):
 
 
 # API Endpoints
+
 
 @router.post("/run-pipeline", response_model=JobResponse)
 async def run_automl(config: AutoMLConfig, background_tasks: BackgroundTasks):
@@ -371,7 +402,7 @@ async def run_automl(config: AutoMLConfig, background_tasks: BackgroundTasks):
         "status": "pending",
         "created_at": datetime.now().isoformat(),
         "config": config.dict(),
-        "type": "automl_pipeline"
+        "type": "automl_pipeline",
     }
 
     background_tasks.add_task(run_automl_pipeline, job_id, config)
@@ -380,7 +411,7 @@ async def run_automl(config: AutoMLConfig, background_tasks: BackgroundTasks):
         job_id=job_id,
         status="pending",
         created_at=jobs[job_id]["created_at"],
-        message="AutoML pipeline job created successfully"
+        message="AutoML pipeline job created successfully",
     )
 
 
@@ -397,7 +428,7 @@ async def start_model_selection(config: ModelSelectionConfig, background_tasks: 
         "status": "pending",
         "created_at": datetime.now().isoformat(),
         "config": config.dict(),
-        "type": "model_selection"
+        "type": "model_selection",
     }
 
     background_tasks.add_task(run_model_selection, job_id, config)
@@ -406,7 +437,7 @@ async def start_model_selection(config: ModelSelectionConfig, background_tasks: 
         job_id=job_id,
         status="pending",
         created_at=jobs[job_id]["created_at"],
-        message="Model selection job created successfully"
+        message="Model selection job created successfully",
     )
 
 
@@ -423,7 +454,7 @@ async def start_hyperparameter_tuning(config: HyperoptConfig, background_tasks: 
         "status": "pending",
         "created_at": datetime.now().isoformat(),
         "config": config.dict(),
-        "type": "hyperparameter_tuning"
+        "type": "hyperparameter_tuning",
     }
 
     background_tasks.add_task(run_hyperopt, job_id, config)
@@ -432,7 +463,7 @@ async def start_hyperparameter_tuning(config: HyperoptConfig, background_tasks: 
         job_id=job_id,
         status="pending",
         created_at=jobs[job_id]["created_at"],
-        message="Hyperparameter tuning job created successfully"
+        message="Hyperparameter tuning job created successfully",
     )
 
 
@@ -449,7 +480,7 @@ async def start_nas(config: NASConfig, background_tasks: BackgroundTasks):
         "status": "pending",
         "created_at": datetime.now().isoformat(),
         "config": config.dict(),
-        "type": "nas"
+        "type": "nas",
     }
 
     background_tasks.add_task(run_nas, job_id, config)
@@ -458,7 +489,7 @@ async def start_nas(config: NASConfig, background_tasks: BackgroundTasks):
         job_id=job_id,
         status="pending",
         created_at=jobs[job_id]["created_at"],
-        message="NAS job created successfully"
+        message="NAS job created successfully",
     )
 
 
@@ -478,7 +509,7 @@ async def get_job_status(job_id: str):
         completed_at=job.get("completed_at"),
         progress=job.get("progress", 0),
         message=job.get("message"),
-        error=job.get("error")
+        error=job.get("error"),
     )
 
 
@@ -492,8 +523,7 @@ async def get_job_results(job_id: str):
 
     if job["status"] not in ["completed", "failed"]:
         raise HTTPException(
-            status_code=400,
-            detail=f"Job is still {job['status']}. Results not available yet."
+            status_code=400, detail=f"Job is still {job['status']}. Results not available yet."
         )
 
     return JobResults(
@@ -502,10 +532,14 @@ async def get_job_results(job_id: str):
         results=job.get("results"),
         metrics=job.get("results", {}).get("metrics") if job.get("results") else None,
         best_model=job.get("results", {}).get("best_model") if job.get("results") else None,
-        artifacts={
-            "model_path": job.get("results", {}).get("model_path", ""),
-            "report_path": job.get("results", {}).get("report_path", "")
-        } if job.get("results") else None
+        artifacts=(
+            {
+                "model_path": job.get("results", {}).get("model_path", ""),
+                "report_path": job.get("results", {}).get("report_path", ""),
+            }
+            if job.get("results")
+            else None
+        ),
     )
 
 
@@ -523,7 +557,7 @@ async def get_presets():
             "max_time_minutes": 10,
             "algorithms": ["RandomForest", "GradientBoosting"],
             "cv_folds": 3,
-            "enable_nas": False
+            "enable_nas": False,
         },
         "full": {
             "name": "Full Pipeline",
@@ -531,7 +565,7 @@ async def get_presets():
             "max_time_minutes": 60,
             "algorithms": None,  # Try all
             "cv_folds": 5,
-            "enable_nas": False
+            "enable_nas": False,
         },
         "nas": {
             "name": "Neural Architecture Search",
@@ -539,7 +573,7 @@ async def get_presets():
             "max_time_minutes": 120,
             "algorithms": None,
             "cv_folds": 5,
-            "enable_nas": True
+            "enable_nas": True,
         },
         "production": {
             "name": "Production Quality",
@@ -547,8 +581,8 @@ async def get_presets():
             "max_time_minutes": 180,
             "algorithms": None,
             "cv_folds": 10,
-            "enable_nas": True
-        }
+            "enable_nas": True,
+        },
     }
 
     return {"presets": presets}
@@ -568,7 +602,7 @@ async def get_algorithms():
             "Lasso",
             "ElasticNet",
             "KNN",
-            "DecisionTree"
+            "DecisionTree",
         ],
         "classification": [
             "RandomForestClassifier",
@@ -578,15 +612,9 @@ async def get_algorithms():
             "SVC",
             "LogisticRegression",
             "KNNClassifier",
-            "DecisionTreeClassifier"
+            "DecisionTreeClassifier",
         ],
-        "neural_networks": [
-            "MLP",
-            "CNN",
-            "RNN",
-            "LSTM",
-            "Transformer"
-        ]
+        "neural_networks": ["MLP", "CNN", "RNN", "LSTM", "Transformer"],
     }
 
     return {"algorithms": algorithms}
@@ -601,7 +629,7 @@ async def delete_job(job_id: str):
     if jobs[job_id]["status"] == "running":
         raise HTTPException(
             status_code=400,
-            detail="Cannot delete a running job. Wait for completion or implement job cancellation."
+            detail="Cannot delete a running job. Wait for completion or implement job cancellation.",
         )
 
     del jobs[job_id]
@@ -618,17 +646,12 @@ async def list_jobs(status: Optional[str] = None, limit: int = 50):
     filtered_jobs = jobs
 
     if status:
-        filtered_jobs = {
-            job_id: job for job_id, job in jobs.items()
-            if job["status"] == status
-        }
+        filtered_jobs = {job_id: job for job_id, job in jobs.items() if job["status"] == status}
 
     # Sort by created_at (newest first)
-    sorted_jobs = sorted(
-        filtered_jobs.items(),
-        key=lambda x: x[1]["created_at"],
-        reverse=True
-    )[:limit]
+    sorted_jobs = sorted(filtered_jobs.items(), key=lambda x: x[1]["created_at"], reverse=True)[
+        :limit
+    ]
 
     return {
         "total": len(filtered_jobs),
@@ -642,5 +665,5 @@ async def list_jobs(status: Optional[str] = None, limit: int = 50):
                 "completed_at": job.get("completed_at"),
             }
             for job_id, job in sorted_jobs
-        ]
+        ],
     }

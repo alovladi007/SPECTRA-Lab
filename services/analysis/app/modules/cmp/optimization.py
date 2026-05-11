@@ -2,9 +2,10 @@
 CMP Module - Process Optimization
 Recipe and zone pressure optimization
 """
-from typing import Dict, Any, List, Tuple
+
+from typing import Dict, Any
 from sqlalchemy.orm import Session
-from scipy.optimize import minimize, differential_evolution
+from scipy.optimize import minimize
 import numpy as np
 import logging
 
@@ -20,7 +21,7 @@ def suggest_recipe_for_target(
     constraints: Dict[str, float],
     session: Session,
     tool_id: int = None,
-    platen_id: int = None
+    platen_id: int = None,
 ) -> Dict[str, Any]:
     """
     Suggest recipe parameters to achieve target removal
@@ -38,12 +39,16 @@ def suggest_recipe_for_target(
     """
     # Get Preston model
     if tool_id and platen_id:
-        model = session.query(CMPPrestonModel).filter_by(
-            tool_id=tool_id,
-            platen_id=platen_id,
-            layer_type=LayerType(layer_type),
-            is_active=True
-        ).first()
+        model = (
+            session.query(CMPPrestonModel)
+            .filter_by(
+                tool_id=tool_id,
+                platen_id=platen_id,
+                layer_type=LayerType(layer_type),
+                is_active=True,
+            )
+            .first()
+        )
     else:
         model = None
 
@@ -52,6 +57,7 @@ def suggest_recipe_for_target(
         intercept = model.intercept
     else:
         from app.modules.cmp.config import get_preston_k_default
+
         k = get_preston_k_default(layer_type)
         intercept = 0.0
 
@@ -87,10 +93,10 @@ def suggest_recipe_for_target(
         time_penalty = max(0, time_s - constraints.get("max_polish_time_s", 150.0))
 
         cost = (
-            removal_error +
-            wiwnu_penalty * OPTIMIZATION_CONFIG["uniformity_weight"] +
-            dishing_penalty * 0.5 +
-            time_penalty * OPTIMIZATION_CONFIG["throughput_weight"]
+            removal_error
+            + wiwnu_penalty * OPTIMIZATION_CONFIG["uniformity_weight"]
+            + dishing_penalty * 0.5
+            + time_penalty * OPTIMIZATION_CONFIG["throughput_weight"]
         )
 
         return cost
@@ -101,7 +107,7 @@ def suggest_recipe_for_target(
         get_optimization_bounds("platen_speed_rpm"),
         get_optimization_bounds("head_speed_rpm"),
         get_optimization_bounds("slurry_flow_sccm"),
-        get_optimization_bounds("polish_time_s")
+        get_optimization_bounds("polish_time_s"),
     ]
 
     # Initial guess (typical values)
@@ -110,7 +116,7 @@ def suggest_recipe_for_target(
         layer_targets["typical_platen_speed_rpm"],
         layer_targets["typical_platen_speed_rpm"] - 5,
         layer_targets["typical_slurry_flow_sccm"],
-        typical_time_s
+        typical_time_s,
     ]
 
     # Optimize
@@ -119,10 +125,16 @@ def suggest_recipe_for_target(
         x0,
         bounds=bounds,
         method=OPTIMIZATION_CONFIG["method"],
-        options={"maxiter": OPTIMIZATION_CONFIG["max_iterations"]}
+        options={"maxiter": OPTIMIZATION_CONFIG["max_iterations"]},
     )
 
-    suggested_pressure, suggested_platen_speed, suggested_head_speed, suggested_slurry_flow, suggested_time = result.x
+    (
+        suggested_pressure,
+        suggested_platen_speed,
+        suggested_head_speed,
+        suggested_slurry_flow,
+        suggested_time,
+    ) = result.x
 
     # Predict outcomes
     pv = suggested_pressure * suggested_platen_speed
@@ -147,15 +159,12 @@ def suggest_recipe_for_target(
         "optimization_method": OPTIMIZATION_CONFIG["method"],
         "iterations": result.nit,
         "success": bool(result.success),
-        "message": result.message if hasattr(result, "message") else "Optimization complete"
+        "message": result.message if hasattr(result, "message") else "Optimization complete",
     }
 
 
 def optimize_zone_pressures_for_uniformity(
-    recipe_id: int,
-    session: Session,
-    max_iterations: int = 50,
-    target_wiwnu_percent: float = 2.0
+    recipe_id: int, session: Session, max_iterations: int = 50, target_wiwnu_percent: float = 2.0
 ) -> Dict[str, Any]:
     """
     Optimize zone pressures to improve uniformity
@@ -174,9 +183,12 @@ def optimize_zone_pressures_for_uniformity(
         raise ValueError(f"Recipe {recipe_id} not found")
 
     # Get current zone pressures
-    zone_params = session.query(CMPRecipeZoneParam).filter_by(recipe_id=recipe_id).order_by(
-        CMPRecipeZoneParam.id
-    ).all()
+    zone_params = (
+        session.query(CMPRecipeZoneParam)
+        .filter_by(recipe_id=recipe_id)
+        .order_by(CMPRecipeZoneParam.id)
+        .all()
+    )
 
     if not zone_params:
         raise ValueError(f"No zone parameters found for recipe {recipe_id}")
@@ -208,11 +220,7 @@ def optimize_zone_pressures_for_uniformity(
 
     # Optimize
     result = minimize(
-        objective,
-        x0,
-        bounds=bounds,
-        method="SLSQP",
-        options={"maxiter": max_iterations}
+        objective, x0, bounds=bounds, method="SLSQP", options={"maxiter": max_iterations}
     )
 
     optimized_pressures = result.x
@@ -221,7 +229,9 @@ def optimize_zone_pressures_for_uniformity(
     original_wiwnu = 2.0 + np.std(original_pressures) * 0.5
     optimized_wiwnu = 2.0 + np.std(optimized_pressures) * 0.5
 
-    improvement = ((original_wiwnu - optimized_wiwnu) / original_wiwnu * 100) if original_wiwnu > 0 else 0.0
+    improvement = (
+        ((original_wiwnu - optimized_wiwnu) / original_wiwnu * 100) if original_wiwnu > 0 else 0.0
+    )
 
     return {
         "recipe_id": recipe_id,
@@ -233,5 +243,5 @@ def optimize_zone_pressures_for_uniformity(
         "improvement_percent": float(improvement),
         "iterations_used": result.nit,
         "success": bool(result.success),
-        "message": result.message if hasattr(result, "message") else "Optimization complete"
+        "message": result.message if hasattr(result, "message") else "Optimization complete",
     }

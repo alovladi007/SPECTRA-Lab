@@ -42,13 +42,11 @@ __all__ = [
     "CUSUMChart",
     "SPCChart",
     "SPCChartType",
-
     # Rules
     "WesternElectricRules",
     "SPCViolation",
     "SPCViolationType",
     "check_all_rules",
-
     # Series
     "SPCSeries",
     "SPCDataPoint",

@@ -21,19 +21,18 @@ FAIR Principles Implementation:
 
 import json
 import h5py
-import io
 from typing import Dict, Any, List, Optional
 from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 import hashlib
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-
 # ============================================================================
 # FAIR Metadata Models
 # ============================================================================
+
 
 class ProvenanceRecord(BaseModel):
     """W3C PROV-O compliant provenance record."""
@@ -79,7 +78,9 @@ class DataCiteMetadata(BaseModel):
     # Optional fields
     descriptions: Optional[List[Dict[str, str]]] = Field(None, description="Descriptions")
     geo_locations: Optional[List[Dict[str, Any]]] = Field(None, description="Geographic locations")
-    related_identifiers: Optional[List[Dict[str, str]]] = Field(None, description="Related resources")
+    related_identifiers: Optional[List[Dict[str, str]]] = Field(
+        None, description="Related resources"
+    )
 
     # Rights and licensing
     rights_list: Optional[List[Dict[str, str]]] = Field(None, description="Usage rights")
@@ -136,6 +137,7 @@ class FAIRMetadata(BaseModel):
 # ============================================================================
 # FAIR Data Package Generator
 # ============================================================================
+
 
 class FAIRDataPackage:
     """
@@ -243,14 +245,13 @@ class FAIRDataPackage:
                 {"subject": "Semiconductor Processing", "subjectScheme": "LCSH"},
                 {"subject": process_type, "subjectScheme": "SEMI"},
             ],
-            descriptions=[
-                {"description": self.description, "descriptionType": "Abstract"}
-            ],
-            dates=[
-                {"date": datetime.utcnow().isoformat(), "dateType": "Created"}
-            ],
+            descriptions=[{"description": self.description, "descriptionType": "Abstract"}],
+            dates=[{"date": datetime.utcnow().isoformat(), "dateType": "Created"}],
             rights_list=[
-                {"rights": "Creative Commons Attribution 4.0 International", "rightsURI": "https://creativecommons.org/licenses/by/4.0/"}
+                {
+                    "rights": "Creative Commons Attribution 4.0 International",
+                    "rightsURI": "https://creativecommons.org/licenses/by/4.0/",
+                }
             ],
             version="1.0",
         )
@@ -315,11 +316,9 @@ class FAIRDataPackage:
             "dc:format": self.metadata.dc_format,
             "dc:rights": self.metadata.dc_rights,
             "license": f"https://creativecommons.org/licenses/{self.metadata.license}/",
-
             # SEMI standard
             "semi:standard": self.metadata.semi_standard,
             "semi:processType": self.metadata.process_type,
-
             # Provenance
             "prov:wasGeneratedBy": {
                 "@type": "prov:Activity",
@@ -330,12 +329,10 @@ class FAIRDataPackage:
                 },
                 "semi:equipment": self.metadata.provenance.equipment_id,
             },
-
             # Scientific context
             "waferID": self.metadata.wafer_id,
             "lotID": self.metadata.lot_id,
             "recipeID": self.metadata.recipe_id,
-
             # Data objects
             "distribution": [
                 {
@@ -347,7 +344,6 @@ class FAIRDataPackage:
                 }
                 for obj in self.data_objects
             ],
-
             # Data payload
             "dataObjects": self.data_objects,
         }
@@ -364,59 +360,60 @@ class FAIRDataPackage:
         if not self.metadata:
             raise ValueError("Metadata not set. Call set_metadata() first.")
 
-        with h5py.File(filepath, 'w') as f:
+        with h5py.File(filepath, "w") as f:
             # Root attributes (metadata)
-            f.attrs['dataset_id'] = self.dataset_id
-            f.attrs['title'] = self.metadata.dc_title
-            f.attrs['description'] = self.metadata.dc_description
-            f.attrs['creators'] = json.dumps(self.metadata.dc_creator)
-            f.attrs['publisher'] = self.metadata.dc_publisher
-            f.attrs['creation_date'] = self.metadata.dc_date.isoformat()
-            f.attrs['license'] = self.metadata.license
-            f.attrs['semi_standard'] = self.metadata.semi_standard or "SEMI-E125"
+            f.attrs["dataset_id"] = self.dataset_id
+            f.attrs["title"] = self.metadata.dc_title
+            f.attrs["description"] = self.metadata.dc_description
+            f.attrs["creators"] = json.dumps(self.metadata.dc_creator)
+            f.attrs["publisher"] = self.metadata.dc_publisher
+            f.attrs["creation_date"] = self.metadata.dc_date.isoformat()
+            f.attrs["license"] = self.metadata.license
+            f.attrs["semi_standard"] = self.metadata.semi_standard or "SEMI-E125"
 
             # Provenance group
-            prov_grp = f.create_group('provenance')
-            prov_grp.attrs['activity'] = self.metadata.provenance.activity
-            prov_grp.attrs['agent'] = self.metadata.provenance.agent
-            prov_grp.attrs['timestamp'] = self.metadata.provenance.timestamp.isoformat()
+            prov_grp = f.create_group("provenance")
+            prov_grp.attrs["activity"] = self.metadata.provenance.activity
+            prov_grp.attrs["agent"] = self.metadata.provenance.agent
+            prov_grp.attrs["timestamp"] = self.metadata.provenance.timestamp.isoformat()
             if self.metadata.provenance.equipment_id:
-                prov_grp.attrs['equipment_id'] = self.metadata.provenance.equipment_id
+                prov_grp.attrs["equipment_id"] = self.metadata.provenance.equipment_id
 
             # Scientific context group
-            context_grp = f.create_group('context')
+            context_grp = f.create_group("context")
             if self.metadata.wafer_id:
-                context_grp.attrs['wafer_id'] = self.metadata.wafer_id
+                context_grp.attrs["wafer_id"] = self.metadata.wafer_id
             if self.metadata.lot_id:
-                context_grp.attrs['lot_id'] = self.metadata.lot_id
+                context_grp.attrs["lot_id"] = self.metadata.lot_id
             if self.metadata.recipe_id:
-                context_grp.attrs['recipe_id'] = self.metadata.recipe_id
-            context_grp.attrs['process_type'] = self.metadata.process_type or "unknown"
+                context_grp.attrs["recipe_id"] = self.metadata.recipe_id
+            context_grp.attrs["process_type"] = self.metadata.process_type or "unknown"
 
             # Data group
-            data_grp = f.create_group('data')
+            data_grp = f.create_group("data")
 
             for obj in self.data_objects:
-                obj_grp = data_grp.create_group(obj['name'])
+                obj_grp = data_grp.create_group(obj["name"])
 
                 # Store data (handle different types)
-                if isinstance(obj['data'], (list, tuple)):
+                if isinstance(obj["data"], (list, tuple)):
                     import numpy as np
-                    obj_grp.create_dataset('values', data=np.array(obj['data']))
-                elif isinstance(obj['data'], dict):
+
+                    obj_grp.create_dataset("values", data=np.array(obj["data"]))
+                elif isinstance(obj["data"], dict):
                     # Store dict as JSON string
-                    obj_grp.attrs['json_data'] = json.dumps(obj['data'])
+                    obj_grp.attrs["json_data"] = json.dumps(obj["data"])
                 else:
                     # Scalar
-                    obj_grp.attrs['value'] = obj['data']
+                    obj_grp.attrs["value"] = obj["data"]
 
                 # Store metadata
-                obj_grp.attrs['type'] = obj['type']
-                obj_grp.attrs['description'] = obj['description']
-                if obj['unit']:
-                    obj_grp.attrs['unit'] = obj['unit']
-                if obj['metadata']:
-                    obj_grp.attrs['metadata'] = json.dumps(obj['metadata'])
+                obj_grp.attrs["type"] = obj["type"]
+                obj_grp.attrs["description"] = obj["description"]
+                if obj["unit"]:
+                    obj_grp.attrs["unit"] = obj["unit"]
+                if obj["metadata"]:
+                    obj_grp.attrs["metadata"] = json.dumps(obj["metadata"])
 
     def export_datacite_xml(self) -> str:
         """
@@ -505,33 +502,33 @@ class FAIRDataPackage:
                     "name": self.metadata.dc_title,
                     "description": self.metadata.dc_description,
                     "datePublished": self.metadata.dc_date.isoformat(),
-                    "license": {"@id": f"https://creativecommons.org/licenses/{self.metadata.license}/"},
+                    "license": {
+                        "@id": f"https://creativecommons.org/licenses/{self.metadata.license}/"
+                    },
                     "creator": [
-                        {"@type": "Person", "name": creator}
-                        for creator in self.metadata.dc_creator
+                        {"@type": "Person", "name": creator} for creator in self.metadata.dc_creator
                     ],
                     "publisher": {
                         "@type": "Organization",
                         "name": self.metadata.dc_publisher,
                     },
-                    "hasPart": [
-                        {"@id": f"data/{obj['name']}.json"}
-                        for obj in self.data_objects
-                    ],
+                    "hasPart": [{"@id": f"data/{obj['name']}.json"} for obj in self.data_objects],
                 },
-            ]
+            ],
         }
 
         # Add data files
         for obj in self.data_objects:
-            crate["@graph"].append({
-                "@id": f"data/{obj['name']}.json",
-                "@type": "File",
-                "name": obj["name"],
-                "description": obj["description"],
-                "encodingFormat": "application/json",
-                "contentSize": len(json.dumps(obj["data"])),
-            })
+            crate["@graph"].append(
+                {
+                    "@id": f"data/{obj['name']}.json",
+                    "@type": "File",
+                    "name": obj["name"],
+                    "description": obj["description"],
+                    "encodingFormat": "application/json",
+                    "contentSize": len(json.dumps(obj["data"])),
+                }
+            )
 
         return crate
 
@@ -539,6 +536,7 @@ class FAIRDataPackage:
 # ============================================================================
 # FAIR Export Service
 # ============================================================================
+
 
 class FAIRExportService:
     """Service for exporting process data as FAIR packages."""
@@ -614,7 +612,7 @@ class FAIRExportService:
         package.set_metadata(
             process_type=run.process_type,
             wafer_id=run.wafer_id,
-            lot_id=getattr(run, 'lot_id', None),
+            lot_id=getattr(run, "lot_id", None),
             recipe_id=str(run.id),
             user_id=str(run.user_id) if run.user_id else None,
             organization_id=str(run.organization_id),

@@ -10,13 +10,12 @@ Demonstrates how to use the CVDTool abstraction layer with:
 import asyncio
 import logging
 from uuid import uuid4
-from datetime import datetime
 
 from .hil_simulator import HILCVDSimulator, PhysicsConfig, FaultInjectionConfig
 from .thermal_cvd import LPCVDDriver
 from .plasma_cvd import PECVDDriver
 from .specialty_cvd import MOCVDDriver
-from .cvd_tool import ToolState, TelemetryType
+from .cvd_tool import TelemetryType
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -25,6 +24,7 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 # Example 1: HIL Simulator for LPCVD Process
 # =============================================================================
+
 
 async def example_hil_lpcvd_simulation():
     """
@@ -40,17 +40,14 @@ async def example_hil_lpcvd_simulation():
         pre_exponential_factor=1e12,
         activation_energy_kj_mol=120.0,
         pressure_exponent=0.5,
-
         # Film properties
         intrinsic_stress_mpa=-250.0,  # Compressive
         intrinsic_stress_std_mpa=30.0,
         base_adhesion_score=88.0,
-
         # Thermal stress (Si₃N₄ on Si)
         deposition_temp_c=780.0,
         film_cte_ppm_k=2.8,
         substrate_cte_ppm_k=2.6,
-
         # Material properties
         film_density_g_cm3=3.1,
         film_hardness_gpa=20.0,
@@ -140,6 +137,7 @@ async def example_hil_lpcvd_simulation():
 # Example 2: HIL Simulator with Fault Injection
 # =============================================================================
 
+
 async def example_hil_with_faults():
     """
     Simulate CVD process with fault injection for FDC testing
@@ -208,6 +206,7 @@ async def example_hil_with_faults():
 # Example 3: PECVD Driver (Stub)
 # =============================================================================
 
+
 async def example_pecvd_driver():
     """
     Use PECVD driver to control real tool (stub implementation)
@@ -251,8 +250,10 @@ async def example_pecvd_driver():
     # Monitor (stub will return mock data)
     sample_count = 0
     async for telemetry in driver.stream_telemetry(run_id, interval_sec=1.0):
-        logger.info(f"Temp: {telemetry.measurements[TelemetryType.TEMPERATURE]:.1f}°C, "
-                   f"RF Power: {telemetry.measurements[TelemetryType.POWER]:.0f}W")
+        logger.info(
+            f"Temp: {telemetry.measurements[TelemetryType.TEMPERATURE]:.1f}°C, "
+            f"RF Power: {telemetry.measurements[TelemetryType.POWER]:.0f}W"
+        )
 
         sample_count += 1
         if sample_count >= 5:
@@ -266,6 +267,7 @@ async def example_pecvd_driver():
 # =============================================================================
 # Example 4: LPCVD Batch Processing
 # =============================================================================
+
 
 async def example_lpcvd_batch():
     """
@@ -315,6 +317,7 @@ async def example_lpcvd_batch():
 # Example 5: MOCVD Epitaxial Growth
 # =============================================================================
 
+
 async def example_mocvd_epitaxy():
     """
     MOCVD GaN epitaxy (stub)
@@ -349,9 +352,10 @@ async def example_mocvd_epitaxy():
     # Monitor V/III ratio and growth rate
     sample_count = 0
     async for telemetry in driver.stream_telemetry(run_id, interval_sec=1.0):
-        v_iii = telemetry.raw_data.get('v_iii_ratio') if telemetry.raw_data else None
-        logger.info(f"Growth rate: {telemetry.deposition_rate_nm_min:.2f} nm/min, "
-                   f"V/III: {v_iii}")
+        v_iii = telemetry.raw_data.get("v_iii_ratio") if telemetry.raw_data else None
+        logger.info(
+            f"Growth rate: {telemetry.deposition_rate_nm_min:.2f} nm/min, " f"V/III: {v_iii}"
+        )
 
         sample_count += 1
         if sample_count >= 5:
@@ -364,6 +368,7 @@ async def example_mocvd_epitaxy():
 # =============================================================================
 # Main: Run All Examples
 # =============================================================================
+
 
 async def main():
     """Run all examples"""

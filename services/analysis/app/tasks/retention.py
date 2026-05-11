@@ -63,22 +63,38 @@ logger = logging.getLogger(__name__)
 #   timestamp_column: name of the column to filter on
 # ----------------------------------------------------------------------------
 DB_POLICIES = (
-    {"key": "cvd_telemetry",       "table": "cvd_telemetry",       "age_days": 365,         "timestamp_column": "ts"},
-    {"key": "diffusion_telemetry", "table": "diffusion_telemetry", "age_days": 365,         "timestamp_column": "ts"},
-    {"key": "implant_telemetry",   "table": "implant_telemetry",   "age_days": 365,         "timestamp_column": "ts"},
-    {"key": "rtp_telemetry",       "table": "rtp_telemetry",       "age_days": 365,         "timestamp_column": "ts"},
-    {"key": "audit_logs",          "table": "audit_logs",          "age_days": 365 * 7,     "timestamp_column": "timestamp"},
+    {"key": "cvd_telemetry", "table": "cvd_telemetry", "age_days": 365, "timestamp_column": "ts"},
+    {
+        "key": "diffusion_telemetry",
+        "table": "diffusion_telemetry",
+        "age_days": 365,
+        "timestamp_column": "ts",
+    },
+    {
+        "key": "implant_telemetry",
+        "table": "implant_telemetry",
+        "age_days": 365,
+        "timestamp_column": "ts",
+    },
+    {"key": "rtp_telemetry", "table": "rtp_telemetry", "age_days": 365, "timestamp_column": "ts"},
+    {
+        "key": "audit_logs",
+        "table": "audit_logs",
+        "age_days": 365 * 7,
+        "timestamp_column": "timestamp",
+    },
 )
 
 S3_POLICIES = (
     {"key": "telemetry_blobs", "prefix": "telemetry/", "age_days": 90},
-    {"key": "exports",         "prefix": "exports/",   "age_days": 7},
+    {"key": "exports", "prefix": "exports/", "age_days": 7},
 )
 
 
 # ----------------------------------------------------------------------------
 # Knobs
 # ----------------------------------------------------------------------------
+
 
 def is_dry_run() -> bool:
     """Default-on: only the literal string ``false`` flips it off."""
@@ -115,6 +131,7 @@ def set_paused(paused: bool) -> None:
 # ----------------------------------------------------------------------------
 # DB helpers
 # ----------------------------------------------------------------------------
+
 
 def _build_engine():
     """Build a fresh SQLAlchemy engine from DATABASE_URL.
@@ -162,13 +179,17 @@ def _apply_db_policy(policy: Dict[str, Any]) -> Dict[str, Any]:
         "dry_run": is_dry_run(),
     }
     if eligible == 0:
-        logger.info("retention: %s — nothing eligible (cutoff=%s)", policy["key"], cutoff.isoformat())
+        logger.info(
+            "retention: %s — nothing eligible (cutoff=%s)", policy["key"], cutoff.isoformat()
+        )
         return summary
 
     if is_dry_run():
         logger.info(
             "retention: %s — DRY RUN, would delete %d rows older than %s",
-            policy["key"], eligible, cutoff.isoformat(),
+            policy["key"],
+            eligible,
+            cutoff.isoformat(),
         )
         return summary
 
@@ -176,7 +197,10 @@ def _apply_db_policy(policy: Dict[str, Any]) -> Dict[str, Any]:
     summary["deleted_rows"] = deleted
     logger.warning(
         "retention: %s — deleted %d rows older than %s (eligible was %d)",
-        policy["key"], deleted, cutoff.isoformat(), eligible,
+        policy["key"],
+        deleted,
+        cutoff.isoformat(),
+        eligible,
     )
     return summary
 
@@ -184,6 +208,7 @@ def _apply_db_policy(policy: Dict[str, Any]) -> Dict[str, Any]:
 # ----------------------------------------------------------------------------
 # S3 helpers
 # ----------------------------------------------------------------------------
+
 
 def _apply_s3_policy(policy: Dict[str, Any]) -> Dict[str, Any]:
     """Sweep ``s3://bucket/<prefix>`` for objects older than age_days."""
@@ -225,7 +250,10 @@ def _apply_s3_policy(policy: Dict[str, Any]) -> Dict[str, Any]:
     if is_dry_run():
         logger.info(
             "retention: %s — DRY RUN, would delete %d objects older than %s (e.g. %s)",
-            policy["key"], len(eligible_keys), cutoff.isoformat(), eligible_keys[0],
+            policy["key"],
+            len(eligible_keys),
+            cutoff.isoformat(),
+            eligible_keys[0],
         )
         return summary
 
@@ -241,7 +269,9 @@ def _apply_s3_policy(policy: Dict[str, Any]) -> Dict[str, Any]:
     summary["deleted_objects"] = deleted
     logger.warning(
         "retention: %s — deleted %d objects older than %s",
-        policy["key"], deleted, cutoff.isoformat(),
+        policy["key"],
+        deleted,
+        cutoff.isoformat(),
     )
     return summary
 
@@ -249,6 +279,7 @@ def _apply_s3_policy(policy: Dict[str, Any]) -> Dict[str, Any]:
 # ----------------------------------------------------------------------------
 # Core dispatch
 # ----------------------------------------------------------------------------
+
 
 def run_retention(only: Optional[str] = None) -> Dict[str, Any]:
     """Apply every DB + S3 policy. Honors the kill switch.
@@ -286,6 +317,7 @@ def run_retention(only: Optional[str] = None) -> Dict[str, Any]:
 # ----------------------------------------------------------------------------
 # Beat-scheduled tasks
 # ----------------------------------------------------------------------------
+
 
 @shared_task(name="app.tasks.retention.nightly_retention_sweep")
 def nightly_retention_sweep() -> Dict[str, Any]:

@@ -4,16 +4,15 @@ REST API endpoints for manufacturing-grade diffusion platform
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 from uuid import UUID
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, WebSocket, WebSocketDisconnect
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session, joinedload
 
 import logging
-import json
 import asyncio
 import sys
 from pathlib import Path
@@ -21,8 +20,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user, require_engineer_or_above
-from db.models import User
+from db.deps import get_db
 from ..tasks.diffusion_tasks import execute_diffusion_run
 from ..models.diffusion import (
     DiffusionFurnace,
@@ -44,7 +42,6 @@ from ..schemas.diffusion import (
     DiffusionRunCreate,
     DiffusionRunUpdate,
     DiffusionRunSchema,
-    DiffusionRunQuery,
     DiffusionTelemetryCreate,
     DiffusionTelemetrySchema,
     DiffusionTelemetryBulkCreate,
@@ -71,6 +68,7 @@ router = APIRouter(prefix="/api/v1/diffusion", tags=["Diffusion Manufacturing"])
 # ============================================================================
 # WebSocket Connection Manager
 # ============================================================================
+
 
 class ConnectionManager:
     """Manage WebSocket connections for real-time telemetry"""
@@ -109,7 +107,10 @@ manager = ConnectionManager()
 # Furnaces
 # ============================================================================
 
-@router.post("/furnaces", response_model=DiffusionFurnaceSchema, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/furnaces", response_model=DiffusionFurnaceSchema, status_code=status.HTTP_201_CREATED
+)
 def create_furnace(
     furnace: DiffusionFurnaceCreate,
     db: Session = Depends(get_db),
@@ -228,6 +229,7 @@ def update_furnace(
 # Recipes
 # ============================================================================
 
+
 @router.post("/recipes", response_model=DiffusionRecipeSchema, status_code=status.HTTP_201_CREATED)
 def create_recipe(
     recipe: DiffusionRecipeCreate,
@@ -307,8 +309,10 @@ def get_recipe(
 ):
     """Get a specific recipe by ID"""
     try:
-        query = select(DiffusionRecipe).where(DiffusionRecipe.id == recipe_id).options(
-            joinedload(DiffusionRecipe.furnace)
+        query = (
+            select(DiffusionRecipe)
+            .where(DiffusionRecipe.id == recipe_id)
+            .options(joinedload(DiffusionRecipe.furnace))
         )
         result = db.execute(query)
         recipe = result.scalar_one_or_none()
@@ -363,6 +367,7 @@ def update_recipe(
 # Runs
 # ============================================================================
 
+
 @router.post("/runs", response_model=DiffusionRunSchema, status_code=status.HTTP_201_CREATED)
 def create_run(
     run: DiffusionRunCreate,
@@ -384,8 +389,10 @@ def create_run(
 
         # Generate run number if not provided
         run_data = run.model_dump()
-        if not run_data.get('run_number'):
-            run_data['run_number'] = f"DIFF-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+        if not run_data.get("run_number"):
+            run_data["run_number"] = (
+                f"DIFF-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+            )
 
         db_run = DiffusionRun(**run_data, status=RunStatus.QUEUED)
         db.add(db_run)
@@ -395,7 +402,9 @@ def create_run(
         # Enqueue run for execution via Celery
         task = execute_diffusion_run.delay(str(db_run.id))
 
-        logger.info(f"Created diffusion run {db_run.id} - {db_run.run_number}, enqueued as task {task.id}")
+        logger.info(
+            f"Created diffusion run {db_run.id} - {db_run.run_number}, enqueued as task {task.id}"
+        )
         return db_run
 
     except HTTPException:
@@ -406,7 +415,9 @@ def create_run(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/runs/batch", response_model=DiffusionBatchRunResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/runs/batch", response_model=DiffusionBatchRunResponse, status_code=status.HTTP_201_CREATED
+)
 def create_batch_runs(
     batch: DiffusionBatchRunCreate,
     db: Session = Depends(get_db),
@@ -447,10 +458,7 @@ def create_batch_runs(
         logger.info(f"Created batch of {len(run_ids)} runs for lot: {batch.lot_id}")
 
         return DiffusionBatchRunResponse(
-            run_ids=run_ids,
-            lot_id=batch.lot_id,
-            total_runs=len(run_ids),
-            status="created"
+            run_ids=run_ids, lot_id=batch.lot_id, total_runs=len(run_ids), status="created"
         )
 
     except HTTPException:
@@ -479,8 +487,7 @@ def list_runs(
     """List diffusion runs with filters"""
     try:
         query = select(DiffusionRun).options(
-            joinedload(DiffusionRun.recipe),
-            joinedload(DiffusionRun.furnace)
+            joinedload(DiffusionRun.recipe), joinedload(DiffusionRun.furnace)
         )
 
         # Apply filters
@@ -526,9 +533,10 @@ def get_run(
 ):
     """Get a specific run by ID"""
     try:
-        query = select(DiffusionRun).where(DiffusionRun.id == run_id).options(
-            joinedload(DiffusionRun.recipe),
-            joinedload(DiffusionRun.furnace)
+        query = (
+            select(DiffusionRun)
+            .where(DiffusionRun.id == run_id)
+            .options(joinedload(DiffusionRun.recipe), joinedload(DiffusionRun.furnace))
         )
         result = db.execute(query)
         run = result.scalar_one_or_none()
@@ -587,7 +595,10 @@ def update_run(
 # Telemetry
 # ============================================================================
 
-@router.post("/telemetry", response_model=DiffusionTelemetrySchema, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/telemetry", response_model=DiffusionTelemetrySchema, status_code=status.HTTP_201_CREATED
+)
 def create_telemetry(
     telemetry: DiffusionTelemetryCreate,
     db: Session = Depends(get_db),
@@ -617,8 +628,8 @@ def create_telemetry(
                         "temperature_zones_c": telemetry.temperature_zones_c,
                         "ambient_gas": telemetry.ambient_gas,
                         "flow_rate_slm": telemetry.flow_rate_slm,
-                    }
-                }
+                    },
+                },
             )
         )
 
@@ -653,7 +664,9 @@ def create_telemetry_bulk(
 
         db.commit()
 
-        logger.info(f"Bulk inserted {len(bulk_data.data_points)} telemetry points for run {bulk_data.run_id}")
+        logger.info(
+            f"Bulk inserted {len(bulk_data.data_points)} telemetry points for run {bulk_data.run_id}"
+        )
 
         return {"status": "success", "count": len(bulk_data.data_points)}
 
@@ -718,6 +731,7 @@ async def telemetry_websocket(
 # Results
 # ============================================================================
 
+
 @router.post("/results", response_model=DiffusionResultSchema, status_code=status.HTTP_201_CREATED)
 def create_result(
     result_data: DiffusionResultCreate,
@@ -773,8 +787,10 @@ def get_result(
 ):
     """Get a specific result by ID"""
     try:
-        query = select(DiffusionResult).where(DiffusionResult.id == result_id).options(
-            joinedload(DiffusionResult.run)
+        query = (
+            select(DiffusionResult)
+            .where(DiffusionResult.id == result_id)
+            .options(joinedload(DiffusionResult.run))
         )
         result = db.execute(query)
         result_data = result.scalar_one_or_none()
@@ -829,7 +845,10 @@ def update_result(
 # SPC
 # ============================================================================
 
-@router.post("/spc/series", response_model=DiffusionSPCSeriesSchema, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/spc/series", response_model=DiffusionSPCSeriesSchema, status_code=status.HTTP_201_CREATED
+)
 def create_spc_series(
     series: DiffusionSPCSeriesCreate,
     db: Session = Depends(get_db),
@@ -950,7 +969,9 @@ def update_spc_series(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/spc/points", response_model=DiffusionSPCPointSchema, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/spc/points", response_model=DiffusionSPCPointSchema, status_code=status.HTTP_201_CREATED
+)
 def create_spc_point(
     point: DiffusionSPCPointCreate,
     db: Session = Depends(get_db),
@@ -1009,6 +1030,7 @@ def get_spc_points(
 # Analytics
 # ============================================================================
 
+
 @router.post("/analytics", response_model=DiffusionAnalyticsResponse)
 def get_analytics(
     request: DiffusionAnalyticsRequest,
@@ -1038,7 +1060,9 @@ def get_analytics(
         # Calculate analytics based on metric
         metric_values = []
         if request.metric == "sheet_resistance":
-            metric_values = [r.sheet_resistance_ohm_per_sq for r in results if r.sheet_resistance_ohm_per_sq]
+            metric_values = [
+                r.sheet_resistance_ohm_per_sq for r in results if r.sheet_resistance_ohm_per_sq
+            ]
         elif request.metric == "junction_depth":
             metric_values = [r.junction_depth_um for r in results if r.junction_depth_um]
         elif request.metric == "uniformity":
@@ -1047,6 +1071,7 @@ def get_analytics(
         # Calculate summary statistics
         if metric_values:
             import statistics
+
             summary = {
                 "count": len(metric_values),
                 "mean": statistics.mean(metric_values),
@@ -1062,7 +1087,7 @@ def get_analytics(
             metric=request.metric,
             aggregation=request.aggregation,
             data=[{"value": v} for v in metric_values],
-            summary=summary
+            summary=summary,
         )
 
     except Exception as e:
@@ -1074,13 +1099,14 @@ def get_analytics(
 # Health & Status
 # ============================================================================
 
+
 @router.get("/health")
 def health_check():
     """Health check endpoint"""
     return {
         "status": "healthy",
         "service": "diffusion-manufacturing",
-        "timestamp": datetime.utcnow().isoformat()
+        "timestamp": datetime.utcnow().isoformat(),
     }
 
 
@@ -1098,13 +1124,10 @@ def get_furnace_status(
             raise HTTPException(status_code=404, detail="Furnace not found")
 
         # Check for active runs
-        active_runs_query = (
-            select(DiffusionRun)
-            .where(
-                and_(
-                    DiffusionRun.furnace_id == furnace_id,
-                    DiffusionRun.status.in_([RunStatus.RUNNING, RunStatus.QUEUED])
-                )
+        active_runs_query = select(DiffusionRun).where(
+            and_(
+                DiffusionRun.furnace_id == furnace_id,
+                DiffusionRun.status.in_([RunStatus.RUNNING, RunStatus.QUEUED]),
             )
         )
         active_runs = db.execute(active_runs_query).scalars().all()
@@ -1127,7 +1150,7 @@ def get_furnace_status(
             "current_run_id": current_run_id,
             "is_active": furnace.is_active,
             "queued_runs": len([r for r in active_runs if r.status == RunStatus.QUEUED]),
-            "message": f"Furnace is {state}"
+            "message": f"Furnace is {state}",
         }
 
     except HTTPException:

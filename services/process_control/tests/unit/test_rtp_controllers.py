@@ -81,12 +81,7 @@ class TestPIDController:
         # Output will saturate at 100
         integral_before = controller.state.integral
 
-        controller.update(
-            setpoint=1000.0,
-            measured=0.0,
-            dt=1.0,
-            output_limits=(0.0, 100.0)
-        )
+        controller.update(setpoint=1000.0, measured=0.0, dt=1.0, output_limits=(0.0, 100.0))
 
         integral_after = controller.state.integral
 
@@ -97,11 +92,7 @@ class TestPIDController:
 
     def test_feedforward_anticipates_setpoint_change(self):
         """Test feed-forward term anticipates setpoint changes."""
-        gains = PIDGains(
-            Kp=1.0, Ki=0.0, Kd=0.0,
-            enable_feedforward=True,
-            feedforward_gain=1.0
-        )
+        gains = PIDGains(Kp=1.0, Ki=0.0, Kd=0.0, enable_feedforward=True, feedforward_gain=1.0)
         controller = PIDController(gains)
 
         # Ramping setpoint
@@ -117,10 +108,7 @@ class TestPIDController:
         controller = PIDController(gains)
 
         output = controller.update(
-            setpoint=1000.0,
-            measured=0.0,
-            dt=1.0,
-            output_limits=(0.0, 100.0)
+            setpoint=1000.0, measured=0.0, dt=1.0, output_limits=(0.0, 100.0)
         )
 
         assert output <= 100.0
@@ -161,10 +149,7 @@ class TestMPCController:
         setpoint_traj = np.linspace(25.0, 1000.0, 20)
 
         predicted = controller.predict_trajectory(
-            current_temp=25.0,
-            current_lamp_power=0.0,
-            setpoint_trajectory=setpoint_traj,
-            dt=1.0
+            current_temp=25.0, current_lamp_power=0.0, setpoint_trajectory=setpoint_traj, dt=1.0
         )
 
         assert len(predicted) == 20
@@ -173,10 +158,7 @@ class TestMPCController:
 
     def test_optimize_control_respects_constraints(self):
         """Test MPC respects lamp power constraints."""
-        params = MPCParameters(
-            max_lamp_power_pct=80.0,
-            min_lamp_power_pct=10.0
-        )
+        params = MPCParameters(max_lamp_power_pct=80.0, min_lamp_power_pct=10.0)
         controller = MPCController(params, num_zones=4)
 
         setpoint_traj = np.ones(10) * 1000.0
@@ -185,7 +167,7 @@ class TestMPCController:
             current_temp=25.0,
             current_lamp_power=np.array([50.0, 50.0, 50.0, 50.0]),
             setpoint_trajectory=setpoint_traj,
-            dt=1.0
+            dt=1.0,
         )
 
         # All lamp powers should be within constraints
@@ -203,12 +185,12 @@ class TestMPCController:
             current_temp=25.0,
             current_lamp_power=np.array([20.0, 20.0, 20.0, 20.0]),
             setpoint_trajectory=setpoint_traj,
-            dt=1.0
+            dt=1.0,
         )
 
         # Check rate limits between steps
         for i in range(1, len(optimal_sequence)):
-            rate = np.abs(optimal_sequence[i] - optimal_sequence[i-1])
+            rate = np.abs(optimal_sequence[i] - optimal_sequence[i - 1])
             assert np.all(rate <= params.max_lamp_rate_pct_per_s * 1.0 + 0.1)  # Small tolerance
 
     def test_update_returns_control_action(self):
@@ -223,7 +205,7 @@ class TestMPCController:
             current_lamp_power=np.array([0.0, 0.0, 0.0, 0.0]),
             setpoint=100.0,
             future_setpoints=future_setpoints,
-            dt=1.0
+            dt=1.0,
         )
 
         assert len(lamp_powers) == 4
@@ -261,9 +243,7 @@ class TestR2RController:
 
         # Simulate zone 0 consistently higher power
         for _ in range(10):
-            controller.update(
-                lamp_powers_used=np.array([60.0, 50.0, 50.0, 50.0])
-            )
+            controller.update(lamp_powers_used=np.array([60.0, 50.0, 50.0, 50.0]))
 
         adjustments = controller.get_adjustments()
 
@@ -392,7 +372,7 @@ class TestPerformanceAnalyzer:
             target_ramp_rate_C_per_s=10.0,
             setpoint_history=setpoint,
             measured_history=measured,
-            time_history=time
+            time_history=time,
         )
 
         assert fidelity.rmse_C < 1.0
@@ -410,7 +390,7 @@ class TestPerformanceAnalyzer:
             target_ramp_rate_C_per_s=10.0,
             setpoint_history=setpoint,
             measured_history=measured,
-            time_history=time
+            time_history=time,
         )
 
         assert fidelity.peak_overshoot_C > 10.0
@@ -429,7 +409,7 @@ class TestPerformanceAnalyzer:
             measured_history=measured,
             time_history=time,
             dwell_start_idx=0,
-            dwell_end_idx=100
+            dwell_end_idx=100,
         )
 
         # Should measure stability
@@ -440,10 +420,7 @@ class TestPerformanceAnalyzer:
         """Test complete performance report generation."""
         # Create dummy fidelities
         fidelity1 = PerformanceAnalyzer.analyze_ramp_segment(
-            1, 10.0,
-            np.linspace(0, 100, 10),
-            np.linspace(0, 100, 10),
-            np.linspace(0, 10, 10)
+            1, 10.0, np.linspace(0, 100, 10), np.linspace(0, 100, 10), np.linspace(0, 10, 10)
         )
 
         from app.controllers.rtp import ThermalBudget
@@ -453,7 +430,7 @@ class TestPerformanceAnalyzer:
             activation_energy_eV=3.65,
             integrated_budget=100.0,
             equivalent_time_at_1000C_s=60.0,
-            peak_activation_rate=0.5
+            peak_activation_rate=0.5,
         )
 
         report = PerformanceAnalyzer.generate_performance_report(
@@ -464,7 +441,7 @@ class TestPerformanceAnalyzer:
             saturation_events=0,
             constraint_violations=0,
             start_time=0.0,
-            end_time=100.0
+            end_time=100.0,
         )
 
         assert report.recipe_id == "REC-001"
@@ -478,9 +455,7 @@ class TestPerformanceAnalyzer:
         measured = setpoint + 100.0  # Massive overshoot
         time = np.linspace(0, 10, 10)
 
-        fidelity = PerformanceAnalyzer.analyze_ramp_segment(
-            1, 0.0, setpoint, measured, time
-        )
+        fidelity = PerformanceAnalyzer.analyze_ramp_segment(1, 0.0, setpoint, measured, time)
 
         from app.controllers.rtp import ThermalBudget
 

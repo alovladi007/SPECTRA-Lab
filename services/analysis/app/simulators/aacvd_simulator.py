@@ -4,20 +4,16 @@ Specialized for solution-based precursor delivery via aerosol
 """
 
 import numpy as np
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any
 from dataclasses import dataclass
 import math
 from datetime import datetime, timedelta
-
-from ..physics.cvd_physics import (
-    calculate_arrhenius_rate,
-    calculate_diffusion_coefficient,
-)
 
 
 @dataclass
 class AerosolConfig:
     """Aerosol generation configuration"""
+
     carrier_gas: str  # "N2", "Air", "O2"
     carrier_flow_slm: float  # Standard liters per minute
     atomizer_frequency_khz: float  # Ultrasonic frequency
@@ -30,6 +26,7 @@ class AerosolConfig:
 @dataclass
 class AACVDReactorConfig:
     """AACVD reactor configuration"""
+
     reactor_type: str  # "horizontal_tube", "vertical_tube", "spray_pyrolysis"
     substrate_temp_c: float
     vaporizer_temp_c: float  # Temperature where aerosol is vaporized
@@ -42,6 +39,7 @@ class AACVDReactorConfig:
 @dataclass
 class PrecursorSolution:
     """Precursor solution properties"""
+
     name: str
     solute_formula: str
     concentration_mol_l: float
@@ -205,9 +203,7 @@ class AACVDSimulator:
 
         # 1. Aerosol generation (ultrasonic atomizer)
         # Higher frequency -> smaller droplets -> better transport
-        generation_eff = min(
-            self.aerosol.atomizer_frequency_khz / 2000.0, 0.95
-        )
+        generation_eff = min(self.aerosol.atomizer_frequency_khz / 2000.0, 0.95)
 
         # 2. Transport losses
         # Calculate settling velocity (Stokes' law)
@@ -219,14 +215,12 @@ class AACVDSimulator:
 
         # Stokes settling velocity (m/s)
         g = 9.81  # m/s²
-        settling_velocity = (
-            (droplet_density * g * droplet_diameter_m ** 2)
-            / (18 * air_viscosity)
-        )
+        settling_velocity = (droplet_density * g * droplet_diameter_m**2) / (18 * air_viscosity)
 
         # Residence time in reactor
         flow_velocity_m_s = (
-            self.aerosol.carrier_flow_slm / 60.0  # L/s
+            self.aerosol.carrier_flow_slm
+            / 60.0  # L/s
             / (np.pi * (self.reactor.reactor_diameter_cm / 200.0) ** 2)  # m²
         )
         residence_time_s = self.reactor.reactor_length_cm / 100.0 / flow_velocity_m_s
@@ -287,8 +281,7 @@ class AACVDSimulator:
         # Assume solution density ~ 1 g/mL
         solution_volume_ml_min = solution_mass_g_min  # Approx for dilute solutions
         precursor_mol_min = (
-            solution_volume_ml_min / 1000.0  # L/min
-            * precursor_solution.concentration_mol_l
+            solution_volume_ml_min / 1000.0 * precursor_solution.concentration_mol_l  # L/min
         )
 
         # Moles actually deposited
@@ -455,18 +448,20 @@ class AACVDSimulator:
             vaporizer_temp_noise = np.random.normal(0, 1.0)
             flow_noise = np.random.normal(0, self.aerosol.carrier_flow_slm * 0.02)
 
-            telemetry.append({
-                "timestamp": timestamp.isoformat(),
-                "substrate_temp_c": self.reactor.substrate_temp_c + substrate_temp_noise,
-                "vaporizer_temp_c": self.reactor.vaporizer_temp_c + vaporizer_temp_noise,
-                "carrier_flow_slm": self.aerosol.carrier_flow_slm + flow_noise,
-                "pressure_pa": self.reactor.pressure_pa + np.random.normal(0, 10),
-                "atomizer_frequency_khz": self.aerosol.atomizer_frequency_khz,
-                "deposition_rate_nm_min": deposition_rate_nm_min + np.random.normal(
-                    0, deposition_rate_nm_min * 0.1
-                ),
-                "cumulative_thickness_nm": (i * self.time_step_s / 60.0) * deposition_rate_nm_min,
-            })
+            telemetry.append(
+                {
+                    "timestamp": timestamp.isoformat(),
+                    "substrate_temp_c": self.reactor.substrate_temp_c + substrate_temp_noise,
+                    "vaporizer_temp_c": self.reactor.vaporizer_temp_c + vaporizer_temp_noise,
+                    "carrier_flow_slm": self.aerosol.carrier_flow_slm + flow_noise,
+                    "pressure_pa": self.reactor.pressure_pa + np.random.normal(0, 10),
+                    "atomizer_frequency_khz": self.aerosol.atomizer_frequency_khz,
+                    "deposition_rate_nm_min": deposition_rate_nm_min
+                    + np.random.normal(0, deposition_rate_nm_min * 0.1),
+                    "cumulative_thickness_nm": (i * self.time_step_s / 60.0)
+                    * deposition_rate_nm_min,
+                }
+            )
 
         return telemetry
 

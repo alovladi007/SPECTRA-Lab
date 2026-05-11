@@ -3,20 +3,19 @@
 Tracks Celery tasks with progress, status, logs, and artifacts.
 """
 
-from sqlalchemy import Column, String, Integer, Float, JSON, DateTime, Enum as SQLEnum, Text, Boolean
-from sqlalchemy.orm import relationship
 from datetime import datetime
 from enum import Enum as PyEnum
 from typing import Optional, Dict, List, Any
 from pydantic import BaseModel, Field
 
-
 # ============================================================================
 # Enums
 # ============================================================================
 
+
 class JobStatus(str, PyEnum):
     """Job execution status."""
+
     QUEUED = "queued"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -27,6 +26,7 @@ class JobStatus(str, PyEnum):
 
 class JobType(str, PyEnum):
     """Type of job."""
+
     ION_IMPLANT = "ion_implant"
     RTP = "rtp"
     SIMULATION = "simulation"
@@ -36,6 +36,7 @@ class JobType(str, PyEnum):
 # ============================================================================
 # Database Models
 # ============================================================================
+
 
 class Job:
     """Job record for tracking background tasks.
@@ -77,8 +78,10 @@ class Job:
 # Pydantic Models (API Schemas)
 # ============================================================================
 
+
 class JobResponse(BaseModel):
     """Response for job creation."""
+
     run_id: str
     job_id: str
     status: JobStatus
@@ -87,6 +90,7 @@ class JobResponse(BaseModel):
 
 class JobProgress(BaseModel):
     """Job progress update."""
+
     job_id: str
     status: JobStatus
     progress: float = Field(ge=0.0, le=100.0)
@@ -97,6 +101,7 @@ class JobProgress(BaseModel):
 
 class JobStatusResponse(BaseModel):
     """Full job status."""
+
     job_id: str
     run_id: str
     job_type: JobType
@@ -122,6 +127,7 @@ class JobStatusResponse(BaseModel):
 
 class JobListResponse(BaseModel):
     """List of jobs with pagination."""
+
     jobs: List[JobStatusResponse]
     total: int
     page: int
@@ -131,6 +137,7 @@ class JobListResponse(BaseModel):
 
 class CancelJobResponse(BaseModel):
     """Response for job cancellation."""
+
     job_id: str
     status: JobStatus
     message: str
@@ -139,6 +146,7 @@ class CancelJobResponse(BaseModel):
 # ============================================================================
 # In-Memory Job Store (for development)
 # ============================================================================
+
 
 class JobStore:
     """In-memory job storage for development.
@@ -201,7 +209,7 @@ class JobStore:
         jobs.sort(key=lambda j: j.created_at, reverse=True)
 
         # Paginate
-        return jobs[offset:offset + limit]
+        return jobs[offset : offset + limit]
 
     @classmethod
     def count_jobs(
@@ -226,6 +234,7 @@ class JobStore:
 # ============================================================================
 # Helper Functions
 # ============================================================================
+
 
 def job_to_response(job: Job) -> JobStatusResponse:
     """Convert Job model to JobStatusResponse."""

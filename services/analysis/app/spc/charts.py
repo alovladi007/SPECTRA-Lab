@@ -13,11 +13,12 @@ from dataclasses import dataclass
 from enum import Enum
 from abc import ABC, abstractmethod
 
-from .series import SPCSeries, SPCDataPoint
+from .series import SPCSeries
 
 
 class SPCChartType(str, Enum):
     """SPC chart types"""
+
     XBAR_R = "xbar_r"
     EWMA = "ewma"
     CUSUM = "cusum"
@@ -27,6 +28,7 @@ class SPCChartType(str, Enum):
 @dataclass
 class ControlLimits:
     """Control limits for SPC charts"""
+
     center_line: float
     upper_control_limit: float
     lower_control_limit: float
@@ -41,6 +43,7 @@ class ControlLimits:
 @dataclass
 class SPCChartResult:
     """Result from SPC chart calculation"""
+
     chart_type: SPCChartType
     control_limits: ControlLimits
     chart_values: np.ndarray  # Values plotted on the chart
@@ -78,7 +81,10 @@ class SPCChart(ABC):
         out_of_control = []
 
         for i, value in enumerate(chart_values):
-            if value > control_limits.upper_control_limit or value < control_limits.lower_control_limit:
+            if (
+                value > control_limits.upper_control_limit
+                or value < control_limits.lower_control_limit
+            ):
                 out_of_control.append(i)
 
         return out_of_control
@@ -122,6 +128,7 @@ class SPCChart(ABC):
 # X-bar/R Chart
 # =============================================================================
 
+
 class XBarRChart(SPCChart):
     """
     X-bar and R Chart (Mean and Range)
@@ -160,7 +167,7 @@ class XBarRChart(SPCChart):
         n_subgroups = n_points // self.subgroup_size
 
         # Truncate to complete subgroups
-        values_truncated = values[:n_subgroups * self.subgroup_size]
+        values_truncated = values[: n_subgroups * self.subgroup_size]
 
         # Reshape into subgroups
         subgroups = values_truncated.reshape(n_subgroups, self.subgroup_size)
@@ -192,11 +199,44 @@ class XBarRChart(SPCChart):
         }
 
         # D3, D4: Factors for R chart control limits
-        D3_table = {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0, 6: 0.0, 7: 0.076, 8: 0.136, 9: 0.184, 10: 0.223}
-        D4_table = {1: 3.267, 2: 3.267, 3: 2.574, 4: 2.282, 5: 2.114, 6: 2.004, 7: 1.924, 8: 1.864, 9: 1.816, 10: 1.777}
+        D3_table = {
+            1: 0.0,
+            2: 0.0,
+            3: 0.0,
+            4: 0.0,
+            5: 0.0,
+            6: 0.0,
+            7: 0.076,
+            8: 0.136,
+            9: 0.184,
+            10: 0.223,
+        }
+        D4_table = {
+            1: 3.267,
+            2: 3.267,
+            3: 2.574,
+            4: 2.282,
+            5: 2.114,
+            6: 2.004,
+            7: 1.924,
+            8: 1.864,
+            9: 1.816,
+            10: 1.777,
+        }
 
         # d2: Relationship between range and std dev
-        d2_table = {1: 1.128, 2: 1.128, 3: 1.693, 4: 2.059, 5: 2.326, 6: 2.534, 7: 2.704, 8: 2.847, 9: 2.970, 10: 3.078}
+        d2_table = {
+            1: 1.128,
+            2: 1.128,
+            3: 1.693,
+            4: 2.059,
+            5: 2.326,
+            6: 2.534,
+            7: 2.704,
+            8: 2.847,
+            9: 2.970,
+            10: 3.078,
+        }
 
         n_clamped = min(max(n, 1), 10)
 
@@ -314,6 +354,7 @@ class XBarRChart(SPCChart):
 # EWMA Chart
 # =============================================================================
 
+
 class EWMAChart(SPCChart):
     """
     EWMA Chart (Exponentially Weighted Moving Average)
@@ -370,8 +411,8 @@ class EWMAChart(SPCChart):
         lcl = process_mean - self.L * sigma_ewma
 
         # Warning limits (±2/3 * L * σ_EWMA)
-        uwl = process_mean + (2.0/3.0) * self.L * sigma_ewma
-        lwl = process_mean - (2.0/3.0) * self.L * sigma_ewma
+        uwl = process_mean + (2.0 / 3.0) * self.L * sigma_ewma
+        lwl = process_mean - (2.0 / 3.0) * self.L * sigma_ewma
 
         return ControlLimits(
             center_line=process_mean,
@@ -392,7 +433,7 @@ class EWMAChart(SPCChart):
         ewma[0] = values[0]  # Initialize with first value
 
         for i in range(1, n):
-            ewma[i] = self.lambda_ * values[i] + (1.0 - self.lambda_) * ewma[i-1]
+            ewma[i] = self.lambda_ * values[i] + (1.0 - self.lambda_) * ewma[i - 1]
 
         return ewma
 
@@ -400,6 +441,7 @@ class EWMAChart(SPCChart):
 # =============================================================================
 # CUSUM Chart
 # =============================================================================
+
 
 class CUSUMChart(SPCChart):
     """
@@ -464,8 +506,8 @@ class CUSUMChart(SPCChart):
         lcl = -H
 
         # Warning limits (±2/3 * H)
-        uwl = (2.0/3.0) * H
-        lwl = -(2.0/3.0) * H
+        uwl = (2.0 / 3.0) * H
+        lwl = -(2.0 / 3.0) * H
 
         return ControlLimits(
             center_line=target,
@@ -506,8 +548,8 @@ class CUSUMChart(SPCChart):
                 cusum_upper[i] = max(0.0, values[i] - target - K)
                 cusum_lower[i] = max(0.0, target - values[i] - K)
             else:
-                cusum_upper[i] = max(0.0, cusum_upper[i-1] + values[i] - target - K)
-                cusum_lower[i] = max(0.0, cusum_lower[i-1] + target - values[i] - K)
+                cusum_upper[i] = max(0.0, cusum_upper[i - 1] + values[i] - target - K)
+                cusum_lower[i] = max(0.0, cusum_lower[i - 1] + target - values[i] - K)
 
         return cusum_upper, cusum_lower
 

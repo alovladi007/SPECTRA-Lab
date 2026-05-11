@@ -32,6 +32,7 @@ from .celery_app import celery_app, app, get_celery_app
 try:
     from services.shared.middleware import configure_logging
     from services.shared.observability.celery_metrics import register_celery_signals
+
     configure_logging(service_name="celery-worker")
     register_celery_signals()
 except Exception:  # pragma: no cover — defensive on dev imports

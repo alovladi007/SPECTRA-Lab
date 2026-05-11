@@ -11,10 +11,11 @@ from pathlib import Path
 from .models import FilmFamily, PredictionTarget, create_vm_model
 from .training import VMTrainer, TrainingConfig, train_vm_model
 from .evaluation import evaluate_vm_model
-from .onnx_export import export_to_onnx, export_model_package, ONNXPredictor
+from .onnx_export import export_model_package, ONNXPredictor
 
 # Import physics models for feature extraction
 import sys
+
 sys.path.append(str(Path(__file__).parent.parent))
 
 from drivers.physics_models.thickness import DepositionParameters
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 # Helper: Generate Synthetic CVD Dataset
 # =============================================================================
+
 
 def generate_synthetic_cvd_dataset(
     n_samples: int = 200,
@@ -47,7 +49,11 @@ def generate_synthetic_cvd_dataset(
     pressures = np.random.uniform(0.2, 0.5, n_samples)
     precursor_flows = np.random.uniform(60, 100, n_samples)
     carrier_flows = np.random.uniform(400, 600, n_samples)
-    rf_powers = np.random.uniform(0, 150, n_samples) if film_family != FilmFamily.SI3N4 else np.zeros(n_samples)
+    rf_powers = (
+        np.random.uniform(0, 150, n_samples)
+        if film_family != FilmFamily.SI3N4
+        else np.zeros(n_samples)
+    )
 
     # Extract VM features using physics models
     extractor = VMFeatureExtractor()
@@ -118,6 +124,7 @@ def generate_synthetic_cvd_dataset(
 # Example 1: Train VM Model for Thickness
 # =============================================================================
 
+
 def example_train_thickness_model():
     """
     Train VM model to predict film thickness
@@ -160,6 +167,7 @@ def example_train_thickness_model():
 # =============================================================================
 # Example 2: Train Multiple Targets
 # =============================================================================
+
 
 def example_train_multiple_targets():
     """
@@ -217,6 +225,7 @@ def example_train_multiple_targets():
 # Example 3: Model Evaluation with Diagnostics
 # =============================================================================
 
+
 def example_model_evaluation():
     """
     Detailed model evaluation with diagnostics
@@ -235,7 +244,8 @@ def example_model_evaluation():
     from sklearn.model_selection import train_test_split
 
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y_thickness,
+        X,
+        y_thickness,
         test_size=0.2,
         random_state=42,
     )
@@ -268,12 +278,15 @@ def example_model_evaluation():
     evaluator = VMEvaluator(model)
 
     uncertainty_metrics = evaluator.check_prediction_uncertainty(
-        X_test, y_test,
+        X_test,
+        y_test,
         confidence_level=0.95,
     )
 
     logger.info("\nPrediction Uncertainty:")
-    logger.info(f"  Coverage: {uncertainty_metrics['coverage']:.2%} (expected: {uncertainty_metrics['expected_coverage']:.0%})")
+    logger.info(
+        f"  Coverage: {uncertainty_metrics['coverage']:.2%} (expected: {uncertainty_metrics['expected_coverage']:.0%})"
+    )
     logger.info(f"  Avg interval width: {uncertainty_metrics['avg_interval_width']:.2f} nm")
     logger.info(f"  Avg uncertainty: {uncertainty_metrics['avg_uncertainty']:.2f} nm")
 
@@ -283,6 +296,7 @@ def example_model_evaluation():
 # =============================================================================
 # Example 4: ONNX Export
 # =============================================================================
+
 
 def example_onnx_export():
     """
@@ -330,7 +344,8 @@ def example_onnx_export():
             from sklearn.model_selection import train_test_split
 
             X_train, X_test, y_train, y_test = train_test_split(
-                X, y_thickness,
+                X,
+                y_thickness,
                 test_size=0.2,
                 random_state=42,
             )
@@ -351,6 +366,7 @@ def example_onnx_export():
 # =============================================================================
 # Example 5: Different Film Families
 # =============================================================================
+
 
 def example_different_film_families():
     """
@@ -406,6 +422,7 @@ def example_different_film_families():
 # =============================================================================
 # Main: Run All Examples
 # =============================================================================
+
 
 def main():
     """Run all VM examples"""

@@ -2,12 +2,12 @@
 CMP Module - Machine Learning Models
 Anomaly detection and predictive analytics
 """
+
 from typing import Dict, Any
 from sqlalchemy.orm import Session
 from sklearn.ensemble import IsolationForest
 import numpy as np
 import joblib
-from pathlib import Path
 from datetime import datetime
 import logging
 
@@ -19,9 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def train_cmp_anomaly_detector(
-    session: Session,
-    min_samples: int = 30,
-    contamination: float = 0.1
+    session: Session, min_samples: int = 30, contamination: float = 0.1
 ) -> Dict[str, Any]:
     """
     Train anomaly detector using IsolationForest
@@ -35,9 +33,7 @@ def train_cmp_anomaly_detector(
         Training results
     """
     # Get all runs with metrics
-    runs = session.query(CMPRun).filter(
-        CMPRun.mean_removal_nm.isnot(None)
-    ).all()
+    runs = session.query(CMPRun).filter(CMPRun.mean_removal_nm.isnot(None)).all()
 
     if len(runs) < min_samples:
         raise ValueError(f"Insufficient data: need at least {min_samples} runs, found {len(runs)}")
@@ -45,9 +41,12 @@ def train_cmp_anomaly_detector(
     # Extract features
     feature_list = []
     feature_names = [
-        "mean_removal_nm", "std_removal_nm",
-        "mean_wiwnu_percent", "mean_dishing_nm",
-        "mean_erosion_nm", "total_defect_count"
+        "mean_removal_nm",
+        "std_removal_nm",
+        "mean_wiwnu_percent",
+        "mean_dishing_nm",
+        "mean_erosion_nm",
+        "total_defect_count",
     ]
 
     X = []
@@ -67,14 +66,18 @@ def train_cmp_anomaly_detector(
         # Add FDC features if available
         fdc_features = extract_fdc_features_for_run(run.id, session)
         if "friction_mean" in fdc_features:
-            features.extend([
-                fdc_features.get("friction_mean", 0.0),
-                fdc_features.get("friction_std", 0.0),
-                fdc_features.get("motor_current_mean", 0.0),
-                fdc_features.get("motor_current_std", 0.0)
-            ])
+            features.extend(
+                [
+                    fdc_features.get("friction_mean", 0.0),
+                    fdc_features.get("friction_std", 0.0),
+                    fdc_features.get("motor_current_mean", 0.0),
+                    fdc_features.get("motor_current_std", 0.0),
+                ]
+            )
             if not feature_list:  # First time
-                feature_names.extend(["friction_mean", "friction_std", "motor_current_mean", "motor_current_std"])
+                feature_names.extend(
+                    ["friction_mean", "friction_std", "motor_current_mean", "motor_current_std"]
+                )
 
         if valid and len(features) > 0:
             X.append(features)
@@ -89,7 +92,7 @@ def train_cmp_anomaly_detector(
     model = IsolationForest(
         n_estimators=ML_CONFIG["anomaly_model"]["n_estimators"],
         contamination=contamination,
-        random_state=42
+        random_state=42,
     )
     model.fit(X)
 
@@ -104,7 +107,7 @@ def train_cmp_anomaly_detector(
         "n_features": X.shape[1],
         "contamination": contamination,
         "train_date": datetime.utcnow(),
-        "feature_list": feature_names
+        "feature_list": feature_names,
     }
 
 
@@ -152,7 +155,7 @@ def score_run_anomaly(run_id: int, session: Session) -> Dict[str, Any]:
     # Score
     anomaly_score = model.score_samples(X)[0]
     prediction = model.predict(X)[0]
-    is_anomaly = (prediction == -1)
+    is_anomaly = prediction == -1
 
     # Convert score to probability (0-1, higher = more anomalous)
     anomaly_probability = 1 / (1 + np.exp(anomaly_score))  # Sigmoid transform
@@ -163,5 +166,5 @@ def score_run_anomaly(run_id: int, session: Session) -> Dict[str, Any]:
         "anomaly_probability": float(anomaly_probability),
         "is_anomaly": bool(is_anomaly),
         "features_used": feature_names,
-        "model_path": str(model_path)
+        "model_path": str(model_path),
     }

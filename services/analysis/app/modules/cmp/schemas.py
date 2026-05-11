@@ -2,17 +2,19 @@
 CMP Module - Pydantic Schemas
 API request/response models for CMP process analytics
 """
+
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field, ConfigDict
-
 
 # ============================================================================
 # Ingestion Schemas
 # ============================================================================
 
+
 class CMPIngestionRequest(BaseModel):
     """Base ingestion request"""
+
     file_path: str = Field(..., description="Path to CSV file for ingestion")
 
     model_config = ConfigDict(from_attributes=True)
@@ -20,26 +22,31 @@ class CMPIngestionRequest(BaseModel):
 
 class CMPRunLogIngestionRequest(CMPIngestionRequest):
     """Request for run log ingestion"""
+
     pass
 
 
 class CMPMetrologyIngestionRequest(CMPIngestionRequest):
     """Request for metrology data ingestion"""
+
     pre_cmp: bool = Field(True, description="True for pre-CMP, False for post-CMP")
 
 
 class CMPConsumablesIngestionRequest(CMPIngestionRequest):
     """Request for consumables ingestion"""
+
     pass
 
 
 class CMPFdcIngestionRequest(CMPIngestionRequest):
     """Request for FDC trace ingestion"""
+
     pass
 
 
 class IngestionStatsResponse(BaseModel):
     """Response with ingestion statistics"""
+
     tools_created: int = 0
     tools_existing: int = 0
     platens_created: int = 0
@@ -62,8 +69,10 @@ class IngestionStatsResponse(BaseModel):
 # Run & Analytics Schemas
 # ============================================================================
 
+
 class WaferMetrics(BaseModel):
     """Per-wafer metrics"""
+
     wafer_id: str
     removal_nm: Optional[float] = None
     wiwnu_percent: Optional[float] = None
@@ -78,6 +87,7 @@ class WaferMetrics(BaseModel):
 
 class RunMetricsSummary(BaseModel):
     """Summary metrics for a run"""
+
     mean_removal_nm: Optional[float] = None
     std_removal_nm: Optional[float] = None
     min_removal_nm: Optional[float] = None
@@ -93,6 +103,7 @@ class RunMetricsSummary(BaseModel):
 
 class RunSummaryResponse(BaseModel):
     """Comprehensive run summary"""
+
     run_id: int
     tool_name: Optional[str] = None
     platen_name: Optional[str] = None
@@ -129,6 +140,7 @@ class RunSummaryResponse(BaseModel):
 
 class LayerDashboardResponse(BaseModel):
     """Dashboard data for a specific layer type"""
+
     layer_type: str
     last_n_runs: int
 
@@ -162,8 +174,10 @@ class LayerDashboardResponse(BaseModel):
 # SPC Schemas
 # ============================================================================
 
+
 class CMPSPCConfigCreate(BaseModel):
     """Create SPC configuration"""
+
     tool_id: int
     platen_id: int
     metric_name: str
@@ -184,6 +198,7 @@ class CMPSPCConfigCreate(BaseModel):
 
 class CMPSPCConfigResponse(BaseModel):
     """SPC configuration response"""
+
     id: int
     tool_id: int
     platen_id: int
@@ -205,6 +220,7 @@ class CMPSPCConfigResponse(BaseModel):
 
 class SPCViolation(BaseModel):
     """SPC rule violation"""
+
     index: int
     rule_name: str
     severity: str  # "warning" or "violation"
@@ -215,6 +231,7 @@ class SPCViolation(BaseModel):
 
 class SPCChartResponse(BaseModel):
     """SPC control chart data"""
+
     metric_name: str
     tool_id: int
     platen_id: int
@@ -238,14 +255,15 @@ class SPCChartResponse(BaseModel):
 # DOE Schemas
 # ============================================================================
 
+
 class CMPDoePlanCreate(BaseModel):
     """Create DOE plan"""
+
     name: str
     layer_type: str
     design_type: str = "full_factorial"
     factors: Dict[str, List[float]] = Field(
-        ...,
-        description="Factor names and levels, e.g., {'pressure_psi': [2, 3, 4]}"
+        ..., description="Factor names and levels, e.g., {'pressure_psi': [2, 3, 4]}"
     )
     description: Optional[str] = None
     created_by: Optional[str] = None
@@ -255,6 +273,7 @@ class CMPDoePlanCreate(BaseModel):
 
 class CMPDoePlanResponse(BaseModel):
     """DOE plan response"""
+
     id: int
     name: str
     layer_type: str
@@ -272,11 +291,11 @@ class CMPDoePlanResponse(BaseModel):
 
 class CMPDoeRunAttach(BaseModel):
     """Attach run to DOE"""
+
     doe_run_id: int
     run_id: int
     responses: Dict[str, float] = Field(
-        ...,
-        description="Response metrics, e.g., {'removal_nm': 500, 'wiwnu_percent': 2.5}"
+        ..., description="Response metrics, e.g., {'removal_nm': 500, 'wiwnu_percent': 2.5}"
     )
 
     model_config = ConfigDict(from_attributes=True)
@@ -286,8 +305,10 @@ class CMPDoeRunAttach(BaseModel):
 # Modeling Schemas
 # ============================================================================
 
+
 class CMPPrestonModelTrainRequest(BaseModel):
     """Request to train Preston model"""
+
     tool_id: int
     platen_id: int
     layer_type: str
@@ -299,6 +320,7 @@ class CMPPrestonModelTrainRequest(BaseModel):
 
 class CMPPrestonModelResponse(BaseModel):
     """Preston model training response"""
+
     model_id: int
     tool_id: int
     platen_id: int
@@ -319,6 +341,7 @@ class CMPPrestonModelResponse(BaseModel):
 
 class CMPResponseSurfaceTrainRequest(BaseModel):
     """Request to train response surface model"""
+
     doe_plan_id: int
     target_metric: str  # e.g., "removal_nm", "wiwnu_percent"
     model_type: str = "rf"  # "linear", "rf", "gbm"
@@ -329,6 +352,7 @@ class CMPResponseSurfaceTrainRequest(BaseModel):
 
 class CMPResponseSurfaceModelResponse(BaseModel):
     """Response surface model response"""
+
     model_id: int
     doe_plan_id: int
     model_type: str
@@ -350,6 +374,7 @@ class CMPResponseSurfaceModelResponse(BaseModel):
 
 class MRRPredictionRequest(BaseModel):
     """Request MRR prediction"""
+
     recipe_id: int
 
     model_config = ConfigDict(from_attributes=True)
@@ -357,6 +382,7 @@ class MRRPredictionRequest(BaseModel):
 
 class MRRPredictionResponse(BaseModel):
     """MRR prediction response"""
+
     recipe_id: int
     recipe_name: str
     layer_type: str
@@ -371,13 +397,15 @@ class MRRPredictionResponse(BaseModel):
 # Optimization Schemas
 # ============================================================================
 
+
 class CMPRecipeOptimizationRequest(BaseModel):
     """Request recipe optimization"""
+
     layer_type: str
     target_removal_nm: float
     constraints: Dict[str, float] = Field(
         default_factory=dict,
-        description="Constraints like {'max_wiwnu_percent': 3.0, 'max_dishing_nm': 50, 'max_polish_time_s': 120}"
+        description="Constraints like {'max_wiwnu_percent': 3.0, 'max_dishing_nm': 50, 'max_polish_time_s': 120}",
     )
     tool_id: Optional[int] = None
     platen_id: Optional[int] = None
@@ -387,6 +415,7 @@ class CMPRecipeOptimizationRequest(BaseModel):
 
 class CMPRecipeOptimizationResponse(BaseModel):
     """Recipe optimization response"""
+
     layer_type: str
     target_removal_nm: float
     constraints_applied: Dict[str, float]
@@ -415,6 +444,7 @@ class CMPRecipeOptimizationResponse(BaseModel):
 
 class CMPZoneOptimizationRequest(BaseModel):
     """Request zone pressure optimization"""
+
     recipe_id: int
     max_iterations: int = 50
     target_wiwnu_percent: float = 2.0
@@ -424,6 +454,7 @@ class CMPZoneOptimizationRequest(BaseModel):
 
 class CMPZoneOptimizationResponse(BaseModel):
     """Zone pressure optimization response"""
+
     recipe_id: int
     recipe_name: str
     original_zone_pressures: List[float]
@@ -442,8 +473,10 @@ class CMPZoneOptimizationResponse(BaseModel):
 # Anomaly Detection Schemas
 # ============================================================================
 
+
 class AnomalyTrainRequest(BaseModel):
     """Request to train anomaly detector"""
+
     min_samples: int = 30
     contamination: float = 0.1  # Expected fraction of anomalies
 
@@ -452,6 +485,7 @@ class AnomalyTrainRequest(BaseModel):
 
 class AnomalyTrainResponse(BaseModel):
     """Anomaly training response"""
+
     model_path: str
     n_samples: int
     n_features: int
@@ -464,6 +498,7 @@ class AnomalyTrainResponse(BaseModel):
 
 class AnomalyScoreResponse(BaseModel):
     """Anomaly score for a run"""
+
     run_id: int
     anomaly_score: float  # Negative for outliers in IsolationForest
     anomaly_probability: float  # 0-1, higher = more anomalous
@@ -478,8 +513,10 @@ class AnomalyScoreResponse(BaseModel):
 # FDC Schemas
 # ============================================================================
 
+
 class FdcFeaturesResponse(BaseModel):
     """Extracted FDC features"""
+
     run_id: int
     features: Dict[str, float]  # e.g., {"friction_mean": 0.5, "motor_current_std": 0.1, ...}
     signal_types_processed: List[str]
@@ -491,8 +528,10 @@ class FdcFeaturesResponse(BaseModel):
 # Generic Response Schemas
 # ============================================================================
 
+
 class MessageResponse(BaseModel):
     """Generic message response"""
+
     message: str
     success: bool = True
     details: Optional[Dict[str, Any]] = None
@@ -502,6 +541,7 @@ class MessageResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     """Health check response"""
+
     status: str
     module: str
     database: str

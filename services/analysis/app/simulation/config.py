@@ -14,14 +14,14 @@ Expected configuration areas:
 
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field
-import os
+
 
 # Placeholder configuration structure
 class SimulationConfig(BaseModel):
     """Base configuration for simulations"""
+
     output_dir: str = Field(
-        default="data/simulation",
-        description="Directory for simulation outputs"
+        default="data/simulation", description="Directory for simulation outputs"
     )
 
     class Config:
@@ -30,6 +30,7 @@ class SimulationConfig(BaseModel):
 
 class DiffusionConfig(SimulationConfig):
     """Configuration for diffusion simulations"""
+
     temperature: float = Field(default=1000.0, description="Temperature in Celsius")
     time: float = Field(default=60.0, description="Diffusion time in minutes")
     grid_points: int = Field(default=100, description="Number of spatial grid points")
@@ -40,6 +41,7 @@ class DiffusionConfig(SimulationConfig):
 
 class OxidationConfig(SimulationConfig):
     """Configuration for oxidation simulations"""
+
     temperature: float = Field(default=1000.0, description="Temperature in Celsius")
     time: float = Field(default=60.0, description="Oxidation time in minutes")
     ambient: str = Field(default="dry", description="Ambient type: dry or wet")
@@ -66,7 +68,7 @@ def load_config(config_path: Optional[str] = None) -> Dict[str, Any]:
         _config = {
             "diffusion": DiffusionConfig().dict(),
             "oxidation": OxidationConfig().dict(),
-            "output_dir": "data/simulation"
+            "output_dir": "data/simulation",
         }
 
     return _config
@@ -92,5 +94,5 @@ __all__ = [
     "OxidationConfig",
     "load_config",
     "get_config",
-    "set_config"
+    "set_config",
 ]

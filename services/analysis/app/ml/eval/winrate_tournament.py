@@ -1,20 +1,25 @@
-import random
 from transformers import AutoTokenizer, AutoModelForCausalLM
+
 
 def sample_response(model, tok, prompt, max_new_tokens=256):
     ids = tok(prompt, return_tensors="pt")
-    out = model.generate(**ids, max_new_tokens=max_new_tokens, do_sample=True, top_p=0.9, temperature=0.7)
+    out = model.generate(
+        **ids, max_new_tokens=max_new_tokens, do_sample=True, top_p=0.9, temperature=0.7
+    )
     return tok.decode(out[0], skip_special_tokens=True)
 
-def tournament(policies:list, reference:str, prompts:list, max_new_tokens=256):
+
+def tournament(policies: list, reference: str, prompts: list, max_new_tokens=256):
     tok_ref = AutoTokenizer.from_pretrained(reference, use_fast=True)
-    if tok_ref.pad_token is None: tok_ref.pad_token = tok_ref.eos_token
+    if tok_ref.pad_token is None:
+        tok_ref.pad_token = tok_ref.eos_token
     ref_model = AutoModelForCausalLM.from_pretrained(reference)
 
     scores = {p: 0 for p in policies}
     for p in policies:
         tok = AutoTokenizer.from_pretrained(p, use_fast=True)
-        if tok.pad_token is None: tok.pad_token = tok.eos_token
+        if tok.pad_token is None:
+            tok.pad_token = tok.eos_token
         model = AutoModelForCausalLM.from_pretrained(p)
 
         for pr in prompts:
@@ -29,8 +34,9 @@ def tournament(policies:list, reference:str, prompts:list, max_new_tokens=256):
 # Stub class for API compatibility
 class WinRateTournament:
     """Placeholder tournament runner"""
+
     def __init__(self):
         pass
-    
+
     def run_tournament(self, **kwargs):
         return {"status": "not_implemented", "message": "WinRateTournament not yet implemented"}

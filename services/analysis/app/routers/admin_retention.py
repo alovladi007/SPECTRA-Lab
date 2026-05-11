@@ -51,8 +51,7 @@ def _policy_summary():
             for p in DB_POLICIES
         ],
         "s3": [
-            {"key": p["key"], "prefix": p["prefix"], "age_days": p["age_days"]}
-            for p in S3_POLICIES
+            {"key": p["key"], "prefix": p["prefix"], "age_days": p["age_days"]} for p in S3_POLICIES
         ],
     }
 

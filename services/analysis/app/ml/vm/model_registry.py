@@ -52,8 +52,10 @@ logger = logging.getLogger(__name__)
 # Model Metadata
 # ============================================================================
 
+
 class ModelStatus(str, Enum):
     """Model lifecycle status"""
+
     TRAINING = "training"
     VALIDATING = "validating"
     STAGING = "staging"
@@ -64,6 +66,7 @@ class ModelStatus(str, Enum):
 
 class ModelType(str, Enum):
     """Type of ML model"""
+
     LINEAR_REGRESSION = "linear_regression"
     RANDOM_FOREST = "random_forest"
     GRADIENT_BOOSTING = "gradient_boosting"
@@ -75,6 +78,7 @@ class ModelType(str, Enum):
 @dataclass
 class ModelMetadata:
     """Metadata for a VM model"""
+
     model_id: str
     name: str
     version: str
@@ -129,6 +133,7 @@ class ModelMetadata:
 @dataclass
 class PredictionMetadata:
     """Metadata for a prediction"""
+
     prediction_id: str
     model_id: str
     run_id: UUID
@@ -142,6 +147,7 @@ class PredictionMetadata:
 # ============================================================================
 # Model Registry
 # ============================================================================
+
 
 class VMModelRegistry:
     """
@@ -485,16 +491,18 @@ class VMModelRegistry:
 
             metrics = metrics_dict.get(dataset, {})
 
-            comparisons.append({
-                "model_id": model_id,
-                "name": metadata.name,
-                "version": metadata.version,
-                "type": metadata.model_type.value,
-                "status": metadata.status.value,
-                metric: metrics.get(metric, np.nan),
-                "r2": metrics.get("r2", np.nan),
-                "n_samples": metrics.get("n_samples", 0),
-            })
+            comparisons.append(
+                {
+                    "model_id": model_id,
+                    "name": metadata.name,
+                    "version": metadata.version,
+                    "type": metadata.model_type.value,
+                    "status": metadata.status.value,
+                    metric: metrics.get(metric, np.nan),
+                    "r2": metrics.get("r2", np.nan),
+                    "n_samples": metrics.get("n_samples", 0),
+                }
+            )
 
         df = pd.DataFrame(comparisons)
 
@@ -707,9 +715,15 @@ class VMModelRegistry:
             n_test_samples=data.get("n_test_samples", 0),
             hyperparameters=data.get("hyperparameters", {}),
             created_at=datetime.fromisoformat(data["created_at"]),
-            trained_at=datetime.fromisoformat(data["trained_at"]) if data.get("trained_at") else None,
-            deployed_at=datetime.fromisoformat(data["deployed_at"]) if data.get("deployed_at") else None,
-            archived_at=datetime.fromisoformat(data["archived_at"]) if data.get("archived_at") else None,
+            trained_at=(
+                datetime.fromisoformat(data["trained_at"]) if data.get("trained_at") else None
+            ),
+            deployed_at=(
+                datetime.fromisoformat(data["deployed_at"]) if data.get("deployed_at") else None
+            ),
+            archived_at=(
+                datetime.fromisoformat(data["archived_at"]) if data.get("archived_at") else None
+            ),
             created_by=UUID(data["created_by"]) if data.get("created_by") else None,
             description=data.get("description", ""),
             tags=data.get("tags", []),

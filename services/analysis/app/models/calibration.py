@@ -3,13 +3,13 @@ SQLAlchemy models for Equipment Calibration Tracking
 Track calibration records, schedules, and compliance status
 """
 
-from sqlalchemy import Column, String, Float, Integer, Text, DateTime, Index, Enum as SQLEnum
+from sqlalchemy import Column, String, Integer, Text, DateTime, Index, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.sql import func
 from sqlalchemy.ext.hybrid import hybrid_property
 from enum import Enum
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 import sys
 from pathlib import Path
 
@@ -22,6 +22,7 @@ from db.base import Base
 # Enums for Calibration status
 class CalibrationStatus(str, Enum):
     """Calibration status based on next calibration date"""
+
     VALID = "valid"  # Current and within calibration period
     DUE_SOON = "due_soon"  # Within 30 days of next calibration
     EXPIRED = "expired"  # Past next calibration date
@@ -32,6 +33,7 @@ class EquipmentCalibration(Base):
     Equipment Calibration Record
     Tracks calibration history and compliance for laboratory equipment
     """
+
     __tablename__ = "equipment_calibrations"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -54,10 +56,7 @@ class EquipmentCalibration(Base):
 
     # Status (computed from next_calibration_date)
     status = Column(
-        SQLEnum(CalibrationStatus),
-        nullable=False,
-        default=CalibrationStatus.VALID,
-        index=True
+        SQLEnum(CalibrationStatus), nullable=False, default=CalibrationStatus.VALID, index=True
     )
 
     # Additional information
@@ -70,9 +69,9 @@ class EquipmentCalibration(Base):
 
     # Indexes for common queries
     __table_args__ = (
-        Index('ix_equipment_calibrations_org_equipment', 'org_id', 'equipment_id'),
-        Index('ix_equipment_calibrations_org_status', 'org_id', 'status'),
-        Index('ix_equipment_calibrations_next_date', 'next_calibration_date'),
+        Index("ix_equipment_calibrations_org_equipment", "org_id", "equipment_id"),
+        Index("ix_equipment_calibrations_org_status", "org_id", "status"),
+        Index("ix_equipment_calibrations_next_date", "next_calibration_date"),
     )
 
     @hybrid_property

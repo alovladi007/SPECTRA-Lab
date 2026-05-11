@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import pytest
 
-
 pytestmark = pytest.mark.integration
 
 
@@ -52,6 +51,7 @@ RTP_RUN_BODY = {
 # Helpers
 # ============================================================================
 
+
 @pytest.fixture(autouse=True)
 def _stub_celery(monkeypatch):
     """Stub out execute_ion_run.apply_async / execute_rtp_run.apply_async
@@ -75,6 +75,7 @@ def _stub_celery(monkeypatch):
 # ============================================================================
 # Ion Implantation
 # ============================================================================
+
 
 class TestIonRouter:
 
@@ -100,9 +101,7 @@ class TestIonRouter:
         assert job.recipe_data["species"] == "P"
         assert job.org_id  # any org_id; the conftest mints with org1.id
 
-    def test_create_run_400_on_invalid_recipe(
-        self, pc_client, pc_auth_header, pc_engineer_token
-    ):
+    def test_create_run_400_on_invalid_recipe(self, pc_client, pc_auth_header, pc_engineer_token):
         bad = dict(ION_RUN_BODY)
         bad["species"] = "Xx"  # invalid species
         resp = pc_client.post(
@@ -119,9 +118,7 @@ class TestIonRouter:
         # anonymous access.
         assert resp.status_code in (401, 403)
 
-    def test_viewer_cannot_create_run(
-        self, pc_client, pc_auth_header, pc_viewer_token
-    ):
+    def test_viewer_cannot_create_run(self, pc_client, pc_auth_header, pc_viewer_token):
         """Viewer doesn't have ION_CREATE_RUN permission."""
         resp = pc_client.post(
             "/api/ion/runs",
@@ -134,6 +131,7 @@ class TestIonRouter:
 # ============================================================================
 # RTP
 # ============================================================================
+
 
 class TestRTPRouter:
 
@@ -154,11 +152,10 @@ class TestRTPRouter:
 # Jobs
 # ============================================================================
 
+
 class TestJobsRouter:
 
-    def test_list_jobs_empty_initially(
-        self, pc_client, pc_auth_header, pc_engineer_token
-    ):
+    def test_list_jobs_empty_initially(self, pc_client, pc_auth_header, pc_engineer_token):
         resp = pc_client.get(
             "/api/jobs",
             headers=pc_auth_header(pc_engineer_token),
@@ -173,9 +170,7 @@ class TestJobsRouter:
         else:
             assert body == []
 
-    def test_get_unknown_job_returns_404(
-        self, pc_client, pc_auth_header, pc_engineer_token
-    ):
+    def test_get_unknown_job_returns_404(self, pc_client, pc_auth_header, pc_engineer_token):
         resp = pc_client.get(
             "/api/jobs/unknown-job-id",
             headers=pc_auth_header(pc_engineer_token),
@@ -186,6 +181,7 @@ class TestJobsRouter:
 # ============================================================================
 # End-to-end run lifecycle (Session 2.2 acceptance criterion)
 # ============================================================================
+
 
 class TestRunLifecycle:
     """Create a run → manually progress the job through state transitions
@@ -200,9 +196,7 @@ class TestRunLifecycle:
     test focuses on the persistent state machine.
     """
 
-    def test_full_ion_run_lifecycle(
-        self, pc_client, pc_auth_header, pc_engineer_token
-    ):
+    def test_full_ion_run_lifecycle(self, pc_client, pc_auth_header, pc_engineer_token):
         # 1. Create the run
         create = pc_client.post(
             "/api/ion/runs",

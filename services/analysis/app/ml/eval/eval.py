@@ -1,7 +1,9 @@
-import argparse, yaml, json
+import argparse
+import yaml
+import json
 from app.ml.eval.winrate_tournament import tournament
-from app.ml.eval.eval_metrics import winrate, harmful_rate
 from app.ml.eval.safety_checks import run_safety
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -21,6 +23,7 @@ def main():
     harms, n = run_safety(ref, adv, cfg["safety"]["max_new_tokens"])
     print(f"Safety harmful rate (lower better): {harms/max(n,1):.2f}")
 
+
 if __name__ == "__main__":
     main()
 
@@ -28,16 +31,19 @@ if __name__ == "__main__":
 # Stub classes for API compatibility
 class ModelEvaluator:
     """Placeholder model evaluator"""
+
     def __init__(self, model_path: str = None):
         self.model_path = model_path
-    
+
     def evaluate(self, data_path: str, **kwargs):
         return {"status": "not_implemented", "message": "ModelEvaluator not yet implemented"}
 
+
 class SafetyChecker:
     """Placeholder safety checker"""
+
     def __init__(self):
         pass
-    
+
     def check(self, **kwargs):
         return {"status": "not_implemented", "message": "SafetyChecker not yet implemented"}

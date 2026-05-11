@@ -8,7 +8,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, func, select, case
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 import logging
@@ -39,6 +39,7 @@ router = APIRouter(prefix="/api/v1/calibration", tags=["Calibration"])
 # Helper Functions
 # ============================================================================
 
+
 def update_calibration_status(calibration: EquipmentCalibration):
     """Update calibration status based on next_calibration_date"""
     calibration.update_status()
@@ -47,6 +48,7 @@ def update_calibration_status(calibration: EquipmentCalibration):
 # ============================================================================
 # Calibration Records
 # ============================================================================
+
 
 @router.post("/calibrations", response_model=CalibrationSchema, status_code=status.HTTP_201_CREATED)
 def create_calibration(
@@ -80,7 +82,9 @@ def create_calibration(
 @router.get("/calibrations", response_model=List[CalibrationSchema])
 def list_calibrations(
     org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
-    status_filter: Optional[CalibrationStatus] = Query(None, alias="status", description="Filter by status"),
+    status_filter: Optional[CalibrationStatus] = Query(
+        None, alias="status", description="Filter by status"
+    ),
     equipment_id: Optional[UUID] = Query(None, description="Filter by equipment ID"),
     equipment_type: Optional[str] = Query(None, description="Filter by equipment type"),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
@@ -117,7 +121,9 @@ def list_calibrations(
             query = query.where(and_(*filters))
 
         # Sorting
-        sort_column = getattr(EquipmentCalibration, sort_by, EquipmentCalibration.next_calibration_date)
+        sort_column = getattr(
+            EquipmentCalibration, sort_by, EquipmentCalibration.next_calibration_date
+        )
         query = query.order_by(sort_column.desc() if sort_desc else sort_column.asc())
 
         # Pagination
@@ -187,7 +193,7 @@ def update_calibration(
             setattr(calibration, key, value)
 
         # Recalculate status if dates changed
-        if 'next_calibration_date' in update_dict or 'calibration_date' in update_dict:
+        if "next_calibration_date" in update_dict or "calibration_date" in update_dict:
             update_calibration_status(calibration)
 
         db.commit()
@@ -207,6 +213,7 @@ def update_calibration(
 # ============================================================================
 # Equipment Status Check
 # ============================================================================
+
 
 @router.get("/equipment/{equipment_id}/status", response_model=CalibrationStatusCheck)
 def get_equipment_calibration_status(
@@ -231,8 +238,7 @@ def get_equipment_calibration_status(
 
         if not calibration:
             raise HTTPException(
-                status_code=404,
-                detail=f"No calibration records found for equipment {equipment_id}"
+                status_code=404, detail=f"No calibration records found for equipment {equipment_id}"
             )
 
         # Update status
@@ -266,6 +272,7 @@ def get_equipment_calibration_status(
 # ============================================================================
 # Dashboard & Analytics
 # ============================================================================
+
 
 @router.get("/dashboard", response_model=CalibrationDashboard)
 def get_calibration_dashboard(
@@ -312,12 +319,10 @@ def get_calibration_dashboard(
         quarter_end = now + timedelta(days=90)
 
         upcoming_this_month = sum(
-            1 for cal in all_calibrations
-            if now <= cal.next_calibration_date <= month_end
+            1 for cal in all_calibrations if now <= cal.next_calibration_date <= month_end
         )
         upcoming_this_quarter = sum(
-            1 for cal in all_calibrations
-            if now <= cal.next_calibration_date <= quarter_end
+            1 for cal in all_calibrations if now <= cal.next_calibration_date <= quarter_end
         )
 
         # Breakdown by status
@@ -331,7 +336,9 @@ def get_calibration_dashboard(
         by_equipment_type = {}
         for cal in all_calibrations:
             if cal.equipment_type:
-                by_equipment_type[cal.equipment_type] = by_equipment_type.get(cal.equipment_type, 0) + 1
+                by_equipment_type[cal.equipment_type] = (
+                    by_equipment_type.get(cal.equipment_type, 0) + 1
+                )
 
         return CalibrationDashboard(
             total=total,
@@ -355,6 +362,7 @@ def get_calibration_dashboard(
 # Health Check
 # ============================================================================
 
+
 @router.get("/health")
 def health_check():
     """Health check endpoint for calibration service"""
@@ -362,5 +370,5 @@ def health_check():
         "status": "healthy",
         "service": "calibration-tracking",
         "timestamp": datetime.utcnow().isoformat(),
-        "version": "1.0.0"
+        "version": "1.0.0",
     }

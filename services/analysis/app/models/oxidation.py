@@ -3,13 +3,22 @@ SQLAlchemy models for Oxidation Manufacturing Module
 Thermal oxidation processes with furnace management, recipes, runs, and SPC
 """
 
-from sqlalchemy import Column, String, Float, Integer, Boolean, Text, DateTime, ForeignKey, Enum as SQLEnum
+from sqlalchemy import (
+    Column,
+    String,
+    Float,
+    Integer,
+    Boolean,
+    Text,
+    DateTime,
+    ForeignKey,
+    Enum as SQLEnum,
+)
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from enum import Enum
 import uuid
-from datetime import datetime
 import sys
 from pathlib import Path
 
@@ -22,6 +31,7 @@ from db.base import Base
 # Enums for Oxidation classifications
 class OxidationFurnaceType(str, Enum):
     """Oxidation furnace types"""
+
     HORIZONTAL_TUBE = "horizontal_tube"
     VERTICAL_TUBE = "vertical_tube"
     BATCH = "batch"
@@ -30,6 +40,7 @@ class OxidationFurnaceType(str, Enum):
 
 class OxidationType(str, Enum):
     """Oxidation process types"""
+
     DRY = "dry"  # Dry O2
     WET = "wet"  # H2O + O2
     STEAM = "steam"  # High-pressure steam
@@ -39,6 +50,7 @@ class OxidationType(str, Enum):
 
 class OxideApplication(str, Enum):
     """Oxide layer applications"""
+
     GATE_OXIDE = "gate_oxide"  # Gate dielectric
     FIELD_OXIDE = "field_oxide"  # Isolation oxide
     MASK_OXIDE = "mask_oxide"  # Process mask
@@ -48,6 +60,7 @@ class OxideApplication(str, Enum):
 
 class RunStatus(str, Enum):
     """Oxidation run status"""
+
     QUEUED = "queued"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -60,6 +73,7 @@ class OxidationFurnace(Base):
     Oxidation furnace equipment
     Represents physical oxidation furnace with temperature zones
     """
+
     __tablename__ = "oxidation_furnaces"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -96,7 +110,9 @@ class OxidationFurnace(Base):
     metadata_json = Column(JSONB, nullable=True)
 
     # Relationships
-    recipes = relationship("OxidationRecipe", back_populates="furnace", cascade="all, delete-orphan")
+    recipes = relationship(
+        "OxidationRecipe", back_populates="furnace", cascade="all, delete-orphan"
+    )
     runs = relationship("OxidationRun", back_populates="furnace")
 
 
@@ -105,11 +121,14 @@ class OxidationRecipe(Base):
     Oxidation process recipe
     Defines temperature profiles and ambient conditions
     """
+
     __tablename__ = "oxidation_recipes"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False)
+    furnace_id = Column(
+        UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False
+    )
 
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
@@ -151,12 +170,17 @@ class OxidationRun(Base):
     Oxidation process run
     Tracks execution of oxidation recipe on wafers
     """
+
     __tablename__ = "oxidation_runs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    furnace_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False)
-    recipe_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_recipes.id", ondelete="RESTRICT"), nullable=False)
+    furnace_id = Column(
+        UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False
+    )
+    recipe_id = Column(
+        UUID(as_uuid=True), ForeignKey("oxidation_recipes.id", ondelete="RESTRICT"), nullable=False
+    )
 
     run_number = Column(String(100), nullable=True, index=True)
     lot_id = Column(String(100), nullable=True)
@@ -206,10 +230,13 @@ class OxidationResult(Base):
     Oxidation measurement results
     Stores ellipsometry, reflectometry, C-V measurements
     """
+
     __tablename__ = "oxidation_results"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    run_id = Column(UUID(as_uuid=True), ForeignKey("oxidation_runs.id", ondelete="CASCADE"), nullable=False)
+    run_id = Column(
+        UUID(as_uuid=True), ForeignKey("oxidation_runs.id", ondelete="CASCADE"), nullable=False
+    )
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
 
     wafer_id = Column(String(100), nullable=False)

@@ -31,14 +31,12 @@ Then on a specific endpoint:
 from __future__ import annotations
 
 import os
-from typing import Callable
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
-
 
 # Default global limit. Configurable via env so prod can tighten it.
 GLOBAL_RATE_LIMIT = os.getenv("RATE_LIMIT_GLOBAL", "1000/minute")
@@ -90,9 +88,7 @@ heavy_limit = limiter.limit(HEAVY_RATE_LIMIT)
 # Custom 429 handler that includes a Retry-After header and structured
 # JSON body. slowapi's default handler is fine, but we want JSON output
 # consistent with the rest of the API surface.
-async def rate_limit_exception_handler(
-    request: Request, exc: RateLimitExceeded
-) -> JSONResponse:
+async def rate_limit_exception_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
     """Return a structured 429 response."""
     return JSONResponse(
         status_code=429,

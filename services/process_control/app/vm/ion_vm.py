@@ -7,18 +7,17 @@ parameters and RTP thermal budget using machine learning.
 import numpy as np
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
-from enum import Enum
 import pickle
-import json
-
 
 # ============================================================================
 # Data Classes
 # ============================================================================
 
+
 @dataclass
 class IonVMFeatures:
     """Feature vector for Ion VM model."""
+
     # Ion implant parameters
     ion_species: str  # Will be encoded
     energy_keV: float
@@ -48,6 +47,7 @@ class IonVMFeatures:
 @dataclass
 class IonVMPrediction:
     """VM prediction result for ion implantation."""
+
     # Predicted metrology
     predicted_sheet_resistance_ohm_per_sq: float
     predicted_junction_depth_nm: float
@@ -67,6 +67,7 @@ class IonVMPrediction:
 # ============================================================================
 # Feature Engineering
 # ============================================================================
+
 
 class IonVMFeatureEngineer:
     """Feature engineering for Ion VM model."""
@@ -95,9 +96,7 @@ class IonVMFeatureEngineer:
         feature_vector = []
 
         # Ion species (one-hot or ordinal)
-        ion_code = IonVMFeatureEngineer.ION_SPECIES_ENCODING.get(
-            features.ion_species.lower(), 0
-        )
+        ion_code = IonVMFeatureEngineer.ION_SPECIES_ENCODING.get(features.ion_species.lower(), 0)
         feature_vector.append(ion_code)
 
         # Energy features
@@ -134,13 +133,13 @@ class IonVMFeatureEngineer:
         # Derived features
         # Projected range approximation (simple power law)
         if ion_code == 1:  # Boron
-            approx_range = 1.2 * (features.energy_keV ** 1.7)
+            approx_range = 1.2 * (features.energy_keV**1.7)
         elif ion_code == 2:  # Phosphorus
-            approx_range = 1.0 * (features.energy_keV ** 1.6)
+            approx_range = 1.0 * (features.energy_keV**1.6)
         elif ion_code == 3:  # Arsenic
-            approx_range = 0.8 * (features.energy_keV ** 1.3)
+            approx_range = 0.8 * (features.energy_keV**1.3)
         else:
-            approx_range = 1.0 * (features.energy_keV ** 1.5)
+            approx_range = 1.0 * (features.energy_keV**1.5)
 
         feature_vector.append(approx_range / 100.0)  # Normalize
 
@@ -177,6 +176,7 @@ class IonVMFeatureEngineer:
 # ============================================================================
 # Ion VM Model
 # ============================================================================
+
 
 class IonVirtualMetrologyModel:
     """Virtual metrology model for predicting ion implant results.
@@ -243,24 +243,21 @@ class IonVirtualMetrologyModel:
             activation_fraction_std=act_std,
             model_version=self.model_version,
             prediction_confidence=confidence,
-            feature_importance=feature_importance
+            feature_importance=feature_importance,
         )
 
-    def _predict_sheet_resistance_heuristic(
-        self,
-        features: IonVMFeatures
-    ) -> Tuple[float, float]:
+    def _predict_sheet_resistance_heuristic(self, features: IonVMFeatures) -> Tuple[float, float]:
         """Heuristic prediction for sheet resistance (placeholder for ML model)."""
         # Use Caughey-Thomas approximation
         # Rs = 1 / (q * ∫ n(x) * μ(x) dx)
 
         # Approximate junction depth
         if features.ion_species.lower() == "boron":
-            approx_range = 1.2 * (features.energy_keV ** 1.7)
+            approx_range = 1.2 * (features.energy_keV**1.7)
         elif features.ion_species.lower() == "phosphorus":
-            approx_range = 1.0 * (features.energy_keV ** 1.6)
+            approx_range = 1.0 * (features.energy_keV**1.6)
         else:
-            approx_range = 0.8 * (features.energy_keV ** 1.3)
+            approx_range = 0.8 * (features.energy_keV**1.3)
 
         junction_depth_nm = approx_range * 1.2  # Approximate
 
@@ -296,20 +293,17 @@ class IonVirtualMetrologyModel:
 
         return sheet_resistance, rs_std
 
-    def _predict_junction_depth_heuristic(
-        self,
-        features: IonVMFeatures
-    ) -> Tuple[float, float]:
+    def _predict_junction_depth_heuristic(self, features: IonVMFeatures) -> Tuple[float, float]:
         """Heuristic prediction for junction depth."""
         # Power law approximation
         if features.ion_species.lower() == "boron":
-            approx_range = 1.2 * (features.energy_keV ** 1.7)
+            approx_range = 1.2 * (features.energy_keV**1.7)
         elif features.ion_species.lower() == "phosphorus":
-            approx_range = 1.0 * (features.energy_keV ** 1.6)
+            approx_range = 1.0 * (features.energy_keV**1.6)
         elif features.ion_species.lower() == "arsenic":
-            approx_range = 0.8 * (features.energy_keV ** 1.3)
+            approx_range = 0.8 * (features.energy_keV**1.3)
         else:
-            approx_range = 1.0 * (features.energy_keV ** 1.5)
+            approx_range = 1.0 * (features.energy_keV**1.5)
 
         # Junction depth is approximately 1.2x projected range
         junction_depth = approx_range * 1.2
@@ -325,10 +319,7 @@ class IonVirtualMetrologyModel:
 
         return junction_depth, jd_std
 
-    def _predict_activation_heuristic(
-        self,
-        features: IonVMFeatures
-    ) -> Tuple[float, float]:
+    def _predict_activation_heuristic(self, features: IonVMFeatures) -> Tuple[float, float]:
         """Heuristic prediction for activation fraction."""
         if features.rtp_peak_temp_C is None:
             # No anneal
@@ -343,7 +334,7 @@ class IonVirtualMetrologyModel:
         # Dwell time effect
         if features.rtp_dwell_time_s:
             time_factor = min(features.rtp_dwell_time_s / 60.0, 1.0)
-            activation *= (0.7 + 0.3 * time_factor)
+            activation *= 0.7 + 0.3 * time_factor
 
         activation = min(activation, 0.95)  # Cap at 95%
 
@@ -395,7 +386,7 @@ class IonVirtualMetrologyModel:
             # In real implementation, would save sklearn/xgboost models
         }
 
-        with open(filepath, 'wb') as f:
+        with open(filepath, "wb") as f:
             pickle.dump(model_data, f)
 
     def load_model(self, filepath: str):
@@ -404,7 +395,7 @@ class IonVirtualMetrologyModel:
         Args:
             filepath: Path to model file
         """
-        with open(filepath, 'rb') as f:
+        with open(filepath, "rb") as f:
             model_data = pickle.load(f)
 
         self.model_version = model_data["version"]

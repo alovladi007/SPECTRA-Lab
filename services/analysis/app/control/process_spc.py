@@ -3,7 +3,7 @@ SPC Controllers for Ion Implantation, RTP, and Oxidation Processes
 Statistical Process Control implementations for advanced semiconductor processes
 """
 
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, List, Optional, Any
 from datetime import datetime
 from uuid import UUID
 import logging
@@ -12,12 +12,10 @@ import numpy as np
 from sqlalchemy.orm import Session
 
 from ..control.spc_fdc_r2r import (
-    SPCChart,
     IndividualsChart,
     EWMAChart,
     CUSUMChart,
     ControlLimits,
-    SPCViolation,
     AdaptiveSPCController,
 )
 
@@ -27,6 +25,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 # Ion Implantation SPC Controller
 # ============================================================================
+
 
 class IonImplantSPCController:
     """
@@ -165,10 +164,7 @@ class IonImplantSPCController:
 
                 if usl and lsl:
                     cp = (usl - lsl) / (6 * std)
-                    cpk = min(
-                        (usl - mean) / (3 * std),
-                        (mean - lsl) / (3 * std)
-                    )
+                    cpk = min((usl - mean) / (3 * std), (mean - lsl) / (3 * std))
 
         result = {
             "run_id": str(run_id),
@@ -248,6 +244,7 @@ class IonImplantSPCController:
 # RTP (Rapid Thermal Processing) SPC Controller
 # ============================================================================
 
+
 class RTPSPCController:
     """
     SPC controller for RTP processes.
@@ -305,8 +302,7 @@ class RTPSPCController:
         self.temperature_chart.limits = limits
 
         logger.info(
-            f"Initialized RTP temperature SPC: "
-            f"target={target_temp_c}°C ± {tolerance_c}°C"
+            f"Initialized RTP temperature SPC: " f"target={target_temp_c}°C ± {tolerance_c}°C"
         )
 
         return {
@@ -421,6 +417,7 @@ class RTPSPCController:
 # ============================================================================
 # Oxidation SPC Controller
 # ============================================================================
+
 
 class OxidationSPCController:
     """
@@ -554,10 +551,7 @@ class OxidationSPCController:
 
                 if usl and lsl:
                     cp = (usl - lsl) / (6 * std)
-                    cpk = min(
-                        (usl - mean) / (3 * std),
-                        (mean - lsl) / (3 * std)
-                    )
+                    cpk = min((usl - mean) / (3 * std), (mean - lsl) / (3 * std))
 
         result = {
             "run_id": str(run_id),
@@ -652,6 +646,7 @@ class OxidationSPCController:
 # Unified SPC Manager
 # ============================================================================
 
+
 class UnifiedSPCManager:
     """
     Unified manager for all SPC controllers.
@@ -697,8 +692,7 @@ class UnifiedSPCManager:
 
         if not controller:
             raise ValueError(
-                f"Unknown process type: {process_type}. "
-                f"Available: {list(controllers.keys())}"
+                f"Unknown process type: {process_type}. " f"Available: {list(controllers.keys())}"
             )
 
         return controller

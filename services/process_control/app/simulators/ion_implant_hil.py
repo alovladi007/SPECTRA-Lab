@@ -1,15 +1,20 @@
 """Ion Implantation Hardware-in-Loop (HIL) Simulator with SRIM-like physics."""
 
 import numpy as np
-from typing import Dict, List, Tuple, Optional, Any
+from typing import Dict, Tuple, Optional
 from dataclasses import dataclass
 from datetime import datetime
 import logging
-import math
 
 from app.drivers.ion_implant_driver import (
-    IonImplantDriver, IonSpecies, ImplantStatus,
-    SourceParameters, BeamParameters, ScanParameters, WaferParameters, DoseParameters
+    IonImplantDriver,
+    IonSpecies,
+    ImplantStatus,
+    SourceParameters,
+    BeamParameters,
+    ScanParameters,
+    WaferParameters,
+    DoseParameters,
 )
 
 logger = logging.getLogger(__name__)
@@ -40,6 +45,7 @@ SI_ATOMIC_NUMBER = 14
 @dataclass
 class IonProfile:
     """Ion implantation depth profile."""
+
     depth_nm: np.ndarray  # Depth points (nm)
     concentration_cm3: np.ndarray  # Dopant concentration (cm⁻³)
     projected_range_nm: float  # Mean projected range (Rp)
@@ -59,10 +65,7 @@ class SRIMPhysicsModel:
         self.rng = np.random.default_rng(seed=random_seed)
 
     def calculate_projected_range(
-        self,
-        ion_species: IonSpecies,
-        energy_keV: float,
-        tilt_angle_deg: float = 0.0
+        self, ion_species: IonSpecies, energy_keV: float, tilt_angle_deg: float = 0.0
     ) -> Tuple[float, float]:
         """
         Calculate projected range (Rp) and range straggle (ΔRp) using LSS theory.
@@ -77,8 +80,12 @@ class SRIMPhysicsModel:
         M_reduced = (M1 * M2) / (M1 + M2)
 
         # Reduced energy (Lindhard units)
-        a_TF = 0.8853 * 0.529 / (SI_ATOMIC_NUMBER**0.23 + SI_ATOMIC_NUMBER**0.23)  # Thomas-Fermi screening length (Å)
-        epsilon = 32.53 * M2 * energy_keV / (SI_ATOMIC_NUMBER * SI_ATOMIC_NUMBER * (M1 + M2))  # Reduced energy
+        a_TF = (
+            0.8853 * 0.529 / (SI_ATOMIC_NUMBER**0.23 + SI_ATOMIC_NUMBER**0.23)
+        )  # Thomas-Fermi screening length (Å)
+        epsilon = (
+            32.53 * M2 * energy_keV / (SI_ATOMIC_NUMBER * SI_ATOMIC_NUMBER * (M1 + M2))
+        )  # Reduced energy
 
         # Electronic and nuclear stopping
         # Simplified model - in real SRIM this is much more complex
@@ -88,7 +95,11 @@ class SRIMPhysicsModel:
         if epsilon < 0.1:
             s_n = k_n * 3.441 * np.sqrt(epsilon) * np.log(epsilon + 2.718)
         else:
-            s_n = k_n * np.log(1 + 1.1383 * epsilon) / (2 * (epsilon + 0.01321 * epsilon**0.21226 + 0.19593 * epsilon**0.5))
+            s_n = (
+                k_n
+                * np.log(1 + 1.1383 * epsilon)
+                / (2 * (epsilon + 0.01321 * epsilon**0.21226 + 0.19593 * epsilon**0.5))
+            )
 
         s_e = k_e * epsilon**0.45
         s_total = s_n + s_e
@@ -105,7 +116,7 @@ class SRIMPhysicsModel:
             A = 1.0
             n = 1.5
 
-        Rp_nm = A * (energy_keV ** n)
+        Rp_nm = A * (energy_keV**n)
 
         # Range straggle (typically 20-40% of Rp)
         straggle_ratio = 0.3 if ion_mass < SI_ATOMIC_MASS else 0.25
@@ -115,15 +126,13 @@ class SRIMPhysicsModel:
         tilt_rad = np.deg2rad(tilt_angle_deg)
         if tilt_angle_deg > 0:
             # Tilting reduces channeling, increases Rp slightly
-            Rp_nm *= (1.0 + 0.1 * np.sin(tilt_rad))
-            delta_Rp_nm *= (1.0 + 0.05 * np.sin(tilt_rad))
+            Rp_nm *= 1.0 + 0.1 * np.sin(tilt_rad)
+            delta_Rp_nm *= 1.0 + 0.05 * np.sin(tilt_rad)
 
         return Rp_nm, delta_Rp_nm
 
     def calculate_lateral_straggle(
-        self,
-        projected_range_nm: float,
-        range_straggle_nm: float
+        self, projected_range_nm: float, range_straggle_nm: float
     ) -> float:
         """Calculate lateral straggle (perpendicular to beam direction)."""
         # Lateral straggle is typically 50-70% of longitudinal straggle
@@ -136,7 +145,7 @@ class SRIMPhysicsModel:
         dose_cm2: float,
         tilt_angle_deg: float = 0.0,
         depth_resolution_nm: float = 1.0,
-        max_depth_nm: Optional[float] = None
+        max_depth_nm: Optional[float] = None,
     ) -> IonProfile:
         """
         Generate complete ion implantation depth profile.
@@ -184,7 +193,7 @@ class SRIMPhysicsModel:
             ion_species=ion_species,
             energy_keV=energy_keV,
             dose_cm2=dose_cm2,
-            tilt_angle_deg=tilt_angle_deg
+            tilt_angle_deg=tilt_angle_deg,
         )
 
     def simulate_dose_integration_noise(
@@ -192,7 +201,7 @@ class SRIMPhysicsModel:
         true_dose_cm2: float,
         beam_current_mA: float,
         integration_time_s: float,
-        wafer_area_cm2: float
+        wafer_area_cm2: float,
     ) -> float:
         """
         Simulate realistic dose integration noise.
@@ -214,7 +223,12 @@ class SRIMPhysicsModel:
 
         # Integrator drift (typically 0.1-0.5% over minutes)
         drift_rate_pct_per_min = 0.2
-        drift = (drift_rate_pct_per_min / 100) * (integration_time_s / 60) * true_dose_cm2 * self.rng.normal(0, 0.5)
+        drift = (
+            (drift_rate_pct_per_min / 100)
+            * (integration_time_s / 60)
+            * true_dose_cm2
+            * self.rng.normal(0, 0.5)
+        )
 
         # Charge collection efficiency variation (±0.5%)
         cce_variation = self.rng.normal(0, 0.005) * true_dose_cm2
@@ -225,10 +239,7 @@ class SRIMPhysicsModel:
         return max(0, measured_dose)  # Dose cannot be negative
 
     def simulate_scan_uniformity_map(
-        self,
-        wafer_diameter_mm: float,
-        scan_params: ScanParameters,
-        grid_points: int = 50
+        self, wafer_diameter_mm: float, scan_params: ScanParameters, grid_points: int = 50
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
         Simulate 2D dose uniformity map across wafer.
@@ -257,7 +268,7 @@ class SRIMPhysicsModel:
         # Edge rolloff (typical 2-5% at edge)
         edge_rolloff_frac = 0.03
         rolloff_width = 0.1 * r  # 10% of radius
-        edge_factor = 1.0 - edge_rolloff_frac * np.exp(-(r - R)**2 / (2 * rolloff_width**2))
+        edge_factor = 1.0 - edge_rolloff_frac * np.exp(-((r - R) ** 2) / (2 * rolloff_width**2))
         uniformity *= edge_factor
 
         # Scan pattern artifacts (depends on pattern type)
@@ -277,12 +288,12 @@ class SRIMPhysicsModel:
         # Corner bias (ion optics aberrations)
         corner_bias_strength = 0.02
         angle = np.arctan2(Y, X)
-        corner_factor = 1.0 - corner_bias_strength * np.cos(4 * angle) * (R / r)**2
+        corner_factor = 1.0 - corner_bias_strength * np.cos(4 * angle) * (R / r) ** 2
         uniformity *= corner_factor
 
         # Add random noise (beam jitter, 0.5% RMS)
         noise = self.rng.normal(0, 0.005, uniformity.shape)
-        uniformity *= (1.0 + noise)
+        uniformity *= 1.0 + noise
 
         # Ensure zero outside wafer
         uniformity[R > r] = 0
@@ -290,9 +301,7 @@ class SRIMPhysicsModel:
         return X, Y, uniformity
 
     def simulate_beam_jitter(
-        self,
-        nominal_position: Tuple[float, float],
-        dt: float = 0.01
+        self, nominal_position: Tuple[float, float], dt: float = 0.01
     ) -> Tuple[float, float]:
         """
         Simulate beam position jitter and drift.
@@ -323,14 +332,12 @@ class SRIMPhysicsModel:
 # HIL Driver Implementation
 # ============================================================================
 
+
 class IonImplantHILDriver(IonImplantDriver):
     """Hardware-in-Loop driver with physics simulation."""
 
     def __init__(
-        self,
-        equipment_id: str,
-        random_seed: Optional[int] = None,
-        wafer_diameter_mm: float = 300.0
+        self, equipment_id: str, random_seed: Optional[int] = None, wafer_diameter_mm: float = 300.0
     ):
         super().__init__(equipment_id)
         self.physics = SRIMPhysicsModel(random_seed=random_seed)
@@ -386,7 +393,9 @@ class IonImplantHILDriver(IonImplantDriver):
         if not self._is_connected:
             raise RuntimeError("Not connected to implanter")
 
-        logger.info(f"HIL: Turning on ion source: {params.ion_species} @ {params.extraction_voltage_kV} kV")
+        logger.info(
+            f"HIL: Turning on ion source: {params.ion_species} @ {params.extraction_voltage_kV} kV"
+        )
         self._source_params = params
 
         # Simulate beam current based on source parameters
@@ -396,7 +405,9 @@ class IonImplantHILDriver(IonImplantDriver):
         voltage_factor = (params.extraction_voltage_kV / 30.0) ** 0.5
 
         self._actual_beam_current_mA = base_current / species_factor * voltage_factor
-        self._actual_beam_current_mA += self.physics.rng.normal(0, 0.1 * self._actual_beam_current_mA)  # ±10% variation
+        self._actual_beam_current_mA += self.physics.rng.normal(
+            0, 0.1 * self._actual_beam_current_mA
+        )  # ±10% variation
 
         return True
 
@@ -414,7 +425,7 @@ class IonImplantHILDriver(IonImplantDriver):
                 "extraction_voltage_kV": 0.0,
                 "arc_voltage_V": 0.0,
                 "arc_current_A": 0.0,
-                "beam_current_mA": 0.0
+                "beam_current_mA": 0.0,
             }
 
         # Add some noise to readings
@@ -428,7 +439,7 @@ class IonImplantHILDriver(IonImplantDriver):
             "arc_voltage_V": self._source_params.arc_voltage_V + arc_v_noise,
             "arc_current_A": self._source_params.arc_current_A + arc_i_noise,
             "gas_flow_sccm": self._source_params.gas_flow_sccm,
-            "beam_current_mA": self._actual_beam_current_mA
+            "beam_current_mA": self._actual_beam_current_mA,
         }
 
     # Beam line control
@@ -449,7 +460,7 @@ class IonImplantHILDriver(IonImplantDriver):
                 "beam_on": False,
                 "acceleration_voltage_kV": 0.0,
                 "analyzer_field_T": 0.0,
-                "beam_current_mA": 0.0
+                "beam_current_mA": 0.0,
             }
 
         return {
@@ -457,7 +468,7 @@ class IonImplantHILDriver(IonImplantDriver):
             "acceleration_voltage_kV": self._beam_params.acceleration_voltage_kV,
             "analyzer_field_T": self._beam_params.analyzer_magnet_field_T,
             "beam_current_mA": self._actual_beam_current_mA,
-            "focus_voltage_kV": self._beam_params.focus_voltage_kV
+            "focus_voltage_kV": self._beam_params.focus_voltage_kV,
         }
 
     # Beam steering
@@ -483,8 +494,7 @@ class IonImplantHILDriver(IonImplantDriver):
         # Pre-calculate uniformity map
         if self._scan_params:
             self._uniformity_map = self.physics.simulate_scan_uniformity_map(
-                self.wafer_diameter_mm,
-                self._scan_params
+                self.wafer_diameter_mm, self._scan_params
             )
 
         return True
@@ -510,7 +520,9 @@ class IonImplantHILDriver(IonImplantDriver):
 
     async def get_wafer_position(self) -> WaferParameters:
         if self._wafer_params is None:
-            return WaferParameters(tilt_angle_deg=0.0, rotation_angle_deg=0.0, rotation_speed_rpm=0.0)
+            return WaferParameters(
+                tilt_angle_deg=0.0, rotation_angle_deg=0.0, rotation_speed_rpm=0.0
+            )
         return self._wafer_params
 
     # Dose control
@@ -526,7 +538,7 @@ class IonImplantHILDriver(IonImplantDriver):
             ion_species=self._source_params.ion_species,
             energy_keV=self._beam_params.acceleration_voltage_kV,
             dose_cm2=params.target_dose_cm2,
-            tilt_angle_deg=tilt_angle
+            tilt_angle_deg=tilt_angle,
         )
 
         logger.info(f"  Projected range: {self._beam_profile.projected_range_nm:.1f} nm")
@@ -571,14 +583,16 @@ class IonImplantHILDriver(IonImplantDriver):
                 "elapsed_time_s": 0.0,
                 "run_id": None,
                 "projected_range_nm": None,
-                "range_straggle_nm": None
+                "range_straggle_nm": None,
             }
 
         if self.status == ImplantStatus.RUNNING and self._implant_start_time:
             elapsed = (datetime.now() - self._implant_start_time).total_seconds()
 
             # Simulate dose accumulation with noise
-            ideal_dose_rate = self._actual_beam_current_mA * 1e-3 / (1.6e-19 * self._dose_params.wafer_area_cm2)
+            ideal_dose_rate = (
+                self._actual_beam_current_mA * 1e-3 / (1.6e-19 * self._dose_params.wafer_area_cm2)
+            )
             ideal_dose = ideal_dose_rate * elapsed
 
             # Add integration noise
@@ -586,16 +600,24 @@ class IonImplantHILDriver(IonImplantDriver):
                 true_dose_cm2=min(ideal_dose, self._dose_params.target_dose_cm2),
                 beam_current_mA=self._actual_beam_current_mA,
                 integration_time_s=elapsed,
-                wafer_area_cm2=self._dose_params.wafer_area_cm2
+                wafer_area_cm2=self._dose_params.wafer_area_cm2,
             )
 
             # Check if done
             if self._current_dose >= self._dose_params.target_dose_cm2:
                 await self.stop_implant()
 
-        percent_complete = (self._current_dose / self._dose_params.target_dose_cm2) * 100 if self._dose_params.target_dose_cm2 > 0 else 0.0
+        percent_complete = (
+            (self._current_dose / self._dose_params.target_dose_cm2) * 100
+            if self._dose_params.target_dose_cm2 > 0
+            else 0.0
+        )
         integrated_charge = self._current_dose * self._dose_params.wafer_area_cm2 * 1.6e-19
-        elapsed = (datetime.now() - self._implant_start_time).total_seconds() if self._implant_start_time else 0.0
+        elapsed = (
+            (datetime.now() - self._implant_start_time).total_seconds()
+            if self._implant_start_time
+            else 0.0
+        )
 
         result = {
             "current_dose_cm2": self._current_dose,
@@ -603,7 +625,7 @@ class IonImplantHILDriver(IonImplantDriver):
             "percent_complete": percent_complete,
             "integrated_charge_C": integrated_charge,
             "elapsed_time_s": elapsed,
-            "run_id": self._run_id
+            "run_id": self._run_id,
         }
 
         # Add profile info if available
@@ -624,7 +646,7 @@ class IonImplantHILDriver(IonImplantDriver):
             "source_chamber_mTorr": 1e-4,
             "analyzer_chamber_mTorr": 5e-6,
             "process_chamber_mTorr": 1e-5,
-            "beamline_mTorr": 2e-6
+            "beamline_mTorr": 2e-6,
         }
 
         # Add 10% noise
@@ -642,7 +664,7 @@ class IonImplantHILDriver(IonImplantDriver):
             "cooling_water": True,
             "e_stop": True,
             "x_ray_level": True,
-            "ground_fault": True
+            "ground_fault": True,
         }
 
     # Additional HIL-specific methods
@@ -656,8 +678,4 @@ class IonImplantHILDriver(IonImplantDriver):
 
 
 # Export
-__all__ = [
-    "IonImplantHILDriver",
-    "SRIMPhysicsModel",
-    "IonProfile"
-]
+__all__ = ["IonImplantHILDriver", "SRIMPhysicsModel", "IonProfile"]

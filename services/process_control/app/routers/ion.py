@@ -27,15 +27,12 @@ from app.models.job import (
     JobStore,
     JobType,
     Job,
-    JobResponse,
-    job_to_response,
 )
 from app.tasks.ion_tasks import (
     execute_ion_run,
     simulate_dose_profile,
     validate_ion_recipe,
 )
-
 
 # ============================================================================
 # Router Setup
@@ -50,6 +47,7 @@ router = APIRouter(
 # ============================================================================
 # Request/Response Models
 # ============================================================================
+
 
 class IonRunRequest(BaseModel):
     """Request to create an ion implantation run."""
@@ -93,6 +91,7 @@ class IonRunRequest(BaseModel):
 
 class IonRunResponse(BaseModel):
     """Response for ion run creation."""
+
     run_id: str
     job_id: str
     status: str
@@ -102,6 +101,7 @@ class IonRunResponse(BaseModel):
 
 class IonRunStatus(BaseModel):
     """Full ion run status with results."""
+
     run_id: str
     job_id: str
     status: str
@@ -133,6 +133,7 @@ class IonRunStatus(BaseModel):
 
 class DoseProfileRequest(BaseModel):
     """Request for dose profile simulation."""
+
     species: str = Field(..., description="Dopant species")
     energy_kev: float = Field(..., ge=1, le=200, description="Implant energy (keV)")
     dose_atoms_cm2: float = Field(..., ge=1e11, le=1e16, description="Dose (atoms/cm²)")
@@ -153,6 +154,7 @@ class DoseProfileRequest(BaseModel):
 
 class DoseProfileResponse(BaseModel):
     """Response with 1D and 2D dose profiles."""
+
     profile_1d: dict
     profile_2d: dict
     metadata: dict
@@ -161,6 +163,7 @@ class DoseProfileResponse(BaseModel):
 # ============================================================================
 # Endpoints
 # ============================================================================
+
 
 @router.post(
     "/runs",
@@ -378,6 +381,7 @@ async def list_ion_runs(
     if status:
         try:
             from app.models.job import JobStatus as JobStatusEnum
+
             status_filter = JobStatusEnum(status)
         except ValueError:
             raise HTTPException(
@@ -516,6 +520,7 @@ async def cancel_ion_run(
 
     # Check if cancellable
     from app.models.job import JobStatus as JobStatusEnum
+
     if job.status not in [JobStatusEnum.QUEUED, JobStatusEnum.RUNNING]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -531,6 +536,7 @@ async def cancel_ion_run(
 
     # Revoke Celery task
     from app.celery_app import celery_app
+
     celery_app.control.revoke(job.id, terminate=True)
 
     # Audit log
@@ -577,10 +583,13 @@ async def get_dose_profile(
     db = next(get_db())
 
     try:
-        profile = db.query(ImplantDoseProfile).filter(
-            ImplantDoseProfile.id == UUID(profile_id),
-            ImplantDoseProfile.is_deleted == False
-        ).first()
+        profile = (
+            db.query(ImplantDoseProfile)
+            .filter(
+                ImplantDoseProfile.id == UUID(profile_id), ImplantDoseProfile.is_deleted == False
+            )
+            .first()
+        )
 
         if not profile:
             raise HTTPException(
@@ -650,7 +659,6 @@ async def list_dose_profiles(
     user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
 ) -> List[dict]:
     """List dose profiles for user's organization."""
-    from uuid import UUID
     from app.models.job import get_db
     from services.shared.db.models import ImplantDoseProfile
 
@@ -659,7 +667,7 @@ async def list_dose_profiles(
     try:
         query = db.query(ImplantDoseProfile).filter(
             ImplantDoseProfile.organization_id == user.org_id,
-            ImplantDoseProfile.is_deleted == False
+            ImplantDoseProfile.is_deleted == False,
         )
 
         # Apply filters
@@ -673,20 +681,24 @@ async def list_dose_profiles(
             query = query.filter(ImplantDoseProfile.energy_keV <= max_energy_keV)
 
         # Apply pagination
-        profiles = query.order_by(ImplantDoseProfile.created_at.desc()).limit(limit).offset(offset).all()
+        profiles = (
+            query.order_by(ImplantDoseProfile.created_at.desc()).limit(limit).offset(offset).all()
+        )
 
         results = []
         for profile in profiles:
-            results.append({
-                "id": str(profile.id),
-                "run_id": str(profile.run_id),
-                "ion_species": profile.ion_species,
-                "energy_keV": profile.energy_keV,
-                "dose_cm2": profile.dose_cm2,
-                "projected_range_nm": profile.projected_range_nm,
-                "straggle_nm": profile.straggle_nm,
-                "created_at": profile.created_at,
-            })
+            results.append(
+                {
+                    "id": str(profile.id),
+                    "run_id": str(profile.run_id),
+                    "ion_species": profile.ion_species,
+                    "energy_keV": profile.energy_keV,
+                    "dose_cm2": profile.dose_cm2,
+                    "projected_range_nm": profile.projected_range_nm,
+                    "straggle_nm": profile.straggle_nm,
+                    "created_at": profile.created_at,
+                }
+            )
 
         return results
 
@@ -731,10 +743,13 @@ async def get_run_telemetry(
 
     try:
         # Find profile by run_id
-        profile = db.query(ImplantDoseProfile).filter(
-            ImplantDoseProfile.run_id == UUID(run_id),
-            ImplantDoseProfile.is_deleted == False
-        ).first()
+        profile = (
+            db.query(ImplantDoseProfile)
+            .filter(
+                ImplantDoseProfile.run_id == UUID(run_id), ImplantDoseProfile.is_deleted == False
+            )
+            .first()
+        )
 
         if not profile:
             raise HTTPException(
@@ -746,9 +761,7 @@ async def get_run_telemetry(
         require_org_access(profile.organization_id, user)
 
         # Query telemetry
-        query = db.query(ImplantTelemetry).filter(
-            ImplantTelemetry.run_id == UUID(run_id)
-        )
+        query = db.query(ImplantTelemetry).filter(ImplantTelemetry.run_id == UUID(run_id))
 
         if start_time:
             query = query.filter(ImplantTelemetry.ts >= start_time)
@@ -787,7 +800,7 @@ async def get_run_telemetry(
                     "gas_flows": t.gas_flows,
                 }
                 for t in telemetry
-            ]
+            ],
         }
 
         return data
@@ -891,9 +904,13 @@ async def get_spc_alerts(
 
     try:
         # Query SPC alerts for ion implantation
-        query = db.query(SPCAlert).join(SPCAlert.series).filter(
-            SPCAlert.series.has(organization_id=user.org_id),
-            SPCAlert.series.has(process_type="ion_implant")
+        query = (
+            db.query(SPCAlert)
+            .join(SPCAlert.series)
+            .filter(
+                SPCAlert.series.has(organization_id=user.org_id),
+                SPCAlert.series.has(process_type="ion_implant"),
+            )
         )
 
         # Apply filters
@@ -910,19 +927,23 @@ async def get_spc_alerts(
 
         results = []
         for alert in alerts:
-            results.append({
-                "id": str(alert.id),
-                "series_id": str(alert.series_id),
-                "timestamp": alert.timestamp,
-                "alert_type": alert.alert_type,
-                "rule_violated": alert.rule_violated,
-                "description": alert.description,
-                "severity": alert.severity,
-                "acknowledged": alert.acknowledged,
-                "acknowledged_by": str(alert.acknowledged_by) if alert.acknowledged_by else None,
-                "acknowledged_at": alert.acknowledged_at,
-                "resolution_notes": alert.resolution_notes,
-            })
+            results.append(
+                {
+                    "id": str(alert.id),
+                    "series_id": str(alert.series_id),
+                    "timestamp": alert.timestamp,
+                    "alert_type": alert.alert_type,
+                    "rule_violated": alert.rule_violated,
+                    "description": alert.description,
+                    "severity": alert.severity,
+                    "acknowledged": alert.acknowledged,
+                    "acknowledged_by": (
+                        str(alert.acknowledged_by) if alert.acknowledged_by else None
+                    ),
+                    "acknowledged_at": alert.acknowledged_at,
+                    "resolution_notes": alert.resolution_notes,
+                }
+            )
 
         return results
 

@@ -5,7 +5,6 @@ import numpy as np
 from app.models.rtp_thermal import (
     RTPThermalPlant,
     SiliconThermalProperties,
-    STEFAN_BOLTZMANN,
 )
 
 
@@ -210,14 +209,10 @@ class TestRTPThermalPlant:
         # Turn off lamps and cool with different gas flows
         for _ in range(20):
             plant1.update(
-                dt=1.0,
-                lamp_powers_pct=np.array([0, 0, 0, 0]),
-                gas_flow_sccm=1000.0  # Low flow
+                dt=1.0, lamp_powers_pct=np.array([0, 0, 0, 0]), gas_flow_sccm=1000.0  # Low flow
             )
             plant2.update(
-                dt=1.0,
-                lamp_powers_pct=np.array([0, 0, 0, 0]),
-                gas_flow_sccm=10000.0  # High flow
+                dt=1.0, lamp_powers_pct=np.array([0, 0, 0, 0]), gas_flow_sccm=10000.0  # High flow
             )
 
         # Higher flow should cool faster
@@ -238,12 +233,12 @@ class TestRTPThermalPlant:
             plant1.update(
                 dt=1.0,
                 lamp_powers_pct=np.array([0, 0, 0, 0]),
-                chamber_pressure_Pa=1000.0  # Low pressure (vacuum)
+                chamber_pressure_Pa=1000.0,  # Low pressure (vacuum)
             )
             plant2.update(
                 dt=1.0,
                 lamp_powers_pct=np.array([0, 0, 0, 0]),
-                chamber_pressure_Pa=101325.0  # Atmospheric
+                chamber_pressure_Pa=101325.0,  # Atmospheric
             )
 
         # Atmospheric pressure should cool faster (more convection)

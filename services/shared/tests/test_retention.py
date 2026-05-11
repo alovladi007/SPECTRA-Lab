@@ -27,10 +27,10 @@ celery = pytest.importorskip("celery")
 
 from services.analysis.app.tasks import retention  # noqa: E402
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def engine():
@@ -107,6 +107,7 @@ def _count(engine, table):
 # Dry-run path
 # ---------------------------------------------------------------------------
 
+
 def test_dry_run_does_not_delete_old_audit_logs(monkeypatch, engine):
     monkeypatch.setenv("RETENTION_DRY_RUN", "true")
     # 7-year policy: insert one 8-year-old row + one new row.
@@ -143,6 +144,7 @@ def test_dry_run_only_disabled_by_literal_false(monkeypatch):
 # Apply path
 # ---------------------------------------------------------------------------
 
+
 def test_apply_deletes_only_eligible_rows(monkeypatch, engine):
     monkeypatch.setenv("RETENTION_DRY_RUN", "false")
 
@@ -177,6 +179,7 @@ def test_apply_with_no_eligible_rows_is_a_no_op(monkeypatch, engine):
 # Kill switch
 # ---------------------------------------------------------------------------
 
+
 def test_run_retention_short_circuits_when_paused(monkeypatch, engine):
     monkeypatch.setenv("RETENTION_DRY_RUN", "false")
     monkeypatch.setattr(retention, "is_paused", lambda: True)
@@ -195,6 +198,7 @@ def test_run_retention_short_circuits_when_paused(monkeypatch, engine):
 # run_retention end-to-end (DB side)
 # ---------------------------------------------------------------------------
 
+
 def test_run_retention_applies_db_policies_only(monkeypatch, engine):
     """run_retention should iterate DB policies + S3 policies, but with S3
     disabled by the autouse fixture, only DB policies should affect anything."""
@@ -210,7 +214,9 @@ def test_run_retention_applies_db_policies_only(monkeypatch, engine):
     assert by_policy["cvd_telemetry"]["deleted_rows"] == 1
     # S3 policies should be present in the report but report 0 because
     # is_enabled() was stubbed to False.
-    s3_keys = {r["policy"] for r in result["results"] if r.get("prefix") is not None or "prefix" in r}
+    s3_keys = {
+        r["policy"] for r in result["results"] if r.get("prefix") is not None or "prefix" in r
+    }
     assert {"telemetry_blobs", "exports"}.issubset(s3_keys)
     for r in result["results"]:
         if "prefix" in r:
@@ -236,6 +242,7 @@ def test_run_retention_with_only_filter(monkeypatch, engine):
 # ---------------------------------------------------------------------------
 # Schema sanity
 # ---------------------------------------------------------------------------
+
 
 def test_db_policies_table_is_well_formed():
     """Every policy must have the four required keys, sane defaults."""

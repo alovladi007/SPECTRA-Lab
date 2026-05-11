@@ -10,13 +10,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from enum import Enum
 
-
 # ============================================================================
 # Enums
 # ============================================================================
 
+
 class OxidationFurnaceType(str, Enum):
     """Oxidation furnace types"""
+
     HORIZONTAL_TUBE = "horizontal_tube"
     VERTICAL_TUBE = "vertical_tube"
     BATCH = "batch"
@@ -25,6 +26,7 @@ class OxidationFurnaceType(str, Enum):
 
 class OxidationType(str, Enum):
     """Oxidation process types"""
+
     DRY = "dry"
     WET = "wet"
     STEAM = "steam"
@@ -34,6 +36,7 @@ class OxidationType(str, Enum):
 
 class OxideApplication(str, Enum):
     """Oxide layer applications"""
+
     GATE_OXIDE = "gate_oxide"
     FIELD_OXIDE = "field_oxide"
     MASK_OXIDE = "mask_oxide"
@@ -43,6 +46,7 @@ class OxideApplication(str, Enum):
 
 class RunStatus(str, Enum):
     """Oxidation run status"""
+
     QUEUED = "queued"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -52,6 +56,7 @@ class RunStatus(str, Enum):
 
 class MeasurementType(str, Enum):
     """Measurement method for oxide characterization"""
+
     ELLIPSOMETRY = "ellipsometry"
     REFLECTOMETRY = "reflectometry"
     CV = "cv"
@@ -62,8 +67,10 @@ class MeasurementType(str, Enum):
 # Furnace Schemas
 # ============================================================================
 
+
 class OxidationFurnaceBase(BaseModel):
     """Base schema for Oxidation Furnace"""
+
     name: str = Field(..., min_length=1, max_length=255, description="Furnace name")
     furnace_type: OxidationFurnaceType
     manufacturer: Optional[str] = Field(None, max_length=100)
@@ -86,8 +93,12 @@ class OxidationFurnaceBase(BaseModel):
     # Calibration and maintenance
     is_active: bool = True
     is_calibrated: bool = True
-    temperature_uniformity_c: Optional[float] = Field(None, description="+/- temperature variation across zones")
-    capabilities: Dict[str, Any] = Field(default_factory=dict, description="Additional capabilities")
+    temperature_uniformity_c: Optional[float] = Field(
+        None, description="+/- temperature variation across zones"
+    )
+    capabilities: Dict[str, Any] = Field(
+        default_factory=dict, description="Additional capabilities"
+    )
 
     # Status and metadata
     location: Optional[str] = Field(None, max_length=255)
@@ -96,11 +107,13 @@ class OxidationFurnaceBase(BaseModel):
 
 class OxidationFurnaceCreate(OxidationFurnaceBase):
     """Schema for creating an Oxidation Furnace"""
+
     org_id: UUID
 
 
 class OxidationFurnaceUpdate(BaseModel):
     """Schema for updating an Oxidation Furnace"""
+
     name: Optional[str] = None
     is_active: Optional[bool] = None
     is_calibrated: Optional[bool] = None
@@ -113,6 +126,7 @@ class OxidationFurnaceUpdate(BaseModel):
 
 class OxidationFurnaceSchema(OxidationFurnaceBase):
     """Schema for Oxidation Furnace response"""
+
     id: UUID
     org_id: UUID
     last_pm_date: Optional[datetime] = None
@@ -128,8 +142,10 @@ class OxidationFurnaceSchema(OxidationFurnaceBase):
 # Recipe Schemas
 # ============================================================================
 
+
 class OxidationRecipeBase(BaseModel):
     """Base schema for Oxidation Recipe"""
+
     name: str = Field(..., min_length=1, max_length=255)
     version: str = Field(default="1.0", max_length=50)
     description: Optional[str] = None
@@ -156,32 +172,38 @@ class OxidationRecipeBase(BaseModel):
     temperature_profile: Optional[Dict[str, Any]] = Field(
         None,
         description="Multi-zone temperature profile",
-        examples=[{
-            "zones": {"zone1": 1000, "zone2": 1000, "zone3": 1000},
-            "ramp_rate": 10,
-            "soak_time": 30
-        }]
+        examples=[
+            {
+                "zones": {"zone1": 1000, "zone2": 1000, "zone3": 1000},
+                "ramp_rate": 10,
+                "soak_time": 30,
+            }
+        ],
     )
 
     gas_sequence: Optional[List[Dict[str, Any]]] = Field(
         None,
         description="Multi-step gas flow changes",
-        examples=[[
-            {"step": 1, "o2_sccm": 100, "n2_sccm": 500, "duration_min": 15},
-            {"step": 2, "o2_sccm": 50, "n2_sccm": 500, "duration_min": 45}
-        ]]
+        examples=[
+            [
+                {"step": 1, "o2_sccm": 100, "n2_sccm": 500, "duration_min": 15},
+                {"step": 2, "o2_sccm": 50, "n2_sccm": 500, "duration_min": 45},
+            ]
+        ],
     )
 
     recipe_steps: Optional[List[Dict[str, Any]]] = Field(
         None,
         description="Sequential recipe execution steps",
-        examples=[[
-            {"step": 1, "name": "Load", "duration_min": 5},
-            {"step": 2, "name": "Ramp", "duration_min": 20},
-            {"step": 3, "name": "Soak", "duration_min": 60},
-            {"step": 4, "name": "Cool", "duration_min": 30},
-            {"step": 5, "name": "Unload", "duration_min": 5}
-        ]]
+        examples=[
+            [
+                {"step": 1, "name": "Load", "duration_min": 5},
+                {"step": 2, "name": "Ramp", "duration_min": 20},
+                {"step": 3, "name": "Soak", "duration_min": 60},
+                {"step": 4, "name": "Cool", "duration_min": 30},
+                {"step": 5, "name": "Unload", "duration_min": 5},
+            ]
+        ],
     )
 
     # Safety and metadata
@@ -190,7 +212,7 @@ class OxidationRecipeBase(BaseModel):
     max_time_limit_min: Optional[float] = Field(None, gt=0)
     status: str = Field(default="DRAFT", description="Recipe status (DRAFT, APPROVED, DEPRECATED)")
 
-    @field_validator('o2_flow_sccm', 'n2_flow_sccm', 'h2_flow_sccm')
+    @field_validator("o2_flow_sccm", "n2_flow_sccm", "h2_flow_sccm")
     @classmethod
     def validate_flow_rates(cls, v: float) -> float:
         """Validate flow rates are non-negative"""
@@ -198,7 +220,7 @@ class OxidationRecipeBase(BaseModel):
             raise ValueError("Flow rates must be non-negative")
         return v
 
-    @field_validator('temperature_c', 'time_minutes')
+    @field_validator("temperature_c", "time_minutes")
     @classmethod
     def validate_positive_values(cls, v: float) -> float:
         """Validate temperature and time are positive"""
@@ -209,6 +231,7 @@ class OxidationRecipeBase(BaseModel):
 
 class OxidationRecipeCreate(OxidationRecipeBase):
     """Schema for creating an Oxidation Recipe"""
+
     furnace_id: UUID
     org_id: UUID
     created_by_id: UUID
@@ -216,6 +239,7 @@ class OxidationRecipeCreate(OxidationRecipeBase):
 
 class OxidationRecipeUpdate(BaseModel):
     """Schema for updating an Oxidation Recipe"""
+
     name: Optional[str] = None
     description: Optional[str] = None
     temperature_c: Optional[float] = None
@@ -234,6 +258,7 @@ class OxidationRecipeUpdate(BaseModel):
 
 class OxidationRecipeSchema(OxidationRecipeBase):
     """Schema for Oxidation Recipe response"""
+
     id: UUID
     furnace_id: UUID
     org_id: UUID
@@ -255,8 +280,10 @@ class OxidationRecipeSchema(OxidationRecipeBase):
 # Run Schemas
 # ============================================================================
 
+
 class OxidationRunBase(BaseModel):
     """Base schema for Oxidation Run"""
+
     lot_id: Optional[str] = Field(None, max_length=100)
     wafer_ids: List[str] = Field(..., min_length=1, description="List of wafer IDs")
     wafer_count: int = Field(..., ge=1, description="Number of wafers")
@@ -265,7 +292,7 @@ class OxidationRunBase(BaseModel):
     boat_position_map: Optional[Dict[str, Any]] = Field(
         None,
         description="Position mapping of wafers in boat",
-        examples=[{"W001": 1, "W002": 2, "W003": 3}]
+        examples=[{"W001": 1, "W002": 2, "W003": 3}],
     )
 
     # Actual process conditions
@@ -283,7 +310,7 @@ class OxidationRunBase(BaseModel):
     operator: Optional[str] = Field(None, max_length=255)
     notes: Optional[str] = None
 
-    @field_validator('wafer_ids')
+    @field_validator("wafer_ids")
     @classmethod
     def validate_unique_wafers(cls, v: List[str]) -> List[str]:
         """Ensure wafer IDs are unique"""
@@ -294,6 +321,7 @@ class OxidationRunBase(BaseModel):
 
 class OxidationRunCreate(OxidationRunBase):
     """Schema for creating an Oxidation Run"""
+
     recipe_id: UUID
     furnace_id: UUID
     org_id: UUID
@@ -302,6 +330,7 @@ class OxidationRunCreate(OxidationRunBase):
 
 class OxidationRunUpdate(BaseModel):
     """Schema for updating an Oxidation Run"""
+
     status: Optional[RunStatus] = None
     actual_temperature_c: Optional[float] = None
     actual_time_minutes: Optional[float] = None
@@ -316,6 +345,7 @@ class OxidationRunUpdate(BaseModel):
 
 class OxidationRunSchema(OxidationRunBase):
     """Schema for Oxidation Run response"""
+
     id: UUID
     recipe_id: UUID
     furnace_id: UUID
@@ -343,8 +373,10 @@ class OxidationRunSchema(OxidationRunBase):
 # Result Schemas
 # ============================================================================
 
+
 class OxidationResultBase(BaseModel):
     """Base schema for Oxidation Result"""
+
     wafer_id: str = Field(..., max_length=100)
     measurement_type: MeasurementType
 
@@ -366,12 +398,14 @@ class OxidationResultBase(BaseModel):
     measurement_points: Optional[Dict[str, Any]] = Field(
         None,
         description="Multi-point measurement data",
-        examples=[{
-            "points": [
-                {"x_mm": 0, "y_mm": 0, "thickness_nm": 101.2},
-                {"x_mm": 10, "y_mm": 0, "thickness_nm": 101.5}
-            ]
-        }]
+        examples=[
+            {
+                "points": [
+                    {"x_mm": 0, "y_mm": 0, "thickness_nm": 101.2},
+                    {"x_mm": 10, "y_mm": 0, "thickness_nm": 101.5},
+                ]
+            }
+        ],
     )
 
     measured_by: Optional[str] = Field(None, max_length=255)
@@ -389,12 +423,14 @@ class OxidationResultBase(BaseModel):
 
 class OxidationResultCreate(OxidationResultBase):
     """Schema for creating an Oxidation Result"""
+
     run_id: UUID
     measurement_timestamp: Optional[datetime] = None
 
 
 class OxidationResultUpdate(BaseModel):
     """Schema for updating an Oxidation Result"""
+
     thickness_nm: Optional[float] = None
     thickness_std_dev: Optional[float] = None
     uniformity_percent: Optional[float] = None
@@ -411,6 +447,7 @@ class OxidationResultUpdate(BaseModel):
 
 class OxidationResultSchema(OxidationResultBase):
     """Schema for Oxidation Result response"""
+
     id: UUID
     run_id: UUID
     org_id: UUID
@@ -427,8 +464,10 @@ class OxidationResultSchema(OxidationResultBase):
 # Telemetry Schemas
 # ============================================================================
 
+
 class OxidationTelemetryCreate(BaseModel):
     """Schema for creating Oxidation Telemetry point"""
+
     run_id: UUID
     ts: datetime
 
@@ -436,7 +475,7 @@ class OxidationTelemetryCreate(BaseModel):
     temperature_zones_c: Dict[str, float] = Field(
         ...,
         description="Temperature readings from all zones",
-        examples=[{"zone1": 1000.5, "zone2": 1000.2, "zone3": 999.8}]
+        examples=[{"zone1": 1000.5, "zone2": 1000.2, "zone3": 999.8}],
     )
     temperature_setpoint_c: Optional[float] = None
     temperature_deviation_c: Optional[float] = None
@@ -458,7 +497,7 @@ class OxidationTelemetryCreate(BaseModel):
     pid_output_pct: Optional[Dict[str, float]] = Field(
         None,
         description="PID controller output per zone",
-        examples=[{"zone1": 45.2, "zone2": 46.1, "zone3": 44.8}]
+        examples=[{"zone1": 45.2, "zone2": 46.1, "zone3": 44.8}],
     )
 
     # Other signals
@@ -467,6 +506,7 @@ class OxidationTelemetryCreate(BaseModel):
 
 class OxidationTelemetrySchema(OxidationTelemetryCreate):
     """Schema for Oxidation Telemetry response"""
+
     id: UUID
     org_id: UUID
 
@@ -475,14 +515,17 @@ class OxidationTelemetrySchema(OxidationTelemetryCreate):
 
 class OxidationTelemetryBulkCreate(BaseModel):
     """Schema for bulk telemetry insert"""
+
     run_id: UUID
     data_points: List[OxidationTelemetryCreate] = Field(..., min_length=1)
 
-    @field_validator('data_points')
+    @field_validator("data_points")
     @classmethod
-    def validate_all_same_run(cls, v: List[OxidationTelemetryCreate], info) -> List[OxidationTelemetryCreate]:
+    def validate_all_same_run(
+        cls, v: List[OxidationTelemetryCreate], info
+    ) -> List[OxidationTelemetryCreate]:
         """Ensure all points have the same run_id"""
-        run_id = info.data.get('run_id')
+        run_id = info.data.get("run_id")
         for point in v:
             if point.run_id != run_id:
                 raise ValueError("All telemetry points must have the same run_id")
@@ -493,13 +536,15 @@ class OxidationTelemetryBulkCreate(BaseModel):
 # SPC Schemas
 # ============================================================================
 
+
 class OxidationSPCSeriesBase(BaseModel):
     """Base schema for SPC Series"""
+
     name: str = Field(..., min_length=1, max_length=255)
     parameter: str = Field(
         ...,
         max_length=100,
-        description="Parameter being tracked (e.g., 'thickness', 'uniformity', 'refractive_index')"
+        description="Parameter being tracked (e.g., 'thickness', 'uniformity', 'refractive_index')",
     )
 
     # Control limits
@@ -521,6 +566,7 @@ class OxidationSPCSeriesBase(BaseModel):
 
 class OxidationSPCSeriesCreate(OxidationSPCSeriesBase):
     """Schema for creating an SPC Series"""
+
     recipe_id: Optional[UUID] = None
     furnace_id: Optional[UUID] = None
     org_id: UUID
@@ -528,6 +574,7 @@ class OxidationSPCSeriesCreate(OxidationSPCSeriesBase):
 
 class OxidationSPCSeriesUpdate(BaseModel):
     """Schema for updating an SPC Series"""
+
     name: Optional[str] = None
     target: Optional[float] = None
     ucl: Optional[float] = None
@@ -543,6 +590,7 @@ class OxidationSPCSeriesUpdate(BaseModel):
 
 class OxidationSPCSeriesSchema(OxidationSPCSeriesBase):
     """Schema for SPC Series response"""
+
     id: UUID
     recipe_id: Optional[UUID]
     furnace_id: Optional[UUID]
@@ -555,16 +603,18 @@ class OxidationSPCSeriesSchema(OxidationSPCSeriesBase):
 
 class OxidationSPCPointBase(BaseModel):
     """Base schema for SPC Point"""
+
     value: float
     violation: bool = False
     violation_rules: Optional[List[str]] = Field(
         None,
-        description="List of violated rules (e.g., ['western_electric_1', 'western_electric_2'])"
+        description="List of violated rules (e.g., ['western_electric_1', 'western_electric_2'])",
     )
 
 
 class OxidationSPCPointCreate(OxidationSPCPointBase):
     """Schema for creating an SPC Point"""
+
     series_id: UUID
     run_id: Optional[UUID] = None
     ts: datetime
@@ -572,6 +622,7 @@ class OxidationSPCPointCreate(OxidationSPCPointBase):
 
 class OxidationSPCPointSchema(OxidationSPCPointBase):
     """Schema for SPC Point response"""
+
     id: UUID
     series_id: UUID
     run_id: Optional[UUID]
@@ -585,8 +636,10 @@ class OxidationSPCPointSchema(OxidationSPCPointBase):
 # Query Schemas
 # ============================================================================
 
+
 class OxidationRunQuery(BaseModel):
     """Schema for querying Oxidation runs"""
+
     org_id: Optional[UUID] = None
     furnace_id: Optional[UUID] = None
     recipe_id: Optional[UUID] = None
@@ -607,13 +660,12 @@ class OxidationRunQuery(BaseModel):
 
 class OxidationAnalyticsRequest(BaseModel):
     """Schema for analytics request"""
+
     metric: str = Field(
-        ...,
-        description="Metric to analyze (e.g., 'thickness', 'uniformity', 'refractive_index')"
+        ..., description="Metric to analyze (e.g., 'thickness', 'uniformity', 'refractive_index')"
     )
     aggregation: str = Field(
-        default="mean",
-        description="Aggregation function (mean, median, std, min, max)"
+        default="mean", description="Aggregation function (mean, median, std, min, max)"
     )
 
     # Filters
@@ -626,19 +678,16 @@ class OxidationAnalyticsRequest(BaseModel):
 
     # Grouping
     group_by: Optional[List[str]] = Field(
-        None,
-        description="Group by fields (e.g., ['recipe_id', 'furnace_id'])"
+        None, description="Group by fields (e.g., ['recipe_id', 'furnace_id'])"
     )
 
     # Time binning
-    time_bin: Optional[str] = Field(
-        None,
-        description="Time bin size (e.g., '1h', '1d', '1w')"
-    )
+    time_bin: Optional[str] = Field(None, description="Time bin size (e.g., '1h', '1d', '1w')")
 
 
 class OxidationAnalyticsResponse(BaseModel):
     """Schema for analytics response"""
+
     metric: str
     aggregation: str
     data: List[Dict[str, Any]]
@@ -649,8 +698,10 @@ class OxidationAnalyticsResponse(BaseModel):
 # Batch Operations
 # ============================================================================
 
+
 class OxidationBatchRunCreate(BaseModel):
     """Schema for creating batch Oxidation runs"""
+
     recipe_id: UUID
     furnace_id: UUID
     org_id: UUID
@@ -658,7 +709,7 @@ class OxidationBatchRunCreate(BaseModel):
     wafer_ids: List[str] = Field(..., min_length=1, max_length=100)
     operator_id: UUID
 
-    @field_validator('wafer_ids')
+    @field_validator("wafer_ids")
     @classmethod
     def validate_unique_wafers(cls, v: List[str]) -> List[str]:
         """Ensure wafer IDs are unique"""
@@ -669,6 +720,7 @@ class OxidationBatchRunCreate(BaseModel):
 
 class OxidationBatchRunResponse(BaseModel):
     """Schema for batch run creation response"""
+
     run_ids: List[UUID]
     lot_id: Optional[str]
     total_runs: int

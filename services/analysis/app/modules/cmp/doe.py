@@ -2,12 +2,12 @@
 CMP Module - Design of Experiments
 DOE planning, execution tracking, and response surface modeling
 """
+
 from typing import Dict, Any, List
 from sqlalchemy.orm import Session
 from itertools import product
 import numpy as np
 import joblib
-from pathlib import Path
 from datetime import datetime
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
@@ -26,7 +26,7 @@ def generate_doe_plan(
     layer_type: str,
     factors: Dict[str, List[float]],
     design_type: str = "full_factorial",
-    session: Session = None
+    session: Session = None,
 ) -> Dict[str, Any]:
     """
     Generate DOE plan
@@ -43,10 +43,7 @@ def generate_doe_plan(
     """
     # Create DOE plan
     doe_plan = CMPDoePlan(
-        name=name,
-        layer_type=LayerType(layer_type),
-        design_type=design_type,
-        factors_json=factors
+        name=name, layer_type=LayerType(layer_type), design_type=design_type, factors_json=factors
     )
 
     if session:
@@ -70,7 +67,7 @@ def generate_doe_plan(
                 platen_speed_rpm=settings.get("platen_speed_rpm"),
                 head_speed_rpm=settings.get("head_speed_rpm"),
                 slurry_flow_sccm=settings.get("slurry_flow_sccm"),
-                polish_time_s=settings.get("polish_time_s")
+                polish_time_s=settings.get("polish_time_s"),
             )
 
             if session:
@@ -87,7 +84,7 @@ def generate_doe_plan(
             "layer_type": layer_type,
             "design_type": design_type,
             "n_runs_planned": len(combinations),
-            "factor_combinations": doe_runs
+            "factor_combinations": doe_runs,
         }
 
     else:
@@ -95,10 +92,7 @@ def generate_doe_plan(
 
 
 def attach_run_to_doe(
-    doe_run_id: int,
-    run_id: int,
-    session: Session,
-    responses: Dict[str, float]
+    doe_run_id: int, run_id: int, session: Session, responses: Dict[str, float]
 ) -> None:
     """
     Attach completed run to DOE point
@@ -128,7 +122,7 @@ def fit_response_surface_model(
     target_metric: str,
     session: Session,
     model_type: str = "rf",
-    test_size: float = 0.2
+    test_size: float = 0.2,
 ) -> Dict[str, Any]:
     """
     Fit response surface model from DOE results
@@ -150,7 +144,9 @@ def fit_response_surface_model(
     completed_runs = [r for r in doe_runs if getattr(r, target_metric, None) is not None]
 
     if len(completed_runs) < 10:
-        raise ValueError(f"Insufficient data: need at least 10 completed runs, found {len(completed_runs)}")
+        raise ValueError(
+            f"Insufficient data: need at least 10 completed runs, found {len(completed_runs)}"
+        )
 
     # Build feature matrix
     X = []
@@ -178,7 +174,9 @@ def fit_response_surface_model(
     elif model_type == "rf":
         model = RandomForestRegressor(n_estimators=100, max_depth=10, random_state=42)
     elif model_type == "gbm":
-        model = GradientBoostingRegressor(n_estimators=100, learning_rate=0.1, max_depth=5, random_state=42)
+        model = GradientBoostingRegressor(
+            n_estimators=100, learning_rate=0.1, max_depth=5, random_state=42
+        )
     else:
         raise ValueError(f"Unknown model type: {model_type}")
 
@@ -216,7 +214,7 @@ def fit_response_surface_model(
         rmse_val=rmse_test,
         train_date=datetime.utcnow(),
         n_samples_train=len(X_train),
-        n_samples_val=len(X_test)
+        n_samples_val=len(X_test),
     )
     session.add(rsm_model)
     session.commit()
@@ -234,5 +232,5 @@ def fit_response_surface_model(
         "rmse_train": rmse_train,
         "rmse_val": rmse_test,
         "n_samples_train": len(X_train),
-        "n_samples_val": len(X_test)
+        "n_samples_val": len(X_test),
     }

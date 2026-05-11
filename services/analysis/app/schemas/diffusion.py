@@ -4,19 +4,20 @@ API validation schemas for manufacturing-grade diffusion platform
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from enum import Enum
 
-
 # ============================================================================
 # Enums
 # ============================================================================
 
+
 class FurnaceType(str, Enum):
     """Diffusion furnace types"""
+
     HORIZONTAL = "horizontal"
     VERTICAL = "vertical"
     BATCH = "batch"
@@ -26,6 +27,7 @@ class FurnaceType(str, Enum):
 
 class DopantType(str, Enum):
     """Dopant species for diffusion"""
+
     BORON = "boron"
     PHOSPHORUS = "phosphorus"
     ARSENIC = "arsenic"
@@ -36,6 +38,7 @@ class DopantType(str, Enum):
 
 class DiffusionType(str, Enum):
     """Diffusion process types"""
+
     PREDEPOSITION = "predeposition"
     DRIVE_IN = "drive_in"
     TWO_STEP = "two_step"
@@ -45,6 +48,7 @@ class DiffusionType(str, Enum):
 
 class DopantSource(str, Enum):
     """Dopant delivery methods"""
+
     SOLID_SOURCE = "solid_source"
     LIQUID_SOURCE = "liquid_source"
     GAS_SOURCE = "gas_source"
@@ -54,6 +58,7 @@ class DopantSource(str, Enum):
 
 class AmbientGas(str, Enum):
     """Furnace ambient atmospheres"""
+
     N2 = "N2"
     O2 = "O2"
     AR = "Ar"
@@ -64,6 +69,7 @@ class AmbientGas(str, Enum):
 
 class RunStatus(str, Enum):
     """Diffusion run status"""
+
     QUEUED = "queued"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
@@ -77,8 +83,10 @@ class RunStatus(str, Enum):
 # Furnace Schemas
 # ============================================================================
 
+
 class DiffusionFurnaceBase(BaseModel):
     """Base schema for Diffusion Furnace"""
+
     name: str = Field(..., min_length=1, max_length=255, description="Furnace name")
     furnace_type: FurnaceType
     manufacturer: Optional[str] = Field(None, max_length=100)
@@ -94,22 +102,22 @@ class DiffusionFurnaceBase(BaseModel):
 
     # Capabilities
     supported_dopants: List[str] = Field(
-        ...,
-        description="List of supported dopants",
-        examples=[["boron", "phosphorus", "arsenic"]]
+        ..., description="List of supported dopants", examples=[["boron", "phosphorus", "arsenic"]]
     )
     supported_sources: List[str] = Field(
         ...,
         description="List of supported dopant sources",
-        examples=[["solid_source", "liquid_source", "gas_source"]]
+        examples=[["solid_source", "liquid_source", "gas_source"]],
     )
     supported_ambients: List[str] = Field(
-        ...,
-        description="List of supported ambient gases",
-        examples=[["N2", "O2", "forming_gas"]]
+        ..., description="List of supported ambient gases", examples=[["N2", "O2", "forming_gas"]]
     )
-    temperature_uniformity_c: Optional[float] = Field(None, description="+/- temperature variation across zones")
-    capabilities: Dict[str, Any] = Field(default_factory=dict, description="Additional capabilities")
+    temperature_uniformity_c: Optional[float] = Field(
+        None, description="+/- temperature variation across zones"
+    )
+    capabilities: Dict[str, Any] = Field(
+        default_factory=dict, description="Additional capabilities"
+    )
 
     # Status
     is_active: bool = True
@@ -119,11 +127,13 @@ class DiffusionFurnaceBase(BaseModel):
 
 class DiffusionFurnaceCreate(DiffusionFurnaceBase):
     """Schema for creating a Diffusion Furnace"""
+
     org_id: UUID
 
 
 class DiffusionFurnaceUpdate(BaseModel):
     """Schema for updating a Diffusion Furnace"""
+
     name: Optional[str] = None
     is_active: Optional[bool] = None
     location: Optional[str] = None
@@ -135,6 +145,7 @@ class DiffusionFurnaceUpdate(BaseModel):
 
 class DiffusionFurnaceSchema(DiffusionFurnaceBase):
     """Schema for Diffusion Furnace response"""
+
     id: UUID
     org_id: UUID
     last_pm_date: Optional[datetime] = None
@@ -150,8 +161,10 @@ class DiffusionFurnaceSchema(DiffusionFurnaceBase):
 # Recipe Schemas
 # ============================================================================
 
+
 class DiffusionRecipeBase(BaseModel):
     """Base schema for Diffusion Recipe"""
+
     name: str = Field(..., min_length=1, max_length=255)
     version: int = Field(default=1, ge=1)
     description: Optional[str] = None
@@ -166,24 +179,30 @@ class DiffusionRecipeBase(BaseModel):
     temperature_profile: Dict[str, Any] = Field(
         ...,
         description="Temperature profile configuration",
-        examples=[{
-            "ramp_rate_c_per_min": 5,
-            "hold_temp_c": 1000,
-            "hold_time_min": 30,
-            "zones": {"zone1": 1000, "zone2": 1000, "zone3": 1000}
-        }]
+        examples=[
+            {
+                "ramp_rate_c_per_min": 5,
+                "hold_temp_c": 1000,
+                "hold_time_min": 30,
+                "zones": {"zone1": 1000, "zone2": 1000, "zone3": 1000},
+            }
+        ],
     )
 
     # Ambient control
     ambient_gas: AmbientGas
-    flow_rate_slm: Optional[float] = Field(None, gt=0, description="Flow rate in standard liters per minute")
+    flow_rate_slm: Optional[float] = Field(
+        None, gt=0, description="Flow rate in standard liters per minute"
+    )
     ambient_sequence: Optional[List[Dict[str, Any]]] = Field(
         None,
         description="Multi-step ambient changes",
-        examples=[[
-            {"step": 1, "gas": "N2", "flow_slm": 5, "duration_min": 10},
-            {"step": 2, "gas": "O2", "flow_slm": 2, "duration_min": 30}
-        ]]
+        examples=[
+            [
+                {"step": 1, "gas": "N2", "flow_slm": 5, "duration_min": 10},
+                {"step": 2, "gas": "O2", "flow_slm": 2, "duration_min": 30},
+            ]
+        ],
     )
 
     # Process targets
@@ -195,13 +214,15 @@ class DiffusionRecipeBase(BaseModel):
     recipe_steps: List[Dict[str, Any]] = Field(
         ...,
         description="Sequential recipe steps",
-        examples=[[
-            {"step": 1, "name": "Load", "duration_min": 5, "action": "load_wafers"},
-            {"step": 2, "name": "Ramp", "duration_min": 20, "action": "ramp_temperature"},
-            {"step": 3, "name": "Soak", "duration_min": 30, "action": "diffuse"},
-            {"step": 4, "name": "Cool", "duration_min": 40, "action": "cooldown"},
-            {"step": 5, "name": "Unload", "duration_min": 5, "action": "unload_wafers"}
-        ]]
+        examples=[
+            [
+                {"step": 1, "name": "Load", "duration_min": 5, "action": "load_wafers"},
+                {"step": 2, "name": "Ramp", "duration_min": 20, "action": "ramp_temperature"},
+                {"step": 3, "name": "Soak", "duration_min": 30, "action": "diffuse"},
+                {"step": 4, "name": "Cool", "duration_min": 40, "action": "cooldown"},
+                {"step": 5, "name": "Unload", "duration_min": 5, "action": "unload_wafers"},
+            ]
+        ],
     )
 
     # Source control (for liquid/gas sources)
@@ -217,14 +238,14 @@ class DiffusionRecipeBase(BaseModel):
     # Metadata
     status: str = Field(default="draft", description="Recipe status (draft, approved, deprecated)")
 
-    @field_validator('recipe_steps')
+    @field_validator("recipe_steps")
     @classmethod
     def validate_steps(cls, v: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Validate recipe steps are sequential"""
         if not v:
             raise ValueError("Recipe must have at least one step")
 
-        step_numbers = [step.get('step', 0) for step in v]
+        step_numbers = [step.get("step", 0) for step in v]
         if step_numbers != sorted(step_numbers):
             raise ValueError("Recipe steps must be in sequential order")
 
@@ -233,6 +254,7 @@ class DiffusionRecipeBase(BaseModel):
 
 class DiffusionRecipeCreate(DiffusionRecipeBase):
     """Schema for creating a Diffusion Recipe"""
+
     furnace_id: UUID
     org_id: UUID
     created_by_id: UUID
@@ -240,6 +262,7 @@ class DiffusionRecipeCreate(DiffusionRecipeBase):
 
 class DiffusionRecipeUpdate(BaseModel):
     """Schema for updating a Diffusion Recipe"""
+
     name: Optional[str] = None
     description: Optional[str] = None
     temperature_profile: Optional[Dict[str, Any]] = None
@@ -254,6 +277,7 @@ class DiffusionRecipeUpdate(BaseModel):
 
 class DiffusionRecipeSchema(DiffusionRecipeBase):
     """Schema for Diffusion Recipe response"""
+
     id: UUID
     furnace_id: UUID
     org_id: UUID
@@ -274,15 +298,17 @@ class DiffusionRecipeSchema(DiffusionRecipeBase):
 # Run Schemas
 # ============================================================================
 
+
 class DiffusionRunBase(BaseModel):
     """Base schema for Diffusion Run"""
+
     lot_id: Optional[UUID] = None
     wafer_ids: List[str] = Field(..., min_length=1, description="List of wafer IDs")
     wafer_count: int = Field(..., ge=1, description="Number of wafers")
     boat_position_map: Optional[Dict[str, Any]] = Field(
         None,
         description="Position mapping of wafers in boat",
-        examples=[{"W001": 1, "W002": 2, "W003": 3}]
+        examples=[{"W001": 1, "W002": 2, "W003": 3}],
     )
 
     # Actual process conditions
@@ -294,7 +320,7 @@ class DiffusionRunBase(BaseModel):
     run_number: Optional[str] = Field(None, max_length=100)
     notes: Optional[str] = None
 
-    @field_validator('wafer_ids')
+    @field_validator("wafer_ids")
     @classmethod
     def validate_unique_wafers(cls, v: List[str]) -> List[str]:
         """Ensure wafer IDs are unique"""
@@ -305,6 +331,7 @@ class DiffusionRunBase(BaseModel):
 
 class DiffusionRunCreate(DiffusionRunBase):
     """Schema for creating a Diffusion Run"""
+
     recipe_id: UUID
     furnace_id: UUID
     org_id: UUID
@@ -313,6 +340,7 @@ class DiffusionRunCreate(DiffusionRunBase):
 
 class DiffusionRunUpdate(BaseModel):
     """Schema for updating a Diffusion Run"""
+
     status: Optional[RunStatus] = None
     actual_peak_temp_c: Optional[float] = None
     actual_time_at_temp_min: Optional[float] = None
@@ -324,6 +352,7 @@ class DiffusionRunUpdate(BaseModel):
 
 class DiffusionRunSchema(DiffusionRunBase):
     """Schema for Diffusion Run response"""
+
     id: UUID
     recipe_id: UUID
     furnace_id: UUID
@@ -350,8 +379,10 @@ class DiffusionRunSchema(DiffusionRunBase):
 # Telemetry Schemas
 # ============================================================================
 
+
 class DiffusionTelemetryCreate(BaseModel):
     """Schema for creating Diffusion Telemetry point"""
+
     run_id: UUID
     ts: datetime
 
@@ -359,7 +390,7 @@ class DiffusionTelemetryCreate(BaseModel):
     temperature_zones_c: Dict[str, float] = Field(
         ...,
         description="Temperature readings from all zones",
-        examples=[{"zone1": 1000.5, "zone2": 1000.2, "zone3": 999.8, "wafer_avg": 1000.2}]
+        examples=[{"zone1": 1000.5, "zone2": 1000.2, "zone3": 999.8, "wafer_avg": 1000.2}],
     )
     temperature_setpoint_c: Optional[float] = None
     temperature_deviation_c: Optional[float] = None
@@ -388,7 +419,7 @@ class DiffusionTelemetryCreate(BaseModel):
     pid_output_pct: Optional[Dict[str, float]] = Field(
         None,
         description="PID controller output per zone",
-        examples=[{"zone1": 45.2, "zone2": 46.1, "zone3": 44.8}]
+        examples=[{"zone1": 45.2, "zone2": 46.1, "zone3": 44.8}],
     )
 
     # Other signals
@@ -397,6 +428,7 @@ class DiffusionTelemetryCreate(BaseModel):
 
 class DiffusionTelemetrySchema(DiffusionTelemetryCreate):
     """Schema for Diffusion Telemetry response"""
+
     id: UUID
     org_id: UUID
 
@@ -405,14 +437,17 @@ class DiffusionTelemetrySchema(DiffusionTelemetryCreate):
 
 class DiffusionTelemetryBulkCreate(BaseModel):
     """Schema for bulk telemetry insert"""
+
     run_id: UUID
     data_points: List[DiffusionTelemetryCreate] = Field(..., min_length=1)
 
-    @field_validator('data_points')
+    @field_validator("data_points")
     @classmethod
-    def validate_all_same_run(cls, v: List[DiffusionTelemetryCreate], info) -> List[DiffusionTelemetryCreate]:
+    def validate_all_same_run(
+        cls, v: List[DiffusionTelemetryCreate], info
+    ) -> List[DiffusionTelemetryCreate]:
         """Ensure all points have the same run_id"""
-        run_id = info.data.get('run_id')
+        run_id = info.data.get("run_id")
         for point in v:
             if point.run_id != run_id:
                 raise ValueError("All telemetry points must have the same run_id")
@@ -423,8 +458,10 @@ class DiffusionTelemetryBulkCreate(BaseModel):
 # Result Schemas
 # ============================================================================
 
+
 class DiffusionResultBase(BaseModel):
     """Base schema for Diffusion Result"""
+
     wafer_id: UUID
 
     # Electrical measurements
@@ -434,13 +471,15 @@ class DiffusionResultBase(BaseModel):
     sheet_resistance_map: Optional[Dict[str, Any]] = Field(
         None,
         description="2D sheet resistance map",
-        examples=[{
-            "map_type": "radial",
-            "points": [
-                {"r_mm": 0, "theta_deg": 0, "rsh_ohm_per_sq": 50.5},
-                {"r_mm": 25, "theta_deg": 0, "rsh_ohm_per_sq": 49.8}
-            ]
-        }]
+        examples=[
+            {
+                "map_type": "radial",
+                "points": [
+                    {"r_mm": 0, "theta_deg": 0, "rsh_ohm_per_sq": 50.5},
+                    {"r_mm": 25, "theta_deg": 0, "rsh_ohm_per_sq": 49.8},
+                ],
+            }
+        ],
     )
 
     # Junction characteristics
@@ -477,12 +516,14 @@ class DiffusionResultBase(BaseModel):
 
 class DiffusionResultCreate(DiffusionResultBase):
     """Schema for creating a Diffusion Result"""
+
     run_id: UUID
     measurement_timestamp: Optional[datetime] = None
 
 
 class DiffusionResultUpdate(BaseModel):
     """Schema for updating a Diffusion Result"""
+
     sheet_resistance_ohm_per_sq: Optional[float] = None
     sheet_resistance_std_pct: Optional[float] = None
     sheet_resistance_uniformity_pct: Optional[float] = None
@@ -496,6 +537,7 @@ class DiffusionResultUpdate(BaseModel):
 
 class DiffusionResultSchema(DiffusionResultBase):
     """Schema for Diffusion Result response"""
+
     id: UUID
     run_id: UUID
     org_id: UUID
@@ -512,13 +554,15 @@ class DiffusionResultSchema(DiffusionResultBase):
 # SPC Schemas
 # ============================================================================
 
+
 class DiffusionSPCSeriesBase(BaseModel):
     """Base schema for SPC Series"""
+
     name: str = Field(..., min_length=1, max_length=255)
     parameter: str = Field(
         ...,
         max_length=100,
-        description="Parameter being tracked (e.g., 'sheet_resistance', 'junction_depth', 'uniformity')"
+        description="Parameter being tracked (e.g., 'sheet_resistance', 'junction_depth', 'uniformity')",
     )
 
     # Control limits
@@ -540,6 +584,7 @@ class DiffusionSPCSeriesBase(BaseModel):
 
 class DiffusionSPCSeriesCreate(DiffusionSPCSeriesBase):
     """Schema for creating an SPC Series"""
+
     recipe_id: Optional[UUID] = None
     furnace_id: Optional[UUID] = None
     org_id: UUID
@@ -547,6 +592,7 @@ class DiffusionSPCSeriesCreate(DiffusionSPCSeriesBase):
 
 class DiffusionSPCSeriesUpdate(BaseModel):
     """Schema for updating an SPC Series"""
+
     name: Optional[str] = None
     target: Optional[float] = None
     ucl: Optional[float] = None
@@ -562,6 +608,7 @@ class DiffusionSPCSeriesUpdate(BaseModel):
 
 class DiffusionSPCSeriesSchema(DiffusionSPCSeriesBase):
     """Schema for SPC Series response"""
+
     id: UUID
     recipe_id: Optional[UUID]
     furnace_id: Optional[UUID]
@@ -574,16 +621,18 @@ class DiffusionSPCSeriesSchema(DiffusionSPCSeriesBase):
 
 class DiffusionSPCPointBase(BaseModel):
     """Base schema for SPC Point"""
+
     value: float
     violation: bool = False
     violation_rules: Optional[List[str]] = Field(
         None,
-        description="List of violated rules (e.g., ['western_electric_1', 'western_electric_2'])"
+        description="List of violated rules (e.g., ['western_electric_1', 'western_electric_2'])",
     )
 
 
 class DiffusionSPCPointCreate(DiffusionSPCPointBase):
     """Schema for creating an SPC Point"""
+
     series_id: UUID
     run_id: Optional[UUID] = None
     ts: datetime
@@ -591,6 +640,7 @@ class DiffusionSPCPointCreate(DiffusionSPCPointBase):
 
 class DiffusionSPCPointSchema(DiffusionSPCPointBase):
     """Schema for SPC Point response"""
+
     id: UUID
     series_id: UUID
     run_id: Optional[UUID]
@@ -604,8 +654,10 @@ class DiffusionSPCPointSchema(DiffusionSPCPointBase):
 # Query Schemas
 # ============================================================================
 
+
 class DiffusionRunQuery(BaseModel):
     """Schema for querying Diffusion runs"""
+
     org_id: Optional[UUID] = None
     furnace_id: Optional[UUID] = None
     recipe_id: Optional[UUID] = None
@@ -626,13 +678,13 @@ class DiffusionRunQuery(BaseModel):
 
 class DiffusionAnalyticsRequest(BaseModel):
     """Schema for analytics request"""
+
     metric: str = Field(
         ...,
-        description="Metric to analyze (e.g., 'sheet_resistance', 'junction_depth', 'uniformity')"
+        description="Metric to analyze (e.g., 'sheet_resistance', 'junction_depth', 'uniformity')",
     )
     aggregation: str = Field(
-        default="mean",
-        description="Aggregation function (mean, median, std, min, max)"
+        default="mean", description="Aggregation function (mean, median, std, min, max)"
     )
 
     # Filters
@@ -645,19 +697,16 @@ class DiffusionAnalyticsRequest(BaseModel):
 
     # Grouping
     group_by: Optional[List[str]] = Field(
-        None,
-        description="Group by fields (e.g., ['recipe_id', 'furnace_id'])"
+        None, description="Group by fields (e.g., ['recipe_id', 'furnace_id'])"
     )
 
     # Time binning
-    time_bin: Optional[str] = Field(
-        None,
-        description="Time bin size (e.g., '1h', '1d', '1w')"
-    )
+    time_bin: Optional[str] = Field(None, description="Time bin size (e.g., '1h', '1d', '1w')")
 
 
 class DiffusionAnalyticsResponse(BaseModel):
     """Schema for analytics response"""
+
     metric: str
     aggregation: str
     data: List[Dict[str, Any]]
@@ -668,8 +717,10 @@ class DiffusionAnalyticsResponse(BaseModel):
 # Batch Operations
 # ============================================================================
 
+
 class DiffusionBatchRunCreate(BaseModel):
     """Schema for creating batch Diffusion runs"""
+
     recipe_id: UUID
     furnace_id: UUID
     org_id: UUID
@@ -677,7 +728,7 @@ class DiffusionBatchRunCreate(BaseModel):
     wafer_ids: List[str] = Field(..., min_length=1, max_length=100)
     operator_id: UUID
 
-    @field_validator('wafer_ids')
+    @field_validator("wafer_ids")
     @classmethod
     def validate_unique_wafers(cls, v: List[str]) -> List[str]:
         """Ensure wafer IDs are unique"""
@@ -688,6 +739,7 @@ class DiffusionBatchRunCreate(BaseModel):
 
 class DiffusionBatchRunResponse(BaseModel):
     """Schema for batch run creation response"""
+
     run_ids: List[UUID]
     lot_id: UUID
     total_runs: int

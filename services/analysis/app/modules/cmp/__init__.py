@@ -16,7 +16,7 @@ from app.modules.cmp import (
     models_ml,
     optimization,
     services,
-    routers
+    routers,
 )
 
 __all__ = [
@@ -30,5 +30,5 @@ __all__ = [
     "models_ml",
     "optimization",
     "services",
-    "routers"
+    "routers",
 ]

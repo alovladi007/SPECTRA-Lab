@@ -9,17 +9,17 @@ import os
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
-import numpy as np
 import pickle
-
 
 # ============================================================================
 # Feature Store Data Structures
 # ============================================================================
 
+
 @dataclass
 class FeatureDefinition:
     """Definition of a feature."""
+
     feature_name: str
     feature_type: str  # "int", "float", "string", "categorical"
     description: str
@@ -39,6 +39,7 @@ class FeatureDefinition:
 @dataclass
 class FeatureGroup:
     """Group of related features."""
+
     group_name: str
     features: List[FeatureDefinition]
     description: str
@@ -51,6 +52,7 @@ class FeatureGroup:
 @dataclass
 class FeatureVector:
     """Feature vector for a specific entity (run, wafer, etc.)."""
+
     entity_id: str  # e.g., run_id or wafer_id
     timestamp: float
     features: Dict[str, Any]
@@ -60,6 +62,7 @@ class FeatureVector:
 # ============================================================================
 # Feature Store
 # ============================================================================
+
 
 class FeatureStore:
     """Feature store for ML feature management.
@@ -99,13 +102,11 @@ class FeatureStore:
         for filename in os.listdir(self.definitions_dir):
             if filename.endswith(".json"):
                 filepath = os.path.join(self.definitions_dir, filename)
-                with open(filepath, 'r') as f:
+                with open(filepath, "r") as f:
                     data = json.load(f)
 
                     # Reconstruct FeatureDefinition objects
-                    features = [
-                        FeatureDefinition(**fd) for fd in data["features"]
-                    ]
+                    features = [FeatureDefinition(**fd) for fd in data["features"]]
 
                     group = FeatureGroup(
                         group_name=data["group_name"],
@@ -113,7 +114,7 @@ class FeatureStore:
                         description=data["description"],
                         primary_keys=data["primary_keys"],
                         version=data.get("version", "v1"),
-                        created_date=data.get("created_date", "")
+                        created_date=data.get("created_date", ""),
                     )
 
                     self.feature_groups[group.group_name] = group
@@ -138,7 +139,7 @@ class FeatureStore:
             "created_date": feature_group.created_date,
         }
 
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(data, f, indent=2)
 
     def write_online(self, entity_id: str, features: Dict[str, Any], feature_group: str):
@@ -161,12 +162,12 @@ class FeatureStore:
             "entity_id": entity_id,
             "timestamp": datetime.now().isoformat(),
             "features": features,
-            "feature_group": feature_group
+            "feature_group": feature_group,
         }
 
         # Persist to disk (simple JSON for now; could use Redis/DB in production)
         online_file = os.path.join(self.online_dir, f"{cache_key}.json")
-        with open(online_file, 'w') as f:
+        with open(online_file, "w") as f:
             json.dump(self.online_cache[cache_key], f)
 
     def read_online(self, entity_id: str, feature_group: str) -> Optional[Dict[str, Any]]:
@@ -188,7 +189,7 @@ class FeatureStore:
         # Try loading from disk
         online_file = os.path.join(self.online_dir, f"{cache_key}.json")
         if os.path.exists(online_file):
-            with open(online_file, 'r') as f:
+            with open(online_file, "r") as f:
                 data = json.load(f)
                 self.online_cache[cache_key] = data
                 return data["features"]
@@ -211,7 +212,7 @@ class FeatureStore:
 
         # Load existing data if any
         if os.path.exists(offline_file):
-            with open(offline_file, 'rb') as f:
+            with open(offline_file, "rb") as f:
                 existing_data = pickle.load(f)
         else:
             existing_data = []
@@ -220,14 +221,11 @@ class FeatureStore:
         existing_data.extend(feature_vectors)
 
         # Save
-        with open(offline_file, 'wb') as f:
+        with open(offline_file, "wb") as f:
             pickle.dump(existing_data, f)
 
     def read_offline(
-        self,
-        feature_group: str,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None
+        self, feature_group: str, start_date: Optional[str] = None, end_date: Optional[str] = None
     ) -> List[FeatureVector]:
         """Read features from offline store for training.
 
@@ -244,7 +242,7 @@ class FeatureStore:
         if not os.path.exists(offline_file):
             return []
 
-        with open(offline_file, 'rb') as f:
+        with open(offline_file, "rb") as f:
             all_vectors = pickle.load(f)
 
         # Filter by date if specified
@@ -321,7 +319,7 @@ class FeatureStore:
         self,
         feature_groups: List[str],
         start_date: Optional[str] = None,
-        end_date: Optional[str] = None
+        end_date: Optional[str] = None,
     ) -> Dict[str, List[FeatureVector]]:
         """Get training dataset from offline store.
 
@@ -346,6 +344,7 @@ class FeatureStore:
 # Predefined Feature Groups for Ion and RTP
 # ============================================================================
 
+
 def create_ion_implant_feature_group() -> FeatureGroup:
     """Create feature group for Ion Implant VM."""
     features = [
@@ -355,7 +354,7 @@ def create_ion_implant_feature_group() -> FeatureGroup:
             description="Encoded ion species",
             source="ion_recipe",
             min_value=0,
-            max_value=10
+            max_value=10,
         ),
         FeatureDefinition(
             feature_name="energy_keV",
@@ -363,7 +362,7 @@ def create_ion_implant_feature_group() -> FeatureGroup:
             description="Ion energy in keV",
             source="ion_recipe",
             min_value=1.0,
-            max_value=200.0
+            max_value=200.0,
         ),
         FeatureDefinition(
             feature_name="dose_cm2",
@@ -371,7 +370,7 @@ def create_ion_implant_feature_group() -> FeatureGroup:
             description="Implant dose in ions/cm²",
             source="ion_recipe",
             min_value=1e12,
-            max_value=1e17
+            max_value=1e17,
         ),
         FeatureDefinition(
             feature_name="tilt_angle_deg",
@@ -379,7 +378,7 @@ def create_ion_implant_feature_group() -> FeatureGroup:
             description="Wafer tilt angle in degrees",
             source="ion_recipe",
             min_value=0.0,
-            max_value=15.0
+            max_value=15.0,
         ),
         FeatureDefinition(
             feature_name="beam_current_mA",
@@ -387,7 +386,7 @@ def create_ion_implant_feature_group() -> FeatureGroup:
             description="Average beam current in mA",
             source="ion_telemetry",
             min_value=0.1,
-            max_value=50.0
+            max_value=50.0,
         ),
         FeatureDefinition(
             feature_name="dose_uniformity_pct",
@@ -395,14 +394,14 @@ def create_ion_implant_feature_group() -> FeatureGroup:
             description="Dose uniformity percentage",
             source="ion_telemetry",
             min_value=80.0,
-            max_value=100.0
+            max_value=100.0,
         ),
         FeatureDefinition(
             feature_name="rtp_thermal_budget",
             feature_type="float",
             description="RTP thermal budget integral",
             source="rtp_telemetry",
-            min_value=0.0
+            min_value=0.0,
         ),
     ]
 
@@ -410,7 +409,7 @@ def create_ion_implant_feature_group() -> FeatureGroup:
         group_name="ion_implant_features",
         features=features,
         description="Features for Ion Implant Virtual Metrology",
-        primary_keys=["run_id", "wafer_id"]
+        primary_keys=["run_id", "wafer_id"],
     )
 
 
@@ -423,7 +422,7 @@ def create_rtp_feature_group() -> FeatureGroup:
             description="Peak temperature in Celsius",
             source="rtp_recipe",
             min_value=400.0,
-            max_value=1200.0
+            max_value=1200.0,
         ),
         FeatureDefinition(
             feature_name="dwell_time_s",
@@ -431,7 +430,7 @@ def create_rtp_feature_group() -> FeatureGroup:
             description="Dwell time in seconds",
             source="rtp_recipe",
             min_value=0.0,
-            max_value=600.0
+            max_value=600.0,
         ),
         FeatureDefinition(
             feature_name="ramp_rate_C_per_s",
@@ -439,14 +438,14 @@ def create_rtp_feature_group() -> FeatureGroup:
             description="Ramp rate in °C/s",
             source="rtp_recipe",
             min_value=1.0,
-            max_value=200.0
+            max_value=200.0,
         ),
         FeatureDefinition(
             feature_name="thermal_budget",
             feature_type="float",
             description="Integrated thermal budget",
             source="rtp_telemetry",
-            min_value=0.0
+            min_value=0.0,
         ),
         FeatureDefinition(
             feature_name="avg_tracking_error_C",
@@ -454,7 +453,7 @@ def create_rtp_feature_group() -> FeatureGroup:
             description="Average tracking error in °C",
             source="rtp_telemetry",
             min_value=0.0,
-            max_value=50.0
+            max_value=50.0,
         ),
         FeatureDefinition(
             feature_name="max_overshoot_C",
@@ -462,7 +461,7 @@ def create_rtp_feature_group() -> FeatureGroup:
             description="Maximum overshoot in °C",
             source="rtp_telemetry",
             min_value=0.0,
-            max_value=100.0
+            max_value=100.0,
         ),
     ]
 
@@ -470,7 +469,7 @@ def create_rtp_feature_group() -> FeatureGroup:
         group_name="rtp_features",
         features=features,
         description="Features for RTP Virtual Metrology",
-        primary_keys=["run_id", "wafer_id"]
+        primary_keys=["run_id", "wafer_id"],
     )
 
 

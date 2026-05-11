@@ -9,8 +9,8 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, func, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,7 +20,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.deps import get_db, get_current_user
 from db.models import User
 
 # Import SPC models from different processes
@@ -43,25 +43,22 @@ router = APIRouter(prefix="/api/v1/spc", tags=["SPC - Statistical Process Contro
 # Unified Response Schemas
 # ============================================================================
 
+
 class UnifiedSPCSeriesSchema(BaseModel):
     """Unified SPC Series schema for all process types"""
+
     id: UUID
     org_id: UUID
     name: str
     parameter: str
-    process_type: str = Field(
-        ...,
-        description="Process type: diffusion, cvd, oxidation, ion, rtp"
-    )
+    process_type: str = Field(..., description="Process type: diffusion, cvd, oxidation, ion, rtp")
 
     # Control limits
     chart_type: Optional[str] = Field(
-        default="I_MR",
-        description="Chart type: XBAR_R, I_MR, P, C, etc."
+        default="I_MR", description="Chart type: XBAR_R, I_MR, P, C, etc."
     )
     control_status: str = Field(
-        default="IN_CONTROL",
-        description="Control status: IN_CONTROL, OUT_OF_CONTROL, WARNING"
+        default="IN_CONTROL", description="Control status: IN_CONTROL, OUT_OF_CONTROL, WARNING"
     )
     ucl: Optional[float] = Field(None, description="Upper Control Limit")
     lcl: Optional[float] = Field(None, description="Lower Control Limit")
@@ -90,20 +87,15 @@ class UnifiedSPCSeriesSchema(BaseModel):
 
 class UnifiedSPCPointSchema(BaseModel):
     """Unified SPC Point schema for all process types"""
+
     id: UUID
     series_id: UUID
     value: float
     ts: datetime
-    process_type: str = Field(
-        ...,
-        description="Process type: diffusion, cvd, oxidation, ion, rtp"
-    )
+    process_type: str = Field(..., description="Process type: diffusion, cvd, oxidation, ion, rtp")
 
     violates_rule: Optional[bool] = Field(None, description="Whether point violates control rules")
-    rule_violations: Optional[List[str]] = Field(
-        None,
-        description="List of violated rule names"
-    )
+    rule_violations: Optional[List[str]] = Field(None, description="List of violated rule names")
 
     # Optional run reference
     run_id: Optional[UUID] = Field(None, description="Associated process run ID")
@@ -113,6 +105,7 @@ class UnifiedSPCPointSchema(BaseModel):
 
 class SPCViolationSummary(BaseModel):
     """Summary of SPC violations"""
+
     series_id: UUID
     series_name: str
     parameter: str
@@ -124,6 +117,7 @@ class SPCViolationSummary(BaseModel):
 
 class SPCDashboardResponse(BaseModel):
     """Dashboard summary of all SPC data"""
+
     total_series: int
     by_process: Dict[str, int]
     in_control_count: int
@@ -137,6 +131,7 @@ class SPCDashboardResponse(BaseModel):
 # ============================================================================
 # Helper Functions
 # ============================================================================
+
 
 def determine_control_status(series: Any, violation_count: int) -> str:
     """
@@ -158,9 +153,7 @@ def determine_control_status(series: Any, violation_count: int) -> str:
 
 
 async def get_diffusion_series_with_counts(
-    db: Session,
-    org_id: UUID,
-    status_filter: Optional[str] = None
+    db: Session, org_id: UUID, status_filter: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """Get diffusion SPC series with violation counts"""
     query = select(DiffusionSPCSeries).where(DiffusionSPCSeries.org_id == org_id)
@@ -179,30 +172,27 @@ async def get_diffusion_series_with_counts(
 
         # Count violations
         violation_count_query = select(func.count()).where(
-            and_(
-                DiffusionSPCPoint.series_id == series.id,
-                DiffusionSPCPoint.violation == True
-            )
+            and_(DiffusionSPCPoint.series_id == series.id, DiffusionSPCPoint.violation == True)
         )
         violation_count = db.execute(violation_count_query).scalar() or 0
 
         control_status = determine_control_status(series, violation_count)
 
-        unified_series.append({
-            "series": series,
-            "sample_count": sample_count,
-            "violation_count": violation_count,
-            "control_status": control_status,
-            "process_type": "diffusion"
-        })
+        unified_series.append(
+            {
+                "series": series,
+                "sample_count": sample_count,
+                "violation_count": violation_count,
+                "control_status": control_status,
+                "process_type": "diffusion",
+            }
+        )
 
     return unified_series
 
 
 async def get_cvd_series_with_counts(
-    db: Session,
-    org_id: UUID,
-    status_filter: Optional[str] = None
+    db: Session, org_id: UUID, status_filter: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """Get CVD SPC series with violation counts"""
     query = select(CVDSPCSeries).where(CVDSPCSeries.org_id == org_id)
@@ -218,22 +208,21 @@ async def get_cvd_series_with_counts(
 
         # Count violations
         violation_count_query = select(func.count()).where(
-            and_(
-                CVDSPCPoint.series_id == series.id,
-                CVDSPCPoint.violation == True
-            )
+            and_(CVDSPCPoint.series_id == series.id, CVDSPCPoint.violation == True)
         )
         violation_count = db.execute(violation_count_query).scalar() or 0
 
         control_status = determine_control_status(series, violation_count)
 
-        unified_series.append({
-            "series": series,
-            "sample_count": sample_count,
-            "violation_count": violation_count,
-            "control_status": control_status,
-            "process_type": "cvd"
-        })
+        unified_series.append(
+            {
+                "series": series,
+                "sample_count": sample_count,
+                "violation_count": violation_count,
+                "control_status": control_status,
+                "process_type": "cvd",
+            }
+        )
 
     return unified_series
 
@@ -242,20 +231,16 @@ async def get_cvd_series_with_counts(
 # Endpoints
 # ============================================================================
 
+
 @router.get("/series", response_model=List[UnifiedSPCSeriesSchema])
 async def get_all_spc_series(
     process_type: Optional[str] = Query(
-        None,
-        description="Filter by process type: diffusion, cvd, oxidation, ion, rtp"
+        None, description="Filter by process type: diffusion, cvd, oxidation, ion, rtp"
     ),
     status: Optional[str] = Query(
-        None,
-        description="Filter by control status: IN_CONTROL, OUT_OF_CONTROL, WARNING, ALL"
+        None, description="Filter by control status: IN_CONTROL, OUT_OF_CONTROL, WARNING, ALL"
     ),
-    parameter: Optional[str] = Query(
-        None,
-        description="Filter by parameter name"
-    ),
+    parameter: Optional[str] = Query(None, description="Filter by parameter name"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
@@ -300,34 +285,36 @@ async def get_all_spc_series(
             all_series = [s for s in all_series if s["series"].parameter == parameter]
 
         # Apply pagination
-        paginated_series = all_series[skip:skip + limit]
+        paginated_series = all_series[skip : skip + limit]
 
         # Convert to unified schema
         response = []
         for item in paginated_series:
             series = item["series"]
-            response.append(UnifiedSPCSeriesSchema(
-                id=series.id,
-                org_id=series.org_id,
-                name=series.name,
-                parameter=series.parameter,
-                process_type=item["process_type"],
-                chart_type="I_MR",  # Default, could be extended
-                control_status=item["control_status"],
-                ucl=series.ucl,
-                lcl=series.lcl,
-                target=series.target,
-                usl=series.usl,
-                lsl=series.lsl,
-                mean=series.mean,
-                std_dev=series.std_dev,
-                cp=series.cp,
-                cpk=series.cpk,
-                sample_count=item["sample_count"],
-                violation_count=item["violation_count"],
-                created_at=series.created_at,
-                updated_at=series.updated_at
-            ))
+            response.append(
+                UnifiedSPCSeriesSchema(
+                    id=series.id,
+                    org_id=series.org_id,
+                    name=series.name,
+                    parameter=series.parameter,
+                    process_type=item["process_type"],
+                    chart_type="I_MR",  # Default, could be extended
+                    control_status=item["control_status"],
+                    ucl=series.ucl,
+                    lcl=series.lcl,
+                    target=series.target,
+                    usl=series.usl,
+                    lsl=series.lsl,
+                    mean=series.mean,
+                    std_dev=series.std_dev,
+                    cp=series.cp,
+                    cpk=series.cpk,
+                    sample_count=item["sample_count"],
+                    violation_count=item["violation_count"],
+                    created_at=series.created_at,
+                    updated_at=series.updated_at,
+                )
+            )
 
         logger.info(f"Retrieved {len(response)} SPC series for org {org_id}")
         return response
@@ -387,7 +374,7 @@ async def get_spc_points(
                     process_type="diffusion",
                     violates_rule=p.violation,
                     rule_violations=p.violation_rules if p.violation_rules else None,
-                    run_id=p.run_id
+                    run_id=p.run_id,
                 )
                 for p in points
             ]
@@ -421,15 +408,14 @@ async def get_spc_points(
                     process_type="cvd",
                     violates_rule=p.violation,
                     rule_violations=p.violation_rules if p.violation_rules else None,
-                    run_id=p.cvd_run_id
+                    run_id=p.cvd_run_id,
                 )
                 for p in points
             ]
 
         # Series not found in any table
         raise HTTPException(
-            status_code=404,
-            detail=f"SPC series {series_id} not found in any process"
+            status_code=404, detail=f"SPC series {series_id} not found in any process"
         )
 
     except HTTPException:
@@ -441,23 +427,10 @@ async def get_spc_points(
 
 @router.get("/violations", response_model=List[SPCViolationSummary])
 async def get_spc_violations(
-    start_date: Optional[datetime] = Query(
-        None,
-        description="Filter violations after this date"
-    ),
-    end_date: Optional[datetime] = Query(
-        None,
-        description="Filter violations before this date"
-    ),
-    process_type: Optional[str] = Query(
-        None,
-        description="Filter by process type"
-    ),
-    min_violations: int = Query(
-        1,
-        ge=1,
-        description="Minimum number of violations to include"
-    ),
+    start_date: Optional[datetime] = Query(None, description="Filter violations after this date"),
+    end_date: Optional[datetime] = Query(None, description="Filter violations before this date"),
+    process_type: Optional[str] = Query(None, description="Filter by process type"),
+    min_violations: int = Query(1, ge=1, description="Minimum number of violations to include"),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -491,7 +464,7 @@ async def get_spc_violations(
                         .where(
                             and_(
                                 DiffusionSPCPoint.series_id == series.id,
-                                DiffusionSPCPoint.violation == True
+                                DiffusionSPCPoint.violation == True,
                             )
                         )
                         .order_by(DiffusionSPCPoint.ts.desc())
@@ -509,15 +482,17 @@ async def get_spc_violations(
 
                     latest_time = db.execute(latest_violation_query).scalar_one_or_none()
 
-                    violations.append(SPCViolationSummary(
-                        series_id=series.id,
-                        series_name=series.name,
-                        parameter=series.parameter,
-                        process_type="diffusion",
-                        violation_count=violation_count,
-                        latest_violation_time=latest_time,
-                        control_status=item["control_status"]
-                    ))
+                    violations.append(
+                        SPCViolationSummary(
+                            series_id=series.id,
+                            series_name=series.name,
+                            parameter=series.parameter,
+                            process_type="diffusion",
+                            violation_count=violation_count,
+                            latest_violation_time=latest_time,
+                            control_status=item["control_status"],
+                        )
+                    )
 
         # Get CVD violations
         if not process_type or process_type == "cvd":
@@ -532,10 +507,7 @@ async def get_spc_violations(
                     latest_violation_query = (
                         select(CVDSPCPoint.ts)
                         .where(
-                            and_(
-                                CVDSPCPoint.series_id == series.id,
-                                CVDSPCPoint.violation == True
-                            )
+                            and_(CVDSPCPoint.series_id == series.id, CVDSPCPoint.violation == True)
                         )
                         .order_by(CVDSPCPoint.ts.desc())
                         .limit(1)
@@ -552,15 +524,17 @@ async def get_spc_violations(
 
                     latest_time = db.execute(latest_violation_query).scalar_one_or_none()
 
-                    violations.append(SPCViolationSummary(
-                        series_id=series.id,
-                        series_name=series.name,
-                        parameter=series.parameter,
-                        process_type="cvd",
-                        violation_count=violation_count,
-                        latest_violation_time=latest_time,
-                        control_status=item["control_status"]
-                    ))
+                    violations.append(
+                        SPCViolationSummary(
+                            series_id=series.id,
+                            series_name=series.name,
+                            parameter=series.parameter,
+                            process_type="cvd",
+                            violation_count=violation_count,
+                            latest_violation_time=latest_time,
+                            control_status=item["control_status"],
+                        )
+                    )
 
         # Sort by violation count descending
         violations.sort(key=lambda x: x.violation_count, reverse=True)
@@ -608,11 +582,13 @@ async def get_spc_dashboard(
             "cvd": len(cvd_series),
             "oxidation": 0,  # TODO: Add when available
             "ion": 0,
-            "rtp": 0
+            "rtp": 0,
         }
 
         in_control_count = len([s for s in all_series if s["control_status"] == "IN_CONTROL"])
-        out_of_control_count = len([s for s in all_series if s["control_status"] == "OUT_OF_CONTROL"])
+        out_of_control_count = len(
+            [s for s in all_series if s["control_status"] == "OUT_OF_CONTROL"]
+        )
         warning_count = len([s for s in all_series if s["control_status"] == "WARNING"])
 
         # Get recent violations (last 10)
@@ -628,7 +604,7 @@ async def get_spc_dashboard(
                         .where(
                             and_(
                                 DiffusionSPCPoint.series_id == series.id,
-                                DiffusionSPCPoint.violation == True
+                                DiffusionSPCPoint.violation == True,
                             )
                         )
                         .order_by(DiffusionSPCPoint.ts.desc())
@@ -638,10 +614,7 @@ async def get_spc_dashboard(
                     latest_violation_query = (
                         select(CVDSPCPoint.ts)
                         .where(
-                            and_(
-                                CVDSPCPoint.series_id == series.id,
-                                CVDSPCPoint.violation == True
-                            )
+                            and_(CVDSPCPoint.series_id == series.id, CVDSPCPoint.violation == True)
                         )
                         .order_by(CVDSPCPoint.ts.desc())
                         .limit(1)
@@ -649,21 +622,23 @@ async def get_spc_dashboard(
 
                 latest_time = db.execute(latest_violation_query).scalar_one_or_none()
 
-                all_violations.append(SPCViolationSummary(
-                    series_id=series.id,
-                    series_name=series.name,
-                    parameter=series.parameter,
-                    process_type=item["process_type"],
-                    violation_count=item["violation_count"],
-                    latest_violation_time=latest_time,
-                    control_status=item["control_status"]
-                ))
+                all_violations.append(
+                    SPCViolationSummary(
+                        series_id=series.id,
+                        series_name=series.name,
+                        parameter=series.parameter,
+                        process_type=item["process_type"],
+                        violation_count=item["violation_count"],
+                        latest_violation_time=latest_time,
+                        control_status=item["control_status"],
+                    )
+                )
 
         # Sort by latest violation time and take top 10
         recent_violations = sorted(
             [v for v in all_violations if v.latest_violation_time],
             key=lambda x: x.latest_violation_time,
-            reverse=True
+            reverse=True,
         )[:10]
 
         # Get top violating parameters (by total violation count)
@@ -674,15 +649,13 @@ async def get_spc_dashboard(
                 parameter_violations[param] = {
                     "parameter": param,
                     "total_violations": 0,
-                    "series_count": 0
+                    "series_count": 0,
                 }
             parameter_violations[param]["total_violations"] += item["violation_count"]
             parameter_violations[param]["series_count"] += 1
 
         top_violating_parameters = sorted(
-            parameter_violations.values(),
-            key=lambda x: x["total_violations"],
-            reverse=True
+            parameter_violations.values(), key=lambda x: x["total_violations"], reverse=True
         )[:10]
 
         # Calculate capability summary
@@ -693,7 +666,7 @@ async def get_spc_dashboard(
             "max_cpk": max(cpk_values) if cpk_values else None,
             "capable_count": len([cpk for cpk in cpk_values if cpk >= 1.33]),
             "marginal_count": len([cpk for cpk in cpk_values if 1.0 <= cpk < 1.33]),
-            "incapable_count": len([cpk for cpk in cpk_values if cpk < 1.0])
+            "incapable_count": len([cpk for cpk in cpk_values if cpk < 1.0]),
         }
 
         logger.info(f"Generated SPC dashboard for org {org_id}")
@@ -706,7 +679,7 @@ async def get_spc_dashboard(
             warning_count=warning_count,
             recent_violations=recent_violations,
             top_violating_parameters=top_violating_parameters,
-            capability_summary=capability_summary
+            capability_summary=capability_summary,
         )
 
     except Exception as e:
@@ -722,7 +695,7 @@ async def health_check():
         "service": "spc-aggregation",
         "supported_processes": ["diffusion", "cvd"],
         "future_processes": ["oxidation", "ion", "rtp"],
-        "timestamp": datetime.utcnow().isoformat()
+        "timestamp": datetime.utcnow().isoformat(),
     }
 
 
@@ -741,8 +714,7 @@ async def get_available_parameters(
     # Verify user has access to the requested organization
     if current_user.organization_id != org_id:
         raise HTTPException(
-            status_code=403,
-            detail="Access denied: Cannot view SPC data for other organizations"
+            status_code=403, detail="Access denied: Cannot view SPC data for other organizations"
         )
 
     try:

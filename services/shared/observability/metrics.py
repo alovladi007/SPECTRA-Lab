@@ -36,7 +36,6 @@ from typing import Optional
 from fastapi import FastAPI
 from prometheus_client import Counter, Gauge, Histogram
 
-
 # ============================================================================
 # HTTP / framework metrics
 # ============================================================================
@@ -87,9 +86,18 @@ RUN_DURATION_SECONDS = Histogram(
     "Process run duration in seconds.",
     ["service", "module", "tool"],
     buckets=(
-        1.0, 5.0, 10.0, 30.0, 60.0,           # seconds
-        300.0, 900.0, 1800.0,                  # minutes
-        3600.0, 7200.0, 14400.0, 28800.0,      # hours up to 8h
+        1.0,
+        5.0,
+        10.0,
+        30.0,
+        60.0,  # seconds
+        300.0,
+        900.0,
+        1800.0,  # minutes
+        3600.0,
+        7200.0,
+        14400.0,
+        28800.0,  # hours up to 8h
     ),
 )
 
@@ -141,8 +149,10 @@ DB_POOL_SATURATION = Gauge(
 # Setup helper
 # ============================================================================
 
-def setup_metrics(app: FastAPI, service_name: str, *,
-                  excluded_paths: Optional[list[str]] = None) -> None:
+
+def setup_metrics(
+    app: FastAPI, service_name: str, *, excluded_paths: Optional[list[str]] = None
+) -> None:
     """Wire prometheus-fastapi-instrumentator + /metrics for a FastAPI app.
 
     Args:

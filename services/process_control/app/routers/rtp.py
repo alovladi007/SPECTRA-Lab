@@ -27,14 +27,12 @@ from app.models.job import (
     JobStore,
     JobType,
     Job,
-    JobResponse,
 )
 from app.tasks.rtp_tasks import (
     execute_rtp_run,
     tune_controller,
     validate_rtp_recipe,
 )
-
 
 # ============================================================================
 # Router Setup
@@ -50,8 +48,10 @@ router = APIRouter(
 # Request/Response Models
 # ============================================================================
 
+
 class RTPSegment(BaseModel):
     """Single temperature segment in RTP recipe."""
+
     target_temp_c: float = Field(..., ge=400, le=1200, description="Target temperature (°C)")
     duration_s: float = Field(..., ge=0, le=300, description="Segment duration (seconds)")
     ramp_rate_c_s: Optional[float] = Field(None, ge=0, le=100, description="Ramp rate (°C/s)")
@@ -119,6 +119,7 @@ class RTPRunRequest(BaseModel):
 
 class RTPRunResponse(BaseModel):
     """Response for RTP run creation."""
+
     run_id: str
     job_id: str
     status: str
@@ -128,6 +129,7 @@ class RTPRunResponse(BaseModel):
 
 class RTPRunStatus(BaseModel):
     """Full RTP run status with results."""
+
     run_id: str
     job_id: str
     status: str
@@ -162,6 +164,7 @@ class RTPRunStatus(BaseModel):
 
 class ControllerTuningRequest(BaseModel):
     """Request for controller auto-tuning."""
+
     controller_type: str = Field(..., description="Controller type (pid or mpc)")
     recipe: Dict[str, Any] = Field(..., description="RTP recipe to optimize for")
     optimization_target: str = Field(
@@ -185,6 +188,7 @@ class ControllerTuningRequest(BaseModel):
 
 class ControllerTuningResponse(BaseModel):
     """Response with tuned controller parameters."""
+
     controller_type: str
     parameters: dict
     expected_performance: dict
@@ -194,6 +198,7 @@ class ControllerTuningResponse(BaseModel):
 # ============================================================================
 # Endpoints
 # ============================================================================
+
 
 @router.post(
     "/runs",
@@ -411,6 +416,7 @@ async def list_rtp_runs(
     if status:
         try:
             from app.models.job import JobStatus as JobStatusEnum
+
             status_filter = JobStatusEnum(status)
         except ValueError:
             raise HTTPException(
@@ -568,6 +574,7 @@ async def cancel_rtp_run(
 
     # Check if cancellable
     from app.models.job import JobStatus as JobStatusEnum
+
     if job.status not in [JobStatusEnum.QUEUED, JobStatusEnum.RUNNING]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -583,6 +590,7 @@ async def cancel_rtp_run(
 
     # Revoke Celery task
     from app.celery_app import celery_app
+
     celery_app.control.revoke(job.id, terminate=True)
 
     # Audit log
@@ -629,10 +637,11 @@ async def get_rtp_profile(
     db = next(get_db())
 
     try:
-        profile = db.query(RTPProfile).filter(
-            RTPProfile.id == UUID(profile_id),
-            RTPProfile.is_deleted == False
-        ).first()
+        profile = (
+            db.query(RTPProfile)
+            .filter(RTPProfile.id == UUID(profile_id), RTPProfile.is_deleted == False)
+            .first()
+        )
 
         if not profile:
             raise HTTPException(
@@ -698,7 +707,6 @@ async def list_rtp_profiles(
     user: User = Depends(require_permission(Permission.RTP_VIEW_RUN)),
 ) -> List[dict]:
     """List RTP profiles for user's organization."""
-    from uuid import UUID
     from app.models.job import get_db
     from services.shared.db.models import RTPProfile
 
@@ -706,8 +714,7 @@ async def list_rtp_profiles(
 
     try:
         query = db.query(RTPProfile).filter(
-            RTPProfile.organization_id == user.org_id,
-            RTPProfile.is_deleted == False
+            RTPProfile.organization_id == user.org_id, RTPProfile.is_deleted == False
         )
 
         # Apply filters
@@ -725,15 +732,17 @@ async def list_rtp_profiles(
 
         results = []
         for profile in profiles:
-            results.append({
-                "id": str(profile.id),
-                "run_id": str(profile.run_id),
-                "peak_T_C": profile.peak_T_C,
-                "ambient_gas": profile.ambient_gas,
-                "pressure_Torr": profile.pressure_Torr,
-                "recipe_curve": profile.recipe_curve,
-                "created_at": profile.created_at,
-            })
+            results.append(
+                {
+                    "id": str(profile.id),
+                    "run_id": str(profile.run_id),
+                    "peak_T_C": profile.peak_T_C,
+                    "ambient_gas": profile.ambient_gas,
+                    "pressure_Torr": profile.pressure_Torr,
+                    "recipe_curve": profile.recipe_curve,
+                    "created_at": profile.created_at,
+                }
+            )
 
         return results
 
@@ -777,10 +786,11 @@ async def get_rtp_telemetry(
 
     try:
         # Find profile by run_id
-        profile = db.query(RTPProfile).filter(
-            RTPProfile.run_id == UUID(run_id),
-            RTPProfile.is_deleted == False
-        ).first()
+        profile = (
+            db.query(RTPProfile)
+            .filter(RTPProfile.run_id == UUID(run_id), RTPProfile.is_deleted == False)
+            .first()
+        )
 
         if not profile:
             raise HTTPException(
@@ -792,9 +802,7 @@ async def get_rtp_telemetry(
         require_org_access(profile.organization_id, user)
 
         # Query telemetry
-        query = db.query(RTPTelemetry).filter(
-            RTPTelemetry.run_id == UUID(run_id)
-        )
+        query = db.query(RTPTelemetry).filter(RTPTelemetry.run_id == UUID(run_id))
 
         if start_time:
             query = query.filter(RTPTelemetry.ts >= start_time)
@@ -832,7 +840,7 @@ async def get_rtp_telemetry(
                     "mpc_state": t.mpc_state,
                 }
                 for t in telemetry
-            ]
+            ],
         }
 
         return data
@@ -876,9 +884,13 @@ async def get_rtp_spc_alerts(
 
     try:
         # Query SPC alerts for RTP
-        query = db.query(SPCAlert).join(SPCAlert.series).filter(
-            SPCAlert.series.has(organization_id=user.org_id),
-            SPCAlert.series.has(process_type="rtp")
+        query = (
+            db.query(SPCAlert)
+            .join(SPCAlert.series)
+            .filter(
+                SPCAlert.series.has(organization_id=user.org_id),
+                SPCAlert.series.has(process_type="rtp"),
+            )
         )
 
         # Apply filters
@@ -895,19 +907,23 @@ async def get_rtp_spc_alerts(
 
         results = []
         for alert in alerts:
-            results.append({
-                "id": str(alert.id),
-                "series_id": str(alert.series_id),
-                "timestamp": alert.timestamp,
-                "alert_type": alert.alert_type,
-                "rule_violated": alert.rule_violated,
-                "description": alert.description,
-                "severity": alert.severity,
-                "acknowledged": alert.acknowledged,
-                "acknowledged_by": str(alert.acknowledged_by) if alert.acknowledged_by else None,
-                "acknowledged_at": alert.acknowledged_at,
-                "resolution_notes": alert.resolution_notes,
-            })
+            results.append(
+                {
+                    "id": str(alert.id),
+                    "series_id": str(alert.series_id),
+                    "timestamp": alert.timestamp,
+                    "alert_type": alert.alert_type,
+                    "rule_violated": alert.rule_violated,
+                    "description": alert.description,
+                    "severity": alert.severity,
+                    "acknowledged": alert.acknowledged,
+                    "acknowledged_by": (
+                        str(alert.acknowledged_by) if alert.acknowledged_by else None
+                    ),
+                    "acknowledged_at": alert.acknowledged_at,
+                    "resolution_notes": alert.resolution_notes,
+                }
+            )
 
         return results
 

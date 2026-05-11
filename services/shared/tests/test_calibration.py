@@ -2,12 +2,9 @@
 Unit tests for calibration validation logic.
 """
 
-import pytest
 from datetime import datetime, timedelta, timezone
 
-from services.shared.db.models import (
-    Calibration, CalibrationStatus, Instrument, InstrumentStatus
-)
+from services.shared.db.models import Calibration, CalibrationStatus, Instrument, InstrumentStatus
 from services.shared.db.deps import check_instrument_calibration
 
 
@@ -51,7 +48,7 @@ class TestCalibrationValidation:
             model="Nicolet iS50",
             serial="FTIR-001",
             interface="visa_usb",
-            status=InstrumentStatus.ONLINE
+            status=InstrumentStatus.ONLINE,
         )
         db_session.add(instrument)
         db_session.commit()
@@ -65,7 +62,7 @@ class TestCalibrationValidation:
             certificate_id="CAL-OLD",
             issued_at=now - timedelta(days=400),
             expires_at=now - timedelta(days=35),
-            status=CalibrationStatus.EXPIRED
+            status=CalibrationStatus.EXPIRED,
         )
         db_session.add(old_cal)
 
@@ -75,7 +72,7 @@ class TestCalibrationValidation:
             certificate_id="CAL-NEW",
             issued_at=now - timedelta(days=10),
             expires_at=now + timedelta(days=355),
-            status=CalibrationStatus.VALID
+            status=CalibrationStatus.VALID,
         )
         db_session.add(new_cal)
         db_session.commit()
@@ -92,9 +89,11 @@ class TestCalibrationValidation:
         instrument = Instrument(
             organization_id=org1.id,
             name="Soon-Expire Instrument",
-            vendor="Generic", model="Test Model", interface="visa_usb",
+            vendor="Generic",
+            model="Test Model",
+            interface="visa_usb",
             serial="ELLIP-001",
-            status=InstrumentStatus.ONLINE
+            status=InstrumentStatus.ONLINE,
         )
         db_session.add(instrument)
         db_session.commit()
@@ -108,7 +107,7 @@ class TestCalibrationValidation:
             certificate_id="CAL-EXPIRING",
             issued_at=now - timedelta(days=364),
             expires_at=now + timedelta(days=1),
-            status=CalibrationStatus.VALID
+            status=CalibrationStatus.VALID,
         )
         db_session.add(calibration)
         db_session.commit()
@@ -124,9 +123,11 @@ class TestCalibrationValidation:
         instrument = Instrument(
             organization_id=org1.id,
             name="Just-Expired Instrument",
-            vendor="Generic", model="Test Model", interface="visa_usb",
+            vendor="Generic",
+            model="Test Model",
+            interface="visa_usb",
             serial="PROF-001",
-            status=InstrumentStatus.ONLINE
+            status=InstrumentStatus.ONLINE,
         )
         db_session.add(instrument)
         db_session.commit()
@@ -140,7 +141,7 @@ class TestCalibrationValidation:
             certificate_id="CAL-JUST-EXPIRED",
             issued_at=now - timedelta(days=365),
             expires_at=now - timedelta(seconds=1),
-            status=CalibrationStatus.EXPIRED
+            status=CalibrationStatus.EXPIRED,
         )
         db_session.add(calibration)
         db_session.commit()
@@ -155,9 +156,11 @@ class TestCalibrationValidation:
         instrument = Instrument(
             organization_id=org1.id,
             name="Revoked Cal Instrument",
-            vendor="Generic", model="Test Model", interface="visa_usb",
+            vendor="Generic",
+            model="Test Model",
+            interface="visa_usb",
             serial="AFM-001",
-            status=InstrumentStatus.ONLINE
+            status=InstrumentStatus.ONLINE,
         )
         db_session.add(instrument)
         db_session.commit()
@@ -171,7 +174,7 @@ class TestCalibrationValidation:
             certificate_id="CAL-REVOKED",
             issued_at=now - timedelta(days=30),
             expires_at=now + timedelta(days=335),
-            status=CalibrationStatus.REVOKED
+            status=CalibrationStatus.REVOKED,
         )
         db_session.add(calibration)
         db_session.commit()
@@ -186,9 +189,11 @@ class TestCalibrationValidation:
         instrument = Instrument(
             organization_id=org1.id,
             name="Pending Cal Instrument",
-            vendor="Generic", model="Test Model", interface="visa_usb",
+            vendor="Generic",
+            model="Test Model",
+            interface="visa_usb",
             serial="SIMS-002",
-            status=InstrumentStatus.ONLINE
+            status=InstrumentStatus.ONLINE,
         )
         db_session.add(instrument)
         db_session.commit()
@@ -202,7 +207,7 @@ class TestCalibrationValidation:
             certificate_id="CAL-PENDING",
             issued_at=now,
             expires_at=now + timedelta(days=365),
-            status=CalibrationStatus.PENDING
+            status=CalibrationStatus.PENDING,
         )
         db_session.add(calibration)
         db_session.commit()
@@ -230,7 +235,7 @@ class TestCalibrationWorkflow:
             certificate_id="CAL-2025-NEW",
             issued_at=now,
             expires_at=now + timedelta(days=365),
-            status=CalibrationStatus.VALID
+            status=CalibrationStatus.VALID,
         )
         db_session.add(new_cal)
         db_session.commit()
@@ -246,9 +251,11 @@ class TestCalibrationWorkflow:
         instrument = Instrument(
             organization_id=org1.id,
             name="Status Update Instrument",
-            vendor="Generic", model="Test Model", interface="visa_usb",
+            vendor="Generic",
+            model="Test Model",
+            interface="visa_usb",
             serial="XRD-002",
-            status=InstrumentStatus.ONLINE
+            status=InstrumentStatus.ONLINE,
         )
         db_session.add(instrument)
         db_session.commit()
@@ -262,7 +269,7 @@ class TestCalibrationWorkflow:
             certificate_id="CAL-TO-EXPIRE",
             issued_at=now - timedelta(days=400),
             expires_at=now - timedelta(days=10),
-            status=CalibrationStatus.VALID  # Still marked valid in DB
+            status=CalibrationStatus.VALID,  # Still marked valid in DB
         )
         db_session.add(calibration)
         db_session.commit()
@@ -280,9 +287,11 @@ class TestCalibrationWorkflow:
         assert result["valid"] is True
 
         # Get actual calibration from DB to verify metadata
-        cal = db_session.query(Calibration).filter(
-            Calibration.instrument_id == instrument_with_valid_cal.id
-        ).first()
+        cal = (
+            db_session.query(Calibration)
+            .filter(Calibration.instrument_id == instrument_with_valid_cal.id)
+            .first()
+        )
 
         assert cal.extra_metadata == {"accuracy": "±0.1%"}
         assert cal.performed_by == "Metrology Lab Inc."

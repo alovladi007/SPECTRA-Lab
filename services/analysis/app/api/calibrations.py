@@ -14,8 +14,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
 from db.deps import (
-    get_db, get_current_user, require_engineer_or_above,
-    check_instrument_calibration
+    get_db,
+    get_current_user,
+    require_engineer_or_above,
+    check_instrument_calibration,
 )
 from db.models import Calibration, CalibrationStatus, User, Instrument
 
@@ -25,6 +27,7 @@ router = APIRouter(prefix="/api/v1/calibrations", tags=["calibrations"])
 # ============================================================================
 # Pydantic Schemas
 # ============================================================================
+
 
 class CalibrationBase(BaseModel):
     instrument_id: UUID4
@@ -61,11 +64,12 @@ class CalibrationStatusResponse(BaseModel):
 # Calibrations CRUD
 # ============================================================================
 
+
 @router.post("/", response_model=CalibrationResponse, status_code=status.HTTP_201_CREATED)
 def create_calibration(
     cal_in: CalibrationCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Upload a new calibration certificate.
@@ -73,29 +77,29 @@ def create_calibration(
     **Permissions**: engineer, pi, admin
     """
     # Verify instrument exists and belongs to org
-    instrument = db.query(Instrument).filter(
-        Instrument.id == cal_in.instrument_id,
-        Instrument.organization_id == current_user.organization_id
-    ).first()
+    instrument = (
+        db.query(Instrument)
+        .filter(
+            Instrument.id == cal_in.instrument_id,
+            Instrument.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not instrument:
         raise HTTPException(status_code=404, detail="Instrument not found")
 
     # Validate dates
     if cal_in.expires_at <= cal_in.issued_at:
-        raise HTTPException(
-            status_code=400,
-            detail="Expiration date must be after issue date"
-        )
+        raise HTTPException(status_code=400, detail="Expiration date must be after issue date")
 
     # Determine status based on expiration
     now = datetime.utcnow()
-    initial_status = CalibrationStatus.VALID if cal_in.expires_at > now else CalibrationStatus.EXPIRED
-
-    calibration = Calibration(
-        **cal_in.dict(),
-        status=initial_status
+    initial_status = (
+        CalibrationStatus.VALID if cal_in.expires_at > now else CalibrationStatus.EXPIRED
     )
+
+    calibration = Calibration(**cal_in.dict(), status=initial_status)
     db.add(calibration)
     db.commit()
     db.refresh(calibration)
@@ -110,7 +114,7 @@ def list_calibrations(
     instrument_id: Optional[UUID4] = None,
     status_filter: Optional[CalibrationStatus] = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """
     List calibrations.
@@ -118,9 +122,11 @@ def list_calibrations(
     **Auto-scoped to user's organization instruments**
     """
     # Get all instrument IDs for user's org
-    instrument_ids = db.query(Instrument.id).filter(
-        Instrument.organization_id == current_user.organization_id
-    ).all()
+    instrument_ids = (
+        db.query(Instrument.id)
+        .filter(Instrument.organization_id == current_user.organization_id)
+        .all()
+    )
     instrument_ids = [i[0] for i in instrument_ids]
 
     query = db.query(Calibration).filter(Calibration.instrument_id.in_(instrument_ids))
@@ -139,14 +145,19 @@ def list_calibrations(
 def get_calibration(
     calibration_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """Get calibration by ID."""
     # Verify access through instrument ownership
-    calibration = db.query(Calibration).join(Instrument).filter(
-        Calibration.id == calibration_id,
-        Instrument.organization_id == current_user.organization_id
-    ).first()
+    calibration = (
+        db.query(Calibration)
+        .join(Instrument)
+        .filter(
+            Calibration.id == calibration_id,
+            Instrument.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not calibration:
         raise HTTPException(status_code=404, detail="Calibration not found")
@@ -158,7 +169,7 @@ def get_calibration(
 def check_calibration_status(
     instrument_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """
     Check current calibration status for an instrument.
@@ -166,10 +177,14 @@ def check_calibration_status(
     Returns validation status and details about the latest calibration.
     """
     # Verify instrument exists and belongs to org
-    instrument = db.query(Instrument).filter(
-        Instrument.id == instrument_id,
-        Instrument.organization_id == current_user.organization_id
-    ).first()
+    instrument = (
+        db.query(Instrument)
+        .filter(
+            Instrument.id == instrument_id,
+            Instrument.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not instrument:
         raise HTTPException(status_code=404, detail="Instrument not found")
@@ -177,17 +192,14 @@ def check_calibration_status(
     # Get calibration status
     cal_status = check_instrument_calibration(str(instrument_id), db)
 
-    return CalibrationStatusResponse(
-        instrument_id=instrument_id,
-        **cal_status
-    )
+    return CalibrationStatusResponse(instrument_id=instrument_id, **cal_status)
 
 
 @router.patch("/{calibration_id}/expire", response_model=CalibrationResponse)
 def expire_calibration(
     calibration_id: UUID4,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Manually expire a calibration (e.g., if instrument damaged).
@@ -195,10 +207,15 @@ def expire_calibration(
     **Permissions**: engineer, pi, admin
     """
     # Verify access
-    calibration = db.query(Calibration).join(Instrument).filter(
-        Calibration.id == calibration_id,
-        Instrument.organization_id == current_user.organization_id
-    ).first()
+    calibration = (
+        db.query(Calibration)
+        .join(Instrument)
+        .filter(
+            Calibration.id == calibration_id,
+            Instrument.organization_id == current_user.organization_id,
+        )
+        .first()
+    )
 
     if not calibration:
         raise HTTPException(status_code=404, detail="Calibration not found")

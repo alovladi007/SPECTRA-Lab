@@ -4,19 +4,20 @@ Comprehensive API validation schemas for all CVD variants
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from enum import Enum
-
 
 # ============================================================================
 # Enums
 # ============================================================================
 
+
 class PressureMode(str, Enum):
     """CVD Pressure Mode"""
+
     APCVD = "APCVD"  # Atmospheric Pressure
     LPCVD = "LPCVD"  # Low Pressure
     UHVCVD = "UHVCVD"  # Ultra-High Vacuum
@@ -27,6 +28,7 @@ class PressureMode(str, Enum):
 
 class EnergyMode(str, Enum):
     """CVD Energy Activation Mode"""
+
     THERMAL = "thermal"  # Pure thermal activation
     PLASMA = "plasma"  # Plasma-enhanced
     HOT_WIRE = "hot_wire"  # Hot-wire/filament
@@ -39,6 +41,7 @@ class EnergyMode(str, Enum):
 
 class ReactorType(str, Enum):
     """CVD Reactor Configuration"""
+
     COLD_WALL = "cold_wall"
     HOT_WALL = "hot_wall"
     HORIZONTAL = "horizontal"
@@ -51,6 +54,7 @@ class ReactorType(str, Enum):
 
 class ChemistryType(str, Enum):
     """CVD Chemistry/Precursor Type"""
+
     MOCVD = "MOCVD"  # Metal-organic
     OMCVD = "OMCVD"  # Organo-metallic
     HCVD = "HCVD"  # Halide
@@ -63,6 +67,7 @@ class ChemistryType(str, Enum):
 
 class RunStatus(str, Enum):
     """CVD Run Status"""
+
     QUEUED = "queued"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
@@ -74,6 +79,7 @@ class RunStatus(str, Enum):
 
 class AlarmSeverity(str, Enum):
     """Alarm Severity Level"""
+
     INFO = "INFO"
     WARNING = "WARNING"
     ALARM = "ALARM"
@@ -84,30 +90,36 @@ class AlarmSeverity(str, Enum):
 # Process Mode Schemas
 # ============================================================================
 
+
 class CVDProcessModeBase(BaseModel):
     """Base schema for CVD Process Mode"""
+
     name: str = Field(..., min_length=1, max_length=255, description="Process mode name")
     pressure_mode: PressureMode
     energy_mode: EnergyMode
     reactor_type: ReactorType
     chemistry_type: ChemistryType
-    variant: Optional[str] = Field(None, max_length=100, description="Specific variant name (e.g., 'MOCVD', 'PECVD-ICP')")
+    variant: Optional[str] = Field(
+        None, max_length=100, description="Specific variant name (e.g., 'MOCVD', 'PECVD-ICP')"
+    )
     description: Optional[str] = Field(None, description="Process mode description")
 
     # Capabilities (includes ranges, materials, etc.)
     capabilities: Dict[str, Any] = Field(
         default_factory=dict,
-        description="Process capabilities including pressure_range_pa, temperature_range_c, materials, etc."
+        description="Process capabilities including pressure_range_pa, temperature_range_c, materials, etc.",
     )
 
 
 class CVDProcessModeCreate(CVDProcessModeBase):
     """Schema for creating a CVD Process Mode"""
+
     org_id: UUID
 
 
 class CVDProcessModeUpdate(BaseModel):
     """Schema for updating a CVD Process Mode"""
+
     name: Optional[str] = None
     variant: Optional[str] = None
     description: Optional[str] = None
@@ -116,6 +128,7 @@ class CVDProcessModeUpdate(BaseModel):
 
 class CVDProcessModeSchema(CVDProcessModeBase):
     """Schema for CVD Process Mode response"""
+
     id: UUID
     org_id: UUID
     created_at: datetime
@@ -128,91 +141,103 @@ class CVDProcessModeSchema(CVDProcessModeBase):
 # Recipe Schemas
 # ============================================================================
 
+
 class CVDRecipeBase(BaseModel):
     """Base schema for CVD Recipe"""
+
     name: str = Field(..., min_length=1, max_length=200)
     description: Optional[str] = None
-    film_target: str = Field(..., max_length=100, description="Target film material (e.g., 'Si3N4', 'SiO2')")
+    film_target: str = Field(
+        ..., max_length=100, description="Target film material (e.g., 'Si3N4', 'SiO2')"
+    )
 
     # Temperature profile (JSONB)
     temperature_profile: Dict[str, Any] = Field(
         ...,
         description="Temperature profile configuration",
-        examples=[{
-            "zones": [
-                {"zone": 1, "setpoint_c": 650, "ramp_rate_c_per_min": 10},
-                {"zone": 2, "setpoint_c": 650, "ramp_rate_c_per_min": 10}
-            ],
-            "soak_time_s": 300
-        }]
+        examples=[
+            {
+                "zones": [
+                    {"zone": 1, "setpoint_c": 650, "ramp_rate_c_per_min": 10},
+                    {"zone": 2, "setpoint_c": 650, "ramp_rate_c_per_min": 10},
+                ],
+                "soak_time_s": 300,
+            }
+        ],
     )
 
     # Gas flows (JSONB)
     gas_flows: Dict[str, Any] = Field(
         ...,
         description="Gas flow configuration",
-        examples=[{
-            "gases": [
-                {"name": "SiH4", "flow_sccm": 100, "mfc_id": "MFC1"},
-                {"name": "NH3", "flow_sccm": 50, "mfc_id": "MFC2"}
-            ],
-            "carrier_gas": "N2",
-            "carrier_flow_sccm": 1000
-        }]
+        examples=[
+            {
+                "gases": [
+                    {"name": "SiH4", "flow_sccm": 100, "mfc_id": "MFC1"},
+                    {"name": "NH3", "flow_sccm": 50, "mfc_id": "MFC2"},
+                ],
+                "carrier_gas": "N2",
+                "carrier_flow_sccm": 1000,
+            }
+        ],
     )
 
     # Pressure setpoints (JSONB)
     pressure_setpoints: Dict[str, Any] = Field(
         ...,
         description="Pressure setpoint configuration",
-        examples=[{
-            "base_pressure_pa": 50,
-            "process_pressure_pa": 200,
-            "throttle_valve_position_pct": 45
-        }]
+        examples=[
+            {"base_pressure_pa": 50, "process_pressure_pa": 200, "throttle_valve_position_pct": 45}
+        ],
     )
 
     # Plasma settings (optional, for PECVD/HDPCVD)
     plasma_settings: Optional[Dict[str, Any]] = Field(
         None,
         description="Plasma configuration (RF/ICP power, frequency, etc.)",
-        examples=[{
-            "rf_power_w": 300,
-            "frequency_mhz": 13.56,
-            "bias_voltage_v": -150,
-            "matching_mode": "auto"
-        }]
+        examples=[
+            {
+                "rf_power_w": 300,
+                "frequency_mhz": 13.56,
+                "bias_voltage_v": -150,
+                "matching_mode": "auto",
+            }
+        ],
     )
 
     # Recipe steps (JSONB)
     recipe_steps: List[Dict[str, Any]] = Field(
         ...,
         description="Sequential recipe steps",
-        examples=[[
-            {"step": 1, "name": "Pumpdown", "duration_s": 60, "action": "evacuate"},
-            {"step": 2, "name": "Heatup", "duration_s": 300, "action": "ramp_temperature"},
-            {"step": 3, "name": "Stabilize", "duration_s": 120, "action": "stabilize"},
-            {"step": 4, "name": "Deposition", "duration_s": 600, "action": "deposit"},
-            {"step": 5, "name": "Cooldown", "duration_s": 300, "action": "cool"}
-        ]]
+        examples=[
+            [
+                {"step": 1, "name": "Pumpdown", "duration_s": 60, "action": "evacuate"},
+                {"step": 2, "name": "Heatup", "duration_s": 300, "action": "ramp_temperature"},
+                {"step": 3, "name": "Stabilize", "duration_s": 120, "action": "stabilize"},
+                {"step": 4, "name": "Deposition", "duration_s": 600, "action": "deposit"},
+                {"step": 5, "name": "Cooldown", "duration_s": 300, "action": "cool"},
+            ]
+        ],
     )
 
     # Process parameters
     thickness_target_nm: float = Field(..., gt=0, description="Target film thickness in nm")
-    uniformity_target_pct: Optional[float] = Field(None, gt=0, le=100, description="Target uniformity percentage")
+    uniformity_target_pct: Optional[float] = Field(
+        None, gt=0, le=100, description="Target uniformity percentage"
+    )
 
     # Metadata
     tags: List[str] = Field(default_factory=list, description="Recipe tags for searching")
     version: int = Field(default=1, description="Recipe version number")
 
-    @field_validator('recipe_steps')
+    @field_validator("recipe_steps")
     @classmethod
     def validate_steps(cls, v: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Validate recipe steps are sequential"""
         if not v:
             raise ValueError("Recipe must have at least one step")
 
-        step_numbers = [step.get('step', 0) for step in v]
+        step_numbers = [step.get("step", 0) for step in v]
         if step_numbers != sorted(step_numbers):
             raise ValueError("Recipe steps must be in sequential order")
 
@@ -221,12 +246,14 @@ class CVDRecipeBase(BaseModel):
 
 class CVDRecipeCreate(CVDRecipeBase):
     """Schema for creating a CVD Recipe"""
+
     process_mode_id: UUID
     org_id: UUID
 
 
 class CVDRecipeUpdate(BaseModel):
     """Schema for updating a CVD Recipe"""
+
     name: Optional[str] = None
     description: Optional[str] = None
     film_target: Optional[str] = None
@@ -243,6 +270,7 @@ class CVDRecipeUpdate(BaseModel):
 
 class CVDRecipeSchema(CVDRecipeBase):
     """Schema for CVD Recipe response"""
+
     id: UUID
     process_mode_id: UUID
     org_id: UUID
@@ -260,8 +288,10 @@ class CVDRecipeSchema(CVDRecipeBase):
 # Run Schemas
 # ============================================================================
 
+
 class CVDRunBase(BaseModel):
     """Base schema for CVD Run"""
+
     lot_id: Optional[str] = Field(None, max_length=100)
     wafer_ids: List[str] = Field(default_factory=list, description="List of wafer IDs in this run")
     operator_id: Optional[UUID] = None
@@ -278,6 +308,7 @@ class CVDRunBase(BaseModel):
 
 class CVDRunCreate(CVDRunBase):
     """Schema for creating a CVD Run"""
+
     cvd_recipe_id: UUID
     process_mode_id: UUID
     instrument_id: UUID
@@ -286,6 +317,7 @@ class CVDRunCreate(CVDRunBase):
 
 class CVDRunUpdate(BaseModel):
     """Schema for updating a CVD Run"""
+
     status: Optional[RunStatus] = None
     actual_temperature_c: Optional[float] = None
     actual_pressure_pa: Optional[float] = None
@@ -297,6 +329,7 @@ class CVDRunUpdate(BaseModel):
 
 class CVDRunSchema(CVDRunBase):
     """Schema for CVD Run response"""
+
     id: UUID
     cvd_recipe_id: UUID
     process_mode_id: UUID
@@ -319,8 +352,10 @@ class CVDRunSchema(CVDRunBase):
 # Telemetry Schemas
 # ============================================================================
 
+
 class CVDTelemetryCreate(BaseModel):
     """Schema for creating CVD Telemetry point"""
+
     run_id: UUID
     timestamp: datetime
 
@@ -328,24 +363,20 @@ class CVDTelemetryCreate(BaseModel):
     temperatures: Dict[str, float] = Field(
         ...,
         description="Temperature readings from all zones",
-        examples=[{"zone_1": 650.2, "zone_2": 649.8, "wafer": 645.5}]
+        examples=[{"zone_1": 650.2, "zone_2": 649.8, "wafer": 645.5}],
     )
     pressures: Dict[str, float] = Field(
-        ...,
-        description="Pressure readings",
-        examples=[{"chamber": 198.5, "foreline": 1200}]
+        ..., description="Pressure readings", examples=[{"chamber": 198.5, "foreline": 1200}]
     )
     gas_flows: Dict[str, float] = Field(
-        ...,
-        description="Gas flow readings",
-        examples=[{"sih4": 99.8, "nh3": 50.1, "n2": 1005.2}]
+        ..., description="Gas flow readings", examples=[{"sih4": 99.8, "nh3": 50.1, "n2": 1005.2}]
     )
 
     # Optional sensor data
     plasma_parameters: Optional[Dict[str, float]] = Field(
         None,
         description="Plasma parameters (power, voltage, current)",
-        examples=[{"rf_power_w": 298.5, "dc_bias_v": -152.3, "reflected_power_w": 2.1}]
+        examples=[{"rf_power_w": 298.5, "dc_bias_v": -152.3, "reflected_power_w": 2.1}],
     )
     rotation_speed_rpm: Optional[float] = None
 
@@ -356,6 +387,7 @@ class CVDTelemetryCreate(BaseModel):
 
 class CVDTelemetrySchema(CVDTelemetryCreate):
     """Schema for CVD Telemetry response"""
+
     id: UUID
 
     model_config = ConfigDict(from_attributes=True)
@@ -363,14 +395,15 @@ class CVDTelemetrySchema(CVDTelemetryCreate):
 
 class CVDTelemetryBulkCreate(BaseModel):
     """Schema for bulk telemetry insert"""
+
     run_id: UUID
     data_points: List[CVDTelemetryCreate] = Field(..., min_length=1)
 
-    @field_validator('data_points')
+    @field_validator("data_points")
     @classmethod
     def validate_all_same_run(cls, v: List[CVDTelemetryCreate], info) -> List[CVDTelemetryCreate]:
         """Ensure all points have the same run_id"""
-        run_id = info.data.get('run_id')
+        run_id = info.data.get("run_id")
         for point in v:
             if point.run_id != run_id:
                 raise ValueError("All telemetry points must have the same run_id")
@@ -381,8 +414,10 @@ class CVDTelemetryBulkCreate(BaseModel):
 # Result Schemas
 # ============================================================================
 
+
 class CVDResultBase(BaseModel):
     """Base schema for CVD Result"""
+
     wafer_id: str = Field(..., max_length=100)
 
     # Metrology results
@@ -394,21 +429,22 @@ class CVDResultBase(BaseModel):
     thickness_map: Optional[Dict[str, Any]] = Field(
         None,
         description="2D thickness map data",
-        examples=[{
-            "map_type": "radial",
-            "points": [
-                {"r_mm": 0, "theta_deg": 0, "thickness_nm": 100.5},
-                {"r_mm": 25, "theta_deg": 0, "thickness_nm": 99.8}
-            ]
-        }]
+        examples=[
+            {
+                "map_type": "radial",
+                "points": [
+                    {"r_mm": 0, "theta_deg": 0, "thickness_nm": 100.5},
+                    {"r_mm": 25, "theta_deg": 0, "thickness_nm": 99.8},
+                ],
+            }
+        ],
     )
 
     # Additional metrology
     refractive_index: Optional[float] = None
     stress_mpa: Optional[float] = None
     composition: Optional[Dict[str, float]] = Field(
-        None,
-        description="Film composition (e.g., {'Si': 0.57, 'N': 0.43})"
+        None, description="Film composition (e.g., {'Si': 0.57, 'N': 0.43})"
     )
 
     # Quality flags
@@ -422,12 +458,14 @@ class CVDResultBase(BaseModel):
 
 class CVDResultCreate(CVDResultBase):
     """Schema for creating a CVD Result"""
+
     run_id: UUID
     measurement_timestamp: datetime
 
 
 class CVDResultUpdate(BaseModel):
     """Schema for updating a CVD Result"""
+
     thickness_nm: Optional[float] = None
     thickness_std_nm: Optional[float] = None
     uniformity_pct: Optional[float] = None
@@ -441,6 +479,7 @@ class CVDResultUpdate(BaseModel):
 
 class CVDResultSchema(CVDResultBase):
     """Schema for CVD Result response"""
+
     id: UUID
     run_id: UUID
     measurement_timestamp: datetime
@@ -457,10 +496,16 @@ class CVDResultSchema(CVDResultBase):
 # SPC Schemas
 # ============================================================================
 
+
 class CVDSPCSeriesBase(BaseModel):
     """Base schema for SPC Series"""
-    metric_name: str = Field(..., max_length=100, description="Metric being tracked (e.g., 'thickness', 'uniformity')")
-    chart_type: str = Field(..., max_length=50, description="Control chart type (e.g., 'xbar', 'ewma', 'cusum')")
+
+    metric_name: str = Field(
+        ..., max_length=100, description="Metric being tracked (e.g., 'thickness', 'uniformity')"
+    )
+    chart_type: str = Field(
+        ..., max_length=50, description="Control chart type (e.g., 'xbar', 'ewma', 'cusum')"
+    )
 
     # Control limits
     ucl: float = Field(..., description="Upper Control Limit")
@@ -481,6 +526,7 @@ class CVDSPCSeriesBase(BaseModel):
 
 class CVDSPCSeriesCreate(CVDSPCSeriesBase):
     """Schema for creating an SPC Series"""
+
     cvd_recipe_id: Optional[UUID] = None
     process_mode_id: Optional[UUID] = None
     org_id: UUID
@@ -488,6 +534,7 @@ class CVDSPCSeriesCreate(CVDSPCSeriesBase):
 
 class CVDSPCSeriesUpdate(BaseModel):
     """Schema for updating an SPC Series"""
+
     ucl: Optional[float] = None
     lcl: Optional[float] = None
     center_line: Optional[float] = None
@@ -498,6 +545,7 @@ class CVDSPCSeriesUpdate(BaseModel):
 
 class CVDSPCSeriesSchema(CVDSPCSeriesBase):
     """Schema for SPC Series response"""
+
     id: UUID
     cvd_recipe_id: Optional[UUID]
     process_mode_id: Optional[UUID]
@@ -510,19 +558,20 @@ class CVDSPCSeriesSchema(CVDSPCSeriesBase):
 
 class CVDSPCPointBase(BaseModel):
     """Base schema for SPC Point"""
+
     value: float
     subgroup_id: Optional[str] = Field(None, max_length=100)
 
     # Violations
     out_of_control: bool = False
     violation_rules: List[str] = Field(
-        default_factory=list,
-        description="List of violated rules (e.g., ['rule_1', 'rule_2'])"
+        default_factory=list, description="List of violated rules (e.g., ['rule_1', 'rule_2'])"
     )
 
 
 class CVDSPCPointCreate(CVDSPCPointBase):
     """Schema for creating an SPC Point"""
+
     series_id: UUID
     run_id: Optional[UUID] = None
     timestamp: datetime
@@ -530,6 +579,7 @@ class CVDSPCPointCreate(CVDSPCPointBase):
 
 class CVDSPCPointSchema(CVDSPCPointBase):
     """Schema for SPC Point response"""
+
     id: UUID
     series_id: UUID
     run_id: Optional[UUID]
@@ -543,8 +593,10 @@ class CVDSPCPointSchema(CVDSPCPointBase):
 # Advanced Query Schemas
 # ============================================================================
 
+
 class CVDRunQuery(BaseModel):
     """Schema for querying CVD runs"""
+
     org_id: Optional[UUID] = None
     process_mode_id: Optional[UUID] = None
     cvd_recipe_id: Optional[UUID] = None
@@ -566,8 +618,11 @@ class CVDRunQuery(BaseModel):
 
 class CVDAnalyticsRequest(BaseModel):
     """Schema for analytics request"""
+
     metric: str = Field(..., description="Metric to analyze (e.g., 'thickness', 'uniformity')")
-    aggregation: str = Field(default="mean", description="Aggregation function (mean, median, std, min, max)")
+    aggregation: str = Field(
+        default="mean", description="Aggregation function (mean, median, std, min, max)"
+    )
 
     # Filters
     org_id: UUID
@@ -580,39 +635,32 @@ class CVDAnalyticsRequest(BaseModel):
 
     # Grouping
     group_by: Optional[List[str]] = Field(
-        None,
-        description="Group by fields (e.g., ['cvd_recipe_id', 'instrument_id'])"
+        None, description="Group by fields (e.g., ['cvd_recipe_id', 'instrument_id'])"
     )
 
     # Time binning
-    time_bin: Optional[str] = Field(
-        None,
-        description="Time bin size (e.g., '1h', '1d', '1w')"
-    )
+    time_bin: Optional[str] = Field(None, description="Time bin size (e.g., '1h', '1d', '1w')")
 
 
 class CVDAnalyticsResponse(BaseModel):
     """Schema for analytics response"""
+
     metric: str
     aggregation: str
     data: List[Dict[str, Any]] = Field(
         ...,
         description="Analytics results",
-        examples=[[
-            {"timestamp": "2024-01-01T00:00:00Z", "value": 100.5, "count": 25},
-            {"timestamp": "2024-01-02T00:00:00Z", "value": 101.2, "count": 30}
-        ]]
+        examples=[
+            [
+                {"timestamp": "2024-01-01T00:00:00Z", "value": 100.5, "count": 25},
+                {"timestamp": "2024-01-02T00:00:00Z", "value": 101.2, "count": 30},
+            ]
+        ],
     )
     summary: Dict[str, Any] = Field(
         ...,
         description="Summary statistics",
-        examples=[{
-            "total_count": 55,
-            "mean": 100.85,
-            "std": 2.3,
-            "min": 95.2,
-            "max": 105.8
-        }]
+        examples=[{"total_count": 55, "mean": 100.85, "std": 2.3, "min": 95.2, "max": 105.8}],
     )
 
 
@@ -620,10 +668,14 @@ class CVDAnalyticsResponse(BaseModel):
 # Alarm Schemas
 # ============================================================================
 
+
 class CVDAlarmBase(BaseModel):
     """Base schema for CVD Alarm"""
+
     severity: AlarmSeverity
-    alarm_type: str = Field(..., max_length=100, description="Alarm type (e.g., 'temperature_high', 'pressure_low')")
+    alarm_type: str = Field(
+        ..., max_length=100, description="Alarm type (e.g., 'temperature_high', 'pressure_low')"
+    )
     message: str = Field(..., description="Alarm message")
 
     # Context
@@ -634,6 +686,7 @@ class CVDAlarmBase(BaseModel):
 
 class CVDAlarmCreate(CVDAlarmBase):
     """Schema for creating a CVD Alarm"""
+
     run_id: Optional[UUID] = None
     instrument_id: Optional[UUID] = None
     timestamp: datetime
@@ -641,6 +694,7 @@ class CVDAlarmCreate(CVDAlarmBase):
 
 class CVDAlarmSchema(CVDAlarmBase):
     """Schema for CVD Alarm response"""
+
     id: UUID
     run_id: Optional[UUID]
     instrument_id: Optional[UUID]
@@ -655,6 +709,7 @@ class CVDAlarmSchema(CVDAlarmBase):
 
 class CVDAlarmAcknowledge(BaseModel):
     """Schema for acknowledging an alarm"""
+
     alarm_id: UUID
     acknowledged_by: UUID
     notes: Optional[str] = None
@@ -664,10 +719,16 @@ class CVDAlarmAcknowledge(BaseModel):
 # Control Action Schemas
 # ============================================================================
 
+
 class CVDControlActionBase(BaseModel):
     """Base schema for Control Action (R2R, FDC)"""
-    controller_type: str = Field(..., max_length=50, description="Controller type (e.g., 'R2R_EWMA', 'MPC', 'PID')")
-    action_type: str = Field(..., max_length=50, description="Action type (e.g., 'adjust_temperature', 'adjust_time')")
+
+    controller_type: str = Field(
+        ..., max_length=50, description="Controller type (e.g., 'R2R_EWMA', 'MPC', 'PID')"
+    )
+    action_type: str = Field(
+        ..., max_length=50, description="Action type (e.g., 'adjust_temperature', 'adjust_time')"
+    )
 
     # Target and adjustment
     target_value: float
@@ -678,12 +739,7 @@ class CVDControlActionBase(BaseModel):
     adjustment: Dict[str, Any] = Field(
         ...,
         description="Adjustment parameters",
-        examples=[{
-            "parameter": "process_time_s",
-            "old_value": 600,
-            "new_value": 620,
-            "delta": 20
-        }]
+        examples=[{"parameter": "process_time_s", "old_value": 600, "new_value": 620, "delta": 20}],
     )
 
     # Applied?
@@ -693,6 +749,7 @@ class CVDControlActionBase(BaseModel):
 
 class CVDControlActionCreate(CVDControlActionBase):
     """Schema for creating a Control Action"""
+
     run_id: UUID
     cvd_recipe_id: UUID
     timestamp: datetime
@@ -700,6 +757,7 @@ class CVDControlActionCreate(CVDControlActionBase):
 
 class CVDControlActionSchema(CVDControlActionBase):
     """Schema for Control Action response"""
+
     id: UUID
     run_id: UUID
     cvd_recipe_id: UUID
@@ -713,17 +771,21 @@ class CVDControlActionSchema(CVDControlActionBase):
 # Batch Operations
 # ============================================================================
 
+
 class CVDBatchRunCreate(BaseModel):
     """Schema for creating batch CVD runs"""
+
     cvd_recipe_id: UUID
     process_mode_id: UUID
     instrument_id: UUID
     org_id: UUID
     lot_id: str
-    wafer_ids: List[str] = Field(..., min_length=1, max_length=25, description="List of wafer IDs (max 25)")
+    wafer_ids: List[str] = Field(
+        ..., min_length=1, max_length=25, description="List of wafer IDs (max 25)"
+    )
     operator_id: Optional[UUID] = None
 
-    @field_validator('wafer_ids')
+    @field_validator("wafer_ids")
     @classmethod
     def validate_unique_wafers(cls, v: List[str]) -> List[str]:
         """Ensure wafer IDs are unique"""
@@ -734,6 +796,7 @@ class CVDBatchRunCreate(BaseModel):
 
 class CVDBatchRunResponse(BaseModel):
     """Schema for batch run creation response"""
+
     run_ids: List[UUID]
     lot_id: str
     total_runs: int
@@ -744,9 +807,13 @@ class CVDBatchRunResponse(BaseModel):
 # Export Schemas
 # ============================================================================
 
+
 class CVDExportRequest(BaseModel):
     """Schema for data export request"""
-    export_type: str = Field(..., description="Export type (e.g., 'runs', 'telemetry', 'results', 'spc')")
+
+    export_type: str = Field(
+        ..., description="Export type (e.g., 'runs', 'telemetry', 'results', 'spc')"
+    )
     format: str = Field(default="csv", description="Export format (csv, json, parquet)")
 
     # Filters
@@ -764,6 +831,7 @@ class CVDExportRequest(BaseModel):
 
 class CVDExportResponse(BaseModel):
     """Schema for export response"""
+
     export_id: UUID
     status: str
     file_url: Optional[str] = None

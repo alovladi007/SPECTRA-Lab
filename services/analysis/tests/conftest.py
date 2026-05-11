@@ -10,7 +10,6 @@ Provides common fixtures for:
 
 import pytest
 import tempfile
-import os
 from datetime import datetime
 from uuid import uuid4
 
@@ -65,6 +64,7 @@ def sample_telemetry_data():
 def sample_spc_data():
     """Sample SPC measurement data."""
     import numpy as np
+
     np.random.seed(42)
     return {
         "values": np.random.normal(100.0, 2.0, 30).tolist(),

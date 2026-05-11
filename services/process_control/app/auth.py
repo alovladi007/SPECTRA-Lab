@@ -14,7 +14,6 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
 
-
 # ============================================================================
 # Configuration
 # ============================================================================
@@ -32,16 +31,19 @@ AUTH_SERVICE_URL = os.getenv("AUTH_SERVICE_URL", "http://localhost:8001")
 # Enums
 # ============================================================================
 
+
 class Role(str, PyEnum):
     """User roles with hierarchical permissions."""
-    ADMIN = "admin"              # Full access to all resources
-    ENGINEER = "engineer"        # Create runs, tune controllers, view all data
-    OPERATOR = "operator"        # Start/stop runs, view real-time data
-    VIEWER = "viewer"            # Read-only access
+
+    ADMIN = "admin"  # Full access to all resources
+    ENGINEER = "engineer"  # Create runs, tune controllers, view all data
+    OPERATOR = "operator"  # Start/stop runs, view real-time data
+    VIEWER = "viewer"  # Read-only access
 
 
 class Permission(str, PyEnum):
     """Fine-grained permissions for Ion and RTP operations."""
+
     # Ion Implantation
     ION_CREATE_RUN = "ion:create_run"
     ION_VIEW_RUN = "ion:view_run"
@@ -101,7 +103,6 @@ ROLE_PERMISSIONS: Dict[Role, List[Permission]] = {
         Permission.VM_VIEW_PREDICTIONS,
         Permission.VM_DEPLOY_MODEL,
     ],
-
     Role.ENGINEER: [
         # Create and manage runs
         Permission.ION_CREATE_RUN,
@@ -123,7 +124,6 @@ ROLE_PERMISSIONS: Dict[Role, List[Permission]] = {
         Permission.SPC_CONFIGURE,
         Permission.VM_VIEW_PREDICTIONS,
     ],
-
     Role.OPERATOR: [
         # Start/stop runs, view telemetry
         Permission.ION_CREATE_RUN,
@@ -138,7 +138,6 @@ ROLE_PERMISSIONS: Dict[Role, List[Permission]] = {
         Permission.SPC_VIEW_CHARTS,
         Permission.VM_VIEW_PREDICTIONS,
     ],
-
     Role.VIEWER: [
         # Read-only access
         Permission.ION_VIEW_RUN,
@@ -156,8 +155,10 @@ ROLE_PERMISSIONS: Dict[Role, List[Permission]] = {
 # Data Models
 # ============================================================================
 
+
 class User(BaseModel):
     """Authenticated user information."""
+
     user_id: str
     email: str
     org_id: str
@@ -168,6 +169,7 @@ class User(BaseModel):
 
 class TokenData(BaseModel):
     """JWT token payload."""
+
     user_id: str
     email: str
     org_id: str
@@ -179,12 +181,9 @@ class TokenData(BaseModel):
 # JWT Token Utilities
 # ============================================================================
 
+
 def create_access_token(
-    user_id: str,
-    email: str,
-    org_id: str,
-    role: Role,
-    expires_delta: Optional[timedelta] = None
+    user_id: str, email: str, org_id: str, role: Role, expires_delta: Optional[timedelta] = None
 ) -> str:
     """Create a JWT access token.
 
@@ -246,11 +245,7 @@ def decode_token(token: str) -> TokenData:
             )
 
         return TokenData(
-            user_id=user_id,
-            email=email,
-            org_id=org_id,
-            role=role,
-            exp=payload.get("exp")
+            user_id=user_id, email=email, org_id=org_id, role=role, exp=payload.get("exp")
         )
 
     except JWTError as e:
@@ -268,9 +263,7 @@ def decode_token(token: str) -> TokenData:
 security = HTTPBearer()
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security)
-) -> User:
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
     """Get current authenticated user from JWT token.
 
     This is the main authentication dependency for protected endpoints.
@@ -305,9 +298,7 @@ async def get_current_user(
     )
 
 
-async def get_optional_user(
-    authorization: Optional[str] = Header(None)
-) -> Optional[User]:
+async def get_optional_user(authorization: Optional[str] = Header(None)) -> Optional[User]:
     """Get current user if authenticated, None otherwise.
 
     For endpoints that optionally use authentication.
@@ -346,6 +337,7 @@ async def get_optional_user(
 # Permission Checking
 # ============================================================================
 
+
 def require_permission(permission: Permission):
     """Dependency factory for permission-based access control.
 
@@ -362,6 +354,7 @@ def require_permission(permission: Permission):
     Returns:
         FastAPI dependency function
     """
+
     async def permission_checker(user: User = Depends(get_current_user)) -> User:
         if permission not in user.permissions:
             raise HTTPException(
@@ -392,6 +385,7 @@ def require_any_permission(*permissions: Permission):
     Returns:
         FastAPI dependency function
     """
+
     async def permission_checker(user: User = Depends(get_current_user)) -> User:
         if not any(p in user.permissions for p in permissions):
             perm_names = [p.value for p in permissions]
@@ -413,6 +407,7 @@ def require_all_permissions(*permissions: Permission):
     Returns:
         FastAPI dependency function
     """
+
     async def permission_checker(user: User = Depends(get_current_user)) -> User:
         missing = [p for p in permissions if p not in user.permissions]
         if missing:
@@ -466,6 +461,7 @@ def require_role(min_role: Role):
 # Organization Access Control
 # ============================================================================
 
+
 def require_org_access(resource_org_id: str, user: User) -> None:
     """Check if user has access to a resource in a specific organization.
 
@@ -518,6 +514,7 @@ def require_org_access_multi(resource_org_ids: List[str], user: User) -> None:
 # Development Utilities
 # ============================================================================
 
+
 class DevAuth:
     """Development-only authentication bypass.
 
@@ -529,7 +526,7 @@ class DevAuth:
         user_id: str = "dev-user-1",
         email: str = "dev@example.com",
         org_id: str = "org-1",
-        role: Role = Role.ADMIN
+        role: Role = Role.ADMIN,
     ) -> User:
         """Create a dev user with specified role.
 
@@ -555,7 +552,7 @@ class DevAuth:
         user_id: str = "dev-user-1",
         email: str = "dev@example.com",
         org_id: str = "org-1",
-        role: Role = Role.ADMIN
+        role: Role = Role.ADMIN,
     ) -> str:
         """Create a development JWT token.
 
@@ -575,6 +572,7 @@ class DevAuth:
 # API Key Authentication (for service-to-service)
 # ============================================================================
 
+
 class APIKeyAuth:
     """API key authentication for service-to-service communication."""
 
@@ -583,11 +581,7 @@ class APIKeyAuth:
 
     @classmethod
     def register_api_key(
-        cls,
-        api_key: str,
-        service_name: str,
-        org_id: str,
-        permissions: List[Permission]
+        cls, api_key: str, service_name: str, org_id: str, permissions: List[Permission]
     ) -> None:
         """Register an API key for a service.
 
@@ -617,9 +611,7 @@ class APIKeyAuth:
         return cls._api_keys.get(api_key)
 
 
-async def get_service_auth(
-    x_api_key: Optional[str] = Header(None)
-) -> Optional[Dict[str, Any]]:
+async def get_service_auth(x_api_key: Optional[str] = Header(None)) -> Optional[Dict[str, Any]]:
     """Dependency for API key authentication.
 
     Usage:
@@ -647,6 +639,7 @@ async def get_service_auth(
 # Audit Logging
 # ============================================================================
 
+
 class AuditLogger:
     """Audit logging for sensitive operations.
 
@@ -660,7 +653,7 @@ class AuditLogger:
         resource_id: str,
         action: str,
         success: bool,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> None:
         """Log access attempt.
 

@@ -4,12 +4,12 @@ REST API endpoints for manufacturing-grade oxidation platform
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 from uuid import UUID
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session, joinedload
 
 import logging
@@ -19,8 +19,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user, require_engineer_or_above
-from db.models import User
+from db.deps import get_db
 from ..tasks.oxidation_tasks import execute_oxidation_run
 from ..models.oxidation import (
     OxidationFurnace,
@@ -39,7 +38,6 @@ from ..schemas.oxidation import (
     OxidationRunCreate,
     OxidationRunUpdate,
     OxidationRunSchema,
-    OxidationRunQuery,
     OxidationResultCreate,
     OxidationResultUpdate,
     OxidationResultSchema,
@@ -59,7 +57,10 @@ router = APIRouter(prefix="/api/v1/oxidation", tags=["Oxidation Manufacturing"])
 # Furnaces
 # ============================================================================
 
-@router.post("/furnaces", response_model=OxidationFurnaceSchema, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/furnaces", response_model=OxidationFurnaceSchema, status_code=status.HTTP_201_CREATED
+)
 def create_furnace(
     furnace: OxidationFurnaceCreate,
     db: Session = Depends(get_db),
@@ -188,13 +189,10 @@ def get_furnace_status(
             raise HTTPException(status_code=404, detail="Furnace not found")
 
         # Check for active runs
-        active_runs_query = (
-            select(OxidationRun)
-            .where(
-                and_(
-                    OxidationRun.furnace_id == furnace_id,
-                    OxidationRun.status.in_([RunStatus.RUNNING, RunStatus.QUEUED])
-                )
+        active_runs_query = select(OxidationRun).where(
+            and_(
+                OxidationRun.furnace_id == furnace_id,
+                OxidationRun.status.in_([RunStatus.RUNNING, RunStatus.QUEUED]),
             )
         )
         active_runs = db.execute(active_runs_query).scalars().all()
@@ -217,7 +215,7 @@ def get_furnace_status(
             "current_run_id": current_run_id,
             "is_active": furnace.is_active,
             "queued_runs": len([r for r in active_runs if r.status == RunStatus.QUEUED]),
-            "message": f"Furnace is {state}"
+            "message": f"Furnace is {state}",
         }
 
     except HTTPException:
@@ -230,6 +228,7 @@ def get_furnace_status(
 # ============================================================================
 # Recipes
 # ============================================================================
+
 
 @router.post("/recipes", response_model=OxidationRecipeSchema, status_code=status.HTTP_201_CREATED)
 def create_recipe(
@@ -310,8 +309,10 @@ def get_recipe(
 ):
     """Get a specific recipe by ID"""
     try:
-        query = select(OxidationRecipe).where(OxidationRecipe.id == recipe_id).options(
-            joinedload(OxidationRecipe.furnace)
+        query = (
+            select(OxidationRecipe)
+            .where(OxidationRecipe.id == recipe_id)
+            .options(joinedload(OxidationRecipe.furnace))
         )
         result = db.execute(query)
         recipe = result.scalar_one_or_none()
@@ -366,6 +367,7 @@ def update_recipe(
 # Runs
 # ============================================================================
 
+
 @router.post("/runs", response_model=OxidationRunSchema, status_code=status.HTTP_201_CREATED)
 def create_run(
     run: OxidationRunCreate,
@@ -387,8 +389,10 @@ def create_run(
 
         # Generate run number if not provided
         run_data = run.model_dump()
-        if not run_data.get('run_number'):
-            run_data['run_number'] = f"OXI-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+        if not run_data.get("run_number"):
+            run_data["run_number"] = (
+                f"OXI-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+            )
 
         db_run = OxidationRun(**run_data, status=RunStatus.QUEUED)
         db.add(db_run)
@@ -398,7 +402,9 @@ def create_run(
         # Enqueue run for execution via Celery
         task = execute_oxidation_run.delay(str(db_run.id))
 
-        logger.info(f"Created oxidation run {db_run.id} - {db_run.run_number}, enqueued as task {task.id}")
+        logger.info(
+            f"Created oxidation run {db_run.id} - {db_run.run_number}, enqueued as task {task.id}"
+        )
         return db_run
 
     except HTTPException:
@@ -409,7 +415,9 @@ def create_run(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/runs/batch", response_model=OxidationBatchRunResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/runs/batch", response_model=OxidationBatchRunResponse, status_code=status.HTTP_201_CREATED
+)
 def create_batch_runs(
     batch: OxidationBatchRunCreate,
     db: Session = Depends(get_db),
@@ -450,10 +458,7 @@ def create_batch_runs(
         logger.info(f"Created batch of {len(run_ids)} runs for lot: {batch.lot_id}")
 
         return OxidationBatchRunResponse(
-            run_ids=run_ids,
-            lot_id=batch.lot_id,
-            total_runs=len(run_ids),
-            status="created"
+            run_ids=run_ids, lot_id=batch.lot_id, total_runs=len(run_ids), status="created"
         )
 
     except HTTPException:
@@ -482,8 +487,7 @@ def list_runs(
     """List oxidation runs with filters and pagination"""
     try:
         query = select(OxidationRun).options(
-            joinedload(OxidationRun.recipe),
-            joinedload(OxidationRun.furnace)
+            joinedload(OxidationRun.recipe), joinedload(OxidationRun.furnace)
         )
 
         # Apply filters
@@ -529,9 +533,10 @@ def get_run(
 ):
     """Get a specific run by ID with relationships"""
     try:
-        query = select(OxidationRun).where(OxidationRun.id == run_id).options(
-            joinedload(OxidationRun.recipe),
-            joinedload(OxidationRun.furnace)
+        query = (
+            select(OxidationRun)
+            .where(OxidationRun.id == run_id)
+            .options(joinedload(OxidationRun.recipe), joinedload(OxidationRun.furnace))
         )
         result = db.execute(query)
         run = result.scalar_one_or_none()
@@ -590,6 +595,7 @@ def update_run(
 # Results
 # ============================================================================
 
+
 @router.post("/results", response_model=OxidationResultSchema, status_code=status.HTTP_201_CREATED)
 def create_result(
     result_data: OxidationResultCreate,
@@ -645,8 +651,10 @@ def get_result(
 ):
     """Get a specific result by ID"""
     try:
-        query = select(OxidationResult).where(OxidationResult.id == result_id).options(
-            joinedload(OxidationResult.run)
+        query = (
+            select(OxidationResult)
+            .where(OxidationResult.id == result_id)
+            .options(joinedload(OxidationResult.run))
         )
         result = db.execute(query)
         result_data = result.scalar_one_or_none()
@@ -701,6 +709,7 @@ def update_result(
 # Analytics
 # ============================================================================
 
+
 @router.post("/analytics", response_model=OxidationAnalyticsResponse)
 def get_analytics(
     request: OxidationAnalyticsRequest,
@@ -743,6 +752,7 @@ def get_analytics(
         # Calculate summary statistics
         if metric_values:
             import statistics
+
             summary = {
                 "count": len(metric_values),
                 "mean": statistics.mean(metric_values),
@@ -758,7 +768,7 @@ def get_analytics(
             metric=request.metric,
             aggregation=request.aggregation,
             data=[{"value": v} for v in metric_values],
-            summary=summary
+            summary=summary,
         )
 
     except Exception as e:
@@ -770,11 +780,12 @@ def get_analytics(
 # Health & Status
 # ============================================================================
 
+
 @router.get("/health")
 def health_check():
     """Health check endpoint"""
     return {
         "status": "healthy",
         "service": "oxidation-manufacturing",
-        "timestamp": datetime.utcnow().isoformat()
+        "timestamp": datetime.utcnow().isoformat(),
     }

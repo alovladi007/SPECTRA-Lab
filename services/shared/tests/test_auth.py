@@ -16,7 +16,7 @@ from services.shared.auth.jwt import (
     JWT_SECRET,
     JWT_ALGORITHM,
     JWT_ISSUER,
-    JWT_AUDIENCE
+    JWT_AUDIENCE,
 )
 from services.shared.db.models import User, UserRole
 
@@ -30,17 +30,13 @@ class TestJWTTokens:
             "sub": "user-123",
             "org": "org-456",
             "role": "engineer",
-            "email": "test@example.com"
+            "email": "test@example.com",
         }
         token = create_access_token(payload)
 
         # Decode token
         decoded = pyjwt.decode(
-            token,
-            JWT_SECRET,
-            algorithms=[JWT_ALGORITHM],
-            audience=JWT_AUDIENCE,
-            issuer=JWT_ISSUER
+            token, JWT_SECRET, algorithms=[JWT_ALGORITHM], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
         )
 
         # Verify claims
@@ -59,11 +55,7 @@ class TestJWTTokens:
         token = create_refresh_token(payload)
 
         decoded = pyjwt.decode(
-            token,
-            JWT_SECRET,
-            algorithms=[JWT_ALGORITHM],
-            audience=JWT_AUDIENCE,
-            issuer=JWT_ISSUER
+            token, JWT_SECRET, algorithms=[JWT_ALGORITHM], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
         )
 
         assert decoded["sub"] == "user-123"
@@ -78,10 +70,7 @@ class TestJWTTokens:
     def test_create_token_pair(self):
         """Test creation of access + refresh token pair."""
         tokens = create_token_pair(
-            user_id="user-123",
-            org_id="org-456",
-            role="pi",
-            email="pi@example.com"
+            user_id="user-123", org_id="org-456", role="pi", email="pi@example.com"
         )
 
         assert "access_token" in tokens
@@ -118,7 +107,7 @@ class TestJWTTokens:
         token = pyjwt.encode(
             {"sub": "user-123", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
             "wrong-secret",
-            algorithm=JWT_ALGORITHM
+            algorithm=JWT_ALGORITHM,
         )
 
         with pytest.raises(pyjwt.InvalidSignatureError):
@@ -131,10 +120,10 @@ class TestJWTTokens:
             {
                 "exp": datetime.now(timezone.utc) + timedelta(hours=1),
                 "iss": JWT_ISSUER,
-                "aud": JWT_AUDIENCE
+                "aud": JWT_AUDIENCE,
             },
             JWT_SECRET,
-            algorithm=JWT_ALGORITHM
+            algorithm=JWT_ALGORITHM,
         )
 
         # Should decode successfully - 'sub' is not enforced at decode level
@@ -207,7 +196,7 @@ class TestAuthIntegration:
             full_name="New Engineer",
             role=UserRole.ENGINEER,
             password_hash=hash_password(password),
-            is_active=True
+            is_active=True,
         )
         db_session.add(user)
         db_session.commit()
@@ -222,7 +211,7 @@ class TestAuthIntegration:
             user_id=str(user.id),
             org_id=str(user.organization_id),
             role=user.role.value,
-            email=user.email
+            email=user.email,
         )
 
         # Decode and verify
@@ -238,7 +227,7 @@ class TestAuthIntegration:
             user_id=str(admin_user.id),
             org_id=str(admin_user.organization_id),
             role=admin_user.role.value,
-            email=admin_user.email
+            email=admin_user.email,
         )
 
         payload = decode_token(tokens["access_token"])
@@ -262,7 +251,7 @@ class TestAuthIntegration:
             full_name="OIDC User",
             role=UserRole.VIEWER,
             password_hash=None,  # OIDC users don't have passwords
-            is_active=True
+            is_active=True,
         )
         db_session.add(user)
         db_session.commit()
@@ -273,7 +262,7 @@ class TestAuthIntegration:
             user_id=str(user.id),
             org_id=str(user.organization_id),
             role=user.role.value,
-            email=user.email
+            email=user.email,
         )
 
         assert tokens["access_token"]

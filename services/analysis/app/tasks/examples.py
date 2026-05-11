@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 # Example 1: Submit Simple CVD Run
 # =============================================================================
 
+
 def example_submit_cvd_run():
     """
     Submit a CVD run to Celery task queue
@@ -71,9 +72,7 @@ def example_submit_cvd_run():
             progress = info.get("progress", 0)
             thickness = info.get("current_thickness", 0)
 
-            logger.info(
-                f"Progress: {progress:.1f}% | Thickness: {thickness:.2f} nm"
-            )
+            logger.info(f"Progress: {progress:.1f}% | Thickness: {thickness:.2f} nm")
 
         time.sleep(2)
 
@@ -94,6 +93,7 @@ def example_submit_cvd_run():
 # =============================================================================
 # Example 2: Monitor Real-Time Events
 # =============================================================================
+
 
 def example_monitor_realtime_events():
     """
@@ -166,6 +166,7 @@ def example_monitor_realtime_events():
 # Example 3: Stress Risk Monitoring
 # =============================================================================
 
+
 def example_stress_risk_monitoring():
     """
     Demonstrate stress risk indicator during deposition
@@ -225,6 +226,7 @@ def example_stress_risk_monitoring():
 # Example 4: Multi-Step Recipe
 # =============================================================================
 
+
 def example_multi_step_recipe():
     """
     Submit a multi-step CVD recipe (e.g., barrier + fill)
@@ -278,6 +280,7 @@ def example_multi_step_recipe():
 # Example 5: Task Cancellation
 # =============================================================================
 
+
 def example_task_cancellation():
     """
     Start a CVD run and cancel it mid-process
@@ -287,7 +290,6 @@ def example_task_cancellation():
     logger.info("=" * 70)
 
     from .cvd_orchestration import run_cvd_simulation, cancel_cvd_run
-    from celery.result import AsyncResult
 
     run_id = f"CVD_RUN_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 
@@ -324,6 +326,7 @@ def example_task_cancellation():
 # =============================================================================
 # Main: Run All Examples
 # =============================================================================
+
 
 def main():
     """Run job queue examples"""

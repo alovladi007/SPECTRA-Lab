@@ -30,23 +30,24 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-
 # Sentinel values we explicitly reject in production. Any time a
 # secret env var is unset and we're in production, OR the value is
 # one of these known-bad strings, the service must refuse to start.
-KNOWN_BAD_SECRETS = frozenset({
-    "dev-secret-change-in-production",
-    "spectra123",
-    "admin",
-    "spectra",
-    "minioadmin",
-    "spectra-grafana-local-dev-password-change-me",
-    "spectra-local-dev-password-change-me",
-    "spectra-minio-local-dev-password-change-me",
-    "local-dev-jwt-secret-replace-with-openssl-rand-base64-48",
-    "test",
-    "",
-})
+KNOWN_BAD_SECRETS = frozenset(
+    {
+        "dev-secret-change-in-production",
+        "spectra123",
+        "admin",
+        "spectra",
+        "minioadmin",
+        "spectra-grafana-local-dev-password-change-me",
+        "spectra-local-dev-password-change-me",
+        "spectra-minio-local-dev-password-change-me",
+        "local-dev-jwt-secret-replace-with-openssl-rand-base64-48",
+        "test",
+        "",
+    }
+)
 
 
 def is_production() -> bool:

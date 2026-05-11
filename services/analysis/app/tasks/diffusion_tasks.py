@@ -18,7 +18,7 @@ Constraints from BUILD_PLAN 2.3:
 """
 
 from datetime import datetime
-from typing import Any, Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple
 from uuid import UUID, uuid4
 import logging
 
@@ -46,16 +46,17 @@ logger = logging.getLogger(__name__)
 # example uses (boron) — sourced from standard semiconductor process
 # texts (Plummer, Deal, Griffin "Silicon VLSI Technology" Ch. 4).
 DOPANT_DIFFUSION_PARAMS: Dict[DopantType, Tuple[float, float]] = {
-    DopantType.BORON:      (0.76, 3.46),    # B in Si
-    DopantType.PHOSPHORUS: (3.85, 3.66),    # P in Si (high-conc regime varies)
-    DopantType.ARSENIC:    (24.0, 4.08),    # As in Si
-    DopantType.ANTIMONY:   (12.9, 3.98),    # Sb in Si
+    DopantType.BORON: (0.76, 3.46),  # B in Si
+    DopantType.PHOSPHORUS: (3.85, 3.66),  # P in Si (high-conc regime varies)
+    DopantType.ARSENIC: (24.0, 4.08),  # As in Si
+    DopantType.ANTIMONY: (12.9, 3.98),  # Sb in Si
 }
 
 
 # ============================================================================
 # Base Task Class
 # ============================================================================
+
 
 class DiffusionTask(Task):
     """Base task with error handling and logging"""
@@ -73,6 +74,7 @@ class DiffusionTask(Task):
 # ============================================================================
 # Recipe parsing + validation
 # ============================================================================
+
 
 def _extract_temperature_and_time_min(recipe: DiffusionRecipe) -> Tuple[float, float]:
     """Pull peak temperature (°C) and total time-at-temperature (min)
@@ -92,7 +94,7 @@ def _extract_temperature_and_time_min(recipe: DiffusionRecipe) -> Tuple[float, f
 
     if temp_c is None or time_min is None:
         # Look in recipe_steps for soak step
-        for step in (recipe.recipe_steps or []):
+        for step in recipe.recipe_steps or []:
             if step.get("step") in ("soak", "hold"):
                 temp_c = temp_c or step.get("temp_c") or step.get("temperature_c")
                 time_min = time_min or step.get("duration_min") or step.get("time_min")
@@ -133,6 +135,7 @@ def _validate_diffusion_recipe(recipe: DiffusionRecipe) -> Tuple[float, float]:
 # Run Execution
 # ============================================================================
 
+
 @app.task(base=DiffusionTask, bind=True, max_retries=3)
 def execute_diffusion_run(self, run_id: str):
     """Execute a diffusion run. Solves Fick's 2nd law over the recipe's
@@ -154,11 +157,7 @@ def execute_diffusion_run(self, run_id: str):
                 logger.error(f"Run {run_id} not found")
                 return {"status": "error", "message": "Run not found"}
 
-            recipe = (
-                db.query(DiffusionRecipe)
-                .filter(DiffusionRecipe.id == run.recipe_id)
-                .first()
-            )
+            recipe = db.query(DiffusionRecipe).filter(DiffusionRecipe.id == run.recipe_id).first()
             if not recipe:
                 run.status = RunStatus.FAILED
                 run.error_message = f"Recipe {run.recipe_id} not found"
@@ -184,7 +183,7 @@ def execute_diffusion_run(self, run_id: str):
             # Solve Fick's 2nd law. dt is chosen for stability + speed
             # at the simulator's spatial resolution.
             depth_nm, conc = quick_solve_constant_D(
-                x_max=2000.0,        # 2 μm depth window
+                x_max=2000.0,  # 2 μm depth window
                 dx=2.0,
                 t_final=t_seconds,
                 dt=max(1.0, t_seconds / 600.0),
@@ -192,7 +191,7 @@ def execute_diffusion_run(self, run_id: str):
                 D0=D0,
                 Ea=Ea,
                 Cs=Cs,
-                NA0=1e15,            # background substrate doping
+                NA0=1e15,  # background substrate doping
                 refine_surface=True,
             )
 
@@ -213,9 +212,7 @@ def execute_diffusion_run(self, run_id: str):
             mobility_cm2_vs = 100.0  # rough average for B/P at high doping
             q = 1.602e-19
             sheet_resistance = (
-                1.0 / (q * mobility_cm2_vs * active_dose_cm2)
-                if active_dose_cm2 > 0
-                else None
+                1.0 / (q * mobility_cm2_vs * active_dose_cm2) if active_dose_cm2 > 0 else None
             )
 
             # Persist as-run state.
@@ -223,17 +220,18 @@ def execute_diffusion_run(self, run_id: str):
             run.actual_time_at_temp_min = time_min
             run.actual_ambient = recipe.ambient_gas.value
             run.duration_seconds = (
-                (datetime.utcnow() - run.start_time).total_seconds()
-                if run.start_time else None
+                (datetime.utcnow() - run.start_time).total_seconds() if run.start_time else None
             )
 
             # Per-wafer DiffusionResult rows. Wafer-level metrology will
             # overwrite these in production via process_diffusion_results
             # called after 4PP / SIMS measurement; for sim runs the
             # values come from the model.
-            for wafer_id_str in (run.wafer_ids or []):
+            for wafer_id_str in run.wafer_ids or []:
                 try:
-                    wafer_uuid = UUID(wafer_id_str) if isinstance(wafer_id_str, str) else wafer_id_str
+                    wafer_uuid = (
+                        UUID(wafer_id_str) if isinstance(wafer_id_str, str) else wafer_id_str
+                    )
                 except (ValueError, TypeError):
                     wafer_uuid = uuid4()  # placeholder if recipe didn't UUID-ify the wafer id
                 result = DiffusionResult(
@@ -256,8 +254,8 @@ def execute_diffusion_run(self, run_id: str):
             logger.info(
                 f"diffusion.run.completed run_id={run_id} xj_um={xj_um:.4f} "
                 f"Rs={sheet_resistance:.2f if sheet_resistance else 'N/A'} Ω/sq"
-                if sheet_resistance else
-                f"diffusion.run.completed run_id={run_id} xj_um={xj_um:.4f}"
+                if sheet_resistance
+                else f"diffusion.run.completed run_id={run_id} xj_um={xj_um:.4f}"
             )
 
             return {
@@ -325,21 +323,17 @@ def process_diffusion_results(self, run_id: str):
         if not run:
             return {"status": "error", "message": "Run not found"}
 
-        recipe = (
-            db.query(DiffusionRecipe)
-            .filter(DiffusionRecipe.id == run.recipe_id)
-            .first()
-        )
+        recipe = db.query(DiffusionRecipe).filter(DiffusionRecipe.id == run.recipe_id).first()
 
-        results = (
-            db.query(DiffusionResult)
-            .filter(DiffusionResult.run_id == run.id)
-            .all()
-        )
+        results = db.query(DiffusionResult).filter(DiffusionResult.run_id == run.id).all()
         if not results:
             return {"status": "skipped", "message": "No DiffusionResult rows", "run_id": run_id}
 
-        rsh = [r.sheet_resistance_ohm_per_sq for r in results if r.sheet_resistance_ohm_per_sq is not None]
+        rsh = [
+            r.sheet_resistance_ohm_per_sq
+            for r in results
+            if r.sheet_resistance_ohm_per_sq is not None
+        ]
         xj = [r.junction_depth_um for r in results if r.junction_depth_um is not None]
 
         rsh_mean = float(np.mean(rsh)) if rsh else None

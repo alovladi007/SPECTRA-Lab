@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 from datetime import datetime, timedelta
 from uuid import uuid4
-import asyncio
 
 # Add parent directories to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
@@ -22,14 +21,13 @@ from app.models.cvd import (
     CVDProcessMode,
     CVDRecipe,
     CVDRun,
-    CVDTelemetry,
-    CVDResult,
     CVDSPCSeries,
-    CVDSPCPoint,
 )
 
 # Use environment variable or default
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5435/spectra")
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
+)
 
 
 def create_tables(engine):
@@ -353,8 +351,8 @@ def seed_runs(session: Session, org_id: str, recipe_ids: dict, process_mode_ids:
             operator_id=org_id,
             run_number=f"PECVD-{2024010 + i}",
             status="succeeded",
-            start_time=base_time + timedelta(days=i+2, hours=3),
-            end_time=base_time + timedelta(days=i+2, hours=3, minutes=15),
+            start_time=base_time + timedelta(days=i + 2, hours=3),
+            end_time=base_time + timedelta(days=i + 2, hours=3, minutes=15),
             duration_seconds=910.0,
             custom_metadata={
                 "lot_id": f"LOT-PECVD-{i+1}",

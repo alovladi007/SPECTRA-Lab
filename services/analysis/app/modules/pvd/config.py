@@ -2,11 +2,10 @@
 PVD Module - Configuration
 Default SPC configs and module settings
 """
+
 from typing import Dict, Any, Optional
 import json
-import os
 from pathlib import Path
-
 
 # ============================================================================
 # Default SPC Configurations
@@ -18,7 +17,7 @@ DEFAULT_SPC_CONFIGS = {
         "tolerance_percent": 3.0,  # ±3% from target (UCL/LCL)
         "warning_percent": 2.0,  # ±2% warning limits
         "window_size": 50,
-        "ruleset": "western_electric_basic"
+        "ruleset": "western_electric_basic",
     },
     "uniformity_percent": {
         "target": 2.0,  # Target uniformity of 2%
@@ -26,14 +25,14 @@ DEFAULT_SPC_CONFIGS = {
         "lcl": 0.0,  # Can't be negative
         "warning_high": 4.0,
         "window_size": 50,
-        "ruleset": "western_electric_basic"
+        "ruleset": "western_electric_basic",
     },
     "sheet_res_ohm_per_sq": {
         "target_offset_percent": 0.0,
         "tolerance_percent": 5.0,  # ±5% typical for Rs
         "warning_percent": 3.0,
         "window_size": 50,
-        "ruleset": "western_electric_basic"
+        "ruleset": "western_electric_basic",
     },
     "stress_mpa": {
         "target": 0.0,  # Ideally zero stress
@@ -42,14 +41,14 @@ DEFAULT_SPC_CONFIGS = {
         "warning_high": 200.0,
         "warning_low": -200.0,
         "window_size": 50,
-        "ruleset": "western_electric_basic"
+        "ruleset": "western_electric_basic",
     },
     "deposition_rate_nm_per_min": {
         "target_offset_percent": 0.0,
         "tolerance_percent": 10.0,  # ±10% from nominal rate
         "warning_percent": 7.0,
         "window_size": 50,
-        "ruleset": "western_electric_basic"
+        "ruleset": "western_electric_basic",
     },
     "defect_density_per_cm2": {
         "target": 0.0,
@@ -57,8 +56,8 @@ DEFAULT_SPC_CONFIGS = {
         "lcl": 0.0,
         "warning_high": 5.0,
         "window_size": 50,
-        "ruleset": "western_electric_basic"
-    }
+        "ruleset": "western_electric_basic",
+    },
 }
 
 
@@ -69,7 +68,7 @@ DEFAULT_SPC_CONFIGS = {
 STRESS_CLASSIFICATION_THRESHOLDS = {
     "near_neutral_range_mpa": 100.0,  # ±100 MPa considered near-neutral
     "high_tensile_threshold_mpa": 300.0,  # > 300 MPa is high tensile
-    "high_compressive_threshold_mpa": -300.0  # < -300 MPa is high compressive
+    "high_compressive_threshold_mpa": -300.0,  # < -300 MPa is high compressive
 }
 
 
@@ -79,7 +78,7 @@ STRESS_CLASSIFICATION_THRESHOLDS = {
 
 ADHESION_CONFIG = {
     "minimum_pull_strength_n_per_cm": 50.0,  # Minimum acceptable peel strength
-    "typical_good_strength_n_per_cm": 100.0  # Typical good adhesion value
+    "typical_good_strength_n_per_cm": 100.0,  # Typical good adhesion value
 }
 
 
@@ -101,17 +100,17 @@ FAULT_CLASSIFIER_CONFIG = {
         "thickness_error_percent",
         "uniformity_percent",
         "abs_stress_mpa",
-        "defect_density_per_cm2"
+        "defect_density_per_cm2",
     ],
     "random_forest_params": {
         "n_estimators": 100,
         "max_depth": 10,
         "min_samples_split": 5,
         "min_samples_leaf": 2,
-        "random_state": 42
+        "random_state": 42,
     },
     "test_split": 0.2,
-    "fault_probability_threshold": 0.5
+    "fault_probability_threshold": 0.5,
 }
 
 
@@ -124,16 +123,17 @@ INGESTION_CONFIG = {
         "%Y-%m-%d %H:%M:%S",
         "%Y-%m-%dT%H:%M:%S",
         "%m/%d/%Y %H:%M:%S",
-        "%d/%m/%Y %H:%M:%S"
+        "%d/%m/%Y %H:%M:%S",
     ],
     "max_batch_size": 1000,
-    "encoding": "utf-8"
+    "encoding": "utf-8",
 }
 
 
 # ============================================================================
 # Configuration Management Functions
 # ============================================================================
+
 
 def get_spc_config_for_metric(metric_name: str) -> Dict[str, Any]:
     """
@@ -145,13 +145,16 @@ def get_spc_config_for_metric(metric_name: str) -> Dict[str, Any]:
     Returns:
         Dictionary with SPC configuration parameters
     """
-    return DEFAULT_SPC_CONFIGS.get(metric_name, {
-        "target_offset_percent": 0.0,
-        "tolerance_percent": 5.0,
-        "warning_percent": 3.0,
-        "window_size": 50,
-        "ruleset": "western_electric_basic"
-    })
+    return DEFAULT_SPC_CONFIGS.get(
+        metric_name,
+        {
+            "target_offset_percent": 0.0,
+            "tolerance_percent": 5.0,
+            "warning_percent": 3.0,
+            "window_size": 50,
+            "ruleset": "western_electric_basic",
+        },
+    )
 
 
 def load_spc_overrides(override_path: Optional[str] = None) -> Dict[str, Any]:
@@ -172,7 +175,7 @@ def load_spc_overrides(override_path: Optional[str] = None) -> Dict[str, Any]:
         override_path = str(default_path)
 
     try:
-        with open(override_path, 'r') as f:
+        with open(override_path, "r") as f:
             overrides = json.load(f)
         return overrides
     except (FileNotFoundError, json.JSONDecodeError) as e:
@@ -180,10 +183,7 @@ def load_spc_overrides(override_path: Optional[str] = None) -> Dict[str, Any]:
         return {}
 
 
-def apply_spc_overrides(
-    base_config: Dict[str, Any],
-    overrides: Dict[str, Any]
-) -> Dict[str, Any]:
+def apply_spc_overrides(base_config: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[str, Any]:
     """
     Apply override values to base SPC configuration.
 
@@ -200,8 +200,7 @@ def apply_spc_overrides(
 
 
 def calculate_spc_limits_from_config(
-    config: Dict[str, Any],
-    nominal_value: float
+    config: Dict[str, Any], nominal_value: float
 ) -> Dict[str, float]:
     """
     Calculate actual SPC limits from percentage-based config.
@@ -220,7 +219,7 @@ def calculate_spc_limits_from_config(
             "ucl": config.get("ucl", nominal_value),
             "lcl": config.get("lcl", nominal_value),
             "warning_high": config.get("warning_high"),
-            "warning_low": config.get("warning_low")
+            "warning_low": config.get("warning_low"),
         }
 
     # Calculate from percentages
@@ -239,7 +238,7 @@ def calculate_spc_limits_from_config(
         "ucl": ucl,
         "lcl": lcl,
         "warning_high": warning_high,
-        "warning_low": warning_low
+        "warning_low": warning_low,
     }
 
 
@@ -268,6 +267,7 @@ def get_stress_classification(stress_mpa: float) -> str:
 # ============================================================================
 # Module Paths
 # ============================================================================
+
 
 def get_model_directory() -> Path:
     """Get directory for storing ML models"""

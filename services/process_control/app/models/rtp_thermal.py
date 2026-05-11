@@ -5,11 +5,8 @@ and sensor lag models for RTP systems.
 """
 
 import numpy as np
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Optional
 from dataclasses import dataclass
-from enum import Enum
-import math
-
 
 # ============================================================================
 # Constants and Material Properties
@@ -19,6 +16,7 @@ import math
 STEFAN_BOLTZMANN = 5.67e-8  # W/(m²·K⁴)
 BOLTZMANN_K = 1.380649e-23  # J/K
 ELEMENTARY_CHARGE = 1.602e-19  # C
+
 
 # Silicon thermal properties (temperature-dependent)
 class SiliconThermalProperties:
@@ -47,7 +45,7 @@ class SiliconThermalProperties:
         """Thermal conductivity (W/m·K)."""
         # Decreases with temperature
         T_K = temp_C + 273.15
-        return 150 / (T_K / 300)**1.3
+        return 150 / (T_K / 300) ** 1.3
 
     @staticmethod
     def emissivity(temp_C: float, surface_condition: str = "polished") -> float:
@@ -77,9 +75,11 @@ WAFER_VOLUME_M3 = WAFER_AREA_M2 * WAFER_THICKNESS_M
 # Data Classes
 # ============================================================================
 
+
 @dataclass
 class ThermalZoneModel:
     """Thermal model for a single lamp zone."""
+
     zone_id: int
     lamp_power_max_W: float  # Maximum lamp power
     time_constant_s: float  # Thermal time constant
@@ -90,6 +90,7 @@ class ThermalZoneModel:
 @dataclass
 class EmissivityModel:
     """Emissivity model and compensation."""
+
     base_emissivity: float  # Base emissivity (0-1)
     drift_rate_per_s: float  # Emissivity drift rate
     temperature_coefficient: float  # dε/dT
@@ -100,6 +101,7 @@ class EmissivityModel:
 @dataclass
 class SensorModel:
     """Temperature sensor model (pyrometer or thermocouple)."""
+
     sensor_type: str  # "pyrometer" or "thermocouple"
     time_constant_s: float  # Response time
     measurement_noise_C: float  # Measurement noise (std dev)
@@ -110,6 +112,7 @@ class SensorModel:
 @dataclass
 class ThermalState:
     """Complete thermal state of the RTP system."""
+
     timestamp_s: float
     zone_temperatures_C: np.ndarray  # Temperature of each zone
     wafer_temperature_C: float  # Average wafer temperature
@@ -124,14 +127,12 @@ class ThermalState:
 # Thermal Plant Model
 # ============================================================================
 
+
 class RTPThermalPlant:
     """Physics-based thermal plant model for RTP."""
 
     def __init__(
-        self,
-        num_zones: int = 4,
-        max_lamp_power_W: float = 10000.0,
-        wafer_diameter_m: float = 0.3
+        self, num_zones: int = 4, max_lamp_power_W: float = 10000.0, wafer_diameter_m: float = 0.3
     ):
         """
         Initialize RTP thermal plant.
@@ -158,7 +159,7 @@ class RTPThermalPlant:
             thermocouple_reading_C=25.0,
             lamp_powers_pct=np.zeros(num_zones),
             heat_flux_W=np.zeros(num_zones),
-            emissivity=0.65
+            emissivity=0.65,
         )
 
         # Emissivity model
@@ -167,7 +168,7 @@ class RTPThermalPlant:
             drift_rate_per_s=0.0,
             temperature_coefficient=0.0001,
             oxidation_effect=0.0,
-            current_emissivity=0.65
+            current_emissivity=0.65,
         )
 
         # Sensor models
@@ -176,7 +177,7 @@ class RTPThermalPlant:
             time_constant_s=0.1,
             measurement_noise_C=2.0,
             bias_C=0.0,
-            is_emissivity_dependent=True
+            is_emissivity_dependent=True,
         )
 
         self.thermocouple = SensorModel(
@@ -184,7 +185,7 @@ class RTPThermalPlant:
             time_constant_s=0.5,
             measurement_noise_C=1.0,
             bias_C=0.0,
-            is_emissivity_dependent=False
+            is_emissivity_dependent=False,
         )
 
         # Ambient conditions
@@ -221,7 +222,7 @@ class RTPThermalPlant:
                 lamp_power_max_W=power_per_zone,
                 time_constant_s=time_constant,
                 position_m=position_m,
-                coupling_coefficients=coupling
+                coupling_coefficients=coupling,
             )
             zones.append(zone)
 
@@ -233,7 +234,7 @@ class RTPThermalPlant:
         lamp_powers_pct: np.ndarray,
         ambient_temp_C: Optional[float] = None,
         gas_flow_sccm: float = 5000.0,
-        chamber_pressure_Pa: Optional[float] = None
+        chamber_pressure_Pa: Optional[float] = None,
     ) -> ThermalState:
         """
         Update thermal plant state by one time step.
@@ -254,9 +255,7 @@ class RTPThermalPlant:
             self.chamber_pressure_Pa = chamber_pressure_Pa
 
         # Update emissivity (drift over time)
-        self.emissivity_model.current_emissivity += (
-            self.emissivity_model.drift_rate_per_s * dt
-        )
+        self.emissivity_model.current_emissivity += self.emissivity_model.drift_rate_per_s * dt
         self.emissivity_model.current_emissivity = np.clip(
             self.emissivity_model.current_emissivity, 0.1, 1.0
         )
@@ -275,29 +274,29 @@ class RTPThermalPlant:
 
         for i, zone in enumerate(self.zones):
             # Net heat flux
-            net_heat = (
-                heat_inputs[i]
-                - heat_losses[i]
-                + coupling_heat[i]
-            )
+            net_heat = heat_inputs[i] - heat_losses[i] + coupling_heat[i]
 
             # Temperature change (Q = m·c·ΔT)
-            zone_mass = (self.wafer_area_m2 / self.num_zones) * WAFER_THICKNESS_M * SiliconThermalProperties.density(25)
-            specific_heat = SiliconThermalProperties.specific_heat(self.state.zone_temperatures_C[i])
+            zone_mass = (
+                (self.wafer_area_m2 / self.num_zones)
+                * WAFER_THICKNESS_M
+                * SiliconThermalProperties.density(25)
+            )
+            specific_heat = SiliconThermalProperties.specific_heat(
+                self.state.zone_temperatures_C[i]
+            )
 
             dT_dt = net_heat / (zone_mass * specific_heat)
 
             # First-order lag with time constant
             tau = zone.time_constant_s
-            new_zone_temps[i] = self.state.zone_temperatures_C[i] + (dt / tau) * (
-                dT_dt * tau
-            )
+            new_zone_temps[i] = self.state.zone_temperatures_C[i] + (dt / tau) * (dT_dt * tau)
 
         # Update zone temperatures
         self.state.zone_temperatures_C = new_zone_temps
 
         # Calculate weighted average wafer temperature
-        weights = np.array([0.8, 1.0, 1.0, 0.8][:self.num_zones])
+        weights = np.array([0.8, 1.0, 1.0, 0.8][: self.num_zones])
         weights /= weights.sum()
         self.state.wafer_temperature_C = np.sum(weights * new_zone_temps)
 
@@ -338,10 +337,7 @@ class RTPThermalPlant:
 
             # Radiative loss (Stefan-Boltzmann)
             emissivity = self.emissivity_model.current_emissivity
-            radiative_loss = (
-                emissivity * STEFAN_BOLTZMANN * zone_area *
-                (T_zone**4 - T_amb**4)
-            )
+            radiative_loss = emissivity * STEFAN_BOLTZMANN * zone_area * (T_zone**4 - T_amb**4)
 
             # Convective loss (depends on gas flow and pressure)
             h_conv = self._calculate_convection_coefficient(gas_flow_sccm)
@@ -373,7 +369,9 @@ class RTPThermalPlant:
         for i, zone in enumerate(self.zones):
             for neighbor_id, coeff in zone.coupling_coefficients.items():
                 # Heat transfer proportional to temperature difference
-                delta_T = self.state.zone_temperatures_C[neighbor_id] - self.state.zone_temperatures_C[i]
+                delta_T = (
+                    self.state.zone_temperatures_C[neighbor_id] - self.state.zone_temperatures_C[i]
+                )
                 coupling_heat[i] += coeff * 1000.0 * delta_T  # W
 
         return coupling_heat
@@ -385,7 +383,7 @@ class RTPThermalPlant:
 
         # Emissivity error affects pyrometer
         emissivity_error = self.emissivity_model.current_emissivity / 0.65  # Relative to assumed
-        apparent_temp = true_temp * (emissivity_error ** 0.25)
+        apparent_temp = true_temp * (emissivity_error**0.25)
 
         # First-order lag
         tau_pyro = self.pyrometer.time_constant_s
@@ -417,7 +415,7 @@ class RTPThermalPlant:
             thermocouple_reading_C=initial_temp_C,
             lamp_powers_pct=np.zeros(self.num_zones),
             heat_flux_W=np.zeros(self.num_zones),
-            emissivity=self.emissivity_model.base_emissivity
+            emissivity=self.emissivity_model.base_emissivity,
         )
 
 

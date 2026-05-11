@@ -24,6 +24,7 @@ from .charts import ControlLimits
 
 class SPCViolationType(str, Enum):
     """Types of SPC rule violations"""
+
     # Western Electric Rules
     RULE_1_BEYOND_3SIGMA = "rule_1_beyond_3sigma"
     RULE_2_TWO_OF_THREE_BEYOND_2SIGMA = "rule_2_two_of_three_beyond_2sigma"
@@ -43,6 +44,7 @@ class SPCViolationType(str, Enum):
 @dataclass
 class SPCViolation:
     """SPC rule violation"""
+
     violation_type: SPCViolationType
     point_index: int  # Index of the violating point
     description: str
@@ -122,7 +124,7 @@ class WesternElectricRules:
         elif value > self.zone_c_upper:
             return +1  # Zone B upper
         elif value >= self.zone_c_lower:
-            return 0   # Zone C
+            return 0  # Zone C
         elif value >= self.zone_b_lower:
             return -1  # Zone B lower
         elif value >= self.zone_a_lower:
@@ -142,12 +144,14 @@ class WesternElectricRules:
             zone = self._get_zone(value)
 
             if abs(zone) >= 3:
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_1_BEYOND_3SIGMA,
-                    point_index=i,
-                    description=f"Point beyond 3σ control limit (Zone {'A+' if zone > 0 else 'A-'})",
-                    severity="CRITICAL",
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_1_BEYOND_3SIGMA,
+                        point_index=i,
+                        description=f"Point beyond 3σ control limit (Zone {'A+' if zone > 0 else 'A-'})",
+                        severity="CRITICAL",
+                    )
+                )
 
         return violations
 
@@ -161,29 +165,33 @@ class WesternElectricRules:
             return violations
 
         for i in range(2, self.n):
-            window = [self._get_zone(self.values[j]) for j in range(i-2, i+1)]
+            window = [self._get_zone(self.values[j]) for j in range(i - 2, i + 1)]
 
             # Check upper side
             count_upper_a = sum(1 for z in window if z >= 2)
             if count_upper_a >= 2:
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_2_TWO_OF_THREE_BEYOND_2SIGMA,
-                    point_index=i,
-                    description="2 of 3 points beyond 2σ (upper)",
-                    severity="WARNING",
-                    related_indices=list(range(i-2, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_2_TWO_OF_THREE_BEYOND_2SIGMA,
+                        point_index=i,
+                        description="2 of 3 points beyond 2σ (upper)",
+                        severity="WARNING",
+                        related_indices=list(range(i - 2, i + 1)),
+                    )
+                )
 
             # Check lower side
             count_lower_a = sum(1 for z in window if z <= -2)
             if count_lower_a >= 2:
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_2_TWO_OF_THREE_BEYOND_2SIGMA,
-                    point_index=i,
-                    description="2 of 3 points beyond 2σ (lower)",
-                    severity="WARNING",
-                    related_indices=list(range(i-2, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_2_TWO_OF_THREE_BEYOND_2SIGMA,
+                        point_index=i,
+                        description="2 of 3 points beyond 2σ (lower)",
+                        severity="WARNING",
+                        related_indices=list(range(i - 2, i + 1)),
+                    )
+                )
 
         return violations
 
@@ -197,29 +205,33 @@ class WesternElectricRules:
             return violations
 
         for i in range(4, self.n):
-            window = [self._get_zone(self.values[j]) for j in range(i-4, i+1)]
+            window = [self._get_zone(self.values[j]) for j in range(i - 4, i + 1)]
 
             # Check upper side (Zone B or beyond: zone >= 1)
             count_upper_b = sum(1 for z in window if z >= 1)
             if count_upper_b >= 4:
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_3_FOUR_OF_FIVE_BEYOND_1SIGMA,
-                    point_index=i,
-                    description="4 of 5 points beyond 1σ (upper)",
-                    severity="WARNING",
-                    related_indices=list(range(i-4, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_3_FOUR_OF_FIVE_BEYOND_1SIGMA,
+                        point_index=i,
+                        description="4 of 5 points beyond 1σ (upper)",
+                        severity="WARNING",
+                        related_indices=list(range(i - 4, i + 1)),
+                    )
+                )
 
             # Check lower side
             count_lower_b = sum(1 for z in window if z <= -1)
             if count_lower_b >= 4:
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_3_FOUR_OF_FIVE_BEYOND_1SIGMA,
-                    point_index=i,
-                    description="4 of 5 points beyond 1σ (lower)",
-                    severity="WARNING",
-                    related_indices=list(range(i-4, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_3_FOUR_OF_FIVE_BEYOND_1SIGMA,
+                        point_index=i,
+                        description="4 of 5 points beyond 1σ (lower)",
+                        severity="WARNING",
+                        related_indices=list(range(i - 4, i + 1)),
+                    )
+                )
 
         return violations
 
@@ -235,27 +247,31 @@ class WesternElectricRules:
         cl = self.control_limits.center_line
 
         for i in range(7, self.n):
-            window = self.values[i-7:i+1]
+            window = self.values[i - 7 : i + 1]
 
             # All above center
             if all(v > cl for v in window):
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_4_EIGHT_ONE_SIDE,
-                    point_index=i,
-                    description="8 consecutive points above center",
-                    severity="WARNING",
-                    related_indices=list(range(i-7, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_4_EIGHT_ONE_SIDE,
+                        point_index=i,
+                        description="8 consecutive points above center",
+                        severity="WARNING",
+                        related_indices=list(range(i - 7, i + 1)),
+                    )
+                )
 
             # All below center
             if all(v < cl for v in window):
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_4_EIGHT_ONE_SIDE,
-                    point_index=i,
-                    description="8 consecutive points below center",
-                    severity="WARNING",
-                    related_indices=list(range(i-7, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_4_EIGHT_ONE_SIDE,
+                        point_index=i,
+                        description="8 consecutive points below center",
+                        severity="WARNING",
+                        related_indices=list(range(i - 7, i + 1)),
+                    )
+                )
 
         return violations
 
@@ -269,27 +285,31 @@ class WesternElectricRules:
             return violations
 
         for i in range(5, self.n):
-            window = self.values[i-5:i+1]
+            window = self.values[i - 5 : i + 1]
 
             # Check if strictly increasing
-            if all(window[j] < window[j+1] for j in range(5)):
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_5_SIX_TREND,
-                    point_index=i,
-                    description="6 points steadily increasing",
-                    severity="WARNING",
-                    related_indices=list(range(i-5, i+1)),
-                ))
+            if all(window[j] < window[j + 1] for j in range(5)):
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_5_SIX_TREND,
+                        point_index=i,
+                        description="6 points steadily increasing",
+                        severity="WARNING",
+                        related_indices=list(range(i - 5, i + 1)),
+                    )
+                )
 
             # Check if strictly decreasing
-            if all(window[j] > window[j+1] for j in range(5)):
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_5_SIX_TREND,
-                    point_index=i,
-                    description="6 points steadily decreasing",
-                    severity="WARNING",
-                    related_indices=list(range(i-5, i+1)),
-                ))
+            if all(window[j] > window[j + 1] for j in range(5)):
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_5_SIX_TREND,
+                        point_index=i,
+                        description="6 points steadily decreasing",
+                        severity="WARNING",
+                        related_indices=list(range(i - 5, i + 1)),
+                    )
+                )
 
         return violations
 
@@ -303,17 +323,19 @@ class WesternElectricRules:
             return violations
 
         for i in range(14, self.n):
-            window = [self._get_zone(self.values[j]) for j in range(i-14, i+1)]
+            window = [self._get_zone(self.values[j]) for j in range(i - 14, i + 1)]
 
             # All in Zone C
             if all(z == 0 for z in window):
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_6_FIFTEEN_WITHIN_1SIGMA,
-                    point_index=i,
-                    description="15 points in Zone C (low variation)",
-                    severity="INFO",
-                    related_indices=list(range(i-14, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_6_FIFTEEN_WITHIN_1SIGMA,
+                        point_index=i,
+                        description="15 points in Zone C (low variation)",
+                        severity="INFO",
+                        related_indices=list(range(i - 14, i + 1)),
+                    )
+                )
 
         return violations
 
@@ -327,30 +349,32 @@ class WesternElectricRules:
             return violations
 
         for i in range(13, self.n):
-            window = self.values[i-13:i+1]
+            window = self.values[i - 13 : i + 1]
 
             # Check alternating pattern
             is_alternating = True
             for j in range(13):
                 if j % 2 == 0:
                     # Even: should go up
-                    if window[j+1] <= window[j]:
+                    if window[j + 1] <= window[j]:
                         is_alternating = False
                         break
                 else:
                     # Odd: should go down
-                    if window[j+1] >= window[j]:
+                    if window[j + 1] >= window[j]:
                         is_alternating = False
                         break
 
             if is_alternating:
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_7_FOURTEEN_ALTERNATING,
-                    point_index=i,
-                    description="14 points alternating up/down",
-                    severity="WARNING",
-                    related_indices=list(range(i-13, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_7_FOURTEEN_ALTERNATING,
+                        point_index=i,
+                        description="14 points alternating up/down",
+                        severity="WARNING",
+                        related_indices=list(range(i - 13, i + 1)),
+                    )
+                )
 
         return violations
 
@@ -366,7 +390,7 @@ class WesternElectricRules:
         cl = self.control_limits.center_line
 
         for i in range(7, self.n):
-            window_values = self.values[i-7:i+1]
+            window_values = self.values[i - 7 : i + 1]
             window_zones = [self._get_zone(v) for v in window_values]
 
             # Check:
@@ -377,13 +401,15 @@ class WesternElectricRules:
             has_below = any(v < cl for v in window_values)
 
             if none_in_c and has_above and has_below:
-                violations.append(SPCViolation(
-                    violation_type=SPCViolationType.RULE_8_EIGHT_AVOID_CENTER,
-                    point_index=i,
-                    description="8 points avoiding Zone C",
-                    severity="WARNING",
-                    related_indices=list(range(i-7, i+1)),
-                ))
+                violations.append(
+                    SPCViolation(
+                        violation_type=SPCViolationType.RULE_8_EIGHT_AVOID_CENTER,
+                        point_index=i,
+                        description="8 points avoiding Zone C",
+                        severity="WARNING",
+                        related_indices=list(range(i - 7, i + 1)),
+                    )
+                )
 
         return violations
 

@@ -22,6 +22,7 @@ from db.base import Base
 # Enums
 class EquipmentStatus(str, Enum):
     """Equipment health status"""
+
     HEALTHY = "healthy"  # Good condition, health score >= 70
     WARNING = "warning"  # Needs attention, health score 40-69
     CRITICAL = "critical"  # Critical condition, health score < 40
@@ -29,6 +30,7 @@ class EquipmentStatus(str, Enum):
 
 class MaintenanceEventType(str, Enum):
     """Type of maintenance event"""
+
     PREVENTIVE = "preventive"  # Scheduled preventive maintenance
     CORRECTIVE = "corrective"  # Repair after failure
     PREDICTIVE = "predictive"  # Maintenance based on prediction
@@ -40,6 +42,7 @@ class EquipmentHealth(Base):
     Equipment Health Record
     Tracks equipment health scores, failure predictions, and maintenance schedules
     """
+
     __tablename__ = "equipment_health"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -71,10 +74,7 @@ class EquipmentHealth(Base):
 
     # Status (computed from health_score)
     status = Column(
-        SQLEnum(EquipmentStatus),
-        nullable=False,
-        default=EquipmentStatus.HEALTHY,
-        index=True
+        SQLEnum(EquipmentStatus), nullable=False, default=EquipmentStatus.HEALTHY, index=True
     )
 
     # Audit fields
@@ -83,9 +83,9 @@ class EquipmentHealth(Base):
 
     # Indexes for common queries
     __table_args__ = (
-        Index('ix_equipment_health_org_equipment', 'org_id', 'equipment_id'),
-        Index('ix_equipment_health_org_status', 'org_id', 'status'),
-        Index('ix_equipment_health_predicted_failure', 'predicted_failure_date'),
+        Index("ix_equipment_health_org_equipment", "org_id", "equipment_id"),
+        Index("ix_equipment_health_org_status", "org_id", "status"),
+        Index("ix_equipment_health_predicted_failure", "predicted_failure_date"),
     )
 
     @hybrid_property
@@ -136,6 +136,7 @@ class MaintenanceEvent(Base):
     Maintenance Event Record
     Tracks all maintenance activities performed on equipment
     """
+
     __tablename__ = "maintenance_events"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -149,7 +150,7 @@ class MaintenanceEvent(Base):
         SQLEnum(MaintenanceEventType),
         nullable=False,
         default=MaintenanceEventType.PREVENTIVE,
-        index=True
+        index=True,
     )
     performed_date = Column(DateTime(timezone=True), nullable=False, index=True)
     downtime_hours = Column(Float, nullable=False, default=0.0)  # Equipment downtime
@@ -166,9 +167,9 @@ class MaintenanceEvent(Base):
 
     # Indexes for common queries
     __table_args__ = (
-        Index('ix_maintenance_events_org_equipment', 'org_id', 'equipment_id'),
-        Index('ix_maintenance_events_org_type', 'org_id', 'event_type'),
-        Index('ix_maintenance_events_performed_date', 'performed_date'),
+        Index("ix_maintenance_events_org_equipment", "org_id", "equipment_id"),
+        Index("ix_maintenance_events_org_type", "org_id", "event_type"),
+        Index("ix_maintenance_events_performed_date", "performed_date"),
     )
 
     @hybrid_property

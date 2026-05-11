@@ -2,6 +2,7 @@
 CMP Module - Configuration
 Default SPC configurations, process thresholds, and module settings
 """
+
 import os
 import json
 from pathlib import Path
@@ -14,6 +15,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 # Directory Paths
 # ============================================================================
+
 
 def get_cmp_module_root() -> Path:
     """Get CMP module root directory"""
@@ -142,7 +144,7 @@ LAYER_PROCESS_TARGETS = {
         "typical_pressure_psi": 3.2,
         "typical_platen_speed_rpm": 60,
         "typical_slurry_flow_sccm": 145,
-    }
+    },
 }
 
 
@@ -191,7 +193,7 @@ DEFAULT_SPC_CONFIGS = {
         "warning_high": 0.5,
         "lcl": 0.0,
         "window_size": 50,
-    }
+    },
 }
 
 
@@ -205,17 +207,14 @@ OPTIMIZATION_CONFIG = {
     "head_speed_bounds_rpm": (20, 90),
     "slurry_flow_bounds_sccm": (80, 250),
     "polish_time_bounds_s": (30, 180),
-
     # Optimization algorithm settings
     "method": "SLSQP",  # scipy.optimize method
     "max_iterations": 100,
     "tolerance": 1e-6,
-
     # Multi-objective weights
     "removal_weight": 1.0,
     "uniformity_weight": 2.0,  # Higher weight on uniformity
     "throughput_weight": 0.5,
-
     # Zone optimization
     "zone_pressure_delta_max_psi": 1.5,  # Max difference between zones
 }
@@ -238,7 +237,6 @@ PRESTON_CONFIG = {
         "W_barrier": 0.11,
         "poly": 0.14,
     },
-
     # Feature engineering for extended Preston models
     "extended_features": [
         "effective_pressure",
@@ -247,7 +245,6 @@ PRESTON_CONFIG = {
         "pad_age_wafers",
         "slurry_age_days",
     ],
-
     # Model storage
     "model_dir": "models",
     "model_file_pattern": "preston_{layer}_{tool_id}_{platen_id}.joblib",
@@ -268,7 +265,6 @@ FDC_CONFIG = {
         "downforce",
         "vibration",
     ],
-
     # Feature extraction
     "features_to_extract": [
         "mean",
@@ -281,7 +277,6 @@ FDC_CONFIG = {
         "spectral_energy",
         "peak_frequency",
     ],
-
     # Storage
     "compression": "gzip",
     "downsampled_points": 200,  # Points to store in JSON for quick viz
@@ -302,7 +297,6 @@ ML_CONFIG = {
         "max_samples": "auto",
         "model_path": "models/cmp_anomaly_detector.joblib",
     },
-
     # Response surface modeling
     "response_surface": {
         "algorithms": {
@@ -327,7 +321,6 @@ ML_CONFIG = {
         "test_size": 0.2,
         "cv_folds": 5,
     },
-
     # Feature importance threshold
     "feature_importance_threshold": 0.01,
 }
@@ -351,10 +344,8 @@ DOE_CONFIG = {
             "description": "Box-Behnken design",
         },
     },
-
     # Default factor levels
     "default_levels": 3,
-
     # Blocking
     "enable_blocking": True,
 }
@@ -363,6 +354,7 @@ DOE_CONFIG = {
 # ============================================================================
 # Helper Functions
 # ============================================================================
+
 
 def get_layer_targets(layer_type: str) -> Dict[str, float]:
     """
@@ -408,9 +400,7 @@ def get_default_spc_config(metric_name: str, layer_type: Optional[str] = None) -
 
 
 def calculate_spc_limits_from_target(
-    target: float,
-    tolerance_percent: float,
-    warning_percent: Optional[float] = None
+    target: float, tolerance_percent: float, warning_percent: Optional[float] = None
 ) -> Dict[str, float]:
     """
     Calculate SPC limits from target and tolerances
@@ -454,7 +444,7 @@ def load_cmp_spc_overrides(path: Optional[str] = None) -> Dict[str, Any]:
         return {}
 
     try:
-        with open(path, 'r') as f:
+        with open(path, "r") as f:
             overrides = json.load(f)
         logger.info(f"Loaded SPC overrides from {path}")
         return overrides
@@ -463,10 +453,7 @@ def load_cmp_spc_overrides(path: Optional[str] = None) -> Dict[str, Any]:
         return {}
 
 
-def apply_spc_overrides(
-    base_config: Dict[str, Any],
-    overrides: Dict[str, Any]
-) -> Dict[str, Any]:
+def apply_spc_overrides(base_config: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[str, Any]:
     """
     Apply configuration overrides to base config
 

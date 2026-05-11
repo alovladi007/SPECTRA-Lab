@@ -34,12 +34,9 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     else:
         expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
 
-    to_encode.update({
-        "exp": expire,
-        "iat": datetime.now(timezone.utc),
-        "iss": JWT_ISSUER,
-        "aud": JWT_AUDIENCE
-    })
+    to_encode.update(
+        {"exp": expire, "iat": datetime.now(timezone.utc), "iss": JWT_ISSUER, "aud": JWT_AUDIENCE}
+    )
 
     encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
     return encoded_jwt
@@ -50,13 +47,15 @@ def create_refresh_token(data: dict) -> str:
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
 
-    to_encode.update({
-        "exp": expire,
-        "iat": datetime.now(timezone.utc),
-        "iss": JWT_ISSUER,
-        "aud": JWT_AUDIENCE,
-        "type": "refresh"
-    })
+    to_encode.update(
+        {
+            "exp": expire,
+            "iat": datetime.now(timezone.utc),
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "type": "refresh",
+        }
+    )
 
     encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
     return encoded_jwt
@@ -64,12 +63,7 @@ def create_refresh_token(data: dict) -> str:
 
 def create_token_pair(user_id: str, org_id: str, role: str, email: str) -> Dict[str, str]:
     """Create access + refresh token pair."""
-    payload = {
-        "sub": user_id,
-        "org_id": org_id,
-        "role": role,
-        "email": email
-    }
+    payload = {"sub": user_id, "org_id": org_id, "role": role, "email": email}
 
     access_token = create_access_token(payload)
     refresh_token = create_refresh_token({"sub": user_id, "org_id": org_id})
@@ -78,8 +72,9 @@ def create_token_pair(user_id: str, org_id: str, role: str, email: str) -> Dict[
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
-        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60
+        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     }
+
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 

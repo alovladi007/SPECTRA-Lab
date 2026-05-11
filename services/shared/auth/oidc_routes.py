@@ -23,7 +23,7 @@ import os
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import RedirectResponse, JSONResponse
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from services.shared.auth import oidc
@@ -87,7 +87,9 @@ async def oidc_login(request: Request, redirect_to: Optional[str] = None):
     request.session["oidc_redirect_to"] = redirect_to or APP_REDIRECT_URL
 
     url = oidc.authorization_url(state=state, nonce=nonce)
-    logger.info("oidc.login.start state=%s redirect_to=%s", state[:8], request.session["oidc_redirect_to"])
+    logger.info(
+        "oidc.login.start state=%s redirect_to=%s", state[:8], request.session["oidc_redirect_to"]
+    )
     return RedirectResponse(url=url, status_code=status.HTTP_302_FOUND)
 
 
@@ -161,7 +163,7 @@ async def oidc_callback(
         raise HTTPException(
             status_code=500,
             detail="OIDC_DEFAULT_ORG_ID not configured; multi-tenant IdP "
-                   "→ org mapping requires Phase 4.3 work.",
+            "→ org mapping requires Phase 4.3 work.",
         )
 
     user = oidc.upsert_user_from_claims(
@@ -177,8 +179,9 @@ async def oidc_callback(
         email=user.email,
     )
 
-    logger.info("oidc.callback.success user_id=%s email=%s role=%s",
-                user.id, user.email, user.role.value)
+    logger.info(
+        "oidc.callback.success user_id=%s email=%s role=%s", user.id, user.email, user.role.value
+    )
 
     # Hand the access token back via URL fragment. The frontend reads
     # window.location.hash on /auth/callback and stashes the token.

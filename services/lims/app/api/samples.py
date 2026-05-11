@@ -8,8 +8,12 @@ from typing import List, Optional
 from pydantic import BaseModel, UUID4
 from datetime import datetime
 
-from services.shared.db.deps import get_db, get_current_user, require_engineer_or_above, PaginationParams
-from services.shared.db.models import Sample, User, Wafer, Device
+from services.shared.db.deps import (
+    get_db,
+    get_current_user,
+    require_engineer_or_above,
+)
+from services.shared.db.models import Sample, User, Wafer
 
 router = APIRouter(prefix="/api/samples", tags=["samples"])
 
@@ -17,6 +21,7 @@ router = APIRouter(prefix="/api/samples", tags=["samples"])
 # ============================================================================
 # Pydantic Schemas
 # ============================================================================
+
 
 class SampleBase(BaseModel):
     name: str
@@ -71,21 +76,19 @@ class WaferResponse(BaseModel):
 # Samples CRUD
 # ============================================================================
 
+
 @router.post("/", response_model=SampleResponse, status_code=status.HTTP_201_CREATED)
 def create_sample(
     sample_in: SampleCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Create a new sample.
 
     **Permissions**: engineer, pi, admin
     """
-    sample = Sample(
-        **sample_in.dict(),
-        organization_id=current_user.organization_id
-    )
+    sample = Sample(**sample_in.dict(), organization_id=current_user.organization_id)
     db.add(sample)
     db.commit()
     db.refresh(sample)
@@ -100,7 +103,7 @@ def list_samples(
     location: Optional[str] = None,
     include_deleted: bool = False,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     """
     List samples with pagination and filtering.
@@ -124,15 +127,14 @@ def list_samples(
 
 @router.get("/{sample_id}", response_model=SampleResponse)
 def get_sample(
-    sample_id: UUID4,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    sample_id: UUID4, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
     """Get sample by ID."""
-    sample = db.query(Sample).filter(
-        Sample.id == sample_id,
-        Sample.organization_id == current_user.organization_id
-    ).first()
+    sample = (
+        db.query(Sample)
+        .filter(Sample.id == sample_id, Sample.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not sample:
         raise HTTPException(status_code=404, detail="Sample not found")
@@ -145,17 +147,18 @@ def update_sample(
     sample_id: UUID4,
     sample_in: SampleUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Update sample.
 
     **Permissions**: engineer, pi, admin
     """
-    sample = db.query(Sample).filter(
-        Sample.id == sample_id,
-        Sample.organization_id == current_user.organization_id
-    ).first()
+    sample = (
+        db.query(Sample)
+        .filter(Sample.id == sample_id, Sample.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not sample:
         raise HTTPException(status_code=404, detail="Sample not found")
@@ -174,17 +177,18 @@ def delete_sample(
     sample_id: UUID4,
     hard_delete: bool = False,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Soft delete (or hard delete) a sample.
 
     **Permissions**: engineer, pi, admin
     """
-    sample = db.query(Sample).filter(
-        Sample.id == sample_id,
-        Sample.organization_id == current_user.organization_id
-    ).first()
+    sample = (
+        db.query(Sample)
+        .filter(Sample.id == sample_id, Sample.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not sample:
         raise HTTPException(status_code=404, detail="Sample not found")
@@ -202,12 +206,15 @@ def delete_sample(
 # Wafers (nested resource)
 # ============================================================================
 
-@router.post("/{sample_id}/wafers", response_model=WaferResponse, status_code=status.HTTP_201_CREATED)
+
+@router.post(
+    "/{sample_id}/wafers", response_model=WaferResponse, status_code=status.HTTP_201_CREATED
+)
 def create_wafer(
     sample_id: UUID4,
     wafer_in: WaferCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_engineer_or_above)
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """
     Add a wafer to a sample.
@@ -215,18 +222,17 @@ def create_wafer(
     **Permissions**: engineer, pi, admin
     """
     # Verify sample exists and belongs to user's org
-    sample = db.query(Sample).filter(
-        Sample.id == sample_id,
-        Sample.organization_id == current_user.organization_id
-    ).first()
+    sample = (
+        db.query(Sample)
+        .filter(Sample.id == sample_id, Sample.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not sample:
         raise HTTPException(status_code=404, detail="Sample not found")
 
     wafer = Wafer(
-        **wafer_in.dict(),
-        sample_id=sample_id,
-        organization_id=current_user.organization_id
+        **wafer_in.dict(), sample_id=sample_id, organization_id=current_user.organization_id
     )
     db.add(wafer)
     db.commit()
@@ -236,16 +242,15 @@ def create_wafer(
 
 @router.get("/{sample_id}/wafers", response_model=List[WaferResponse])
 def list_sample_wafers(
-    sample_id: UUID4,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    sample_id: UUID4, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
     """List all wafers for a sample."""
     # Verify sample access
-    sample = db.query(Sample).filter(
-        Sample.id == sample_id,
-        Sample.organization_id == current_user.organization_id
-    ).first()
+    sample = (
+        db.query(Sample)
+        .filter(Sample.id == sample_id, Sample.organization_id == current_user.organization_id)
+        .first()
+    )
 
     if not sample:
         raise HTTPException(status_code=404, detail="Sample not found")

@@ -5,7 +5,7 @@ Supports RF/ICP plasma with substrate biasing
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 from uuid import UUID
 import asyncio
 import logging
@@ -21,13 +21,13 @@ from ..tools.base import (
     ToolState,
 )
 
-
 logger = logging.getLogger(__name__)
 
 
 # ============================================================================
 # PECVD Physics Model
 # ============================================================================
+
 
 class PECVDPlasmaModel:
     """Physics-based PECVD plasma and deposition model"""
@@ -72,7 +72,7 @@ class PECVDPlasmaModel:
         density = base_density * power_factor * pressure_factor
 
         # Add variation
-        density *= (1.0 + np.random.normal(0, 0.05))
+        density *= 1.0 + np.random.normal(0, 0.05)
 
         return max(1e14, min(1e18, density))
 
@@ -183,7 +183,7 @@ class PECVDPlasmaModel:
         rate = base_rate * flow_factor * power_factor * pressure_factor * temp_factor
 
         # Add noise
-        rate *= (1.0 + np.random.normal(0, 0.03))
+        rate *= 1.0 + np.random.normal(0, 0.03)
 
         return max(0, rate)
 
@@ -228,6 +228,7 @@ class PECVDPlasmaModel:
 # ============================================================================
 # PECVD Tool Simulator
 # ============================================================================
+
 
 class PECVDPlasmaSimulator(CVDToolBase):
     """
@@ -387,7 +388,10 @@ class PECVDPlasmaSimulator(CVDToolBase):
 
         if len(zones) > 0:
             temp = zones[0].get("setpoint_c", 0)
-            if temp < self.capabilities.min_temperature_c or temp > self.capabilities.max_temperature_c:
+            if (
+                temp < self.capabilities.min_temperature_c
+                or temp > self.capabilities.max_temperature_c
+            ):
                 errors.append(
                     f"Temperature {temp}°C out of range "
                     f"({self.capabilities.min_temperature_c}-{self.capabilities.max_temperature_c}°C)"
@@ -397,7 +401,10 @@ class PECVDPlasmaSimulator(CVDToolBase):
         pressure_profile = recipe.get("pressure_profile", {})
         process_pressure = pressure_profile.get("process_pressure_pa", 0)
 
-        if process_pressure < self.capabilities.min_pressure_pa or process_pressure > self.capabilities.max_pressure_pa:
+        if (
+            process_pressure < self.capabilities.min_pressure_pa
+            or process_pressure > self.capabilities.max_pressure_pa
+        ):
             errors.append(
                 f"Pressure {process_pressure} Pa out of range "
                 f"({self.capabilities.min_pressure_pa}-{self.capabilities.max_pressure_pa} Pa)"
@@ -554,7 +561,9 @@ class PECVDPlasmaSimulator(CVDToolBase):
         for i in range(time_steps):
             tau = duration_s / 3.0
             t = i * self._telemetry_interval_s
-            self._chamber_pressure = target_pressure_pa + (start_pressure - target_pressure_pa) * math.exp(-t / tau)
+            self._chamber_pressure = target_pressure_pa + (
+                start_pressure - target_pressure_pa
+            ) * math.exp(-t / tau)
             await asyncio.sleep(self._telemetry_interval_s)
 
         self._chamber_pressure = target_pressure_pa
@@ -615,7 +624,9 @@ class PECVDPlasmaSimulator(CVDToolBase):
             )
 
             # Integrate thickness
-            self._film_thickness_nm += self._deposition_rate_nm_min * (self._telemetry_interval_s / 60.0)
+            self._film_thickness_nm += self._deposition_rate_nm_min * (
+                self._telemetry_interval_s / 60.0
+            )
 
             # Calculate stress
             self._film_stress_mpa = self.plasma_model.calculate_film_stress(
@@ -636,7 +647,9 @@ class PECVDPlasmaSimulator(CVDToolBase):
         self._plasma_on = False
         self._rf_power_setpoint = 0.0
 
-        logger.info(f"PECVD deposition complete. Thickness: {self._film_thickness_nm:.2f} nm, Stress: {self._film_stress_mpa:.1f} MPa")
+        logger.info(
+            f"PECVD deposition complete. Thickness: {self._film_thickness_nm:.2f} nm, Stress: {self._film_stress_mpa:.1f} MPa"
+        )
 
     async def _simulate_cooling(self, duration_s: float, target_temp_c: float):
         """Simulate cooling"""
@@ -676,7 +689,9 @@ class PECVDPlasmaSimulator(CVDToolBase):
         for gas in self._gas_flows_setpoint:
             tau_flow = 1.5
             flow_error = self._gas_flows_setpoint[gas] - self._gas_flows_actual.get(gas, 0.0)
-            self._gas_flows_actual[gas] = self._gas_flows_actual.get(gas, 0.0) + (flow_error / tau_flow) * dt
+            self._gas_flows_actual[gas] = (
+                self._gas_flows_actual.get(gas, 0.0) + (flow_error / tau_flow) * dt
+            )
             self._gas_flows_actual[gas] += np.random.normal(0, 1.0)
             self._gas_flows_actual[gas] = max(0, self._gas_flows_actual[gas])
 

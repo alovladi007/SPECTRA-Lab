@@ -3,15 +3,20 @@
 import pytest
 import asyncio
 import numpy as np
-from datetime import datetime, timedelta
-from typing import List, Dict
+from datetime import datetime
 
 import sys
-sys.path.insert(0, '/Users/vladimirantoine/SPECTRA LAB/SPECTRA-Lab/services/process_control')
+
+sys.path.insert(0, "/Users/vladimirantoine/SPECTRA LAB/SPECTRA-Lab/services/process_control")
 
 from app.drivers.ion_implant_driver import (
-    IonSpecies, SourceParameters, BeamParameters, ScanParameters,
-    WaferParameters, DoseParameters, ScanPattern
+    IonSpecies,
+    SourceParameters,
+    BeamParameters,
+    ScanParameters,
+    WaferParameters,
+    DoseParameters,
+    ScanPattern,
 )
 from app.simulators.ion_implant_hil import IonImplantHILDriver
 from app.telemetry.ion_implant_telemetry import IonImplantTelemetryManager
@@ -19,6 +24,7 @@ from app.telemetry.ion_implant_telemetry import IonImplantTelemetryManager
 
 class SoakTestConfig:
     """Configuration for soak tests."""
+
     # Time acceleration factor (1000x = 1 hour simulated in 3.6 seconds)
     TIME_ACCELERATION = 1000.0
 
@@ -35,14 +41,11 @@ class SoakTestConfig:
 async def ion_implant_system():
     """Create ion implant HIL system for testing."""
     driver = IonImplantHILDriver(
-        equipment_id="SOAK-TEST-ION-01",
-        random_seed=42,  # Deterministic
-        wafer_diameter_mm=300.0
+        equipment_id="SOAK-TEST-ION-01", random_seed=42, wafer_diameter_mm=300.0  # Deterministic
     )
 
     telemetry_manager = IonImplantTelemetryManager(
-        driver=driver,
-        sample_rate_hz=SoakTestConfig.TELEMETRY_RATE_HZ
+        driver=driver, sample_rate_hz=SoakTestConfig.TELEMETRY_RATE_HZ
     )
 
     await driver.connect()
@@ -69,9 +72,9 @@ async def test_ion_implant_12h_stability(ion_implant_system):
     """
     driver, telemetry = ion_implant_system
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("Ion Implant 12-Hour Soak Test (Accelerated)")
-    print("="*80)
+    print("=" * 80)
 
     # Setup source
     source_params = SourceParameters(
@@ -80,15 +83,13 @@ async def test_ion_implant_12h_stability(ion_implant_system):
         extraction_voltage_kV=30.0,
         arc_voltage_V=120.0,
         arc_current_A=10.0,
-        gas_flow_sccm=2.0
+        gas_flow_sccm=2.0,
     )
     await driver.source_on(source_params)
 
     # Setup beam
     beam_params = BeamParameters(
-        analyzer_magnet_field_T=0.5,
-        acceleration_voltage_kV=100.0,
-        focus_voltage_kV=10.0
+        analyzer_magnet_field_T=0.5, acceleration_voltage_kV=100.0, focus_voltage_kV=10.0
     )
     await driver.set_beam_parameters(beam_params)
 
@@ -99,23 +100,19 @@ async def test_ion_implant_12h_stability(ion_implant_system):
         y_amplitude_mm=150.0,
         x_frequency_Hz=100.0,
         y_frequency_Hz=1.0,
-        scan_speed_mm_s=1000.0
+        scan_speed_mm_s=1000.0,
     )
     await driver.set_scan_pattern(scan_params)
 
     # Setup wafer (7° tilt to avoid channeling)
     wafer_params = WaferParameters(
-        tilt_angle_deg=7.0,
-        rotation_angle_deg=0.0,
-        rotation_speed_rpm=10.0
+        tilt_angle_deg=7.0, rotation_angle_deg=0.0, rotation_speed_rpm=10.0
     )
     await driver.set_wafer_position(wafer_params)
 
     # Target dose: 1e15 ions/cm²
     dose_params = DoseParameters(
-        target_dose_cm2=1e15,
-        beam_current_mA=5.0,
-        wafer_area_cm2=np.pi * 15**2  # 300mm wafer
+        target_dose_cm2=1e15, beam_current_mA=5.0, wafer_area_cm2=np.pi * 15**2  # 300mm wafer
     )
 
     # Start implant
@@ -144,8 +141,10 @@ async def test_ion_implant_12h_stability(ion_implant_system):
         if len(telemetry_frames) % 1000 == 0:
             elapsed_real = (datetime.now() - start_time).total_seconds()
             elapsed_sim = elapsed_real * SoakTestConfig.TIME_ACCELERATION
-            print(f"  Progress: {elapsed_sim/3600:.1f}h simulated ({elapsed_real:.1f}s real) | "
-                  f"Dose: {frame.current_dose_cm2:.2e} ions/cm² ({frame.percent_complete:.1f}%)")
+            print(
+                f"  Progress: {elapsed_sim/3600:.1f}h simulated ({elapsed_real:.1f}s real) | "
+                f"Dose: {frame.current_dose_cm2:.2e} ions/cm² ({frame.percent_complete:.1f}%)"
+            )
 
         await asyncio.sleep(sample_interval)
 
@@ -196,9 +195,9 @@ async def test_ion_implant_24h_multiple_wafers(ion_implant_system):
     """
     driver, telemetry = ion_implant_system
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("Ion Implant 24-Hour Soak Test - Multiple Wafers (Accelerated)")
-    print("="*80)
+    print("=" * 80)
 
     # Test configuration
     num_wafers = 20
@@ -216,14 +215,11 @@ async def test_ion_implant_24h_multiple_wafers(ion_implant_system):
             extraction_voltage_kV=25.0,
             arc_voltage_V=115.0,
             arc_current_A=8.0,
-            gas_flow_sccm=1.5
+            gas_flow_sccm=1.5,
         )
         await driver.source_on(source_params)
 
-        beam_params = BeamParameters(
-            analyzer_magnet_field_T=0.45,
-            acceleration_voltage_kV=80.0
-        )
+        beam_params = BeamParameters(analyzer_magnet_field_T=0.45, acceleration_voltage_kV=80.0)
         await driver.set_beam_parameters(beam_params)
 
         scan_params = ScanParameters(
@@ -232,22 +228,18 @@ async def test_ion_implant_24h_multiple_wafers(ion_implant_system):
             y_amplitude_mm=150.0,
             x_frequency_Hz=100.0,
             y_frequency_Hz=1.0,
-            scan_speed_mm_s=1000.0
+            scan_speed_mm_s=1000.0,
         )
         await driver.set_scan_pattern(scan_params)
 
         wafer_params = WaferParameters(
-            tilt_angle_deg=7.0,
-            rotation_angle_deg=0.0,
-            rotation_speed_rpm=10.0
+            tilt_angle_deg=7.0, rotation_angle_deg=0.0, rotation_speed_rpm=10.0
         )
         await driver.set_wafer_position(wafer_params)
 
         # Smaller dose for faster completion
         dose_params = DoseParameters(
-            target_dose_cm2=1e14,  # Lower dose
-            beam_current_mA=5.0,
-            wafer_area_cm2=np.pi * 15**2
+            target_dose_cm2=1e14, beam_current_mA=5.0, wafer_area_cm2=np.pi * 15**2  # Lower dose
         )
 
         # Start implant
@@ -278,12 +270,16 @@ async def test_ion_implant_24h_multiple_wafers(ion_implant_system):
             "run_id": run_id,
             "final_dose_cm2": final_reading["current_dose_cm2"],
             "target_dose_cm2": dose_params.target_dose_cm2,
-            "error_pct": abs(final_reading["current_dose_cm2"] - dose_params.target_dose_cm2) / dose_params.target_dose_cm2 * 100,
-            "elapsed_time_s": final_reading["elapsed_time_s"]
+            "error_pct": abs(final_reading["current_dose_cm2"] - dose_params.target_dose_cm2)
+            / dose_params.target_dose_cm2
+            * 100,
+            "elapsed_time_s": final_reading["elapsed_time_s"],
         }
         wafer_results.append(wafer_result)
 
-        print(f"  Dose: {wafer_result['final_dose_cm2']:.3e} ions/cm² (error: {wafer_result['error_pct']:.2f}%)")
+        print(
+            f"  Dose: {wafer_result['final_dose_cm2']:.3e} ions/cm² (error: {wafer_result['error_pct']:.2f}%)"
+        )
 
         # Stop implant
         await driver.stop_implant()
@@ -298,10 +294,12 @@ async def test_ion_implant_24h_multiple_wafers(ion_implant_system):
             break
 
     # Analysis
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("24-Hour Soak Test Results:")
     print(f"  Total wafers processed: {len(wafer_results)}")
-    print(f"  Simulated time: {(datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600:.1f} hours")
+    print(
+        f"  Simulated time: {(datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600:.1f} hours"
+    )
 
     # Dose reproducibility
     dose_errors = [r["error_pct"] for r in wafer_results]
@@ -335,9 +333,9 @@ async def test_ion_implant_72h_stress(ion_implant_system):
     """
     driver, telemetry = ion_implant_system
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("Ion Implant 72-Hour Stress Test (Accelerated)")
-    print("="*80)
+    print("=" * 80)
 
     start_time = datetime.now()
     events = []
@@ -363,13 +361,12 @@ async def test_ion_implant_72h_stress(ion_implant_system):
             extraction_voltage_kV=energy_keV * 0.3,
             arc_voltage_V=120.0,
             arc_current_A=10.0,
-            gas_flow_sccm=2.0
+            gas_flow_sccm=2.0,
         )
         await driver.source_on(source_params)
 
         beam_params = BeamParameters(
-            analyzer_magnet_field_T=0.4,
-            acceleration_voltage_kV=energy_keV
+            analyzer_magnet_field_T=0.4, acceleration_voltage_kV=energy_keV
         )
         await driver.set_beam_parameters(beam_params)
 
@@ -386,12 +383,14 @@ async def test_ion_implant_72h_stress(ion_implant_system):
             if (datetime.now() - start_time).total_seconds() > SoakTestConfig.DURATION_72H_S:
                 break
 
-        events.append({
-            "condition": cond_name,
-            "species": species.value,
-            "energy_keV": energy_keV,
-            "duration_s": (datetime.now() - condition_start).total_seconds()
-        })
+        events.append(
+            {
+                "condition": cond_name,
+                "species": species.value,
+                "energy_keV": energy_keV,
+                "duration_s": (datetime.now() - condition_start).total_seconds(),
+            }
+        )
 
         await driver.source_off()
 
@@ -401,15 +400,19 @@ async def test_ion_implant_72h_stress(ion_implant_system):
     await telemetry.stop_streaming()
 
     # Results
-    total_sim_hours = (datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600
+    total_sim_hours = (
+        (datetime.now() - start_time).total_seconds() * SoakTestConfig.TIME_ACCELERATION / 3600
+    )
 
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("72-Hour Stress Test Results:")
     print(f"  Total simulated time: {total_sim_hours:.1f} hours")
     print(f"  Conditions tested: {len(events)}")
 
     for event in events:
-        print(f"    {event['condition']}: {event['duration_s'] * SoakTestConfig.TIME_ACCELERATION / 3600:.1f}h")
+        print(
+            f"    {event['condition']}: {event['duration_s'] * SoakTestConfig.TIME_ACCELERATION / 3600:.1f}h"
+        )
 
     # Get telemetry statistics
     stats = await telemetry.get_statistics()

@@ -5,7 +5,7 @@ Advanced pattern detection algorithms for time-series data.
 """
 
 import numpy as np
-from typing import List, Optional, Dict
+from typing import Optional, Dict
 from dataclasses import dataclass
 from scipy import signal, stats
 
@@ -13,6 +13,7 @@ from scipy import signal, stats
 @dataclass
 class TrendPattern:
     """Detected trend pattern"""
+
     start_index: int
     end_index: int
     slope: float
@@ -23,6 +24,7 @@ class TrendPattern:
 @dataclass
 class ShiftPattern:
     """Detected shift pattern"""
+
     change_point_index: int
     mean_before: float
     mean_after: float
@@ -33,6 +35,7 @@ class ShiftPattern:
 @dataclass
 class CyclicPattern:
     """Detected cyclic pattern"""
+
     period: float  # In number of samples
     amplitude: float
     phase: float
@@ -221,11 +224,13 @@ class PatternDetector:
 
         # Fit: y = A*sin(ωt + φ) + C
         # Use least squares: y = a*sin(ωt) + b*cos(ωt) + c
-        A_matrix = np.column_stack([
-            np.sin(omega * t),
-            np.cos(omega * t),
-            np.ones(self.n),
-        ])
+        A_matrix = np.column_stack(
+            [
+                np.sin(omega * t),
+                np.cos(omega * t),
+                np.ones(self.n),
+            ]
+        )
 
         coeffs, _, _, _ = np.linalg.lstsq(A_matrix, detrended, rcond=None)
 

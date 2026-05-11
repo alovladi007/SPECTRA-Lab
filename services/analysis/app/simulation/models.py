@@ -14,7 +14,8 @@ Base = declarative_base()
 
 class SimulationAudit(Base):
     """Audit trail for all simulation runs"""
-    __tablename__ = 'simulation_audit'
+
+    __tablename__ = "simulation_audit"
 
     id = Column(Integer, primary_key=True)
     simulation_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
@@ -31,7 +32,7 @@ class SimulationAudit(Base):
     parameters = Column(JSONB, nullable=False)
     results = Column(JSONB)
 
-    status = Column(String(20), default='pending')
+    status = Column(String(20), default="pending")
     execution_time_ms = Column(Integer)
     memory_mb = Column(Float)
 
@@ -50,7 +51,8 @@ class SimulationAudit(Base):
 
 class BatchJob(Base):
     """Batch job management for multiple simulations"""
-    __tablename__ = 'batch_jobs'
+
+    __tablename__ = "batch_jobs"
 
     id = Column(Integer, primary_key=True)
     job_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
@@ -61,7 +63,7 @@ class BatchJob(Base):
     completed_simulations = Column(Integer, default=0)
     failed_simulations = Column(Integer, default=0)
 
-    status = Column(String(20), default='queued')
+    status = Column(String(20), default="queued")
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     started_at = Column(DateTime(timezone=True))
@@ -78,7 +80,8 @@ class BatchJob(Base):
 
 class KPIMeasurement(Base):
     """KPI measurements from simulations"""
-    __tablename__ = 'kpi_measurements'
+
+    __tablename__ = "kpi_measurements"
 
     id = Column(Integer, primary_key=True)
     measurement_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
@@ -112,7 +115,8 @@ class KPIMeasurement(Base):
 
 class SPCViolation(Base):
     """SPC rule violations detected"""
-    __tablename__ = 'spc_violations'
+
+    __tablename__ = "spc_violations"
 
     id = Column(Integer, primary_key=True)
     violation_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
@@ -148,7 +152,8 @@ class SPCViolation(Base):
 
 class MaintenanceRecommendation(Base):
     """Predictive maintenance recommendations"""
-    __tablename__ = 'maintenance_recommendations'
+
+    __tablename__ = "maintenance_recommendations"
 
     id = Column(Integer, primary_key=True)
     recommendation_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
@@ -169,7 +174,7 @@ class MaintenanceRecommendation(Base):
 
     supporting_data = Column(JSONB)
 
-    status = Column(String(20), default='open')
+    status = Column(String(20), default="open")
     scheduled_date = Column(DateTime(timezone=True))
     completed_date = Column(DateTime(timezone=True))
 
@@ -182,7 +187,8 @@ class MaintenanceRecommendation(Base):
 
 class CalibrationResult(Base):
     """Model calibration results"""
-    __tablename__ = 'calibration_results'
+
+    __tablename__ = "calibration_results"
 
     id = Column(Integer, primary_key=True)
     calibration_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)

@@ -3,21 +3,29 @@ CVD Platform - Celery Tasks
 Async task queue for CVD operations
 """
 
-from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any, Dict, Optional
 from uuid import UUID
 import logging
 import asyncio
 
-from celery import Celery, Task, group, chain
+from celery import Celery, Task, chain
 from celery.schedules import crontab
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
-from ..models.cvd import CVDRun, CVDRecipe, CVDResult, CVDTelemetry, CVDSPCPoint, CVDSPCSeries, CVDControlAction
+from ..models.cvd import (
+    CVDRun,
+    CVDRecipe,
+    CVDResult,
+    CVDTelemetry,
+    CVDSPCPoint,
+    CVDSPCSeries,
+    CVDControlAction,
+)
 from ..schemas.cvd import RunStatus
-from ..tools.base import CVDToolManager, ToolState
+from ..tools.base import CVDToolManager
 from ..simulators.lpcvd_thermal import LPCVDThermalSimulator
 from ..simulators.pecvd_plasma import PECVDPlasmaSimulator
 from ..ml.vm.model_registry import VMModelRegistry
@@ -112,6 +120,7 @@ tool_manager = CVDToolManager()
 # Base Task Class
 # ============================================================================
 
+
 class CVDTask(Task):
     """Base task with error handling and logging"""
 
@@ -132,6 +141,7 @@ class CVDTask(Task):
 # ============================================================================
 # Run Execution Tasks
 # ============================================================================
+
 
 @app.task(base=CVDTask, bind=True, max_retries=3)
 def execute_cvd_run(self, run_id: str):
@@ -187,9 +197,9 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
                 # require it.
                 process_mode = recipe.process_mode
                 film_material = recipe.film_material or (
-                    "Si" if process_mode.energy_mode.value == "THERMAL"
-                    else "SiO2" if process_mode.energy_mode.value == "PLASMA"
-                    else None
+                    "Si"
+                    if process_mode.energy_mode.value == "THERMAL"
+                    else "SiO2" if process_mode.energy_mode.value == "PLASMA" else None
                 )
                 if not film_material:
                     raise ValueError(
@@ -216,7 +226,7 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
                 await tool.initialize_hardware()
 
             # Reset film thickness for new run
-            if hasattr(tool, 'reset_film_thickness'):
+            if hasattr(tool, "reset_film_thickness"):
                 tool.reset_film_thickness()
 
             # Prepare recipe dict
@@ -270,7 +280,7 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
                 run.duration_s = (run.end_time - run.start_time).total_seconds()
 
                 # Get final results from simulator
-                if hasattr(tool, 'get_film_thickness'):
+                if hasattr(tool, "get_film_thickness"):
                     final_thickness = tool.get_film_thickness()
                     final_uniformity = tool.get_uniformity()
 
@@ -285,7 +295,9 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
                         )
                         db.add(result)
 
-                logger.info(f"Run {run_id} completed successfully. Thickness: {final_thickness:.2f} nm")
+                logger.info(
+                    f"Run {run_id} completed successfully. Thickness: {final_thickness:.2f} nm"
+                )
 
             else:
                 run.status = RunStatus.ERROR
@@ -326,6 +338,7 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
 # Virtual Metrology Tasks
 # ============================================================================
 
+
 @app.task(base=CVDTask, bind=True)
 def predict_virtual_metrology(self, run_id: str):
     """
@@ -347,7 +360,11 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
     async with AsyncSessionLocal() as db:
         try:
             # Get telemetry data
-            query = select(CVDTelemetry).where(CVDTelemetry.run_id == run_id).order_by(CVDTelemetry.timestamp)
+            query = (
+                select(CVDTelemetry)
+                .where(CVDTelemetry.run_id == run_id)
+                .order_by(CVDTelemetry.timestamp)
+            )
             result = await db.execute(query)
             telemetry_points = result.scalars().all()
 
@@ -374,20 +391,22 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
                     # Use the first production model (in practice, filter by process_mode_id)
                     model_id = production_models[0]
                     predictions, confidence = vm_registry.predict(
-                        model_id=model_id,
-                        features=features,
-                        feature_names=feature_names
+                        model_id=model_id, features=features, feature_names=feature_names
                     )
                     predicted_thickness = float(predictions[0])
                     model_confidence = float(confidence[0])
 
-                    logger.info(f"VM prediction using model {model_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})")
+                    logger.info(
+                        f"VM prediction using model {model_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})"
+                    )
                 else:
                     # Fallback to simple model if no trained model available
                     logger.warning("No production VM models available, using fallback linear model")
-                    avg_temp = features_dict.get('avg_temperature', 650.0)
-                    avg_pressure = features_dict.get('avg_pressure', 100.0)
-                    predicted_thickness = avg_temp * 0.15 + avg_pressure * 0.05  # Simple linear fallback
+                    avg_temp = features_dict.get("avg_temperature", 650.0)
+                    avg_pressure = features_dict.get("avg_pressure", 100.0)
+                    predicted_thickness = (
+                        avg_temp * 0.15 + avg_pressure * 0.05
+                    )  # Simple linear fallback
                     model_confidence = 0.5  # Low confidence for fallback
 
             except Exception as e:
@@ -409,7 +428,9 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
 
             await db.commit()
 
-            logger.info(f"VM prediction complete for run {run_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})")
+            logger.info(
+                f"VM prediction complete for run {run_id}: {predicted_thickness:.2f} nm (confidence: {model_confidence:.3f})"
+            )
 
             return {
                 "run_id": str(run_id),
@@ -425,6 +446,7 @@ async def _predict_vm_async(run_id: UUID) -> Dict[str, Any]:
 # ============================================================================
 # SPC Tasks
 # ============================================================================
+
 
 @app.task(base=CVDTask, bind=True)
 def update_spc_charts(self, run_id: str):
@@ -545,6 +567,7 @@ async def _update_spc_async(run_id: UUID) -> Dict[str, Any]:
 # R2R Control Tasks
 # ============================================================================
 
+
 @app.task(base=CVDTask, bind=True)
 def calculate_r2r_control(self, run_id: str):
     """
@@ -591,7 +614,9 @@ async def _calculate_r2r_async(run_id: UUID) -> Dict[str, Any]:
             target_thickness = recipe.target_thickness_nm
 
             # Calculate average measured thickness
-            measured_thickness = sum(r.thickness_nm for r in results if r.thickness_nm) / len(results)
+            measured_thickness = sum(r.thickness_nm for r in results if r.thickness_nm) / len(
+                results
+            )
 
             # Calculate error
             error = target_thickness - measured_thickness
@@ -685,8 +710,7 @@ async def apply_r2r_control_action(self, recipe_id: UUID) -> Dict[str, Any]:
             query = (
                 select(CVDControlAction)
                 .where(
-                    CVDControlAction.cvd_recipe_id == recipe_id,
-                    CVDControlAction.applied == False
+                    CVDControlAction.cvd_recipe_id == recipe_id, CVDControlAction.applied == False
                 )
                 .order_by(CVDControlAction.created_at.desc())
                 .limit(1)
@@ -754,6 +778,7 @@ async def apply_r2r_control_action(self, recipe_id: UUID) -> Dict[str, Any]:
 # Data Export Tasks
 # ============================================================================
 
+
 @app.task(base=CVDTask, bind=True)
 def export_run_data(self, run_id: str, export_format: str = "pdf"):
     """
@@ -782,12 +807,19 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                 return {"status": "error", "message": "Run not found"}
 
             # Query recipe
-            recipe = db.query(CVDRecipe).filter(CVDRecipe.id == run.recipe_id).first() if run.recipe_id else None
+            recipe = (
+                db.query(CVDRecipe).filter(CVDRecipe.id == run.recipe_id).first()
+                if run.recipe_id
+                else None
+            )
 
             # Query telemetry
-            telemetry_points = db.query(CVDTelemetry).filter(
-                CVDTelemetry.run_id == UUID(run_id)
-            ).order_by(CVDTelemetry.timestamp.asc()).all()
+            telemetry_points = (
+                db.query(CVDTelemetry)
+                .filter(CVDTelemetry.run_id == UUID(run_id))
+                .order_by(CVDTelemetry.timestamp.asc())
+                .all()
+            )
 
             # Query results
             results = db.query(CVDResult).filter(CVDResult.cvd_run_id == UUID(run_id)).all()
@@ -804,8 +836,8 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                     "id": str(run.id),
                     "recipe_id": str(run.recipe_id) if run.recipe_id else None,
                     "org_id": str(run.org_id),
-                    "process_mode": run.process_mode if hasattr(run, 'process_mode') else "LPCVD",
-                    "status": run.status.value if hasattr(run.status, 'value') else str(run.status),
+                    "process_mode": run.process_mode if hasattr(run, "process_mode") else "LPCVD",
+                    "status": run.status.value if hasattr(run.status, "value") else str(run.status),
                     "started_at": run.started_at.isoformat() if run.started_at else None,
                     "finished_at": run.finished_at.isoformat() if run.finished_at else None,
                     "recipe": {
@@ -814,7 +846,7 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                         "process_time_s": recipe.process_time_s if recipe else None,
                         "rf_power_w": recipe.rf_power_w if recipe else None,
                         "gas_flows_sccm": recipe.gas_flows if recipe else {},
-                    }
+                    },
                 }
 
                 telemetry_data = [
@@ -832,7 +864,7 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                     result = results[0]  # Take first result
                     results_data = {
                         "thickness_mean_nm": result.thickness_mean_nm,
-                        "thickness_target_nm": getattr(recipe, 'target_thickness_nm', None),
+                        "thickness_target_nm": getattr(recipe, "target_thickness_nm", None),
                         "thickness_tolerance_nm": 10.0,  # Default tolerance
                         "uniformity_pct": result.uniformity_pct,
                         "uniformity_spec_pct": 5.0,
@@ -854,7 +886,7 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                     run_data=run_data,
                     telemetry_data=telemetry_data,
                     results_data=results_data,
-                    spc_data=spc_data
+                    spc_data=spc_data,
                 )
 
                 logger.info(f"PDF report generated: {pdf_path}")
@@ -864,7 +896,7 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                     "run_id": run_id,
                     "format": "pdf",
                     "file_path": str(pdf_path),
-                    "message": f"PDF report generated successfully"
+                    "message": f"PDF report generated successfully",
                 }
 
             elif export_format.lower() == "csv":
@@ -914,7 +946,7 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                     "s3_key": s3_key if presigned else None,
                     "presigned_url": presigned,
                     "num_records": len(df),
-                    "message": f"CSV export completed with {len(df)} records"
+                    "message": f"CSV export completed with {len(df)} records",
                 }
 
             elif export_format.lower() == "json":
@@ -922,15 +954,21 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                 export_data = {
                     "run": {
                         "id": str(run.id),
-                        "status": run.status.value if hasattr(run.status, 'value') else str(run.status),
+                        "status": (
+                            run.status.value if hasattr(run.status, "value") else str(run.status)
+                        ),
                         "started_at": run.started_at.isoformat() if run.started_at else None,
                         "finished_at": run.finished_at.isoformat() if run.finished_at else None,
                     },
-                    "recipe": {
-                        "temperature_c": recipe.temperature_c if recipe else None,
-                        "pressure_torr": recipe.pressure_torr if recipe else None,
-                        "process_time_s": recipe.process_time_s if recipe else None,
-                    } if recipe else None,
+                    "recipe": (
+                        {
+                            "temperature_c": recipe.temperature_c if recipe else None,
+                            "pressure_torr": recipe.pressure_torr if recipe else None,
+                            "process_time_s": recipe.process_time_s if recipe else None,
+                        }
+                        if recipe
+                        else None
+                    ),
                     "telemetry": [
                         {
                             "timestamp": t.timestamp.isoformat() if t.timestamp else None,
@@ -947,12 +985,12 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                             "stress_mpa": r.stress_mpa,
                         }
                         for r in results
-                    ]
+                    ],
                 }
 
                 json_path = f"/tmp/reports/cvd_run_{run_id}_export.json"
                 os.makedirs(os.path.dirname(json_path), exist_ok=True)
-                with open(json_path, 'w') as f:
+                with open(json_path, "w") as f:
                     json.dump(export_data, f, indent=2)
 
                 logger.info(f"JSON export completed: {json_path}")
@@ -967,30 +1005,24 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
                     "file_path": json_path,
                     "s3_key": s3_key if presigned else None,
                     "presigned_url": presigned,
-                    "message": "JSON export completed"
+                    "message": "JSON export completed",
                 }
 
             else:
-                return {
-                    "status": "error",
-                    "message": f"Unsupported export format: {export_format}"
-                }
+                return {"status": "error", "message": f"Unsupported export format: {export_format}"}
 
         finally:
             db.close()
 
     except Exception as e:
         logger.exception(f"Error exporting run {run_id}: {e}")
-        return {
-            "status": "error",
-            "run_id": run_id,
-            "message": str(e)
-        }
+        return {"status": "error", "run_id": run_id, "message": str(e)}
 
 
 # ============================================================================
 # Periodic Tasks
 # ============================================================================
+
 
 @app.task(base=CVDTask)
 def cleanup_old_telemetry():
@@ -1055,6 +1087,7 @@ app.conf.beat_schedule = {
 # ============================================================================
 # Task Utilities
 # ============================================================================
+
 
 def get_task_status(task_id: str) -> Dict[str, Any]:
     """Get status of a Celery task"""

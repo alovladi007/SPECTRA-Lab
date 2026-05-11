@@ -18,7 +18,7 @@ celery_app = Celery(
     include=[
         "app.tasks.ion_tasks",
         "app.tasks.rtp_tasks",
-    ]
+    ],
 )
 
 # Task routing configuration
@@ -28,25 +28,21 @@ celery_app.conf.update(
         "app.tasks.ion_tasks.*": {"queue": "ion"},
         "app.tasks.rtp_tasks.*": {"queue": "rtp"},
     },
-
     # Queues
     task_queues=(
         Queue("ion", Exchange("ion"), routing_key="ion"),
         Queue("rtp", Exchange("rtp"), routing_key="rtp"),
         Queue("default", Exchange("default"), routing_key="default"),
     ),
-
     # Serialization
     task_serializer="json",
     result_serializer="json",
     accept_content=["json"],
-
     # Task execution
     task_track_started=True,
     task_send_sent_event=True,
     task_acks_late=True,  # Acknowledge after task completion
     worker_prefetch_multiplier=1,  # One task at a time per worker
-
     # Retries
     task_annotations={
         "*": {
@@ -57,17 +53,12 @@ celery_app.conf.update(
             "retry_jitter": True,
         }
     },
-
     # Results
     result_expires=3600 * 24 * 7,  # 7 days
-    result_backend_transport_options={
-        "master_name": "mymaster"
-    },
-
+    result_backend_transport_options={"master_name": "mymaster"},
     # Time limits
     task_soft_time_limit=3600 * 2,  # 2 hours soft limit
     task_time_limit=3600 * 3,  # 3 hours hard limit
-
     # Timezone
     timezone="UTC",
     enable_utc=True,

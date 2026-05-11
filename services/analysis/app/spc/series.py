@@ -13,6 +13,7 @@ from enum import Enum
 
 class SPCMetric(str, Enum):
     """SPC metric types for CVD film properties"""
+
     THICKNESS_MEAN = "thickness_mean_nm"
     THICKNESS_UNIFORMITY = "thickness_uniformity_pct"
     STRESS_MEAN = "stress_mpa_mean"
@@ -24,6 +25,7 @@ class SPCMetric(str, Enum):
 @dataclass
 class SPCDataPoint:
     """Single SPC measurement point"""
+
     timestamp: datetime
     value: float
     run_id: str
@@ -45,6 +47,7 @@ class SPCSeries:
     Tracks a specific metric (e.g., thickness_mean) over time
     for a specific tool/recipe/film combination.
     """
+
     metric: SPCMetric
     tool_id: Optional[str] = None
     recipe_id: Optional[str] = None
@@ -94,7 +97,7 @@ class SPCSeries:
         self.process_mean = float(np.mean(values))
         self.process_std = float(np.std(values, ddof=1))
 
-    def filter_by_tool(self, tool_id: str) -> 'SPCSeries':
+    def filter_by_tool(self, tool_id: str) -> "SPCSeries":
         """Create new series filtered by tool"""
         filtered = SPCSeries(
             metric=self.metric,
@@ -106,7 +109,7 @@ class SPCSeries:
         filtered.calculate_statistics()
         return filtered
 
-    def filter_by_recipe(self, recipe_id: str) -> 'SPCSeries':
+    def filter_by_recipe(self, recipe_id: str) -> "SPCSeries":
         """Create new series filtered by recipe"""
         filtered = SPCSeries(
             metric=self.metric,
@@ -118,7 +121,7 @@ class SPCSeries:
         filtered.calculate_statistics()
         return filtered
 
-    def filter_by_material(self, film_material: str) -> 'SPCSeries':
+    def filter_by_material(self, film_material: str) -> "SPCSeries":
         """Create new series filtered by film material"""
         filtered = SPCSeries(
             metric=self.metric,

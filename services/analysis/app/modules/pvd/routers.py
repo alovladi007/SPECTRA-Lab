@@ -2,6 +2,7 @@
 PVD Module - FastAPI Routers
 REST API endpoints for PVD process analytics
 """
+
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from sqlalchemy.orm import Session
@@ -18,7 +19,7 @@ from app.modules.pvd.schemas import (
     SPCConfigResponse,
     IngestionStatsResponse,
     FaultClassifierTrainingResponse,
-    FaultLikelihoodResponse
+    FaultLikelihoodResponse,
 )
 from app.modules.pvd.services import (
     create_or_update_spc_config,
@@ -32,7 +33,7 @@ from app.modules.pvd.services import (
     train_fault_classifier,
     predict_run_fault_likelihood,
     ingest_run_log_csv,
-    ingest_measurements_csv
+    ingest_measurements_csv,
 )
 from services.shared.db.deps import get_current_user
 
@@ -45,15 +46,16 @@ router = APIRouter(prefix="/api/pvd", tags=["PVD Analytics"])
 # Data Ingestion Endpoints
 # ============================================================================
 
+
 @router.post(
     "/ingest/run-log",
     response_model=IngestionStatsResponse,
     summary="Ingest PVD run log from CSV",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def ingest_run_log(
     file: UploadFile = File(..., description="CSV file with PVD run logs"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Ingest PVD run logs from CSV file upload.
@@ -83,11 +85,11 @@ async def ingest_run_log(
          -F "file=@run_log.csv"
     ```
     """
-    if not file.filename.endswith('.csv'):
+    if not file.filename.endswith(".csv"):
         raise HTTPException(status_code=400, detail="File must be a CSV")
 
     # Save uploaded file to temporary location
-    with tempfile.NamedTemporaryFile(delete=False, suffix='.csv', mode='wb') as tmp:
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".csv", mode="wb") as tmp:
         content = await file.read()
         tmp.write(content)
         tmp_path = tmp.name
@@ -114,11 +116,11 @@ async def ingest_run_log(
     "/ingest/measurements",
     response_model=IngestionStatsResponse,
     summary="Ingest PVD film measurements from CSV",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def ingest_measurements(
     file: UploadFile = File(..., description="CSV file with PVD measurements"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Ingest PVD film measurements from CSV file upload.
@@ -152,11 +154,11 @@ async def ingest_measurements(
          -F "file=@measurements.csv"
     ```
     """
-    if not file.filename.endswith('.csv'):
+    if not file.filename.endswith(".csv"):
         raise HTTPException(status_code=400, detail="File must be a CSV")
 
     # Save uploaded file to temporary location
-    with tempfile.NamedTemporaryFile(delete=False, suffix='.csv', mode='wb') as tmp:
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".csv", mode="wb") as tmp:
         content = await file.read()
         tmp.write(content)
         tmp_path = tmp.name
@@ -183,11 +185,12 @@ async def ingest_measurements(
 # Run Analytics Endpoints
 # ============================================================================
 
+
 @router.get(
     "/runs/{run_id}/analytics",
     response_model=RunAnalyticsResponse,
     summary="Get comprehensive analytics for a PVD run",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def get_run_analytics_endpoint(
     run_id: int,
@@ -197,7 +200,7 @@ async def get_run_analytics_endpoint(
     include_adhesion: bool = Query(True, description="Include adhesion summary"),
     include_deposition_rate: bool = Query(True, description="Include deposition rate"),
     include_fault_likelihood: bool = Query(True, description="Include fault prediction"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Get comprehensive analytics for a specific PVD run.
@@ -225,7 +228,7 @@ async def get_run_analytics_endpoint(
             include_stress=include_stress,
             include_adhesion=include_adhesion,
             include_deposition_rate=include_deposition_rate,
-            include_fault_likelihood=include_fault_likelihood
+            include_fault_likelihood=include_fault_likelihood,
         )
         return RunAnalyticsResponse(**analytics)
     except ValueError as e:
@@ -239,14 +242,14 @@ async def get_run_analytics_endpoint(
     "/runs",
     response_model=List[RunListItem],
     summary="List recent PVD runs",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def list_runs(
     tool_id: Optional[int] = Query(None, description="Filter by tool ID"),
     chamber_id: Optional[int] = Query(None, description="Filter by chamber ID"),
     recipe_id: Optional[int] = Query(None, description="Filter by recipe ID"),
     limit: int = Query(50, ge=1, le=500, description="Maximum number of runs to return"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     List recent PVD runs with optional filtering.
@@ -268,11 +271,7 @@ async def list_runs(
     """
     try:
         runs = get_recent_runs(
-            session=db,
-            tool_id=tool_id,
-            chamber_id=chamber_id,
-            recipe_id=recipe_id,
-            limit=limit
+            session=db, tool_id=tool_id, chamber_id=chamber_id, recipe_id=recipe_id, limit=limit
         )
         return [RunListItem(**run) for run in runs]
     except Exception as e:
@@ -284,11 +283,12 @@ async def list_runs(
 # SPC Endpoints
 # ============================================================================
 
+
 @router.get(
     "/spc/{tool_id}/{chamber_id}/{metric_name}",
     response_model=SPCChartResponse,
     summary="Get SPC chart for a specific metric",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def get_spc_chart(
     tool_id: int,
@@ -296,7 +296,7 @@ async def get_spc_chart(
     metric_name: str,
     window_size: int = Query(50, ge=10, le=200, description="Number of recent runs"),
     use_stored_config: bool = Query(True, description="Use stored SPC config if available"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Get SPC control chart for a specific tool/chamber/metric combination.
@@ -326,7 +326,7 @@ async def get_spc_chart(
             chamber_id=chamber_id,
             metric_name=metric_name,
             window_size=window_size,
-            use_stored_config=use_stored_config
+            use_stored_config=use_stored_config,
         )
         return SPCChartResponse(**spc_data)
     except ValueError as e:
@@ -339,14 +339,14 @@ async def get_spc_chart(
 @router.get(
     "/spc/{tool_id}/{chamber_id}/multi",
     summary="Get SPC charts for multiple metrics",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def get_multi_metric_spc_endpoint(
     tool_id: int,
     chamber_id: int,
     metrics: List[str] = Query(..., description="List of metric names"),
     window_size: int = Query(50, ge=10, le=200),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Get SPC charts for multiple metrics at once.
@@ -363,7 +363,7 @@ async def get_multi_metric_spc_endpoint(
             tool_id=tool_id,
             chamber_id=chamber_id,
             metric_names=metrics,
-            window_size=window_size
+            window_size=window_size,
         )
         return spc_data
     except ValueError as e:
@@ -377,16 +377,14 @@ async def get_multi_metric_spc_endpoint(
 # SPC Configuration Endpoints
 # ============================================================================
 
+
 @router.post(
     "/spc/config",
     response_model=SPCConfigResponse,
     summary="Create or update SPC configuration",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
-async def create_spc_config(
-    config: SPCConfigCreate,
-    db: Session = Depends(get_db)
-):
+async def create_spc_config(config: SPCConfigCreate, db: Session = Depends(get_db)):
     """
     Create or update SPC configuration for a tool/chamber/metric.
 
@@ -419,7 +417,9 @@ async def create_spc_config(
     ```
     """
     try:
-        config_params = config.model_dump(exclude={'tool_id', 'chamber_id', 'metric_name', 'nominal_value'})
+        config_params = config.model_dump(
+            exclude={"tool_id", "chamber_id", "metric_name", "nominal_value"}
+        )
 
         spc_config = create_or_update_spc_config(
             session=db,
@@ -427,7 +427,7 @@ async def create_spc_config(
             chamber_id=config.chamber_id,
             metric_name=config.metric_name,
             config_params=config_params,
-            nominal_value=config.nominal_value
+            nominal_value=config.nominal_value,
         )
 
         return SPCConfigResponse(
@@ -444,7 +444,7 @@ async def create_spc_config(
             ruleset=spc_config.ruleset,
             is_active=spc_config.is_active,
             created_at=spc_config.created_at,
-            updated_at=spc_config.updated_at
+            updated_at=spc_config.updated_at,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -457,13 +457,10 @@ async def create_spc_config(
     "/spc/config/{tool_id}/{chamber_id}/{metric_name}",
     response_model=SPCConfigResponse,
     summary="Get SPC configuration",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def get_spc_config_endpoint(
-    tool_id: int,
-    chamber_id: int,
-    metric_name: str,
-    db: Session = Depends(get_db)
+    tool_id: int, chamber_id: int, metric_name: str, db: Session = Depends(get_db)
 ):
     """
     Get SPC configuration for a specific tool/chamber/metric.
@@ -479,7 +476,7 @@ async def get_spc_config_endpoint(
     if not config_data:
         raise HTTPException(
             status_code=404,
-            detail=f"No SPC config found for {metric_name} on tool {tool_id}, chamber {chamber_id}"
+            detail=f"No SPC config found for {metric_name} on tool {tool_id}, chamber {chamber_id}",
         )
 
     return SPCConfigResponse(**config_data)
@@ -489,14 +486,14 @@ async def get_spc_config_endpoint(
     "/spc/configs",
     response_model=List[SPCConfigResponse],
     summary="List SPC configurations",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def list_spc_configs_endpoint(
     tool_id: Optional[int] = Query(None),
     chamber_id: Optional[int] = Query(None),
     metric_name: Optional[str] = Query(None),
     active_only: bool = Query(True),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     List SPC configurations with optional filtering.
@@ -513,7 +510,7 @@ async def list_spc_configs_endpoint(
             tool_id=tool_id,
             chamber_id=chamber_id,
             metric_name=metric_name,
-            active_only=active_only
+            active_only=active_only,
         )
         return [SPCConfigResponse(**cfg) for cfg in configs]
     except Exception as e:
@@ -524,13 +521,10 @@ async def list_spc_configs_endpoint(
 @router.delete(
     "/spc/config/{tool_id}/{chamber_id}/{metric_name}",
     summary="Deactivate SPC configuration",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def deactivate_spc_config_endpoint(
-    tool_id: int,
-    chamber_id: int,
-    metric_name: str,
-    db: Session = Depends(get_db)
+    tool_id: int, chamber_id: int, metric_name: str, db: Session = Depends(get_db)
 ):
     """
     Deactivate (soft delete) an SPC configuration.
@@ -546,7 +540,7 @@ async def deactivate_spc_config_endpoint(
     if not success:
         raise HTTPException(
             status_code=404,
-            detail=f"No SPC config found for {metric_name} on tool {tool_id}, chamber {chamber_id}"
+            detail=f"No SPC config found for {metric_name} on tool {tool_id}, chamber {chamber_id}",
         )
 
     return {"message": "SPC config deactivated successfully"}
@@ -556,15 +550,16 @@ async def deactivate_spc_config_endpoint(
 # Machine Learning Endpoints
 # ============================================================================
 
+
 @router.post(
     "/ml/train",
     response_model=FaultClassifierTrainingResponse,
     summary="Train fault classifier model",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
 async def train_fault_classifier_endpoint(
     min_samples: int = Query(30, ge=10, description="Minimum samples required"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """
     Train ML fault classifier on all available PVD run data.
@@ -597,12 +592,9 @@ async def train_fault_classifier_endpoint(
     "/runs/{run_id}/fault-likelihood",
     response_model=FaultLikelihoodResponse,
     summary="Predict fault likelihood for a run",
-    dependencies=[Depends(get_current_user)]
+    dependencies=[Depends(get_current_user)],
 )
-async def predict_fault_endpoint(
-    run_id: int,
-    db: Session = Depends(get_db)
-):
+async def predict_fault_endpoint(run_id: int, db: Session = Depends(get_db)):
     """
     Predict fault likelihood for a specific PVD run using trained ML model.
 
@@ -631,10 +623,8 @@ async def predict_fault_endpoint(
 # Health Check
 # ============================================================================
 
-@router.get(
-    "/health",
-    summary="PVD module health check"
-)
+
+@router.get("/health", summary="PVD module health check")
 async def health_check(db: Session = Depends(get_db)):
     """
     Health check endpoint for PVD module.
@@ -646,16 +636,7 @@ async def health_check(db: Session = Depends(get_db)):
     try:
         # Test database connection
         db.execute("SELECT 1")
-        return {
-            "status": "healthy",
-            "module": "pvd",
-            "database": "connected"
-        }
+        return {"status": "healthy", "module": "pvd", "database": "connected"}
     except Exception as e:
         logger.error(f"Health check failed: {e}")
-        return {
-            "status": "unhealthy",
-            "module": "pvd",
-            "database": "disconnected",
-            "error": str(e)
-        }
+        return {"status": "unhealthy", "module": "pvd", "database": "disconnected", "error": str(e)}

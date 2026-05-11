@@ -2,41 +2,40 @@
 CMP Module - Service Layer
 Business logic orchestration for all CMP operations
 """
-from typing import Dict, Any, List, Optional
+
+from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 import logging
 
 from app.modules.cmp.models import (
-    CMPTool, CMPPlaten, CMPHead, CMPRecipe, CMPRun, CMPRunWafer,
-    CMPSPCConfig, LayerType
+    CMPTool,
+    CMPPlaten,
+    CMPRecipe,
+    CMPRun,
+    CMPRunWafer,
+    CMPSPCConfig,
+    LayerType,
 )
 from app.modules.cmp.ingestion import (
     ingest_cmp_run_logs_from_csv,
     ingest_cmp_metrology_pre_from_csv,
     ingest_cmp_metrology_post_from_csv,
     ingest_cmp_consumables_from_csv,
-    ingest_cmp_fdc_traces_from_csv
+    ingest_cmp_fdc_traces_from_csv,
 )
 from app.modules.cmp.analytics import (
     compute_run_level_metrics,
     compute_layer_summary,
     fit_preston_model_for_layer,
     predict_mrr_from_recipe,
-    compute_spc_for_metric
+    compute_spc_for_metric,
 )
-from app.modules.cmp.doe import (
-    generate_doe_plan,
-    attach_run_to_doe,
-    fit_response_surface_model
-)
-from app.modules.cmp.models_ml import (
-    train_cmp_anomaly_detector,
-    score_run_anomaly
-)
+from app.modules.cmp.doe import generate_doe_plan, attach_run_to_doe, fit_response_surface_model
+from app.modules.cmp.models_ml import train_cmp_anomaly_detector, score_run_anomaly
 from app.modules.cmp.optimization import (
     suggest_recipe_for_target,
-    optimize_zone_pressures_for_uniformity
+    optimize_zone_pressures_for_uniformity,
 )
 from app.modules.cmp.fdc_timeseries import extract_fdc_features_for_run
 from app.modules.cmp.config import get_default_spc_config, calculate_spc_limits_from_target
@@ -48,6 +47,7 @@ logger = logging.getLogger(__name__)
 # SPC Configuration Services
 # ============================================================================
 
+
 def create_or_update_cmp_spc_config(
     session: Session,
     tool_id: int,
@@ -55,7 +55,7 @@ def create_or_update_cmp_spc_config(
     metric_name: str,
     layer_type: str,
     config_params: Dict[str, Any],
-    nominal_value: Optional[float] = None
+    nominal_value: Optional[float] = None,
 ) -> CMPSPCConfig:
     """Create or update SPC configuration"""
     # Validate
@@ -76,7 +76,7 @@ def create_or_update_cmp_spc_config(
         limits = calculate_spc_limits_from_target(
             nominal_value,
             merged_config.get("tolerance_percent", 5.0),
-            merged_config.get("warning_percent")
+            merged_config.get("warning_percent"),
         )
     else:
         limits = {
@@ -84,18 +84,22 @@ def create_or_update_cmp_spc_config(
             "ucl": merged_config.get("ucl"),
             "lcl": merged_config.get("lcl"),
             "warning_high": merged_config.get("warning_high"),
-            "warning_low": merged_config.get("warning_low")
+            "warning_low": merged_config.get("warning_low"),
         }
 
     # Check if exists
-    existing = session.query(CMPSPCConfig).filter(
-        and_(
-            CMPSPCConfig.tool_id == tool_id,
-            CMPSPCConfig.platen_id == platen_id,
-            CMPSPCConfig.metric_name == metric_name,
-            CMPSPCConfig.layer_type == LayerType(layer_type)
+    existing = (
+        session.query(CMPSPCConfig)
+        .filter(
+            and_(
+                CMPSPCConfig.tool_id == tool_id,
+                CMPSPCConfig.platen_id == platen_id,
+                CMPSPCConfig.metric_name == metric_name,
+                CMPSPCConfig.layer_type == LayerType(layer_type),
+            )
         )
-    ).first()
+        .first()
+    )
 
     if existing:
         existing.target_value = limits["target"]
@@ -121,7 +125,7 @@ def create_or_update_cmp_spc_config(
             warning_low=limits["warning_low"],
             window_size=merged_config.get("window_size", 50),
             ruleset=merged_config.get("ruleset", "western_electric_basic"),
-            is_active=True
+            is_active=True,
         )
         session.add(new_config)
         session.commit()
@@ -129,22 +133,22 @@ def create_or_update_cmp_spc_config(
 
 
 def get_cmp_spc_config(
-    session: Session,
-    tool_id: int,
-    platen_id: int,
-    metric_name: str,
-    layer_type: str
+    session: Session, tool_id: int, platen_id: int, metric_name: str, layer_type: str
 ) -> Optional[Dict[str, Any]]:
     """Get SPC configuration"""
-    config = session.query(CMPSPCConfig).filter(
-        and_(
-            CMPSPCConfig.tool_id == tool_id,
-            CMPSPCConfig.platen_id == platen_id,
-            CMPSPCConfig.metric_name == metric_name,
-            CMPSPCConfig.layer_type == LayerType(layer_type),
-            CMPSPCConfig.is_active == True
+    config = (
+        session.query(CMPSPCConfig)
+        .filter(
+            and_(
+                CMPSPCConfig.tool_id == tool_id,
+                CMPSPCConfig.platen_id == platen_id,
+                CMPSPCConfig.metric_name == metric_name,
+                CMPSPCConfig.layer_type == LayerType(layer_type),
+                CMPSPCConfig.is_active == True,
+            )
         )
-    ).first()
+        .first()
+    )
 
     if not config:
         return None
@@ -164,13 +168,14 @@ def get_cmp_spc_config(
         "ruleset": config.ruleset,
         "is_active": config.is_active,
         "created_at": config.created_at,
-        "updated_at": config.updated_at
+        "updated_at": config.updated_at,
     }
 
 
 # ============================================================================
 # Run Analytics Services
 # ============================================================================
+
 
 def get_cmp_run_summary(run_id: int, session: Session) -> Dict[str, Any]:
     """Get comprehensive run summary"""
@@ -193,7 +198,7 @@ def get_cmp_run_summary(run_id: int, session: Session) -> Dict[str, Any]:
             "dishing_nm": w.dishing_nm,
             "erosion_nm": w.erosion_nm,
             "scratch_count": w.scratch_count,
-            "defect_bin": w.defect_bin.value if w.defect_bin else "unknown"
+            "defect_bin": w.defect_bin.value if w.defect_bin else "unknown",
         }
         for w in wafers
     ]
@@ -205,11 +210,7 @@ def get_cmp_run_summary(run_id: int, session: Session) -> Dict[str, Any]:
     if run.recipe:
         try:
             spc_data = compute_spc_for_metric(
-                "removal_nm",
-                run.tool_id,
-                run.platen_id,
-                run.recipe.layer_type.value,
-                session
+                "removal_nm", run.tool_id, run.platen_id, run.recipe.layer_type.value, session
             )
             if spc_data["violations"]:
                 spc_violations = [v["rule_name"] for v in spc_data["violations"]]
@@ -250,7 +251,7 @@ def get_cmp_run_summary(run_id: int, session: Session) -> Dict[str, Any]:
             "mean_dishing_nm": run.mean_dishing_nm,
             "mean_erosion_nm": run.mean_erosion_nm,
             "total_defect_count": run.total_defect_count,
-            "wafer_count": len(wafers)
+            "wafer_count": len(wafers),
         },
         "wafer_details": wafer_details,
         "spc_violations": spc_violations,
@@ -259,7 +260,7 @@ def get_cmp_run_summary(run_id: int, session: Session) -> Dict[str, Any]:
         "anomaly_probability": anomaly_probability,
         "pad_name": run.pad.name if run.pad else None,
         "slurry_name": run.slurry.name if run.slurry else None,
-        "conditioner_name": run.conditioner.name if run.conditioner else None
+        "conditioner_name": run.conditioner.name if run.conditioner else None,
     }
 
 
@@ -268,22 +269,29 @@ def get_layer_dashboard(layer_type: str, session: Session, last_n: int = 100) ->
     summary = compute_layer_summary(layer_type, session, last_n)
 
     # Get tool/platen breakdown
-    from app.modules.cmp.models import CMPRecipe
-    runs = session.query(CMPRun).join(CMPRecipe).filter(
-        CMPRecipe.layer_type == LayerType(layer_type)
-    ).order_by(CMPRun.start_time.desc()).limit(last_n).all()
+
+    runs = (
+        session.query(CMPRun)
+        .join(CMPRecipe)
+        .filter(CMPRecipe.layer_type == LayerType(layer_type))
+        .order_by(CMPRun.start_time.desc())
+        .limit(last_n)
+        .all()
+    )
 
     tool_platen_stats = []
     for tool_id, platen_id in set((r.tool_id, r.platen_id) for r in runs):
         tool_runs = [r for r in runs if r.tool_id == tool_id and r.platen_id == platen_id]
         removals = [r.mean_removal_nm for r in tool_runs if r.mean_removal_nm]
         if removals:
-            tool_platen_stats.append({
-                "tool_id": tool_id,
-                "platen_id": platen_id,
-                "mean_removal": float(sum(removals) / len(removals)),
-                "run_count": len(tool_runs)
-            })
+            tool_platen_stats.append(
+                {
+                    "tool_id": tool_id,
+                    "platen_id": platen_id,
+                    "mean_removal": float(sum(removals) / len(removals)),
+                    "run_count": len(tool_runs),
+                }
+            )
 
     return {
         "layer_type": layer_type,
@@ -299,7 +307,7 @@ def get_layer_dashboard(layer_type: str, session: Session, last_n: int = 100) ->
         "spc_in_control": 0,
         "spc_warning": 0,
         "spc_out_of_control": 0,
-        "recent_run_ids": [r.id for r in runs[:20]]
+        "recent_run_ids": [r.id for r in runs[:20]],
     }
 
 

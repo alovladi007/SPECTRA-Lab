@@ -8,11 +8,11 @@ import numpy as np
 import logging
 from datetime import datetime, timedelta
 
-from .detector import FDCDetector, detect_faults
+from .detector import detect_faults
 from .classifiers import classify_fault_root_cause
 from .patterns import PatternDetector
 
-from ..spc.series import SPCSeries, SPCMetric, create_spc_series
+from ..spc.series import SPCMetric, create_spc_series
 from ..spc.charts import XBarRChart, EWMAChart
 from ..spc.rules import check_all_rules
 
@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 # Example 1: Thickness Drift Detection
 # =============================================================================
+
 
 def example_thickness_drift():
     """
@@ -80,13 +81,16 @@ def example_thickness_drift():
         fault_classified = classify_fault_root_cause(fault)
 
         if fault_classified.root_cause:
-            logger.info(f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})")
+            logger.info(
+                f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})"
+            )
             logger.info(f"  Action: {fault_classified.recommended_action}")
 
 
 # =============================================================================
 # Example 2: Stress Shift Detection
 # =============================================================================
+
 
 def example_stress_shift():
     """
@@ -148,13 +152,16 @@ def example_stress_shift():
         fault_classified = classify_fault_root_cause(fault)
 
         if fault_classified.root_cause:
-            logger.info(f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})")
+            logger.info(
+                f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})"
+            )
             logger.info(f"  Action: {fault_classified.recommended_action}")
 
 
 # =============================================================================
 # Example 3: Adhesion Drop Detection
 # =============================================================================
+
 
 def example_adhesion_drop():
     """
@@ -209,7 +216,9 @@ def example_adhesion_drop():
         fault_classified = classify_fault_root_cause(fault)
 
         if fault_classified.root_cause:
-            logger.info(f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})")
+            logger.info(
+                f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})"
+            )
             logger.info(f"  Action: {fault_classified.recommended_action}")
 
             # Show all hypotheses
@@ -223,6 +232,7 @@ def example_adhesion_drop():
 # =============================================================================
 # Example 4: Pattern Detection
 # =============================================================================
+
 
 def example_pattern_detection():
     """
@@ -283,6 +293,7 @@ def example_pattern_detection():
 # Example 5: Increased Variation Detection
 # =============================================================================
 
+
 def example_increased_variation():
     """
     Demonstrate detection of increased process variation
@@ -303,10 +314,12 @@ def example_increased_variation():
 
     # First 35 runs: normal variation
     # Last 25 runs: increased variation
-    uniformity_values = np.concatenate([
-        np.random.normal(process_mean, process_std_baseline, 35),
-        np.random.normal(process_mean, process_std_degraded, 25),
-    ])
+    uniformity_values = np.concatenate(
+        [
+            np.random.normal(process_mean, process_std_baseline, 35),
+            np.random.normal(process_mean, process_std_degraded, 25),
+        ]
+    )
 
     # Create series
     series = create_spc_series(
@@ -344,13 +357,16 @@ def example_increased_variation():
         fault_classified = classify_fault_root_cause(fault)
 
         if fault_classified.root_cause:
-            logger.info(f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})")
+            logger.info(
+                f"  Root cause: {fault_classified.root_cause.value} (confidence: {fault_classified.root_cause_confidence:.2f})"
+            )
             logger.info(f"  Action: {fault_classified.recommended_action}")
 
 
 # =============================================================================
 # Main: Run All Examples
 # =============================================================================
+
 
 def main():
     """Run all FDC examples"""

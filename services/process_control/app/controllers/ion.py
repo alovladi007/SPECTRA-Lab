@@ -18,9 +18,11 @@ logger = logging.getLogger(__name__)
 # Data Classes
 # ============================================================================
 
+
 @dataclass
 class DoseIntegrationResult:
     """Result of dose integration calculation."""
+
     current_dose_cm2: float
     target_dose_cm2: float
     percent_complete: float
@@ -34,6 +36,7 @@ class DoseIntegrationResult:
 @dataclass
 class UniformityMap:
     """2D dose uniformity map."""
+
     x_positions_mm: np.ndarray
     y_positions_mm: np.ndarray
     relative_dose: np.ndarray  # Normalized to mean = 1.0
@@ -47,6 +50,7 @@ class UniformityMap:
 @dataclass
 class ScanCorrectionParameters:
     """Scan pattern correction parameters."""
+
     x_amplitude_correction: float  # Multiplicative correction
     y_amplitude_correction: float
     x_steering_offset_mm: float  # Additive offset
@@ -58,6 +62,7 @@ class ScanCorrectionParameters:
 @dataclass
 class R2RState:
     """Run-to-run control state."""
+
     wafer_count: int
     dose_history: Deque[float] = field(default_factory=lambda: deque(maxlen=10))
     uniformity_history: Deque[float] = field(default_factory=lambda: deque(maxlen=10))
@@ -71,6 +76,7 @@ class R2RState:
 @dataclass
 class BeamDriftDetection:
     """Beam drift detection result."""
+
     is_drift_detected: bool
     drift_magnitude_mm: float
     drift_rate_mm_per_s: float
@@ -83,6 +89,7 @@ class BeamDriftDetection:
 @dataclass
 class FDCAlert:
     """Fault detection and classification alert."""
+
     alert_type: str  # "beam_loss", "vacuum_excursion", "dose_deviation", "drift"
     severity: str  # "warning", "error", "critical"
     message: str
@@ -95,6 +102,7 @@ class FDCAlert:
 # Dose Integrator
 # ============================================================================
 
+
 class DoseIntegrator:
     """
     Dose integration with area and scan corrections.
@@ -103,10 +111,7 @@ class DoseIntegrator:
     """
 
     def __init__(
-        self,
-        wafer_area_cm2: float,
-        charge_state: int = 1,
-        integration_window_s: float = 0.1
+        self, wafer_area_cm2: float, charge_state: int = 1, integration_window_s: float = 0.1
     ):
         """
         Initialize dose integrator.
@@ -139,12 +144,7 @@ class DoseIntegrator:
         self.beam_current_history.clear()
         logger.info(f"Dose integration started at t={timestamp:.3f}")
 
-    def integrate(
-        self,
-        beam_current_mA: float,
-        timestamp: float = None,
-        dt: float = None
-    ) -> float:
+    def integrate(self, beam_current_mA: float, timestamp: float = None, dt: float = None) -> float:
         """
         Integrate dose for one time step.
 
@@ -225,7 +225,7 @@ class DoseIntegrator:
             elapsed_time_s=elapsed,
             dose_rate_cm2_per_s=dose_rate,
             uniformity_correction_factor=self.scan_correction,
-            beam_current_avg_mA=avg_current
+            beam_current_avg_mA=avg_current,
         )
 
     def set_area_correction(self, correction: float):
@@ -241,14 +241,11 @@ class DoseIntegrator:
 # Scan Uniformity Correction
 # ============================================================================
 
+
 class ScanUniformityController:
     """Auto-trim scan pattern and steering to flatten 2D dose map."""
 
-    def __init__(
-        self,
-        target_uniformity_pct: float = 95.0,
-        correction_gain: float = 0.5
-    ):
+    def __init__(self, target_uniformity_pct: float = 95.0, correction_gain: float = 0.5):
         """
         Initialize scan uniformity controller.
 
@@ -264,14 +261,11 @@ class ScanUniformityController:
             x_amplitude_correction=1.0,
             y_amplitude_correction=1.0,
             x_steering_offset_mm=0.0,
-            y_steering_offset_mm=0.0
+            y_steering_offset_mm=0.0,
         )
 
     def analyze_uniformity(
-        self,
-        dose_map: np.ndarray,
-        x_positions_mm: np.ndarray,
-        y_positions_mm: np.ndarray
+        self, dose_map: np.ndarray, x_positions_mm: np.ndarray, y_positions_mm: np.ndarray
     ) -> UniformityMap:
         """
         Analyze 2D dose uniformity map.
@@ -310,14 +304,13 @@ class ScanUniformityController:
             std_dose=std_dose,
             uniformity_pct=uniformity_pct,
             edge_rolloff_pct=edge_rolloff_pct,
-            measurement_timestamp=datetime.now().timestamp()
+            measurement_timestamp=datetime.now().timestamp(),
         )
 
         return self.current_uniformity_map
 
     def calculate_corrections(
-        self,
-        uniformity_map: Optional[UniformityMap] = None
+        self, uniformity_map: Optional[UniformityMap] = None
     ) -> ScanCorrectionParameters:
         """
         Calculate scan corrections to improve uniformity.
@@ -336,8 +329,12 @@ class ScanUniformityController:
             return self.correction_params
 
         # Calculate centroid offset (beam steering correction)
-        x_centroid = np.sum(uniformity_map.x_positions_mm * uniformity_map.relative_dose) / np.sum(uniformity_map.relative_dose)
-        y_centroid = np.sum(uniformity_map.y_positions_mm * uniformity_map.relative_dose) / np.sum(uniformity_map.relative_dose)
+        x_centroid = np.sum(uniformity_map.x_positions_mm * uniformity_map.relative_dose) / np.sum(
+            uniformity_map.relative_dose
+        )
+        y_centroid = np.sum(uniformity_map.y_positions_mm * uniformity_map.relative_dose) / np.sum(
+            uniformity_map.relative_dose
+        )
 
         # Steering correction (move beam to center centroid)
         steering_x = -x_centroid * self.correction_gain
@@ -346,7 +343,9 @@ class ScanUniformityController:
         # Amplitude correction (expand/contract scan for edge rolloff)
         if uniformity_map.edge_rolloff_pct > 5.0:
             # Significant edge rolloff - increase scan amplitude
-            amplitude_correction = 1.0 + (uniformity_map.edge_rolloff_pct / 100) * self.correction_gain
+            amplitude_correction = (
+                1.0 + (uniformity_map.edge_rolloff_pct / 100) * self.correction_gain
+            )
         else:
             amplitude_correction = 1.0
 
@@ -369,14 +368,11 @@ class ScanUniformityController:
 # Run-to-Run (R2R) Control
 # ============================================================================
 
+
 class R2RController:
     """Wafer-to-wafer adjustments based on measured non-uniformity."""
 
-    def __init__(
-        self,
-        ewma_weight: float = 0.3,
-        control_limits_sigma: float = 3.0
-    ):
+    def __init__(self, ewma_weight: float = 0.3, control_limits_sigma: float = 3.0):
         """
         Initialize R2R controller.
 
@@ -395,7 +391,7 @@ class R2RController:
         target_dose_cm2: float,
         measured_uniformity_pct: float,
         measured_tilt_deg: Optional[float] = None,
-        measured_twist_deg: Optional[float] = None
+        measured_twist_deg: Optional[float] = None,
     ):
         """
         Update R2R state with new wafer measurements.
@@ -464,13 +460,16 @@ class R2RController:
             "recommended_tilt_deg": self.state.recommended_tilt_deg,
             "recommended_twist_deg": self.state.recommended_twist_deg,
             "wafer_count": self.state.wafer_count,
-            "dose_trend": "stable" if abs(self.state.recommended_dose_adjustment - 1.0) < 0.05 else "drifting"
+            "dose_trend": (
+                "stable" if abs(self.state.recommended_dose_adjustment - 1.0) < 0.05 else "drifting"
+            ),
         }
 
 
 # ============================================================================
 # Beam Drift FDC
 # ============================================================================
+
 
 class BeamDriftDetector:
     """Detect beam drift/spikes and recommend compensation."""
@@ -479,7 +478,7 @@ class BeamDriftDetector:
         self,
         drift_threshold_mm: float = 0.5,
         spike_threshold_mm: float = 2.0,
-        window_size: int = 10
+        window_size: int = 10,
     ):
         """
         Initialize beam drift detector.
@@ -493,13 +492,12 @@ class BeamDriftDetector:
         self.spike_threshold_mm = spike_threshold_mm
         self.window_size = window_size
 
-        self.position_history: Deque[Tuple[float, float, float]] = deque(maxlen=window_size)  # (time, x, y)
+        self.position_history: Deque[Tuple[float, float, float]] = deque(
+            maxlen=window_size
+        )  # (time, x, y)
 
     def update(
-        self,
-        x_position_mm: float,
-        y_position_mm: float,
-        timestamp: float = None
+        self, x_position_mm: float, y_position_mm: float, timestamp: float = None
     ) -> BeamDriftDetection:
         """
         Update drift detector with new beam position.
@@ -526,7 +524,7 @@ class BeamDriftDetector:
                 drift_direction_deg=0.0,
                 recommended_action="continue",
                 steering_correction_x_mm=0.0,
-                steering_correction_y_mm=0.0
+                steering_correction_y_mm=0.0,
             )
 
         # Calculate drift vector
@@ -565,7 +563,7 @@ class BeamDriftDetector:
                     drift_direction_deg=drift_direction_deg,
                     recommended_action="pause",  # Pause for spike
                     steering_correction_x_mm=-last_delta_x,
-                    steering_correction_y_mm=-last_delta_y
+                    steering_correction_y_mm=-last_delta_y,
                 )
 
         # Check for slow drift
@@ -588,7 +586,7 @@ class BeamDriftDetector:
             drift_direction_deg=drift_direction_deg,
             recommended_action=recommended_action,
             steering_correction_x_mm=steering_x,
-            steering_correction_y_mm=steering_y
+            steering_correction_y_mm=steering_y,
         )
 
 

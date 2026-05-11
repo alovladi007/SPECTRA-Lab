@@ -1,0 +1,95 @@
+[tool.black]
+# Match CI's Python matrix. Black uses the lowest of these as the
+# floor — i.e. won't emit 3.11-only syntax when 3.10 is also targeted.
+target-version = ["py310", "py311", "py312"]
+line-length = 100
+
+# Files Black can't parse today — kept out of `black --check` so the
+# Lint job can pass, with the source-level breakage tracked separately
+# rather than swept under the rug. Each of the 8 files below has lost
+# all indentation (markdown-paste damage) and uses smart-quote
+# docstrings. They are placeholder electrical-metrology modules and
+# nothing in the codebase imports them, so removing them from the Black
+# enforcement set has no runtime effect.
+#
+# Resolution path (Phase B "metrology depth"): each module needs to be
+# rewritten properly. If we decide not to ship electrical metrology in
+# Phase B, delete the files instead and remove them from this list.
+extend-exclude = '''
+/services/analysis/app/methods/electrical/(bjt_analysis|cv_profiling|dlts_analysis|four_point_probe|hall_effect|iv_characterization|mosfet_analysis|solar_cell_analysis)\.py$
+'''
+
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+# Same 8 placeholder electrical-metrology modules excluded from Black —
+# their broken indentation + smart quotes mean Ruff can't parse them
+# either. Tracked alongside the Black exclusion in Phase B.
+extend-exclude = [
+    "services/analysis/app/methods/electrical/bjt_analysis.py",
+    "services/analysis/app/methods/electrical/cv_profiling.py",
+    "services/analysis/app/methods/electrical/dlts_analysis.py",
+    "services/analysis/app/methods/electrical/four_point_probe.py",
+    "services/analysis/app/methods/electrical/hall_effect.py",
+    "services/analysis/app/methods/electrical/iv_characterization.py",
+    "services/analysis/app/methods/electrical/mosfet_analysis.py",
+    "services/analysis/app/methods/electrical/solar_cell_analysis.py",
+]
+
+[tool.ruff.lint]
+# Match Ruff's default-ish rule set (E + F) — the same baseline CI was
+# running under before this PR. Future tightening (adding B, UP, I, etc.)
+# is Phase B "lint discipline" work.
+select = ["E", "F"]
+
+# Today's-reality ignore list. Each entry is gated to a specific Phase B
+# follow-up rather than left as a vague TODO:
+#
+#   E402  module-import-not-at-top — 18 occurrences, mostly intentional
+#         (e.g. test files that mutate sys.path before importing).
+#         Phase B: per-file noqa once we audit.
+#   E701  multiple-statements-on-one-line — 10 occurrences, style nit.
+#   E712  true-false-comparison — 55 occurrences (`x == True`); style.
+#   E722  bare-except — 16 occurrences, real but pervasive.
+#         Phase B "error-handling discipline".
+#   E741  ambiguous-variable-name (l, I, O) — 15 occurrences, style.
+#   F403  undefined-local-with-import-star — 1 occurrence in
+#         services/analysis/app/physics/__init__.py:6
+#         `from .cvd_physics import *`. Documented; Phase B will
+#         enumerate the explicit imports.
+#   F541  f-string-missing-placeholders — 81 occurrences, style.
+#   F821  undefined-name — 35 occurrences. These ARE real bugs
+#         (HyperparameterTuner / NASSearch / etc. called but not
+#         imported in services/analysis/app/api/v1/ml/automl.py and
+#         similar). Tracked as a separate Phase A follow-up: real
+#         code fixes per file, not config-level suppression. Ignored
+#         here only so the lint gate can land while the fixes are
+#         scoped.
+#
+# Phase B work is expected to delete most of these one rule at a time.
+ignore = [
+    # Real bugs / quality issues — left as Phase B follow-ups so the
+    # lint gate can land while real fixes are scoped per-file:
+    "E402",  # module-import-not-at-top — 18 occurrences, often intentional
+    "E701",  # multiple-statements-on-one-line — 10, style
+    "E712",  # true-false-comparison — 55, style
+    "E722",  # bare-except — 16, real (Phase B "error-handling discipline")
+    "E741",  # ambiguous-variable-name — 15, style
+    "F403",  # import-star — 1 (physics/__init__.py); Phase B enumeration
+    "F541",  # f-string-missing-placeholders — 81, style
+    "F821",  # undefined-name — 35, REAL bugs (HyperparameterTuner / NASSearch
+             # called but never imported); Phase A.next will fix per-file
+             # rather than left as suppression. Ignored here only because
+             # they're pre-existing on main and not what this PR is about.
+
+    # Mass-occurrence rules where the autofix isn't safe; left for
+    # Phase B "lint discipline" follow-ups:
+    "E501",  # line-too-long — 100 occurrences, mostly comments barely
+             # over 100 chars. Black has already wrapped what it can.
+    "F401",  # unused-import — 13 left after autofix (re-exports etc).
+    "F811",  # redefined-while-unused — 8, mostly test fixture patterns.
+    "F841",  # unused-variable — 66, often intentional smoke-test
+             # instantiations (e.g. `xps = XPSAnalyzer()`).
+]

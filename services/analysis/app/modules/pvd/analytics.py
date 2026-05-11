@@ -2,26 +2,23 @@
 PVD Module - Analytics and ML
 Derived metrics, SPC, and fault classification
 """
+
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 import joblib
-from pathlib import Path
 import logging
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 
-from app.modules.pvd.models import (
-    PVDRun, PVDRunStep, PVDFilmMeasurement, PVDSPCConfig
-)
+from app.modules.pvd.models import PVDRun, PVDRunStep, PVDFilmMeasurement, PVDSPCConfig
 from app.modules.pvd.config import (
     get_stress_classification,
     FAULT_CLASSIFIER_CONFIG,
-    get_model_directory
+    get_model_directory,
 )
 from services.shared.spc import SPCEngine, SPCLimits
 
@@ -31,6 +28,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 # Film Metric Computations
 # ============================================================================
+
 
 def compute_run_thickness_summary(run_id: int, session: Session) -> Dict[str, Any]:
     """
@@ -43,11 +41,12 @@ def compute_run_thickness_summary(run_id: int, session: Session) -> Dict[str, An
     Returns:
         Dictionary with thickness statistics and uniformity
     """
-    measurements = session.query(PVDFilmMeasurement).filter_by(
-        run_id=run_id
-    ).filter(
-        PVDFilmMeasurement.thickness_nm.isnot(None)
-    ).all()
+    measurements = (
+        session.query(PVDFilmMeasurement)
+        .filter_by(run_id=run_id)
+        .filter(PVDFilmMeasurement.thickness_nm.isnot(None))
+        .all()
+    )
 
     if not measurements:
         return {"error": "No thickness measurements found"}
@@ -68,7 +67,7 @@ def compute_run_thickness_summary(run_id: int, session: Session) -> Dict[str, An
         "min_thickness_nm": min_thick,
         "max_thickness_nm": max_thick,
         "uniformity_percent": uniformity,
-        "n_measurements": len(measurements)
+        "n_measurements": len(measurements),
     }
 
 
@@ -83,11 +82,12 @@ def compute_run_sheet_res_summary(run_id: int, session: Session) -> Dict[str, An
     Returns:
         Dictionary with sheet resistance statistics
     """
-    measurements = session.query(PVDFilmMeasurement).filter_by(
-        run_id=run_id
-    ).filter(
-        PVDFilmMeasurement.sheet_res_ohm_per_sq.isnot(None)
-    ).all()
+    measurements = (
+        session.query(PVDFilmMeasurement)
+        .filter_by(run_id=run_id)
+        .filter(PVDFilmMeasurement.sheet_res_ohm_per_sq.isnot(None))
+        .all()
+    )
 
     if not measurements:
         return {"error": "No sheet resistance measurements found"}
@@ -108,7 +108,7 @@ def compute_run_sheet_res_summary(run_id: int, session: Session) -> Dict[str, An
         "min_sheet_res": min_rs,
         "max_sheet_res": max_rs,
         "uniformity_percent": uniformity,
-        "n_measurements": len(measurements)
+        "n_measurements": len(measurements),
     }
 
 
@@ -123,11 +123,12 @@ def compute_run_stress_summary(run_id: int, session: Session) -> Dict[str, Any]:
     Returns:
         Dictionary with stress statistics and classification
     """
-    measurements = session.query(PVDFilmMeasurement).filter_by(
-        run_id=run_id
-    ).filter(
-        PVDFilmMeasurement.stress_mpa.isnot(None)
-    ).all()
+    measurements = (
+        session.query(PVDFilmMeasurement)
+        .filter_by(run_id=run_id)
+        .filter(PVDFilmMeasurement.stress_mpa.isnot(None))
+        .all()
+    )
 
     if not measurements:
         return {"error": "No stress measurements found"}
@@ -148,7 +149,7 @@ def compute_run_stress_summary(run_id: int, session: Session) -> Dict[str, Any]:
         "min_stress_mpa": min_stress,
         "max_stress_mpa": max_stress,
         "stress_classification": classification,
-        "n_measurements": len(measurements)
+        "n_measurements": len(measurements),
     }
 
 
@@ -163,9 +164,7 @@ def compute_run_adhesion_summary(run_id: int, session: Session) -> Dict[str, Any
     Returns:
         Dictionary with adhesion statistics
     """
-    measurements = session.query(PVDFilmMeasurement).filter_by(
-        run_id=run_id
-    ).all()
+    measurements = session.query(PVDFilmMeasurement).filter_by(run_id=run_id).all()
 
     if not measurements:
         return {"error": "No measurements found"}
@@ -175,7 +174,9 @@ def compute_run_adhesion_summary(run_id: int, session: Session) -> Dict[str, Any
     failed = [m for m in tested if m.adhesion_result.value == "fail"]
 
     # Calculate average adhesion value for passed tests
-    pass_values = [m.adhesion_value_n_per_cm for m in passed if m.adhesion_value_n_per_cm is not None]
+    pass_values = [
+        m.adhesion_value_n_per_cm for m in passed if m.adhesion_value_n_per_cm is not None
+    ]
     mean_adhesion = float(np.mean(pass_values)) if pass_values else None
 
     failure_rate = (len(failed) / len(tested) * 100) if tested else 0.0
@@ -185,7 +186,7 @@ def compute_run_adhesion_summary(run_id: int, session: Session) -> Dict[str, Any
         "fail_count": len(failed),
         "failure_rate_percent": failure_rate,
         "mean_adhesion_value": mean_adhesion,
-        "n_tested": len(tested)
+        "n_tested": len(tested),
     }
 
 
@@ -211,7 +212,9 @@ def compute_run_deposition_rate(run_id: int, session: Session) -> Dict[str, Any]
     steps = session.query(PVDRunStep).filter_by(run_id=run_id).all()
 
     # Sum time from main deposition steps (exclude preclean, etc.)
-    dep_steps = [s for s in steps if "sputter" in s.step_name.lower() or "dep" in s.step_name.lower()]
+    dep_steps = [
+        s for s in steps if "sputter" in s.step_name.lower() or "dep" in s.step_name.lower()
+    ]
     total_time_s = sum(s.time_s for s in dep_steps if s.time_s is not None)
 
     if total_time_s == 0:
@@ -224,7 +227,7 @@ def compute_run_deposition_rate(run_id: int, session: Session) -> Dict[str, Any]
     return {
         "estimated_rate_nm_per_min": rate_nm_per_min,
         "total_dep_time_s": total_time_s,
-        "mean_thickness_nm": mean_thickness
+        "mean_thickness_nm": mean_thickness,
     }
 
 
@@ -232,12 +235,9 @@ def compute_run_deposition_rate(run_id: int, session: Session) -> Dict[str, Any]
 # SPC Functions
 # ============================================================================
 
+
 def compute_spc_for_metric(
-    metric_name: str,
-    tool_id: int,
-    chamber_id: int,
-    session: Session,
-    window: int = 50
+    metric_name: str, tool_id: int, chamber_id: int, session: Session, window: int = 50
 ) -> Dict[str, Any]:
     """
     Compute SPC chart data for a specific metric.
@@ -253,22 +253,23 @@ def compute_spc_for_metric(
         Dictionary with SPC chart data including limits and violations
     """
     # Get SPC config
-    spc_config = session.query(PVDSPCConfig).filter_by(
-        tool_id=tool_id,
-        chamber_id=chamber_id,
-        metric_name=metric_name
-    ).first()
+    spc_config = (
+        session.query(PVDSPCConfig)
+        .filter_by(tool_id=tool_id, chamber_id=chamber_id, metric_name=metric_name)
+        .first()
+    )
 
     if not spc_config:
         return {"error": f"No SPC config found for {metric_name} on chamber {chamber_id}"}
 
     # Get recent runs
-    runs = session.query(PVDRun).filter_by(
-        tool_id=tool_id,
-        chamber_id=chamber_id
-    ).order_by(
-        PVDRun.start_time.desc()
-    ).limit(window).all()
+    runs = (
+        session.query(PVDRun)
+        .filter_by(tool_id=tool_id, chamber_id=chamber_id)
+        .order_by(PVDRun.start_time.desc())
+        .limit(window)
+        .all()
+    )
 
     if not runs:
         return {"error": "No runs found"}
@@ -316,7 +317,7 @@ def compute_spc_for_metric(
         usl=spc_config.usl,
         lsl=spc_config.lsl,
         warning_high=spc_config.warning_limit_high,
-        warning_low=spc_config.warning_limit_low
+        warning_low=spc_config.warning_limit_low,
     )
 
     # Check Western Electric rules
@@ -328,7 +329,9 @@ def compute_spc_for_metric(
     # Calculate Cpk if spec limits available
     cpk = None
     if spc_config.usl is not None and spc_config.lsl is not None:
-        cpk_data = SPCEngine.calculate_cpk(metric_values, spc_config.usl, spc_config.lsl, spc_config.target)
+        cpk_data = SPCEngine.calculate_cpk(
+            metric_values, spc_config.usl, spc_config.lsl, spc_config.target
+        )
         cpk = cpk_data["cpk"]
 
     return {
@@ -351,19 +354,20 @@ def compute_spc_for_metric(
                 "value": v.value,
                 "rule": v.rule,
                 "severity": v.severity,
-                "description": v.description
+                "description": v.description,
             }
             for v in violations
         ],
         "out_of_control_indices": out_of_control_indices,
         "in_control": len(out_of_control_indices) == 0,
-        "cpk": cpk
+        "cpk": cpk,
     }
 
 
 # ============================================================================
 # ML Fault Classifier
 # ============================================================================
+
 
 def extract_run_features(run_id: int, session: Session) -> Optional[Dict[str, float]]:
     """
@@ -386,16 +390,22 @@ def extract_run_features(run_id: int, session: Session) -> Optional[Dict[str, fl
         return None
 
     # Compute average process parameters from main sputter steps
-    dep_steps = [s for s in steps if "sputter" in s.step_name.lower() or "dep" in s.step_name.lower()]
+    dep_steps = [
+        s for s in steps if "sputter" in s.step_name.lower() or "dep" in s.step_name.lower()
+    ]
     if not dep_steps:
         return None
 
     avg_power = np.mean([s.power_w for s in dep_steps if s.power_w is not None])
     avg_pressure = np.mean([s.pressure_mtorr for s in dep_steps if s.pressure_mtorr is not None])
     avg_argon = np.mean([s.argon_flow_sccm for s in dep_steps if s.argon_flow_sccm is not None])
-    avg_reactive = np.mean([s.reactive_gas_flow_sccm for s in dep_steps if s.reactive_gas_flow_sccm is not None])
+    avg_reactive = np.mean(
+        [s.reactive_gas_flow_sccm for s in dep_steps if s.reactive_gas_flow_sccm is not None]
+    )
     avg_bias = np.mean([s.bias_voltage_v for s in dep_steps if s.bias_voltage_v is not None])
-    substrate_temp = np.mean([s.substrate_temp_c for s in dep_steps if s.substrate_temp_c is not None])
+    substrate_temp = np.mean(
+        [s.substrate_temp_c for s in dep_steps if s.substrate_temp_c is not None]
+    )
     total_dep_time = sum([s.time_s for s in dep_steps if s.time_s is not None])
 
     # Get film metrics
@@ -404,15 +414,23 @@ def extract_run_features(run_id: int, session: Session) -> Optional[Dict[str, fl
     stress_summary = compute_run_stress_summary(run_id, session)
 
     # Get recipe nominal thickness
-    nominal_thickness = run.recipe.nominal_thickness_nm if run.recipe and run.recipe.nominal_thickness_nm else 100.0
+    nominal_thickness = (
+        run.recipe.nominal_thickness_nm if run.recipe and run.recipe.nominal_thickness_nm else 100.0
+    )
 
     # Calculate thickness error
     mean_thickness = thickness_summary.get("mean_thickness_nm", nominal_thickness)
-    thickness_error_pct = abs((mean_thickness - nominal_thickness) / nominal_thickness * 100) if nominal_thickness > 0 else 0
+    thickness_error_pct = (
+        abs((mean_thickness - nominal_thickness) / nominal_thickness * 100)
+        if nominal_thickness > 0
+        else 0
+    )
 
     # Get measurements for defect density
     measurements = session.query(PVDFilmMeasurement).filter_by(run_id=run_id).all()
-    defect_densities = [m.defect_density_per_cm2 for m in measurements if m.defect_density_per_cm2 is not None]
+    defect_densities = [
+        m.defect_density_per_cm2 for m in measurements if m.defect_density_per_cm2 is not None
+    ]
     avg_defects = np.mean(defect_densities) if defect_densities else 0.0
 
     features = {
@@ -427,7 +445,7 @@ def extract_run_features(run_id: int, session: Session) -> Optional[Dict[str, fl
         "thickness_error_percent": thickness_error_pct,
         "uniformity_percent": thickness_summary.get("uniformity_percent", 0.0),
         "abs_stress_mpa": abs(stress_summary.get("mean_stress_mpa", 0.0)),
-        "defect_density_per_cm2": avg_defects
+        "defect_density_per_cm2": avg_defects,
     }
 
     return features
@@ -465,10 +483,10 @@ def train_simple_fault_classifier(session: Session) -> Dict[str, Any]:
         # 2. Poor uniformity (> 5%)
         # 3. High stress (> 250 MPa absolute)
         is_fault = (
-            features["defect_density_per_cm2"] > 5.0 or
-            features["uniformity_percent"] > 5.0 or
-            features["abs_stress_mpa"] > 250.0 or
-            features["thickness_error_percent"] > 5.0
+            features["defect_density_per_cm2"] > 5.0
+            or features["uniformity_percent"] > 5.0
+            or features["abs_stress_mpa"] > 250.0
+            or features["thickness_error_percent"] > 5.0
         )
 
         feature_list.append(features)
@@ -486,10 +504,11 @@ def train_simple_fault_classifier(session: Session) -> Dict[str, Any]:
 
     # Train/test split
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y,
+        X,
+        y,
         test_size=FAULT_CLASSIFIER_CONFIG["test_split"],
         random_state=FAULT_CLASSIFIER_CONFIG["random_forest_params"]["random_state"],
-        stratify=y if sum(y) > 0 and sum(y) < len(y) else None
+        stratify=y if sum(y) > 0 and sum(y) < len(y) else None,
     )
 
     # Train Random Forest
@@ -504,10 +523,9 @@ def train_simple_fault_classifier(session: Session) -> Dict[str, Any]:
     f1 = f1_score(y_test, y_pred, zero_division=0)
 
     # Feature importance
-    feature_importance = dict(zip(
-        FAULT_CLASSIFIER_CONFIG["feature_list"],
-        clf.feature_importances_.tolist()
-    ))
+    feature_importance = dict(
+        zip(FAULT_CLASSIFIER_CONFIG["feature_list"], clf.feature_importances_.tolist())
+    )
 
     # Save model
     model_dir = get_model_directory()
@@ -515,21 +533,18 @@ def train_simple_fault_classifier(session: Session) -> Dict[str, Any]:
     joblib.dump(clf, model_path)
 
     logger.info(f"Model saved to {model_path}")
-    logger.info(f"Accuracy: {accuracy:.3f}, Precision: {precision:.3f}, Recall: {recall:.3f}, F1: {f1:.3f}")
+    logger.info(
+        f"Accuracy: {accuracy:.3f}, Precision: {precision:.3f}, Recall: {recall:.3f}, F1: {f1:.3f}"
+    )
 
     return {
         "success": True,
         "model_path": str(model_path),
-        "metrics": {
-            "accuracy": accuracy,
-            "precision": precision,
-            "recall": recall,
-            "f1_score": f1
-        },
+        "metrics": {"accuracy": accuracy, "precision": precision, "recall": recall, "f1_score": f1},
         "training_size": len(X_train),
         "test_size": len(X_test),
         "fault_percentage": float(sum(y) / len(y) * 100),
-        "feature_importance": feature_importance
+        "feature_importance": feature_importance,
     }
 
 
@@ -560,16 +575,16 @@ def predict_fault_likelihood_for_run(run_id: int, session: Session) -> Dict[str,
         return {"error": f"Could not load model: {e}"}
 
     # Prepare feature vector
-    feature_vector = np.array([
-        features[f] for f in FAULT_CLASSIFIER_CONFIG["feature_list"]
-    ]).reshape(1, -1)
+    feature_vector = np.array(
+        [features[f] for f in FAULT_CLASSIFIER_CONFIG["feature_list"]]
+    ).reshape(1, -1)
 
     # Predict
     probability = clf.predict_proba(feature_vector)[0][1]  # Probability of fault (class 1)
-    prediction = "fault" if probability > FAULT_CLASSIFIER_CONFIG["fault_probability_threshold"] else "in_control"
+    prediction = (
+        "fault"
+        if probability > FAULT_CLASSIFIER_CONFIG["fault_probability_threshold"]
+        else "in_control"
+    )
 
-    return {
-        "probability": float(probability),
-        "prediction": prediction,
-        "features": features
-    }
+    return {"probability": float(probability), "prediction": prediction, "features": features}

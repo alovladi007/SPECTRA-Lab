@@ -2,19 +2,22 @@
 CMP Module - Analytics Functions
 Metrics computation, Preston modeling, and SPC analysis
 """
-from typing import Dict, Any, List, Optional
+
+from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 import numpy as np
-import pandas as pd
 from sklearn.linear_model import LinearRegression
 from datetime import datetime
 import logging
 
 from app.modules.cmp.models import (
-    CMPRun, CMPRunWafer, CMPRunSiteMeasurement, CMPPrestonModel, CMPSPCConfig
+    CMPRun,
+    CMPRunWafer,
+    CMPRunSiteMeasurement,
+    CMPPrestonModel,
 )
-from app.modules.cmp.config import get_layer_targets, get_default_spc_config
+from app.modules.cmp.config import get_default_spc_config
 from services.shared.spc import SPCEngine, SPCLimits
 
 logger = logging.getLogger(__name__)
@@ -23,6 +26,7 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 # Wafer-Level Metrics
 # ============================================================================
+
 
 def compute_wafer_level_metrics(run_wafer_id: int, session: Session) -> Optional[Dict[str, Any]]:
     """
@@ -76,7 +80,7 @@ def compute_wafer_level_metrics(run_wafer_id: int, session: Session) -> Optional
         "wiwnu_percent": wiwnu,
         "dishing_nm": np.mean(dishing_values) if dishing_values else None,
         "erosion_nm": np.mean(erosion_values) if erosion_values else None,
-        "site_count": len(sites)
+        "site_count": len(sites),
     }
 
     # Update wafer record
@@ -92,6 +96,7 @@ def compute_wafer_level_metrics(run_wafer_id: int, session: Session) -> Optional
 # ============================================================================
 # Run-Level Metrics
 # ============================================================================
+
 
 def compute_run_level_metrics(run_id: int, session: Session) -> Optional[Dict[str, Any]]:
     """
@@ -137,7 +142,7 @@ def compute_run_level_metrics(run_id: int, session: Session) -> Optional[Dict[st
         "mean_wiwnu_percent": np.mean(wiwnu) if wiwnu else None,
         "mean_dishing_nm": np.mean(dishing) if dishing else None,
         "mean_erosion_nm": np.mean(erosion) if erosion else None,
-        "total_defect_count": sum(scratches) if scratches else 0
+        "total_defect_count": sum(scratches) if scratches else 0,
     }
 
     # Update run record
@@ -166,9 +171,14 @@ def compute_layer_summary(layer_type: str, session: Session, last_n: int = 100) 
     """
     from app.modules.cmp.models import CMPRecipe, LayerType
 
-    runs = session.query(CMPRun).join(CMPRecipe).filter(
-        CMPRecipe.layer_type == LayerType(layer_type)
-    ).order_by(CMPRun.start_time.desc()).limit(last_n).all()
+    runs = (
+        session.query(CMPRun)
+        .join(CMPRecipe)
+        .filter(CMPRecipe.layer_type == LayerType(layer_type))
+        .order_by(CMPRun.start_time.desc())
+        .limit(last_n)
+        .all()
+    )
 
     if not runs:
         return {"layer_type": layer_type, "run_count": 0}
@@ -179,9 +189,14 @@ def compute_layer_summary(layer_type: str, session: Session, last_n: int = 100) 
             compute_run_level_metrics(run.id, session)
 
     # Refresh
-    runs = session.query(CMPRun).join(CMPRecipe).filter(
-        CMPRecipe.layer_type == LayerType(layer_type)
-    ).order_by(CMPRun.start_time.desc()).limit(last_n).all()
+    runs = (
+        session.query(CMPRun)
+        .join(CMPRecipe)
+        .filter(CMPRecipe.layer_type == LayerType(layer_type))
+        .order_by(CMPRun.start_time.desc())
+        .limit(last_n)
+        .all()
+    )
 
     removals = [r.mean_removal_nm for r in runs if r.mean_removal_nm]
     wiwnuy = [r.mean_wiwnu_percent for r in runs if r.mean_wiwnu_percent]
@@ -195,7 +210,7 @@ def compute_layer_summary(layer_type: str, session: Session, last_n: int = 100) 
         "std_removal_nm": np.std(removals) if removals else None,
         "mean_wiwnu_percent": np.mean(wiwnu) if wiwnu else None,
         "mean_dishing_nm": np.mean(dishing) if dishing else None,
-        "mean_erosion_nm": np.mean(erosion) if erosion else None
+        "mean_erosion_nm": np.mean(erosion) if erosion else None,
     }
 
 
@@ -203,12 +218,9 @@ def compute_layer_summary(layer_type: str, session: Session, last_n: int = 100) 
 # Preston Modeling
 # ============================================================================
 
+
 def fit_preston_model_for_layer(
-    tool_id: int,
-    platen_id: int,
-    layer_type: str,
-    session: Session,
-    pad_id: Optional[int] = None
+    tool_id: int, platen_id: int, layer_type: str, session: Session, pad_id: Optional[int] = None
 ) -> Dict[str, Any]:
     """
     Fit Preston equation model: MRR = k * P * V + intercept
@@ -226,14 +238,19 @@ def fit_preston_model_for_layer(
     from app.modules.cmp.models import CMPRecipe, CMPRecipeZoneParam, LayerType
 
     # Get runs for this tool/platen/layer
-    runs = session.query(CMPRun).join(CMPRecipe).filter(
-        and_(
-            CMPRun.tool_id == tool_id,
-            CMPRun.platen_id == platen_id,
-            CMPRecipe.layer_type == LayerType(layer_type),
-            CMPRun.mean_removal_nm.isnot(None)
+    runs = (
+        session.query(CMPRun)
+        .join(CMPRecipe)
+        .filter(
+            and_(
+                CMPRun.tool_id == tool_id,
+                CMPRun.platen_id == platen_id,
+                CMPRecipe.layer_type == LayerType(layer_type),
+                CMPRun.mean_removal_nm.isnot(None),
+            )
         )
-    ).all()
+        .all()
+    )
 
     if len(runs) < 5:
         raise ValueError(f"Insufficient data: need at least 5 runs, found {len(runs)}")
@@ -253,7 +270,9 @@ def fit_preston_model_for_layer(
 
         # Calculate effective pressure and velocity
         avg_pressure = np.mean([zp.pressure_psi for zp in zone_params])
-        avg_platen_speed = np.mean([zp.platen_speed_rpm for zp in zone_params if zp.platen_speed_rpm])
+        avg_platen_speed = np.mean(
+            [zp.platen_speed_rpm for zp in zone_params if zp.platen_speed_rpm]
+        )
 
         if avg_platen_speed == 0:
             continue
@@ -299,7 +318,7 @@ def fit_preston_model_for_layer(
         mae=mae,
         fit_date=datetime.utcnow(),
         n_samples=len(X),
-        features_used=["pressure_x_velocity"]
+        features_used=["pressure_x_velocity"],
     )
     session.add(preston_model)
     session.commit()
@@ -311,7 +330,7 @@ def fit_preston_model_for_layer(
         "rmse": rmse,
         "r2": r2,
         "mae": mae,
-        "n_samples": len(X)
+        "n_samples": len(X),
     }
 
 
@@ -333,15 +352,21 @@ def predict_mrr_from_recipe(recipe_id: int, session: Session) -> Dict[str, Any]:
         raise ValueError(f"Recipe {recipe_id} not found")
 
     # Get Preston model
-    model = session.query(CMPPrestonModel).filter_by(
-        tool_id=recipe.tool_id,
-        platen_id=recipe.platen_id,
-        layer_type=recipe.layer_type,
-        is_active=True
-    ).order_by(CMPPrestonModel.fit_date.desc()).first()
+    model = (
+        session.query(CMPPrestonModel)
+        .filter_by(
+            tool_id=recipe.tool_id,
+            platen_id=recipe.platen_id,
+            layer_type=recipe.layer_type,
+            is_active=True,
+        )
+        .order_by(CMPPrestonModel.fit_date.desc())
+        .first()
+    )
 
     if not model:
         from app.modules.cmp.config import get_preston_k_default
+
         k = get_preston_k_default(recipe.layer_type.value)
         intercept = 0.0
         model_used = f"Default k={k}"
@@ -363,13 +388,14 @@ def predict_mrr_from_recipe(recipe_id: int, session: Session) -> Dict[str, Any]:
         "recipe_name": recipe.name,
         "layer_type": recipe.layer_type.value,
         "predicted_mrr_nm_per_min": predicted_mrr,
-        "model_used": model_used
+        "model_used": model_used,
     }
 
 
 # ============================================================================
 # SPC Analysis
 # ============================================================================
+
 
 def compute_spc_for_metric(
     metric_name: str,
@@ -378,7 +404,7 @@ def compute_spc_for_metric(
     layer_type: str,
     session: Session,
     window: int = 50,
-    spc_config: Optional[Dict[str, Any]] = None
+    spc_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Compute SPC chart for a metric
@@ -398,13 +424,20 @@ def compute_spc_for_metric(
     from app.modules.cmp.models import CMPRecipe, LayerType
 
     # Get recent runs
-    runs = session.query(CMPRun).join(CMPRecipe).filter(
-        and_(
-            CMPRun.tool_id == tool_id,
-            CMPRun.platen_id == platen_id,
-            CMPRecipe.layer_type == LayerType(layer_type)
+    runs = (
+        session.query(CMPRun)
+        .join(CMPRecipe)
+        .filter(
+            and_(
+                CMPRun.tool_id == tool_id,
+                CMPRun.platen_id == platen_id,
+                CMPRecipe.layer_type == LayerType(layer_type),
+            )
         )
-    ).order_by(CMPRun.start_time.desc()).limit(window).all()
+        .order_by(CMPRun.start_time.desc())
+        .limit(window)
+        .all()
+    )
 
     runs = list(reversed(runs))  # Chronological order
 
@@ -415,7 +448,7 @@ def compute_spc_for_metric(
             "platen_id": platen_id,
             "layer_type": layer_type,
             "values": [],
-            "violations": []
+            "violations": [],
         }
 
     # Extract metric values
@@ -424,18 +457,18 @@ def compute_spc_for_metric(
     timestamps = []
 
     for run in runs:
-        val = getattr(run, f"mean_{metric_name}", None) if "mean_" not in metric_name else getattr(run, metric_name, None)
+        val = (
+            getattr(run, f"mean_{metric_name}", None)
+            if "mean_" not in metric_name
+            else getattr(run, metric_name, None)
+        )
         if val is not None:
             values.append(float(val))
             run_ids.append(run.id)
             timestamps.append(run.start_time)
 
     if not values:
-        return {
-            "metric_name": metric_name,
-            "values": [],
-            "violations": []
-        }
+        return {"metric_name": metric_name, "values": [], "violations": []}
 
     # Get SPC config
     if not spc_config:
@@ -449,7 +482,7 @@ def compute_spc_for_metric(
         ucl=config.get("ucl"),
         lcl=config.get("lcl"),
         warning_high=config.get("warning_high"),
-        warning_low=config.get("warning_low")
+        warning_low=config.get("warning_low"),
     )
 
     # Check for violations
@@ -474,7 +507,9 @@ def compute_spc_for_metric(
         "lcl": limits.lcl,
         "warning_high": limits.warning_high,
         "warning_low": limits.warning_low,
-        "violations": [{"index": v.index, "rule_name": v.rule_name, "severity": v.severity} for v in violations],
+        "violations": [
+            {"index": v.index, "rule_name": v.rule_name, "severity": v.severity} for v in violations
+        ],
         "cpk": cpk,
-        "window_size": len(values)
+        "window_size": len(values),
     }

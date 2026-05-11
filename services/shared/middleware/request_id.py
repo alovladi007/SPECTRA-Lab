@@ -24,19 +24,15 @@ from __future__ import annotations
 
 import contextvars
 import uuid
-from typing import Optional
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-
 # Contextvar set by the middleware, read by structlog and any code that
 # wants to log the request_id. Default empty string so log binders that
 # always include it don't crash on out-of-request log calls.
-_request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
-    "request_id", default=""
-)
+_request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="")
 
 REQUEST_ID_HEADER = "X-Request-ID"
 

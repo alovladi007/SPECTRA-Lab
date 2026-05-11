@@ -170,7 +170,8 @@ def exchange_code_for_tokens(code: str, redirect_uri: Optional[str] = None) -> D
     except httpx.HTTPStatusError as exc:
         logger.error(
             "OIDC token exchange failed: status=%s body=%s",
-            exc.response.status_code, exc.response.text,
+            exc.response.status_code,
+            exc.response.text,
         )
         raise
 
@@ -203,6 +204,7 @@ def end_session_url(post_logout_redirect_uri: Optional[str] = None) -> str:
 # State / nonce helpers
 # ============================================================================
 
+
 def generate_state() -> str:
     """CSRF-protection state. Caller must store + verify on /callback."""
     return secrets.token_urlsafe(32)
@@ -216,6 +218,7 @@ def generate_nonce() -> str:
 # ============================================================================
 # Claim → role mapping
 # ============================================================================
+
 
 def map_groups_to_role(claims: Dict[str, Any]) -> str:
     """Pick the highest-privilege role from the user's IdP groups.
@@ -234,7 +237,8 @@ def map_groups_to_role(claims: Dict[str, Any]) -> str:
     if not matched_roles:
         logger.info(
             "User has no SPECTRA group; defaulting to %s. Groups present: %s",
-            OIDC_DEFAULT_ROLE, groups,
+            OIDC_DEFAULT_ROLE,
+            groups,
         )
         return OIDC_DEFAULT_ROLE
 
@@ -251,6 +255,7 @@ def map_groups_to_role(claims: Dict[str, Any]) -> str:
 # ============================================================================
 # User upsert
 # ============================================================================
+
 
 def upsert_user_from_claims(db_session, organization_id, claims: Dict[str, Any]):
     """Find-or-create the User row for an OIDC-authenticated identity.
@@ -305,7 +310,9 @@ def upsert_user_from_claims(db_session, organization_id, claims: Dict[str, Any])
         if user.role.value != role_str:
             logger.info(
                 "oidc.user.role_changed email=%s old=%s new=%s",
-                email, user.role.value, role_str,
+                email,
+                user.role.value,
+                role_str,
             )
             user.role = UserRole(role_str)
         user.is_active = True  # re-activate if previously deactivated

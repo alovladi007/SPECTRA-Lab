@@ -19,14 +19,12 @@ stack is running without MinIO (unit tests, native dev without ``mc``).
 
 from __future__ import annotations
 
-import io
 import logging
 import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO, Optional
-
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +156,9 @@ class ObjectStore:
                 return
             raise ObjectStoreError(f"create_bucket failed: {exc}") from exc
 
-    def upload_file(self, local_path: str | Path, key: str, content_type: Optional[str] = None) -> str:
+    def upload_file(
+        self, local_path: str | Path, key: str, content_type: Optional[str] = None
+    ) -> str:
         """Uploads ``local_path`` to ``key``. Returns the key on success."""
         from botocore.exceptions import BotoCoreError, ClientError
 
@@ -232,7 +232,9 @@ class ObjectStore:
                 return False
             raise ObjectStoreError(f"head_object({key}) failed: {exc}") from exc
 
-    def presigned_url(self, key: str, expiry_seconds: int = 3600, method: str = "get_object") -> str:
+    def presigned_url(
+        self, key: str, expiry_seconds: int = 3600, method: str = "get_object"
+    ) -> str:
         """Returns a presigned URL valid for ``expiry_seconds`` (default 1h)."""
         from botocore.exceptions import BotoCoreError, ClientError
 

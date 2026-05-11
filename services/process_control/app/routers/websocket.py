@@ -18,8 +18,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
 from fastapi.exceptions import WebSocketException
 
 from app.models.job import JobStore, JobType, JobStatus as JobStatusEnum
-from app.auth import decode_token, require_org_access, User, Permission
-
+from app.auth import decode_token, User, Permission
 
 # ============================================================================
 # Router Setup
@@ -31,6 +30,7 @@ router = APIRouter()
 # ============================================================================
 # WebSocket Connection Manager
 # ============================================================================
+
 
 class ConnectionManager:
     """Manages WebSocket connections for real-time streaming."""
@@ -78,6 +78,7 @@ manager = ConnectionManager()
 # Authentication for WebSocket
 # ============================================================================
 
+
 async def authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> Optional[User]:
     """Authenticate WebSocket connection using JWT token.
 
@@ -109,7 +110,7 @@ async def authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> 
             role=role,
             permissions=permissions,
         )
-    except Exception as e:
+    except Exception:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
 
@@ -117,6 +118,7 @@ async def authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> 
 # ============================================================================
 # Telemetry Data Loading
 # ============================================================================
+
 
 async def load_telemetry_from_storage(run_id: str, job_type: JobType) -> Optional[Dict[str, Any]]:
     """Load telemetry data from storage (filesystem or MinIO).
@@ -152,6 +154,7 @@ async def load_telemetry_from_storage(run_id: str, job_type: JobType) -> Optiona
 # ============================================================================
 # Ion Implantation WebSocket
 # ============================================================================
+
 
 @router.websocket("/api/ion/stream/{run_id}")
 async def stream_ion_telemetry(
@@ -265,15 +268,17 @@ async def stream_ion_telemetry(
 
     try:
         # Send initial status
-        await websocket.send_json({
-            "type": "connected",
-            "timestamp": datetime.utcnow().isoformat(),
-            "data": {
-                "run_id": run_id,
-                "status": job.status.value,
-                "progress": job.progress,
-            },
-        })
+        await websocket.send_json(
+            {
+                "type": "connected",
+                "timestamp": datetime.utcnow().isoformat(),
+                "data": {
+                    "run_id": run_id,
+                    "status": job.status.value,
+                    "progress": job.progress,
+                },
+            }
+        )
 
         # Stream telemetry
         while True:
@@ -281,68 +286,88 @@ async def stream_ion_telemetry(
             job = JobStore.get_job_by_run_id(run_id)
 
             if not job:
-                await websocket.send_json({
-                    "type": "error",
-                    "timestamp": datetime.utcnow().isoformat(),
-                    "data": {"error_message": "Job not found"},
-                })
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "timestamp": datetime.utcnow().isoformat(),
+                        "data": {"error_message": "Job not found"},
+                    }
+                )
                 break
 
             # Send progress update
-            await websocket.send_json({
-                "type": "progress",
-                "timestamp": datetime.utcnow().isoformat(),
-                "data": {
-                    "progress": job.progress,
-                    "current_step": job.current_step,
-                    "status": job.status.value,
-                },
-            })
+            await websocket.send_json(
+                {
+                    "type": "progress",
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "data": {
+                        "progress": job.progress,
+                        "current_step": job.current_step,
+                        "status": job.status.value,
+                    },
+                }
+            )
 
             # If job is completed or failed, send final message and close
-            if job.status in [JobStatusEnum.COMPLETED, JobStatusEnum.FAILED, JobStatusEnum.CANCELLED]:
+            if job.status in [
+                JobStatusEnum.COMPLETED,
+                JobStatusEnum.FAILED,
+                JobStatusEnum.CANCELLED,
+            ]:
                 if job.status == JobStatusEnum.COMPLETED:
                     # Load telemetry from storage
                     telemetry = await load_telemetry_from_storage(run_id, JobType.ION_IMPLANT)
 
-                    await websocket.send_json({
-                        "type": "completed",
-                        "timestamp": datetime.utcnow().isoformat(),
-                        "data": {
-                            "final_dose_atoms_cm2": job.metadata.get("final_dose_atoms_cm2"),
-                            "dose_error_pct": job.metadata.get("dose_error_pct"),
-                            "vm_prediction": job.metadata.get("vm_prediction"),
-                            "artifacts": job.artifacts,
-                        },
-                    })
+                    await websocket.send_json(
+                        {
+                            "type": "completed",
+                            "timestamp": datetime.utcnow().isoformat(),
+                            "data": {
+                                "final_dose_atoms_cm2": job.metadata.get("final_dose_atoms_cm2"),
+                                "dose_error_pct": job.metadata.get("dose_error_pct"),
+                                "vm_prediction": job.metadata.get("vm_prediction"),
+                                "artifacts": job.artifacts,
+                            },
+                        }
+                    )
 
                     # Send telemetry data (sampled for efficiency)
                     if telemetry:
                         # Send every 10th data point
                         sampled_telemetry = {
-                            key: value[::10] if isinstance(value, list) and len(value) > 10 else value
+                            key: (
+                                value[::10]
+                                if isinstance(value, list) and len(value) > 10
+                                else value
+                            )
                             for key, value in telemetry.items()
                         }
 
-                        await websocket.send_json({
-                            "type": "telemetry",
-                            "timestamp": datetime.utcnow().isoformat(),
-                            "data": sampled_telemetry,
-                        })
+                        await websocket.send_json(
+                            {
+                                "type": "telemetry",
+                                "timestamp": datetime.utcnow().isoformat(),
+                                "data": sampled_telemetry,
+                            }
+                        )
 
                 elif job.status == JobStatusEnum.FAILED:
-                    await websocket.send_json({
-                        "type": "error",
-                        "timestamp": datetime.utcnow().isoformat(),
-                        "data": {"error_message": job.error_message},
-                    })
+                    await websocket.send_json(
+                        {
+                            "type": "error",
+                            "timestamp": datetime.utcnow().isoformat(),
+                            "data": {"error_message": job.error_message},
+                        }
+                    )
 
                 elif job.status == JobStatusEnum.CANCELLED:
-                    await websocket.send_json({
-                        "type": "cancelled",
-                        "timestamp": datetime.utcnow().isoformat(),
-                        "data": {"message": "Run was cancelled"},
-                    })
+                    await websocket.send_json(
+                        {
+                            "type": "cancelled",
+                            "timestamp": datetime.utcnow().isoformat(),
+                            "data": {"message": "Run was cancelled"},
+                        }
+                    )
 
                 break
 
@@ -359,6 +384,7 @@ async def stream_ion_telemetry(
 # ============================================================================
 # RTP WebSocket
 # ============================================================================
+
 
 @router.websocket("/api/rtp/stream/{run_id}")
 async def stream_rtp_telemetry(
@@ -465,15 +491,17 @@ async def stream_rtp_telemetry(
 
     try:
         # Send initial status
-        await websocket.send_json({
-            "type": "connected",
-            "timestamp": datetime.utcnow().isoformat(),
-            "data": {
-                "run_id": run_id,
-                "status": job.status.value,
-                "progress": job.progress,
-            },
-        })
+        await websocket.send_json(
+            {
+                "type": "connected",
+                "timestamp": datetime.utcnow().isoformat(),
+                "data": {
+                    "run_id": run_id,
+                    "status": job.status.value,
+                    "progress": job.progress,
+                },
+            }
+        )
 
         # Stream telemetry
         while True:
@@ -481,69 +509,89 @@ async def stream_rtp_telemetry(
             job = JobStore.get_job_by_run_id(run_id)
 
             if not job:
-                await websocket.send_json({
-                    "type": "error",
-                    "timestamp": datetime.utcnow().isoformat(),
-                    "data": {"error_message": "Job not found"},
-                })
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "timestamp": datetime.utcnow().isoformat(),
+                        "data": {"error_message": "Job not found"},
+                    }
+                )
                 break
 
             # Send progress update
-            await websocket.send_json({
-                "type": "progress",
-                "timestamp": datetime.utcnow().isoformat(),
-                "data": {
-                    "progress": job.progress,
-                    "current_step": job.current_step,
-                    "status": job.status.value,
-                },
-            })
+            await websocket.send_json(
+                {
+                    "type": "progress",
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "data": {
+                        "progress": job.progress,
+                        "current_step": job.current_step,
+                        "status": job.status.value,
+                    },
+                }
+            )
 
             # If job is completed or failed, send final message
-            if job.status in [JobStatusEnum.COMPLETED, JobStatusEnum.FAILED, JobStatusEnum.CANCELLED]:
+            if job.status in [
+                JobStatusEnum.COMPLETED,
+                JobStatusEnum.FAILED,
+                JobStatusEnum.CANCELLED,
+            ]:
                 if job.status == JobStatusEnum.COMPLETED:
                     # Load telemetry from storage
                     telemetry = await load_telemetry_from_storage(run_id, JobType.RTP)
 
-                    await websocket.send_json({
-                        "type": "completed",
-                        "timestamp": datetime.utcnow().isoformat(),
-                        "data": {
-                            "final_temp_c": job.metadata.get("final_temp_c"),
-                            "temp_error_c": job.metadata.get("temp_error_c"),
-                            "max_overshoot_c": job.metadata.get("max_overshoot_c"),
-                            "thermal_budget": job.metadata.get("thermal_budget"),
-                            "vm_prediction": job.metadata.get("vm_prediction"),
-                            "artifacts": job.artifacts,
-                        },
-                    })
+                    await websocket.send_json(
+                        {
+                            "type": "completed",
+                            "timestamp": datetime.utcnow().isoformat(),
+                            "data": {
+                                "final_temp_c": job.metadata.get("final_temp_c"),
+                                "temp_error_c": job.metadata.get("temp_error_c"),
+                                "max_overshoot_c": job.metadata.get("max_overshoot_c"),
+                                "thermal_budget": job.metadata.get("thermal_budget"),
+                                "vm_prediction": job.metadata.get("vm_prediction"),
+                                "artifacts": job.artifacts,
+                            },
+                        }
+                    )
 
                     # Send telemetry data (sampled)
                     if telemetry:
                         sampled_telemetry = {
-                            key: value[::10] if isinstance(value, list) and len(value) > 10 else value
+                            key: (
+                                value[::10]
+                                if isinstance(value, list) and len(value) > 10
+                                else value
+                            )
                             for key, value in telemetry.items()
                         }
 
-                        await websocket.send_json({
-                            "type": "telemetry",
-                            "timestamp": datetime.utcnow().isoformat(),
-                            "data": sampled_telemetry,
-                        })
+                        await websocket.send_json(
+                            {
+                                "type": "telemetry",
+                                "timestamp": datetime.utcnow().isoformat(),
+                                "data": sampled_telemetry,
+                            }
+                        )
 
                 elif job.status == JobStatusEnum.FAILED:
-                    await websocket.send_json({
-                        "type": "error",
-                        "timestamp": datetime.utcnow().isoformat(),
-                        "data": {"error_message": job.error_message},
-                    })
+                    await websocket.send_json(
+                        {
+                            "type": "error",
+                            "timestamp": datetime.utcnow().isoformat(),
+                            "data": {"error_message": job.error_message},
+                        }
+                    )
 
                 elif job.status == JobStatusEnum.CANCELLED:
-                    await websocket.send_json({
-                        "type": "cancelled",
-                        "timestamp": datetime.utcnow().isoformat(),
-                        "data": {"message": "Run was cancelled"},
-                    })
+                    await websocket.send_json(
+                        {
+                            "type": "cancelled",
+                            "timestamp": datetime.utcnow().isoformat(),
+                            "data": {"message": "Run was cancelled"},
+                        }
+                    )
 
                 break
 
