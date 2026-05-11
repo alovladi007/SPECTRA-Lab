@@ -241,6 +241,80 @@ class SPCChart:
         return violations
 
 
+class IndividualsChart(SPCChart):
+    """
+    Individuals (I) chart for control of single observations.
+
+    Used when rational subgroups can't be formed — one wafer per run,
+    destructive metrology, low-throughput process steps. Sigma is
+    estimated from the average moving range:
+
+        sigma_hat = MR_bar / d2,  d2 = 1.128 for n=2 subgroups
+        UCL / LCL = mean ± 3 * sigma_hat
+
+    Identification kwargs (process_id, metric_name, target, tolerance)
+    are optional metadata for downstream observability and spec-limit
+    derivation. They have no effect on the control-limit math unless
+    `target` is passed to `calculate_limits` directly.
+
+    NOTE: this class is the production-usable subset. A richer
+    streaming-mode API (per-point `add_point`, instance-level history,
+    string-formatted violation messages) is specified by the test file
+    `tests/unit/test_spc_fdc_r2r.py` but not implemented here — the
+    reconciliation between the simpler call-site API used by
+    `process_spc.py` (`IndividualsChart()`) and the richer API the test
+    file expects is tracked as Phase B1 in the platform roadmap.
+    """
+
+    def __init__(
+        self,
+        process_id: Optional[str] = None,
+        metric_name: Optional[str] = None,
+        target: Optional[float] = None,
+        tolerance: Optional[float] = None,
+    ):
+        super().__init__(ControlChartType.INDIVIDUALS, subgroup_size=1)
+        self.process_id = process_id
+        self.metric_name = metric_name
+        self.target = target
+        self.tolerance = tolerance
+
+    def calculate_limits(
+        self,
+        data: np.ndarray,
+        target: Optional[float] = None,
+        sigma_multiplier: float = 3.0,
+    ) -> ControlLimits:
+        """Compute control limits from historical observations."""
+        data = np.asarray(data, dtype=float)
+        if len(data) < 2:
+            raise ValueError(
+                "IndividualsChart requires at least 2 observations to "
+                "estimate sigma from the moving range"
+            )
+
+        center = float(target) if target is not None else float(np.mean(data))
+
+        # Moving-range estimator of sigma. d2 = 1.128 for n=2 (lag-1 MR).
+        mr = np.abs(np.diff(data))
+        sigma_est = float(np.mean(mr)) / 1.128
+
+        ucl = center + sigma_multiplier * sigma_est
+        lcl = center - sigma_multiplier * sigma_est
+
+        # Spec limits from `target` + `tolerance` metadata if provided.
+        usl: Optional[float] = None
+        lsl: Optional[float] = None
+        if self.target is not None and self.tolerance is not None:
+            usl = self.target + self.tolerance
+            lsl = self.target - self.tolerance
+
+        self.limits = ControlLimits(
+            ucl=ucl, lcl=lcl, center_line=center, usl=usl, lsl=lsl
+        )
+        return self.limits
+
+
 class XBarChart(SPCChart):
     """X-bar control chart for grouped data"""
 
@@ -728,6 +802,76 @@ class FaultDetector:
             "model": "rule_based_fallback",
             "num_faults_detected": num_faults,
         }
+
+
+class FDCClassifier:
+    """
+    Supervised Fault Detection & Classification.
+
+    Distinct from `FaultDetector` (above) which uses an unsupervised
+    IsolationForest for anomaly *detection*. `FDCClassifier` does
+    supervised multi-class *classification* of fault types given a
+    labelled training set — the typical setup once a lab has
+    historical fault data with engineer-assigned root-cause labels.
+
+    Minimum implementation today: sklearn RandomForestClassifier with
+    train / predict / predict_proba. Subsequent Phase B work will add
+    PCA-based multivariate residual features, per-process model
+    registry hookup, online-learning support, and integration with
+    the platform's model serving runtime.
+    """
+
+    def __init__(
+        self,
+        process_type: str = "generic",
+        model_type: str = "random_forest",
+        n_estimators: int = 100,
+    ):
+        self.process_type = process_type
+        self.model_type = model_type
+        self.n_estimators = n_estimators
+        self._estimator = None
+        self.is_trained = False
+
+    def _build_estimator(self):
+        if self.model_type == "random_forest":
+            from sklearn.ensemble import RandomForestClassifier
+
+            return RandomForestClassifier(
+                n_estimators=self.n_estimators, random_state=42
+            )
+        raise ValueError(f"Unsupported FDCClassifier model_type: {self.model_type}")
+
+    def train(self, X: np.ndarray, y: np.ndarray) -> Dict[str, float]:
+        """Fit the model and return training-set diagnostic metrics."""
+        from sklearn.metrics import accuracy_score, precision_score, recall_score
+
+        X = np.asarray(X)
+        y = np.asarray(y)
+        self._estimator = self._build_estimator()
+        self._estimator.fit(X, y)
+        self.is_trained = True
+        y_pred = self._estimator.predict(X)
+        return {
+            "accuracy": float(accuracy_score(y, y_pred)),
+            "precision": float(
+                precision_score(y, y_pred, average="weighted", zero_division=0)
+            ),
+            "recall": float(
+                recall_score(y, y_pred, average="weighted", zero_division=0)
+            ),
+            "n_samples": int(len(y)),
+        }
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        if not self.is_trained or self._estimator is None:
+            raise RuntimeError("FDCClassifier must be trained before predict()")
+        return self._estimator.predict(np.asarray(X))
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        if not self.is_trained or self._estimator is None:
+            raise RuntimeError("FDCClassifier must be trained before predict_proba()")
+        return self._estimator.predict_proba(np.asarray(X))
 
 
 # ============================================================================

@@ -9,8 +9,11 @@ from .oxidation_physics import (
     ExtendedDealGroveModel,
     MultiStepOxidation,
     OxidationProfileCalculator,
+    OxidationRecipe,
     OxidationSimulator,
+    OxidationStep,
     calculate_silicon_consumption,
+    calculate_total_oxidation,
     estimate_stress,
 )
 
@@ -19,7 +22,10 @@ __all__ = [
     "ExtendedDealGroveModel",
     "MultiStepOxidation",
     "OxidationProfileCalculator",
+    "OxidationRecipe",
     "OxidationSimulator",
+    "OxidationStep",
     "calculate_silicon_consumption",
+    "calculate_total_oxidation",
     "estimate_stress",
 ]

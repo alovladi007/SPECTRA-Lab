@@ -5,7 +5,7 @@ Based on the seminal Deal-Grove model (1965) and extensions
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import math
 import numpy as np
 from scipy.optimize import fsolve
@@ -595,4 +595,125 @@ def estimate_stress(
         "intrinsic_stress_mpa": intrinsic_stress_mpa,
         "thermal_stress_mpa": thermal_stress_mpa,
         "stress_type": "compressive" if total_stress_mpa < 0 else "tensile",
+    }
+
+
+# ============================================================================
+# Recipe-level helpers — multi-step oxidation with heterogeneous step types
+# ============================================================================
+
+@dataclass
+class OxidationStep:
+    """
+    One step of an oxidation recipe.
+
+    Distinct from `MultiStepOxidation` (which is locked to a single
+    oxidation_type across all steps); `OxidationStep` carries its own
+    `type` so a recipe can interleave dry / wet / densification steps.
+    """
+
+    type: str
+    temperature_c: float
+    duration_minutes: float
+    pressure_atm: float = 1.0
+    orientation: str = "100"
+
+
+@dataclass
+class OxidationRecipe:
+    """
+    Ordered list of OxidationStep instances executed end-to-end.
+
+    Each step uses the previous step's final oxide thickness as its
+    initial thickness, so the recipe naturally captures the parabolic
+    growth slowdown of thicker oxides.
+
+    `execute()` returns a dict shaped:
+        {
+            "final_thickness_nm": float,
+            "total_growth_nm": float,
+            "thermal_budget": float,   # ΣTcelsius * t_hours (engineer-friendly metric)
+            "steps": [
+                {"step": 1, "type": "dry", "temperature_c": ...,
+                 "duration_minutes": ..., "thickness_nm": cumulative_thickness},
+                ...
+            ],
+        }
+    """
+
+    steps: List[OxidationStep]
+
+    def execute(self, initial_thickness_nm: float = 0.0) -> Dict[str, Any]:
+        current_thickness = float(initial_thickness_nm)
+        step_results: List[Dict[str, Any]] = []
+        thermal_budget = 0.0
+
+        for idx, step in enumerate(self.steps, start=1):
+            model = DealGroveModel(
+                oxidation_type=step.type, orientation=step.orientation
+            )
+            time_hours = step.duration_minutes / 60.0
+            final_thickness = model.calculate_thickness(
+                time_hours=time_hours,
+                temperature_c=step.temperature_c,
+                pressure_atm=step.pressure_atm,
+                initial_thickness_nm=current_thickness,
+            )
+            growth = final_thickness - current_thickness
+            thermal_budget += step.temperature_c * time_hours
+
+            step_results.append(
+                {
+                    "step": idx,
+                    "type": step.type,
+                    "temperature_c": step.temperature_c,
+                    "duration_minutes": step.duration_minutes,
+                    "pressure_atm": step.pressure_atm,
+                    "initial_thickness_nm": current_thickness,
+                    "thickness_nm": final_thickness,
+                    "growth_nm": growth,
+                }
+            )
+            current_thickness = final_thickness
+
+        return {
+            "final_thickness_nm": current_thickness,
+            "total_growth_nm": current_thickness - float(initial_thickness_nm),
+            "thermal_budget": thermal_budget,
+            "steps": step_results,
+        }
+
+
+def calculate_total_oxidation(
+    oxidation_type: str,
+    temperature_c: float,
+    time_hours: float,
+    pressure_atm: float = 1.0,
+    initial_thickness_nm: float = 0.0,
+    orientation: str = "100",
+) -> Dict[str, float]:
+    """
+    Convenience wrapper around `DealGroveModel.calculate_thickness`.
+
+    Returns a flat dict with the final thickness plus the average growth
+    rate over the step. Useful for one-shot calculations from API
+    handlers or notebooks where instantiating the model class is noise.
+    """
+    model = DealGroveModel(oxidation_type=oxidation_type, orientation=orientation)
+    final_thickness = model.calculate_thickness(
+        time_hours=time_hours,
+        temperature_c=temperature_c,
+        pressure_atm=pressure_atm,
+        initial_thickness_nm=initial_thickness_nm,
+    )
+    growth = final_thickness - initial_thickness_nm
+    rate = growth / time_hours if time_hours > 0 else 0.0
+    return {
+        "thickness_nm": final_thickness,
+        "growth_nm": growth,
+        "oxidation_rate_nm_hr": rate,
+        "oxidation_type": oxidation_type,
+        "temperature_c": temperature_c,
+        "time_hours": time_hours,
+        "pressure_atm": pressure_atm,
     }

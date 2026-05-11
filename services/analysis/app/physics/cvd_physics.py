@@ -5,7 +5,7 @@ Based on peer-reviewed semiconductor processing literature
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import math
 import numpy as np
 from scipy.integrate import odeint
