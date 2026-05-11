@@ -278,13 +278,22 @@ export const EBICMappingComplete = () => {
                 {results && viewMode !== 'sem' && results.defects.map(defect => (
                   <div
                     key={defect.id}
-                    className="absolute w-4 h-4 border-2 border-red-500 rounded-full cursor-pointer"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Defect ${defect.id}: select for details`}
+                    className="absolute w-4 h-4 border-2 border-red-500 rounded-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     style={{
                       left: `${(defect.x / 256) * 100}%`,
                       top: `${(defect.y / 256) * 100}%`,
                       transform: 'translate(-50%, -50%)'
                     }}
                     onClick={() => setSelectedDefect(defect)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedDefect(defect);
+                      }
+                    }}
                   />
                 ))}
               </div>
@@ -344,12 +353,21 @@ export const EBICMappingComplete = () => {
                 <CardContent>
                   <div className="space-y-2">
                     {results.defects.map(defect => (
-                      <div 
+                      <div
                         key={defect.id}
-                        className={`p-3 border rounded-lg cursor-pointer transition-colors ${
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selectedDefect?.id === defect.id}
+                        className={`p-3 border rounded-lg cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                           selectedDefect?.id === defect.id ? 'bg-purple-50 border-purple-300' : ''
                         }`}
                         onClick={() => setSelectedDefect(defect)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedDefect(defect);
+                          }
+                        }}
                       >
                         <div className="flex justify-between items-center">
                           <div>

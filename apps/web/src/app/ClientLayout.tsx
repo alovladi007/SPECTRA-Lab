@@ -1,11 +1,12 @@
 "use client";
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Toaster } from 'sonner';
 
 import { createQueryClient } from '@/lib/queryClient';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { initAxe } from '@/lib/a11y';
 
 // Session 7.1: AuthProvider removed. The auth store hydrates from
 // localStorage at module load time (services/web/src/stores/useAuthStore.ts).
@@ -16,6 +17,13 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 // transient toasts that queryClient + RecipeEditor fire via toast.*.
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
+
+  // Session 7.3: mount @axe-core/react in dev only. The initAxe()
+  // helper no-ops in production builds; tree-shaking removes the
+  // import there.
+  useEffect(() => {
+    void initAxe();
+  }, []);
 
   return (
     <ErrorBoundary>

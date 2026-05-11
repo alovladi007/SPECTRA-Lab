@@ -890,7 +890,11 @@ export const AnomalyMonitor: React.FC<AnomalyMonitorProps> = ({
             {filteredAnomalies.map(anomaly => (
               <div
                 key={anomaly.id}
-                className={`bg-white rounded-lg shadow-sm border-2 transition-all cursor-pointer ${
+                role="button"
+                tabIndex={0}
+                aria-pressed={selectedAnomaly?.id === anomaly.id}
+                aria-label={`Anomaly ${anomaly.id}`}
+                className={`bg-white rounded-lg shadow-sm border-2 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                   selectedAnomaly?.id === anomaly.id
                     ? 'border-blue-500'
                     : anomaly.resolved
@@ -898,6 +902,12 @@ export const AnomalyMonitor: React.FC<AnomalyMonitorProps> = ({
                     : 'border-amber-200'
                 }`}
                 onClick={() => setSelectedAnomaly(anomaly)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedAnomaly(anomaly);
+                  }
+                }}
               >
                 <div className="p-4">
                   <div className="flex items-start justify-between mb-3">

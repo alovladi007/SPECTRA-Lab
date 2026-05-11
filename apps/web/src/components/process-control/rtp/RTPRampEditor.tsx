@@ -534,10 +534,20 @@ export const RTPRampEditor: React.FC<RTPRampEditorProps> = ({
                   return (
                     <div
                       key={segment.id}
-                      className={`p-4 border rounded-lg ${
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={selectedSegmentId === segment.id}
+                      aria-label={`Segment ${idx + 1}: ${segment.segment_type}`}
+                      className={`p-4 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                         hasError ? 'border-red-500 bg-red-50' : 'border-border bg-card'
                       } ${selectedSegmentId === segment.id ? 'ring-2 ring-primary' : ''}`}
                       onClick={() => setSelectedSegmentId(segment.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedSegmentId(segment.id);
+                        }
+                      }}
                     >
                       <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-2">

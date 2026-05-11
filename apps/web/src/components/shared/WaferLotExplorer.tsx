@@ -425,12 +425,22 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
               {recentWafers.slice(0, 3).map(wafer => (
                 <div
                   key={wafer.wafer_id}
-                  className={`p-2 border rounded-lg cursor-pointer transition-colors ${
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedWafers.has(wafer.wafer_id)}
+                  aria-label={`Wafer ${wafer.wafer_id}`}
+                  className={`p-2 border rounded-lg cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                     selectedWafers.has(wafer.wafer_id)
                       ? 'bg-blue-50 border-blue-300'
                       : 'hover:bg-muted'
                   }`}
                   onClick={() => handleWaferClick(wafer)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleWaferClick(wafer);
+                    }
+                  }}
                 >
                   <div className="flex items-center justify-between">
                     <div>
@@ -481,12 +491,22 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
                   {lot.wafers.map(wafer => (
                     <div
                       key={wafer.wafer_id}
-                      className={`p-3 border rounded-lg cursor-pointer transition-colors ${
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={selectedWafers.has(wafer.wafer_id)}
+                      aria-label={`Wafer ${wafer.wafer_id}`}
+                      className={`p-3 border rounded-lg cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                         selectedWafers.has(wafer.wafer_id)
                           ? 'bg-blue-50 border-blue-300'
                           : 'hover:bg-muted'
                       }`}
                       onClick={() => handleWaferClick(wafer)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleWaferClick(wafer);
+                        }
+                      }}
                     >
                       <div className="flex items-start justify-between mb-2">
                         <div>

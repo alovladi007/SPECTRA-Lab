@@ -68,11 +68,17 @@ export const SelectContent = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <>
+      {/* Click-outside dismiss layer — same rationale as Dialog backdrop. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div
+        aria-hidden="true"
         className="fixed inset-0 z-40"
         onClick={() => context.setOpen(false)}
       />
-      <div className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-auto">
+      <div
+        role="listbox"
+        className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-auto"
+      >
         {children}
       </div>
     </>
@@ -81,15 +87,27 @@ export const SelectContent = ({ children }: { children: React.ReactNode }) => {
 
 export const SelectItem = ({ value, children }: SelectItemProps) => {
   const context = React.useContext(SelectContext)
+  const isSelected = context?.value === value
+
+  const handleSelect = () => {
+    context?.onValueChange?.(value)
+    context?.setOpen(false)
+  }
 
   return (
     <div
-      onClick={() => {
-        context?.onValueChange?.(value)
-        context?.setOpen(false)
+      role="option"
+      aria-selected={isSelected}
+      tabIndex={0}
+      onClick={handleSelect}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          handleSelect()
+        }
       }}
-      className={`px-3 py-2 cursor-pointer hover:bg-gray-100 ${
-        context?.value === value ? 'bg-blue-50 !text-blue-600 font-semibold' : '!text-gray-900 dark:!text-gray-100'
+      className={`px-3 py-2 cursor-pointer hover:bg-gray-100 focus:outline-none focus:bg-gray-100 ${
+        isSelected ? 'bg-blue-50 !text-blue-600 font-semibold' : '!text-gray-900 dark:!text-gray-100'
       }`}
     >
       {children}

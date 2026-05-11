@@ -500,12 +500,22 @@ export const DLTSMeasurement = () => {
               <CardContent>
                 <div className="space-y-4">
                   {trapSummary.map(trap => (
-                    <div 
+                    <div
                       key={trap.label}
-                      className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={selectedTrap === trap.label}
+                      aria-label={`Trap ${trap.label}`}
+                      className={`p-4 border rounded-lg cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                         selectedTrap === trap.label ? 'bg-blue-50 border-blue-300' : ''
                       }`}
                       onClick={() => setSelectedTrap(trap.label)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedTrap(trap.label);
+                        }
+                      }}
                     >
                       <div className="flex justify-between items-start">
                         <div>
@@ -936,9 +946,13 @@ export const EBICMapping = () => {
                 {results && viewMode !== 'sem' && results.defects.map(defect => (
                   <div
                     key={defect.id}
-                    className={`absolute w-4 h-4 border-2 rounded-full cursor-pointer transition-all ${
-                      selectedDefect?.id === defect.id 
-                        ? 'border-red-500 bg-red-500 bg-opacity-30' 
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedDefect?.id === defect.id}
+                    aria-label={`Defect ${defect.id}`}
+                    className={`absolute w-4 h-4 border-2 rounded-full cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                      selectedDefect?.id === defect.id
+                        ? 'border-red-500 bg-red-500 bg-opacity-30'
                         : 'border-yellow-500'
                     }`}
                     style={{
@@ -947,6 +961,12 @@ export const EBICMapping = () => {
                       transform: 'translate(-50%, -50%)'
                     }}
                     onClick={() => setSelectedDefect(defect)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedDefect(defect);
+                      }
+                    }}
                   />
                 ))}
                 
@@ -1051,14 +1071,24 @@ export const EBICMapping = () => {
                 <CardContent>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {results.defects.map(defect => (
-                      <div 
+                      <div
                         key={defect.id}
-                        className={`p-3 border rounded-lg cursor-pointer transition-colors ${
-                          selectedDefect?.id === defect.id 
-                            ? 'bg-purple-50 border-purple-300' 
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selectedDefect?.id === defect.id}
+                        aria-label={`Defect ${defect.id}`}
+                        className={`p-3 border rounded-lg cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                          selectedDefect?.id === defect.id
+                            ? 'bg-purple-50 border-purple-300'
                             : 'hover:bg-gray-50'
                         }`}
                         onClick={() => setSelectedDefect(defect)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedDefect(defect);
+                          }
+                        }}
                       >
                         <div className="flex justify-between items-center">
                           <div>

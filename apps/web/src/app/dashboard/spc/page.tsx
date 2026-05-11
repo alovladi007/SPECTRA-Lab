@@ -206,11 +206,21 @@ export const ControlChart: React.FC<ControlChartProps> = ({
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
         <div className="flex items-center gap-2">
-          <button className="p-2 hover:bg-gray-100 rounded-lg" title="Zoom Reset">
-            <ZoomIn className="w-4 h-4 text-gray-600" />
+          <button
+            type="button"
+            className="p-2 hover:bg-gray-100 rounded-lg"
+            title="Zoom Reset"
+            aria-label="Reset chart zoom"
+          >
+            <ZoomIn className="w-4 h-4 text-gray-600" aria-hidden="true" />
           </button>
-          <button className="p-2 hover:bg-gray-100 rounded-lg" title="Download">
-            <Download className="w-4 h-4 text-gray-600" />
+          <button
+            type="button"
+            className="p-2 hover:bg-gray-100 rounded-lg"
+            title="Download"
+            aria-label="Download chart"
+          >
+            <Download className="w-4 h-4 text-gray-600" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -386,11 +396,21 @@ export const AlertsDashboard: React.FC<AlertsDashboardProps> = ({ alerts, onAler
           Alerts & Violations
         </h3>
         <div className="flex items-center gap-2">
-          <button className="p-2 hover:bg-gray-100 rounded-lg" title="Refresh">
-            <RefreshCw className="w-4 h-4 text-gray-600" />
+          <button
+            type="button"
+            className="p-2 hover:bg-gray-100 rounded-lg"
+            title="Refresh"
+            aria-label="Refresh alerts"
+          >
+            <RefreshCw className="w-4 h-4 text-gray-600" aria-hidden="true" />
           </button>
-          <button className="p-2 hover:bg-gray-100 rounded-lg" title="Settings">
-            <Settings className="w-4 h-4 text-gray-600" />
+          <button
+            type="button"
+            className="p-2 hover:bg-gray-100 rounded-lg"
+            title="Settings"
+            aria-label="Alert settings"
+          >
+            <Settings className="w-4 h-4 text-gray-600" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -445,9 +465,16 @@ export const AlertsDashboard: React.FC<AlertsDashboardProps> = ({ alerts, onAler
 
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <label htmlFor="spc-alert-search" className="sr-only">
+          Search alerts
+        </label>
+        <Search
+          className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400"
+          aria-hidden="true"
+        />
         <input
-          type="text"
+          id="spc-alert-search"
+          type="search"
           placeholder="Search alerts..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -466,8 +493,16 @@ export const AlertsDashboard: React.FC<AlertsDashboardProps> = ({ alerts, onAler
           filteredAlerts.map((alert) => (
             <div
               key={alert.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onAlertClick(alert)}
-              className={`p-4 rounded-lg border cursor-pointer hover:shadow-md transition-all ${getSeverityColor(alert.severity)}`}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onAlertClick(alert);
+                }
+              }}
+              className={`p-4 rounded-lg border cursor-pointer hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${getSeverityColor(alert.severity)}`}
             >
               <div className="flex items-start justify-between mb-2">
                 <div className="flex-1">
