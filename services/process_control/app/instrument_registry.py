@@ -59,8 +59,11 @@ from .drivers.scpi import (
 )
 from .drivers.scpi.keithley_models import (
     KEITHLEY_SMU_MODELS,
+    InstrumentModelMismatch,
     get_model_spec,
+    parse_model_from_idn,
     validate_compliance_against_model,
+    verify_idn_matches_kind,
 )
 
 logger = logging.getLogger(__name__)
@@ -83,6 +86,18 @@ def _is_simulation_mode() -> bool:
     here so the registry can be reasoned about in isolation; both
     functions read the same env var with the same semantics."""
     raw = os.getenv("SIMULATION_MODE", "true").strip().lower()
+    return raw in ("true", "1", "yes", "on")
+
+
+def _idn_verification_enabled() -> bool:
+    """Whether to verify the on-wire *IDN? matches the configured kind.
+
+    Default ON (safer). Opt out via SCPI_VERIFY_IDN=false for labs
+    that intentionally use clone instruments, firmware revisions
+    that misreport their model, or hardware-in-the-loop test
+    benches that present different IDNs depending on test phase.
+    """
+    raw = os.getenv("SCPI_VERIFY_IDN", "true").strip().lower()
     return raw in ("true", "1", "yes", "on")
 
 
@@ -234,4 +249,40 @@ class InstrumentRegistry:
 
         driver = Keithley2400(transport, config=config)
         driver.initialize()
+
+        # IDN auto-detection — confirm the instrument on the other end
+        # of the wire actually IS the model the config said it would
+        # be. Catches the "cable goes to the wrong instrument" mistake
+        # before any sweep runs at potentially-dangerous voltages
+        # (a 2400's 200V config energizing a 60V-max 2420 would be
+        # legitimately bad). Opt-out via SCPI_VERIFY_IDN=false for
+        # labs that need to disable it (clone instruments, HIL benches).
+        if _idn_verification_enabled():
+            try:
+                idn = driver.identity()
+            except Exception as exc:  # noqa: BLE001 — never fail connect on IDN probe
+                logger.warning(
+                    "InstrumentRegistry: IDN probe failed for %s: %s — "
+                    "continuing without verification",
+                    instrument_id,
+                    exc,
+                )
+            else:
+                detected = parse_model_from_idn(idn)
+                if detected is None:
+                    logger.warning(
+                        "InstrumentRegistry: could not parse MODEL from IDN "
+                        "%r for %s — clone instrument or non-standard firmware?",
+                        idn,
+                        instrument_id,
+                    )
+                else:
+                    try:
+                        verify_idn_matches_kind(spec.kind, idn)
+                    except InstrumentModelMismatch:
+                        # Tear down the transport before re-raising —
+                        # otherwise the caller leaks the open session.
+                        transport.close()
+                        raise
+
         return driver, transport
