@@ -51,16 +51,20 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime, timezone
 from typing import List, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
-from services.shared.db.deps import get_current_user, require_engineer_or_above
+from services.shared.db.deps import get_current_user, get_db, require_engineer_or_above
 from services.shared.db.models import User
 
 from ..drivers.scpi import MeasurementReading, SCPIError
 from ..instrument_registry import InstrumentRegistry, InstrumentSpec
+from ..models.iv_sweep import IVSweep
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +109,27 @@ class SweepResponse(BaseModel):
     instrument_id: str
     readings: List[ReadingPayload]
     duration_ms: float
+    # ID of the persisted iv_sweeps row. Use this for GET /iv-sweeps/{id}
+    # later if the operator wants to re-fetch or share the trace. None
+    # only if persistence failed and the sweep result is in-memory-only.
+    sweep_id: Optional[str] = None
+
+
+class StoredSweep(BaseModel):
+    """Persisted sweep as returned by GET /iv-sweeps/{id}."""
+
+    id: str
+    instrument_id: str
+    status: str  # "completed" | "failed"
+    start_v: float
+    stop_v: float
+    steps: int
+    settle_delay_s: float
+    readings: List[ReadingPayload]
+    error_message: Optional[str]
+    duration_ms: Optional[float]
+    started_at: Optional[str]  # ISO-8601 UTC
+    completed_at: Optional[str]
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +217,52 @@ def get_identity(
             transport.close()
 
 
+def _persist_sweep(
+    db: Session,
+    *,
+    user: User,
+    instrument_id: str,
+    request: SweepRequest,
+    status_value: str,
+    readings: List[MeasurementReading],
+    error_message: Optional[str],
+    duration_ms: float,
+    started_at: datetime,
+) -> Optional[IVSweep]:
+    """Insert one iv_sweeps row. Returns the persisted IVSweep or None
+    if the DB insert raises (logged; never propagates — a failed
+    persistence shouldn't cause the operator to think the sweep itself
+    failed)."""
+    sweep = IVSweep(
+        organization_id=user.organization_id,
+        user_id=user.id,
+        instrument_id=instrument_id,
+        status=status_value,
+        start_v=request.start_v,
+        stop_v=request.stop_v,
+        steps=request.steps,
+        settle_delay_s=request.settle_delay_s or 0.0,
+        readings=[_reading_to_payload(r).model_dump() for r in readings],
+        error_message=error_message,
+        duration_ms=duration_ms,
+        started_at=started_at,
+        completed_at=datetime.now(timezone.utc),
+    )
+    try:
+        db.add(sweep)
+        db.commit()
+        db.refresh(sweep)
+        return sweep
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "iv-sweep persistence failed (instrument=%s): %s — returning in-memory result",
+            instrument_id,
+            exc,
+        )
+        db.rollback()
+        return None
+
+
 @router.post(
     "/{instrument_id}/iv-sweep",
     response_model=SweepResponse,
@@ -199,10 +270,16 @@ def get_identity(
 def iv_sweep(
     instrument_id: str,
     request: SweepRequest,
-    _user: User = Depends(require_engineer_or_above),
+    user: User = Depends(require_engineer_or_above),
     registry: InstrumentRegistry = Depends(get_registry),
+    db: Session = Depends(get_db),
 ) -> SweepResponse:
     """Run an I-V sweep on the named instrument and return the readings.
+
+    Persists the result to `iv_sweeps` (tenant-scoped via the
+    `tenant_isolation` RLS policy installed by migration 0011). The
+    `sweep_id` in the response is the durable handle; use it later
+    with `GET /iv-sweeps/{sweep_id}` to refetch the same data.
 
     Safety: the underlying `Keithley2400.voltage_sweep` always
     disables the output on exit (even on exception). The transport
@@ -217,6 +294,10 @@ def iv_sweep(
 
     transport = None
     started = time.perf_counter()
+    started_at = datetime.now(timezone.utc)
+    readings: List[MeasurementReading] = []
+    error_message: Optional[str] = None
+    status_value = "completed"
     try:
         driver, transport = registry.connect(instrument_id)
         readings = driver.voltage_sweep(
@@ -226,7 +307,22 @@ def iv_sweep(
             settle_delay_s=request.settle_delay_s or 0.0,
         )
     except SCPIError as exc:
+        # Capture for the persistence record, then re-raise as HTTP 502.
         logger.warning("iv-sweep failed for %s: %s", instrument_id, exc)
+        status_value = "failed"
+        error_message = str(exc)
+        duration_ms_partial = (time.perf_counter() - started) * 1000.0
+        _persist_sweep(
+            db,
+            user=user,
+            instrument_id=instrument_id,
+            request=request,
+            status_value=status_value,
+            readings=readings,
+            error_message=error_message,
+            duration_ms=duration_ms_partial,
+            started_at=started_at,
+        )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"instrument {instrument_id} sweep failed: {exc}",
@@ -236,8 +332,48 @@ def iv_sweep(
             transport.close()
 
     duration_ms = (time.perf_counter() - started) * 1000.0
+    sweep = _persist_sweep(
+        db,
+        user=user,
+        instrument_id=instrument_id,
+        request=request,
+        status_value=status_value,
+        readings=readings,
+        error_message=None,
+        duration_ms=duration_ms,
+        started_at=started_at,
+    )
     return SweepResponse(
         instrument_id=instrument_id,
         readings=[_reading_to_payload(r) for r in readings],
         duration_ms=duration_ms,
+        sweep_id=(str(sweep.id) if sweep is not None else None),
     )
+
+
+# ---------------------------------------------------------------------------
+# GET /api/v1/instruments/iv-sweeps/{sweep_id}
+# ---------------------------------------------------------------------------
+
+
+@router.get("/iv-sweeps/{sweep_id}", response_model=StoredSweep)
+def get_iv_sweep(
+    sweep_id: UUID,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StoredSweep:
+    """Fetch a previously-persisted sweep by id.
+
+    Tenant isolation is handled by Postgres RLS: the session GUC
+    is pinned to the user's organization by `get_current_user`,
+    so this query physically cannot return another org's sweep —
+    a sweep_id from a different org returns 404, not 403, because
+    from this session's perspective the row doesn't exist.
+    """
+    sweep = db.query(IVSweep).filter(IVSweep.id == sweep_id).first()
+    if sweep is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"iv-sweep {sweep_id} not found",
+        )
+    return StoredSweep(**sweep.to_payload())
