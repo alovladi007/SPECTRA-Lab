@@ -127,7 +127,7 @@ def compute_run_level_metrics(run_id: int, session: Session) -> Optional[Dict[st
 
     # Aggregate across wafers
     removals = [w.removal_nm for w in wafers if w.removal_nm is not None]
-    wiwnudefinition = [w.wiwnu_percent for w in wafers if w.wiwnu_percent is not None]
+    wiwnu = [w.wiwnu_percent for w in wafers if w.wiwnu_percent is not None]
     dishing = [w.dishing_nm for w in wafers if w.dishing_nm is not None]
     erosion = [w.erosion_nm for w in wafers if w.erosion_nm is not None]
     scratches = [w.scratch_count for w in wafers if w.scratch_count is not None]
@@ -199,7 +199,7 @@ def compute_layer_summary(layer_type: str, session: Session, last_n: int = 100) 
     )
 
     removals = [r.mean_removal_nm for r in runs if r.mean_removal_nm]
-    wiwnuy = [r.mean_wiwnu_percent for r in runs if r.mean_wiwnu_percent]
+    wiwnu = [r.mean_wiwnu_percent for r in runs if r.mean_wiwnu_percent]
     dishing = [r.mean_dishing_nm for r in runs if r.mean_dishing_nm]
     erosion = [r.mean_erosion_nm for r in runs if r.mean_erosion_nm]
 

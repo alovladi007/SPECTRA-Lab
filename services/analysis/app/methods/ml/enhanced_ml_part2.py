@@ -16,6 +16,9 @@ from typing import Dict, List, Any, Optional, Tuple
 from datetime import datetime
 import logging
 
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from statsmodels.tsa.seasonal import STL
+
 logger = logging.getLogger(__name__)
 
 

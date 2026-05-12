@@ -79,10 +79,11 @@ ignore = [
     "E741",  # ambiguous-variable-name — 15, style
     "F403",  # import-star — 1 (physics/__init__.py); Phase B enumeration
     "F541",  # f-string-missing-placeholders — 81, style
-    "F821",  # undefined-name — 35, REAL bugs (HyperparameterTuner / NASSearch
-             # called but never imported); Phase A.next will fix per-file
-             # rather than left as suppression. Ignored here only because
-             # they're pre-existing on main and not what this PR is about.
+    # F821 (undefined-name) removed from ignore list now that the 35 real
+    # bugs have been fixed (Phase A.next part 2). Keep this rule firing
+    # so a future regression — a renamed class still referenced in a
+    # router, a forgotten import, etc. — fails CI immediately rather
+    # than silently shipping as a runtime crash.
 
     # Mass-occurrence rules where the autofix isn't safe; left for
     # Phase B "lint discipline" follow-ups:
