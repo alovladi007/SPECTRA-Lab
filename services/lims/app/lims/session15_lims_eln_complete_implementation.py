@@ -12,6 +12,9 @@ Version: 1.0.0
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from enum import Enum
+import os
+import random
+
 from pydantic import BaseModel
 from sqlalchemy import (
     Column,
@@ -1163,6 +1166,12 @@ For questions about this data, contact: {{ contact_email }}
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
+# Routing dependencies — the FastAPI `Depends(get_db)` / `Depends(get_current_user)`
+# call sites below pull from services/shared/db/deps.py. `Run` is a
+# shared SQLAlchemy model used for report queries.
+from services.shared.db.deps import get_current_user, get_db
+from services.shared.db.models import Run
 
 router = APIRouter(prefix="/api/v1/lims", tags=["LIMS/ELN"])
 

@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Callable, Optional, Dict, Any
 from uuid import UUID, uuid4
 
+import numpy as np
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import Message

@@ -15,6 +15,13 @@ import json
 from app.ml.automl.train_automl import AutoMLPipeline
 from app.ml.automl.model_selection.auto_selector import AutoModelSelector
 
+# The real implementations live under different names in the ml/automl
+# sub-tree. Aliased here so the router code (HyperparameterTuner(...)
+# and NASSearch(...) call sites below) matches the actual classes
+# without needing every endpoint touched.
+from app.ml.automl.hyperopt.tuner import AutoHyperparameterTuner as HyperparameterTuner
+from app.ml.automl.nas.architecture_search import NeuralArchitectureSearch as NASSearch
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/automl", tags=["AutoML"])
