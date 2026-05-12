@@ -100,8 +100,8 @@ services/
   shared/                   SQLAlchemy models, JWT/RBAC, SPC engine,
                             test fixtures
 
-alembic/versions/           5 migration files; chain head =
-                            20251117_1700_0005
+alembic/versions/           10 migration files; chain head =
+                            20260512_1400_0010 (Phase A.next.1)
 
 infra/                      Prometheus + Grafana provisioning
 k8s/                        Kustomize base + production overlay
@@ -158,7 +158,7 @@ The platform's domain coverage. Depth varies by area; details and current implem
 
 ## Phase progress
 
-The build plan is the authoritative status. Summary as of 2026-05-02:
+The build plan is the authoritative status. Summary as of 2026-05-12:
 
 | Phase | Sessions | Status |
 |---|---|---|
@@ -172,9 +172,41 @@ The build plan is the authoritative status. Summary as of 2026-05-02:
 | 8 — Testing, CI/CD, releases | 4 | ⏳ |
 | 9 — Production deployment | 4 | ⏳ |
 
-Migration drift fixed in Session 3.1: `alembic upgrade head` against a fresh DB now runs cleanly through 0001→0005 and round-trips. `make smoke-test` is the full-stack regression target.
+### Phase A — Foundation re-audit (2026-05-11 → present)
 
-CD workflow is disabled (`workflow_dispatch` only) until Phase 8.3 rebuilds it correctly. CI's Migration Test and Integration Tests jobs should go green on the next push now that the drift is fixed; Lint and Unit Tests are still red on Phase 8.1's pre-existing issues.
+The "Phase 1–6 done" claim above was structural-only. A re-audit found
+several load-bearing items left as stubs: audit-log table with zero
+writers, multi-tenancy filters opt-in only, ~77 SQLAlchemy models
+absent from alembic, and 35 F821 real bugs (renamed classes still
+referenced in routers). Phase A is the foundation-fix that hardens
+those before adding new product surface.
+
+| Step | What | Status |
+|---|---|---|
+| A1 | Stabilize CI (Black + Ruff baseline, migration 0006, test imports, coverage floor) | ✅ done (PRs #1–#3) |
+| A2 | PdM orphan tables → alembic (`equipment_*`, `maintenance_events`) | ✅ done (PR #4) |
+| A3 | Audit log writers via SQLAlchemy event listener + `AuditContext` contextvar | ✅ done (PR #5) |
+| A4 | Postgres RLS for multi-tenancy (17/27 tables) + GUC plumbing | ✅ done (PR #6) |
+| A.next.1 | Backfill `organization_id` on 10 drifted tables → RLS coverage 27/27 | ✅ done (PR #7) |
+| A.next.2 | Fix 35 F821 real bugs + re-enable the Ruff rule | ✅ done (PR #8) |
+| A6 | OpenTelemetry tracing across all 3 services + Celery | 🔄 in flight (PR #9) |
+| A5 | This document refresh | 🔄 in flight |
+| A7 | Wire dormant frontend WebSocket hook + `WaferMap.tsx` to real pages | ⏳ |
+
+Phase A is the gate to A7 (frontend) and the deferred sub-items of
+Phase 7.4 (Playwright e2e tests) and Phase 8 (CI/CD release engineering).
+After Phase A the codebase is honest with itself about its state —
+schema matches model, audit trail captures every mutation, Postgres
+enforces tenant isolation, every cross-service request emits a trace.
+
+Migration drift fixed in Session 3.1 + Phase A2/A.next: `alembic upgrade head`
+against a fresh DB now runs cleanly through 0001→0010 and round-trips.
+`make smoke-test` is the full-stack regression target.
+
+CD workflow is still disabled (`workflow_dispatch` only) until Phase 8.3
+rebuilds it correctly. As of Phase A1, CI's Lint, Migration Test, Unit
+Tests (3.10/3.11/3.12), Integration Tests, Docker Build, and Security
+jobs are all green on `main`.
 
 ## Contributing
 

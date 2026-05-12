@@ -6,6 +6,38 @@ Each prompt is self-contained: it states the goal, the concrete files involved, 
 
 ---
 
+## Reality refresh — 2026-05-12 (Phase A5)
+
+The original "Phase 1–6 done" claim was structural-only. A re-audit in 2026-05 found load-bearing items that had landed as stubs. The corrections below override the corresponding entries further down this document. New entries in the original "Ground-Truth Weaknesses Found" list should still be added if discovered.
+
+**Corrections to the original "Ground-Truth Weaknesses" list:**
+
+- Gap #4 (`Base.metadata.create_all` on startup): only partially closed. The startup call in `services/analysis/app/main.py` was removed (Session 3.1) but `Base.metadata.create_all` is still being relied on for ~77 tables that have no `op.create_table` in any alembic migration. Phase A2 brought the 3 PdM tables under alembic; Phase A.next.1 added `organization_id` to 10 drifted tables; the remaining ~64 still need migration coverage (planned: migrations 0011–0014).
+- Gap #8 (`process_control` is not in docker-compose): **closed**. Lives in `docker-compose.yml` with healthcheck since Session 2.2.
+- Gap #20 (Test suite integration-heavy, no coverage badge): **partially closed**. pytest.ini now enforces a real coverage floor (40%, measured) — Phase A1.2 fixed the test-collection cascade that had been masking this.
+
+**Phase A re-audit findings (not in original list, found 2026-05-11):**
+
+1. `audit_logs` table had zero writers — schema-only feature. **Fixed by Phase A3 (PR #5).**
+2. Multi-tenancy was opt-in `.filter(Model.organization_id == ...)`; one missed filter = cross-tenant leak. **Fixed by Phase A4 (PR #6) — Postgres RLS on 27 tables + session GUC.**
+3. 35 F821 (undefined-name) Ruff violations were real runtime bugs (HyperparameterTuner / NASSearch / np / wiwnu typos) hidden behind the Ruff ignore list landed in Phase A1.3. **Fixed by Phase A.next.2 (PR #8).**
+4. No distributed tracing. **Fixed by Phase A6 (PR #9) — OpenTelemetry across all 3 services + Celery.**
+5. Original migration 0006 was broken on a fresh DB (CHECK constraints on tables that didn't exist). **Fixed by Phase A1.1 (PR #1) + Phase A2 (PR #4).**
+6. Schema drift: 10 of 27 tenant-scoped tables had `organization_id` in the SQLAlchemy model but no such column in the alembic-created schema. **Fixed by Phase A.next.1 (PR #7) — backfill from parent FKs, add NOT NULL + FK + index.**
+
+**What's still pending after Phase A (in priority order):**
+
+- A7 — Wire the dormant frontend WebSocket hook and `WaferMap.tsx` component (both built but never imported by any page). Tracked in the platform roadmap doc.
+- Phase 7.4 — Playwright e2e tests (deferred from the original plan because dependent on A1–A6).
+- Phase 8.1 — Real coverage gate (currently 40% measured; aspirational 80% from original plan is the target).
+- Phase 8.3 — Re-enable the CD workflow (still `workflow_dispatch` only).
+- Phase 9 — Helm charts, staging environment, blue/green, runbooks.
+- Orphan-tables campaign — migrations 0011–0014 for the remaining ~64 unmigrated tables (CVD/diffusion/oxidation telemetry, CMP/PVD, process_control telemetry, ML feature store, additional LIMS).
+
+The original 9-phase plan below is preserved as historical context. Where a phase entry conflicts with a Phase A correction above, the Phase A correction is authoritative.
+
+---
+
 ## Ground-Truth Weaknesses Found
 
 Before the phases, the specific gaps that drove this plan (verified against the code, not guessed):
