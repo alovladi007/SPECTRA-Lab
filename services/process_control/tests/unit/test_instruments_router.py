@@ -31,15 +31,21 @@ if str(_PC_ROOT) not in sys.path:
     sys.path.insert(0, str(_PC_ROOT))
 
 from app.instrument_registry import InstrumentRegistry, InstrumentSpec  # noqa: E402
+from app.models.iv_sweep import IVSweep  # noqa: E402
 from app.routers.instruments import get_registry, router as instruments_router  # noqa: E402
 
 from fastapi import FastAPI  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from services.shared.db.base import Base  # noqa: E402
 from services.shared.db.deps import (  # noqa: E402
     get_current_user,
+    get_db,
     require_engineer_or_above,
 )
-from services.shared.db.models import User, UserRole  # noqa: E402
+from services.shared.db.models import Organization, User, UserRole  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Test fixtures
@@ -64,6 +70,30 @@ def _make_user(role: UserRole = UserRole.ENGINEER) -> User:
 
 
 @pytest.fixture()
+def test_db_session() -> Iterator[Session]:
+    """SQLite-in-memory session for the iv_sweeps persistence tests.
+
+    Migration 0011 short-circuits on non-Postgres (no RLS), so
+    `Base.metadata.create_all` is enough to set up the iv_sweeps
+    table for SQLite. Tenant isolation isn't exercised here —
+    the Postgres-RLS path is tested in services/shared/tests/test_tenancy.py.
+    """
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    sm = sessionmaker(autocommit=False, autoflush=False, bind=engine, expire_on_commit=False)
+    session = sm()
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture()
 def app_with_routes() -> FastAPI:
     """A throwaway FastAPI app with only the instruments router mounted.
     Avoids the global process_control app's heavy startup deps."""
@@ -83,14 +113,39 @@ def registry_with_one_instrument() -> InstrumentRegistry:
     return InstrumentRegistry(specs=[spec])
 
 
+def _seed_user(session: Session, role: UserRole) -> User:
+    """Create an organization + user with the given role in the test DB
+    and return the user. Needed because the iv_sweeps row has an
+    organization_id FK to organizations — a synthesized in-memory User
+    won't satisfy the FK when persisted."""
+    org = Organization(name=f"Org-{role.value}", slug=f"org-{role.value}")
+    session.add(org)
+    session.flush()
+    user = User(
+        organization_id=org.id,
+        email=f"{role.value}@example.test",
+        name=f"Test {role.value}",
+        role=role,
+        password_hash="x",
+        is_active=True,
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
 @pytest.fixture()
 def client_authenticated_engineer(
-    app_with_routes: FastAPI, registry_with_one_instrument: InstrumentRegistry
+    app_with_routes: FastAPI,
+    registry_with_one_instrument: InstrumentRegistry,
+    test_db_session: Session,
 ) -> Iterator[TestClient]:
-    """TestClient with an engineer user injected and the test registry."""
-    engineer = _make_user(UserRole.ENGINEER)
+    """TestClient with a DB-backed engineer user and the test registry."""
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
     app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
     app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
     app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_one_instrument
 
     with TestClient(app_with_routes) as client:
@@ -99,13 +154,16 @@ def client_authenticated_engineer(
 
 @pytest.fixture()
 def client_authenticated_viewer(
-    app_with_routes: FastAPI, registry_with_one_instrument: InstrumentRegistry
+    app_with_routes: FastAPI,
+    registry_with_one_instrument: InstrumentRegistry,
+    test_db_session: Session,
 ) -> Iterator[TestClient]:
     """TestClient with a viewer (no engineer role) — used to test RBAC."""
-    viewer = _make_user(UserRole.VIEWER)
+    viewer = _seed_user(test_db_session, UserRole.VIEWER)
     app_with_routes.dependency_overrides[get_current_user] = lambda: viewer
     # require_engineer_or_above must NOT be overridden — let the real
     # role check fire and reject the viewer.
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
     app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_one_instrument
 
     with TestClient(app_with_routes) as client:
@@ -208,10 +266,12 @@ def test_iv_sweep_rbac_blocks_viewer(client_authenticated_viewer: TestClient):
 def test_iv_sweep_502_on_scpi_error(
     app_with_routes,
     registry_with_one_instrument,
+    test_db_session,
 ):
     """A SCPIError raised mid-sweep must become HTTP 502 with the
     instrument id in the error body — not 500 (server bug) or 200
-    (silent failure)."""
+    (silent failure). The failure is still persisted as a row with
+    status='failed' so it shows up in audit + history."""
     # IMPORTANT: import SCPIError via the same module path the router
     # uses (`app.drivers.scpi`, not `services.process_control.app.drivers.scpi`),
     # otherwise Python's import system gives us two distinct class
@@ -219,9 +279,10 @@ def test_iv_sweep_502_on_scpi_error(
     # doesn't match.
     from app.drivers.scpi import SCPIError
 
-    engineer = _make_user(UserRole.ENGINEER)
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
     app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
     app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
     app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_one_instrument
 
     # Patch the driver's voltage_sweep to raise.
@@ -248,6 +309,79 @@ def test_iv_sweep_502_on_scpi_error(
 
     assert response.status_code == 502
     assert "instrument timed out" in response.json()["detail"]
+
+    # Even on failure, the sweep is persisted with status='failed' so
+    # the operator (and the audit log) can see what went wrong later.
+    failed_rows = test_db_session.query(IVSweep).filter(IVSweep.status == "failed").all()
+    assert len(failed_rows) == 1
+    assert failed_rows[0].error_message == "instrument timed out"
+    assert failed_rows[0].instrument_id == "bench-a"
+
+
+# ---------------------------------------------------------------------------
+# Persistence + read endpoint
+# ---------------------------------------------------------------------------
+
+
+def test_iv_sweep_persists_row(client_authenticated_engineer: TestClient, test_db_session: Session):
+    """A successful sweep persists exactly one iv_sweeps row with
+    status='completed' and a sweep_id in the response."""
+    response = client_authenticated_engineer.post(
+        "/api/v1/instruments/bench-a/iv-sweep",
+        json={"start_v": 0.0, "stop_v": 2.0, "steps": 5},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sweep_id"] is not None
+
+    rows = test_db_session.query(IVSweep).all()
+    assert len(rows) == 1
+    row = rows[0]
+    assert str(row.id) == body["sweep_id"]
+    assert row.status == "completed"
+    assert row.instrument_id == "bench-a"
+    assert row.start_v == 0.0
+    assert row.stop_v == 2.0
+    assert row.steps == 5
+    assert len(row.readings) == 5
+    assert row.error_message is None
+    assert row.completed_at is not None
+    assert row.duration_ms is not None and row.duration_ms > 0
+
+
+def test_get_iv_sweep_returns_persisted_row(
+    client_authenticated_engineer: TestClient,
+):
+    """POST then GET round-trip returns the same shape."""
+    post_response = client_authenticated_engineer.post(
+        "/api/v1/instruments/bench-a/iv-sweep",
+        json={"start_v": 0.0, "stop_v": 1.0, "steps": 4},
+    )
+    sweep_id = post_response.json()["sweep_id"]
+
+    get_response = client_authenticated_engineer.get(f"/api/v1/instruments/iv-sweeps/{sweep_id}")
+    assert get_response.status_code == 200
+    body = get_response.json()
+    assert body["id"] == sweep_id
+    assert body["status"] == "completed"
+    assert body["instrument_id"] == "bench-a"
+    assert body["start_v"] == 0.0
+    assert body["stop_v"] == 1.0
+    assert body["steps"] == 4
+    assert len(body["readings"]) == 4
+    assert body["started_at"] is not None
+    assert body["completed_at"] is not None
+
+
+def test_get_iv_sweep_returns_404_for_unknown_id(
+    client_authenticated_engineer: TestClient,
+):
+    """An unknown sweep_id (or one not visible to this org under RLS
+    in Postgres) must come back as 404 — not 500."""
+    import uuid
+
+    response = client_authenticated_engineer.get(f"/api/v1/instruments/iv-sweeps/{uuid.uuid4()}")
+    assert response.status_code == 404
 
 
 # Unauthenticated path: FastAPI's HTTPBearer returns 401 when no
