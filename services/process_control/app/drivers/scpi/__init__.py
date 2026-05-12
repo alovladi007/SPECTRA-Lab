@@ -9,10 +9,11 @@ tracers, semiconductor parameter analyzers, etc.
 This module provides the platform's first real-instrument driver
 layer. The architecture deliberately separates three concerns:
 
-  transport.py  — bytes on the wire. Today an in-memory transport for
-                  tests; a `pyvisa` transport for production hardware
-                  is the next addition (`pip install pyvisa-py` works
-                  driver-free over TCP/socket, Ethernet, USB-TMC, GPIB).
+  transport.py     — abstract `SCPITransport` interface + in-memory
+                     test transport.
+  visa_transport.py — production transport backed by pyvisa.
+                     Talks to real instruments over TCP/socket,
+                     USB-TMC, or GPIB depending on the VISA address.
 
   keithley_2400.py — driver for the Keithley 2400 SourceMeter. The 2400
                      is the workhorse of semiconductor I-V
@@ -44,6 +45,7 @@ Public API
 - `Keithley2400Simulator` — protocol-faithful test sim.
 - `SCPITransport` — abstract transport ("connection") interface.
 - `InMemoryTransport` — talks to the simulator in-process; used by tests.
+- `VisaTransport` — production transport via pyvisa (TCP/USB/GPIB).
 - `SCPIError` — base exception for protocol-level errors.
 """
 
@@ -57,6 +59,7 @@ from .keithley_2400 import (
 )
 from .simulator import Keithley2400Simulator
 from .transport import InMemoryTransport, SCPIError, SCPITransport
+from .visa_transport import VisaTransport
 
 __all__ = [
     "InMemoryTransport",
@@ -69,4 +72,5 @@ __all__ = [
     "SCPITransport",
     "SenseFunction",
     "SourceFunction",
+    "VisaTransport",
 ]
