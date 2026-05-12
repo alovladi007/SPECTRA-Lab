@@ -91,7 +91,14 @@ def get_current_user_optional(
         logger.warning(f"JWT decode error: {e}")
         return None
 
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    # Same admin-mode lookup pattern as `get_current_user`; see the
+    # comment there for why this is necessary with RLS enabled.
+    from services.shared.tenancy import set_session_tenant, with_admin_tenancy
+
+    with with_admin_tenancy(db):
+        user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    if user is not None:
+        set_session_tenant(db, str(user.organization_id))
     return user
 
 
@@ -136,11 +143,23 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication credentials"
         )
 
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    # The users table is tenant-scoped under Postgres RLS — at this
+    # point in the request we don't know the user's org yet, so the
+    # lookup happens in admin mode. Once we have the user, we pin the
+    # session GUC to their org so every subsequent query made via
+    # `db` is filtered by Postgres itself.
+    from services.shared.tenancy import set_session_tenant, with_admin_tenancy
+
+    with with_admin_tenancy(db):
+        user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive"
         )
+
+    # Pin the session to the user's org. From here on every ORM query
+    # on a tenant-scoped table is RLS-filtered to this org_id.
+    set_session_tenant(db, str(user.organization_id))
 
     # Populate the audit context for the current request scope so the
     # SQLAlchemy listener can attribute mutations to this user/org.
