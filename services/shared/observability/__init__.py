@@ -36,8 +36,14 @@ from .metrics import (
     WEBSOCKET_CONNECTIONS,
     DB_POOL_SATURATION,
 )
+from .tracing import (
+    get_tracer,
+    is_initialized,
+    setup_tracing,
+)
 
 __all__ = [
+    # Metrics (Phase 5.2)
     "setup_metrics",
     "HTTP_REQUESTS_TOTAL",
     "HTTP_REQUEST_DURATION_SECONDS",
@@ -49,4 +55,8 @@ __all__ = [
     "CELERY_QUEUE_DEPTH",
     "WEBSOCKET_CONNECTIONS",
     "DB_POOL_SATURATION",
+    # Tracing (Phase A6)
+    "get_tracer",
+    "is_initialized",
+    "setup_tracing",
 ]

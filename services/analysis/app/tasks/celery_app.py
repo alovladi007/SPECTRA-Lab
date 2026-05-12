@@ -6,6 +6,7 @@ Configures Celery for asynchronous CVD run orchestration and task processing.
 
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import worker_process_init
 from kombu import Queue
 import os
 
@@ -103,3 +104,20 @@ app = celery_app
 def get_celery_app():
     """Get configured Celery app instance"""
     return celery_app
+
+
+# Phase A6 — OpenTelemetry tracing for Celery workers.
+#
+# Celery's auto-instrumentor reads the W3C TraceContext headers off the
+# task envelope, so a task spawned by an HTTP request on the analysis
+# service ends up under the same trace as the request that scheduled
+# it. The setup must happen per *worker process* (not per task and not
+# at module import time, because forks would otherwise share the same
+# tracer provider state). `worker_process_init` is the right signal.
+@worker_process_init.connect
+def _init_tracing_for_worker(**_kwargs) -> None:
+    # Imported inside the handler so module import doesn't pull in
+    # the OTel SDK in test contexts that don't want it.
+    from services.shared.observability import setup_tracing
+
+    setup_tracing(service_name="analysis-celery", fastapi_app=None)
