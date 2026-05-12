@@ -1,10 +1,19 @@
 "use client"
 
 import Link from 'next/link'
-import { Activity, Zap, LineChart, Brain } from 'lucide-react'
+import { Activity, Zap, LineChart, Brain, Plug } from 'lucide-react'
 
 export default function ProcessControlPage() {
   const modules = [
+    {
+      title: 'Benchtop Instruments',
+      description:
+        'SCPI driver layer. Run I-V sweeps on configured SourceMeters; results persisted with full audit trail.',
+      icon: Plug,
+      href: '/process-control/instruments',
+      color: 'text-indigo-600',
+      bgColor: 'bg-indigo-50',
+    },
     {
       title: 'Ion Implantation',
       description: 'Control and monitor ion beam parameters, dose profiles, and SRIM calculations',

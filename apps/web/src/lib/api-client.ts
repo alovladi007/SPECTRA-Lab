@@ -250,6 +250,86 @@ export const limsAPI = {
   status: () => fetchAPI('lims', '/api/status'),
 }
 
+// ==================== Process Control API ====================
+//
+// SCPI benchtop-instrument surface (port 8003). Today covers the
+// Keithley 2400 SourceMeter with I-V sweep; future drivers (2410,
+// 34461A, B2900) extend the same endpoints with new instrument ids.
+
+export interface InstrumentSummary {
+  id: string
+  kind: string
+  has_visa_address: boolean
+}
+
+export interface ReadingPayload {
+  voltage: number
+  current: number
+  resistance: number | null
+  power: number
+}
+
+export interface SweepRequest {
+  start_v: number
+  stop_v: number
+  steps: number
+  settle_delay_s?: number
+}
+
+export interface SweepResponse {
+  instrument_id: string
+  readings: ReadingPayload[]
+  duration_ms: number
+  sweep_id: string | null
+}
+
+export interface StoredSweep {
+  id: string
+  instrument_id: string
+  status: 'completed' | 'failed'
+  start_v: number
+  stop_v: number
+  steps: number
+  settle_delay_s: number
+  readings: ReadingPayload[]
+  error_message: string | null
+  duration_ms: number | null
+  started_at: string | null
+  completed_at: string | null
+}
+
+export const processControlAPI = {
+  instruments: {
+    /** GET /api/v1/instruments — list configured instruments. */
+    list: () => fetchAPI<InstrumentSummary[]>('process_control', '/api/v1/instruments'),
+
+    /** GET /api/v1/instruments/{id}/identity — *IDN? probe. */
+    identity: (instrumentId: string) =>
+      fetchAPI<{ instrument_id: string; identity: string }>(
+        'process_control',
+        `/api/v1/instruments/${instrumentId}/identity`,
+      ),
+
+    /** POST /api/v1/instruments/{id}/iv-sweep — run a voltage sweep. */
+    ivSweep: (instrumentId: string, request: SweepRequest) =>
+      fetchAPI<SweepResponse>(
+        'process_control',
+        `/api/v1/instruments/${instrumentId}/iv-sweep`,
+        {
+          method: 'POST',
+          body: JSON.stringify(request),
+        },
+      ),
+
+    /** GET /api/v1/instruments/iv-sweeps/{sweep_id} — fetch persisted sweep. */
+    getSweep: (sweepId: string) =>
+      fetchAPI<StoredSweep>(
+        'process_control',
+        `/api/v1/instruments/iv-sweeps/${sweepId}`,
+      ),
+  },
+}
+
 // ==================== Helper Functions ====================
 
 export function isAPIError(error: unknown): error is APIError {
