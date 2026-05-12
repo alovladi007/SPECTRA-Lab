@@ -93,6 +93,13 @@ def _get_session_factory():
             bind=get_engine(),
             expire_on_commit=False,
         )
+        # Wire audit-log writers onto the Session class produced by
+        # this factory. Imported lazily to avoid a circular import at
+        # module-load time (audit/listener.py imports from db/models
+        # inside its before_commit handler).
+        from services.shared.audit import install_audit_listeners
+
+        install_audit_listeners(_session_factory)
     return _session_factory
 
 
