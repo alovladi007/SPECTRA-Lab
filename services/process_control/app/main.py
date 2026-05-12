@@ -124,10 +124,17 @@ from app.routers.rtp import router as rtp_router  # noqa: E402
 from app.routers.jobs import router as jobs_router  # noqa: E402
 from app.routers.websocket import router as websocket_router  # noqa: E402
 
+# SCPI benchtop-instrument router — closes the HTTP -> driver loop.
+# Defaults to SIMULATION_MODE; toggles to real-hardware VisaTransport
+# when SIMULATION_MODE=false and per-instrument VISA addresses are
+# configured via INSTRUMENT_<ID>_VISA_ADDRESS env vars.
+from app.routers.instruments import router as instruments_router  # noqa: E402
+
 app.include_router(ion_router)
 app.include_router(rtp_router)
 app.include_router(jobs_router)
 app.include_router(websocket_router)
+app.include_router(instruments_router)
 
 # SPC + VM + Safety endpoints. These are real (no longer stubs as of
 # Session 2.2). The legacy implant_router and rtp_router that lived in
