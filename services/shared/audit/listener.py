@@ -1,0 +1,182 @@
+"""SQLAlchemy event listener that writes AuditLog rows on every mutation.
+
+The shape of the audit pipeline:
+
+    session.add(thing) | thing.x = ... | session.delete(thing)
+                            v
+                  session.flush()  (or session.commit() -> implicit flush)
+                            v
+                    after_flush(session)   ← we run here
+                            v
+                  for each mutated object on the session:
+                    build a row dict, then
+                    session.execute(insert(AuditLog).values(...))
+                            v
+                  rows land in the same transaction as the source
+                  mutations — atomic audit, rollback wipes both.
+
+Why use `session.execute(insert(...))` instead of `session.add(AuditLog(...))`?
+
+    The SQLAlchemy commit lifecycle is:
+        1. before_commit
+        2. flush()  →  after_flush  →  after_flush_postexec
+        3. transaction.commit()
+
+    `before_commit` fires BEFORE the flush, so by then we don't yet
+    know what's in `session.{new,dirty,deleted}`. `after_flush` is
+    where we can read the unit-of-work state, but at that point the
+    flush has already run — adding new ORM objects to the session
+    means they'll only be persisted on the *next* flush, which may
+    never come if the user is committing.
+
+    Using `session.execute(insert(AuditLog).values(rows))` writes the
+    audit rows directly via core SQL on the same connection that's
+    holding the open transaction. They land in the DB immediately
+    and atomically with the source mutations, and we sidestep the
+    ORM-level "object added after flush" pitfalls entirely.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import event, insert
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.orm import Session
+
+from .config import EXCLUDED_TABLES
+from .context import get_audit_context
+
+logger = logging.getLogger(__name__)
+
+
+def _serialize(value: Any) -> Any:
+    """Coerce a SQLAlchemy column value to a JSON-safe scalar.
+
+    JSONB can hold most things directly, but Python objects like
+    Decimal, UUID, datetime, Enum need string coercion to round-trip
+    cleanly through Postgres JSONB and back.
+    """
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
+def _column_diff(obj: Any) -> Dict[str, Dict[str, Any]]:
+    """Return {column: {before, after}} for changed columns of `obj`.
+
+    Empty dict for objects with no detectable column changes (which
+    can happen on `session.dirty` when only a relationship was touched
+    but the FK is unchanged).
+    """
+    state = sa_inspect(obj)
+    diff: Dict[str, Dict[str, Any]] = {}
+    for attr in state.attrs:
+        try:
+            hist = attr.load_history()
+        except Exception:  # noqa: BLE001 — defensive; never fail mutation flow
+            continue
+        if not (hist.added or hist.deleted):
+            continue
+        diff[attr.key] = {
+            "before": _serialize(hist.deleted[0]) if hist.deleted else None,
+            "after": _serialize(hist.added[0]) if hist.added else None,
+        }
+    return diff
+
+
+def _snapshot_all_columns(obj: Any) -> Dict[str, Any]:
+    """Snapshot every column value on `obj` — used for INSERT / DELETE."""
+    state = sa_inspect(obj)
+    return {attr.key: _serialize(getattr(obj, attr.key, None)) for attr in state.attrs}
+
+
+def _build_row(obj: Any, action: str) -> Optional[Dict[str, Any]]:
+    """Build the AuditLog kwargs for one mutation, or None to skip."""
+    table = getattr(obj, "__tablename__", None)
+    if table is None or table in EXCLUDED_TABLES:
+        return None
+
+    # Use ORM diff for updates (the interesting case); use full
+    # snapshot for inserts/deletes so the audit row preserves the
+    # exact row state.
+    if action == "update":
+        diff = _column_diff(obj)
+        if not diff:
+            # Nothing actually changed — session.dirty can include
+            # objects whose only "change" is a relationship touch.
+            return None
+        details: Dict[str, Any] = {"diff": diff}
+    else:
+        details = {"snapshot": _snapshot_all_columns(obj)}
+
+    ctx = get_audit_context()
+    return {
+        "action": f"{action}:{table}",
+        "resource_type": table,
+        "resource_id": getattr(obj, "id", None),
+        "details": details,
+        # Context fields — all NULL outside a request.
+        "user_id": ctx.user_id if ctx else None,
+        "organization_id": ctx.organization_id if ctx else None,
+        "method": ctx.method if ctx else None,
+        "path": ctx.path if ctx else None,
+        "ip_address": ctx.ip_address if ctx else None,
+        "user_agent": ctx.user_agent if ctx else None,
+    }
+
+
+def _after_flush(session: Session, flush_context: Any) -> None:
+    """Collect mutations from the just-flushed unit of work and write
+    one AuditLog row per (object, action) via core SQL on the same
+    transaction.
+
+    SQLAlchemy emits this event after a flush completes but before
+    the transaction commits. session.{new,dirty,deleted} hold the
+    canonical pending changes; attribute history (the deleted side
+    of a diff) is still readable at this point — once the transaction
+    closes it's gone.
+    """
+    rows: List[Dict[str, Any]] = []
+
+    for obj in session.new:
+        row = _build_row(obj, "create")
+        if row is not None:
+            rows.append(row)
+
+    for obj in session.dirty:
+        if not session.is_modified(obj, include_collections=False):
+            continue
+        row = _build_row(obj, "update")
+        if row is not None:
+            rows.append(row)
+
+    for obj in session.deleted:
+        row = _build_row(obj, "delete")
+        if row is not None:
+            rows.append(row)
+
+    if not rows:
+        return
+
+    # Import inside the function to avoid the circular import that
+    # would arise from `db/base.py` -> `audit/listener.py` -> `db/models.py`
+    # at module load.
+    from services.shared.db.models import AuditLog
+
+    # Write directly via core SQL on the active connection. This bypasses
+    # the ORM unit-of-work (so it doesn't re-enter session.new) and the
+    # rows land in the same transaction as the source mutations.
+    session.execute(insert(AuditLog), rows)
+
+
+def install_audit_listeners(session_class: type[Session]) -> None:
+    """Attach the audit listener to a Session class.
+
+    Called once at session-factory init from services/shared/db/base.py.
+    Idempotent — re-registering the same callable on the same class is
+    a no-op in SQLAlchemy.
+    """
+    event.listen(session_class, "after_flush", _after_flush)
+    logger.debug("audit listeners installed on %s", session_class)

@@ -142,6 +142,14 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive"
         )
 
+    # Populate the audit context for the current request scope so the
+    # SQLAlchemy listener can attribute mutations to this user/org.
+    # No need to reset — the contextvar is request-scoped and gets a
+    # fresh empty value on the next request.
+    from services.shared.audit import AuditContext, set_audit_context
+
+    set_audit_context(AuditContext(user_id=user.id, organization_id=user.organization_id))
+
     return user
 
 
