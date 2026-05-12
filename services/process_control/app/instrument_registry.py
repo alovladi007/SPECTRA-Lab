@@ -54,9 +54,13 @@ from .drivers.scpi import (
     InMemoryTransport,
     Keithley2400,
     Keithley2400Config,
-    Keithley2400Simulator,
     SCPITransport,
     VisaTransport,
+)
+from .drivers.scpi.keithley_models import (
+    KEITHLEY_SMU_MODELS,
+    get_model_spec,
+    validate_compliance_against_model,
 )
 
 logger = logging.getLogger(__name__)
@@ -170,17 +174,36 @@ class InstrumentRegistry:
         initialized driver + its underlying transport so the caller
         can close the transport when done.
 
+        Supports every kind in `KEITHLEY_SMU_MODELS` — today that's
+        keithley_2400 (workhorse), keithley_2410 (high-voltage),
+        keithley_2420 (high-current). Same `Keithley2400` driver class
+        for all three (SCPI dialect is identical across the family);
+        the simulator class swaps so the simulator returns the right
+        IDN string.
+
         Raises:
             KeyError: instrument_id is not registered.
-            ValueError: configured kind isn't supported by this build.
+            ValueError: kind isn't a known Keithley SMU, or the
+                configured compliance values exceed the model's
+                rated maximum.
             SCPIError: transport open failed (network, auth, etc.).
         """
         spec = self.get_spec(instrument_id)
-        if spec.kind != "keithley_2400":
+        if spec.kind not in KEITHLEY_SMU_MODELS:
             raise ValueError(
                 f"Instrument {instrument_id} has unsupported kind {spec.kind!r}; "
-                f"this build only knows 'keithley_2400'"
+                f"this build supports: {sorted(KEITHLEY_SMU_MODELS.keys())}"
             )
+
+        # Validate compliance values against the model's ceiling *before*
+        # any SCPI command flies. A 2400 with voltage_compliance=500.0
+        # would have its compliance silently clamped (or rejected) by
+        # the real instrument — surfacing it here gives a much clearer
+        # error path.
+        validate_compliance_against_model(
+            spec.kind, spec.voltage_compliance, spec.current_compliance
+        )
+        model_spec = get_model_spec(spec.kind)
 
         config = Keithley2400Config(
             voltage_compliance=spec.voltage_compliance,
@@ -189,16 +212,23 @@ class InstrumentRegistry:
         )
 
         if _is_simulation_mode() or spec.visa_address is None:
-            # Simulator path. Each connect() gets a fresh simulator;
-            # state doesn't bleed between requests.
-            sim = Keithley2400Simulator()
+            # Simulator path — picks the right simulator subclass for the
+            # configured model so *IDN? returns "MODEL 2410" / "MODEL 2420"
+            # / etc. Each connect() gets a fresh simulator; state doesn't
+            # bleed between requests.
+            sim = model_spec.simulator_class()
             transport: SCPITransport = InMemoryTransport(sim)
-            logger.info("InstrumentRegistry: connecting %s in SIMULATION mode", instrument_id)
+            logger.info(
+                "InstrumentRegistry: connecting %s (%s) in SIMULATION mode",
+                instrument_id,
+                model_spec.name,
+            )
         else:
             transport = VisaTransport(spec.visa_address)
             logger.info(
-                "InstrumentRegistry: connecting %s to %s",
+                "InstrumentRegistry: connecting %s (%s) to %s",
                 instrument_id,
+                model_spec.name,
                 spec.visa_address,
             )
 

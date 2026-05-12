@@ -57,15 +57,27 @@ from .keithley_2400 import (
     SenseFunction,
     SourceFunction,
 )
+from .keithley_models import (
+    KEITHLEY_SMU_MODELS,
+    Keithley2410Simulator,
+    Keithley2420Simulator,
+    KeithleySMUModelSpec,
+    get_model_spec,
+    validate_compliance_against_model,
+)
 from .simulator import Keithley2400Simulator
 from .transport import InMemoryTransport, SCPIError, SCPITransport
 from .visa_transport import VisaTransport
 
 __all__ = [
     "InMemoryTransport",
+    "KEITHLEY_SMU_MODELS",
     "Keithley2400",
     "Keithley2400Config",
     "Keithley2400Simulator",
+    "Keithley2410Simulator",
+    "Keithley2420Simulator",
+    "KeithleySMUModelSpec",
     "MeasurementReading",
     "OutputState",
     "SCPIError",
@@ -73,4 +85,6 @@ __all__ = [
     "SenseFunction",
     "SourceFunction",
     "VisaTransport",
+    "get_model_spec",
+    "validate_compliance_against_model",
 ]
