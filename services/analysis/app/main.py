@@ -111,7 +111,7 @@ from services.shared.middleware import (  # noqa: E402
     limiter,
     rate_limit_exception_handler,
 )
-from services.shared.observability import setup_metrics  # noqa: E402
+from services.shared.observability import setup_metrics, setup_tracing  # noqa: E402
 
 # structlog setup — Session 4.2
 configure_logging(service_name="analysis")
@@ -205,6 +205,14 @@ app.include_router(client_errors_router)
 # Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER routers
 # so the instrumentator sees the full route map for path templating.
 setup_metrics(app, service_name="analysis")
+
+# Phase A6: OpenTelemetry tracing. Wired AFTER routers (FastAPI
+# auto-instrumentor reads the route map for span naming) and AFTER
+# the metrics setup so a single request produces one Prometheus
+# histogram observation AND one trace, both correlatable by request_id.
+# No-op when OTEL_DISABLED=true (default for unit tests / air-gapped
+# on-prem deployments).
+setup_tracing(service_name="analysis", fastapi_app=app)
 
 
 @app.get("/")

@@ -78,3 +78,15 @@ hiredis>=2.2.0  # C parser for Redis (performance)
 
 # FAIR Data Export
 h5py>=3.10.0  # HDF5 for hierarchical scientific data
+
+# OpenTelemetry tracing — Phase A6.
+# Wired into all three FastAPI services (analysis, lims, process_control)
+# plus the Celery worker via services/shared/observability/tracing.py.
+# No-op at runtime when OTEL_DISABLED=true (test default + air-gapped on-prem).
+opentelemetry-api>=1.25.0
+opentelemetry-sdk>=1.25.0
+opentelemetry-exporter-otlp>=1.25.0
+opentelemetry-instrumentation-fastapi>=0.46b0
+opentelemetry-instrumentation-sqlalchemy>=0.46b0
+opentelemetry-instrumentation-celery>=0.46b0
+opentelemetry-instrumentation-redis>=0.46b0

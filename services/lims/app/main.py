@@ -24,7 +24,7 @@ from services.shared.middleware import (
     limiter,
     rate_limit_exception_handler,
 )
-from services.shared.observability import setup_metrics
+from services.shared.observability import setup_metrics, setup_tracing
 
 # structlog setup — once at import time so any module-level loggers
 # created later inherit the config. (Session 4.2)
@@ -79,6 +79,9 @@ app.include_router(eln_router)
 # Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER routers
 # so the instrumentator sees the full route map for path templating.
 setup_metrics(app, service_name="lims")
+
+# Phase A6: OpenTelemetry tracing. No-op when OTEL_DISABLED=true.
+setup_tracing(service_name="lims", fastapi_app=app)
 
 
 @app.get("/")
