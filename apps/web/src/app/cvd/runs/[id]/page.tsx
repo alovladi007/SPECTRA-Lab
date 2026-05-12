@@ -24,6 +24,8 @@ import { StressBar } from "@/components/cvd/metrics/StressBar";
 import { AdhesionChip, AdhesionDetail } from "@/components/cvd/metrics/AdhesionChip";
 import { AlertList } from "@/components/cvd/metrics/AlertBanner";
 import { RealTimeMonitor } from "@/components/cvd/RealTimeMonitor";
+import { WaferMap, type WaferPoint } from "@/components/cvd/metrics/WaferMap";
+import { useCVDWebSocket } from "@/hooks/useCVDWebSocket";
 import {
   LineChart,
   Line,
@@ -90,6 +92,44 @@ export default function RunDetailPage() {
       return response.json();
     },
     enabled: !!run,
+  });
+
+  // Fetch wafer-map measurement points (x/y/value triples). Optional —
+  // when the backend hasn't computed map data yet (e.g. mid-run, or no
+  // post-deposition metrology has landed), the endpoint returns an empty
+  // array and the Wafer Map tab renders a friendly "no data" state.
+  const { data: waferPoints } = useQuery<WaferPoint[]>({
+    queryKey: ["cvd-run-wafer-map", runId],
+    queryFn: async () => {
+      const response = await fetch(`http://localhost:8001/api/cvd/runs/${runId}/wafer-map`);
+      if (response.status === 404) return []; // endpoint not yet implemented or no data
+      if (!response.ok) throw new Error("Failed to fetch wafer map");
+      return response.json();
+    },
+    enabled: !!run,
+    retry: false, // 404 is a normal "no data" condition; don't retry
+  });
+
+  // Subscribe to the run's live event stream. Phase A7 — replaces the
+  // 2s telemetry polling on running runs with a server-push channel.
+  // The `events` array accumulates over the request lifetime so the
+  // Activity tab can show what's flowed in. Only connect for runs
+  // that are still active — completed runs have no further updates.
+  const isActiveRun =
+    run?.status === "running" || run?.status === "queued" || run?.status === "paused";
+  const ws = useCVDWebSocket({
+    runId,
+    autoReconnect: isActiveRun,
+    onEvent: (evt) => {
+      // For now we just collect — a future iteration can dispatch into
+      // the runs store (Phase 7.1's Zustand) so the run cards on the
+      // /cvd/runs index also update live.
+      if (evt.event_type === "metrics_update") {
+        // Hint that telemetry has changed; the React-Query cache will
+        // be refreshed on the next interval. Avoids spamming the API
+        // with per-event refetches.
+      }
+    },
   });
 
   if (isLoading) {
@@ -337,10 +377,37 @@ export default function RunDetailPage() {
           <CardDescription>Telemetry, predictions, and alerts</CardDescription>
         </CardHeader>
         <CardContent>
+          {/* Live-connection indicator. Lit while the WebSocket is open;
+              dim when the run is no longer active or the socket is down.
+              Hooks the dormant useCVDWebSocket hook into a real UI signal. */}
+          <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+            <span
+              className={
+                "inline-block h-2 w-2 rounded-full " +
+                (ws.connectionState === "connected"
+                  ? "bg-green-500"
+                  : ws.connectionState === "connecting"
+                    ? "bg-amber-500 animate-pulse"
+                    : "bg-zinc-400")
+              }
+              aria-label={`WebSocket ${ws.connectionState}`}
+            />
+            <span>
+              Live updates:{" "}
+              <span className="font-mono">{ws.connectionState}</span>
+              {ws.events.length > 0 && (
+                <span className="ml-2">
+                  ({ws.events.length} event{ws.events.length === 1 ? "" : "s"})
+                </span>
+              )}
+            </span>
+          </div>
+
           <Tabs defaultValue="telemetry" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="telemetry">Telemetry</TabsTrigger>
               <TabsTrigger value="predictions">Predictions</TabsTrigger>
+              <TabsTrigger value="wafer-map">Wafer Map</TabsTrigger>
               <TabsTrigger value="alerts">Alerts ({mockAlerts.length})</TabsTrigger>
               <TabsTrigger value="parameters">Parameters</TabsTrigger>
             </TabsList>
@@ -456,6 +523,34 @@ export default function RunDetailPage() {
                 <strong>Model Confidence:</strong> Predictions are based on real-time process parameters
                 and historical data. Current model confidence: 92%.
               </div>
+            </TabsContent>
+
+            <TabsContent value="wafer-map" className="mt-6">
+              {/* Phase A7: wires the dormant WaferMap.tsx component to
+                  the run-detail page. When the backend has post-deposition
+                  metrology data the visualization shows actual measurement
+                  points; otherwise it renders a friendly "no data" panel. */}
+              {waferPoints && waferPoints.length > 0 ? (
+                <WaferMap
+                  points={waferPoints}
+                  parameter="Thickness"
+                  unit="nm"
+                  colorScale="viridis"
+                  showLegend
+                  showGrid
+                  highlightOutliers
+                  size="lg"
+                />
+              ) : (
+                <div className="rounded-md border border-dashed bg-muted/30 p-8 text-center text-sm text-muted-foreground">
+                  <p className="font-medium">No wafer-map data available yet</p>
+                  <p className="mt-2">
+                    Wafer-level measurements appear here after post-deposition
+                    metrology completes. For an in-flight run the map populates
+                    once the first measurement points land.
+                  </p>
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="alerts" className="mt-6">
