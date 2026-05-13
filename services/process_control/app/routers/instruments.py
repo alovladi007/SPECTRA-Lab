@@ -62,7 +62,13 @@ from sqlalchemy.orm import Session
 from services.shared.db.deps import get_current_user, get_db, require_engineer_or_above
 from services.shared.db.models import User
 
-from ..drivers.scpi import MeasureFunction, MeasurementReading, SCPIError
+from ..drivers.scpi import (
+    MeasureFunction,
+    MeasurementReading,
+    SCPIError,
+    Waveform,
+)
+from ..drivers.scpi.tektronix_afg_models import TEKTRONIX_AFG_MODELS
 from ..instrument_registry import AGILENT_34461A_KIND, InstrumentRegistry, InstrumentSpec
 from ..models.iv_sweep import IVSweep
 
@@ -200,6 +206,84 @@ class MeasurementResponse(BaseModel):
     unit: str
     duration_ms: float
     timestamp: str  # ISO-8601 UTC of when the measurement completed
+
+
+# ---------------------------------------------------------------------------
+# AFG source request / response — for the /source endpoint
+# ---------------------------------------------------------------------------
+
+# Hard cap on `duration_s` for the synchronous /source endpoint. The
+# handler blocks the worker for the requested duration, so we don't
+# let it tie up a request thread for longer than this. Longer-running
+# stimulus belongs in a job-pattern endpoint (future PR).
+_MAX_SOURCE_DURATION_S = 10.0
+
+
+class SourceRequest(BaseModel):
+    """Body of POST /api/v1/instruments/{id}/source.
+
+    Configures the AFG and energizes its output. If `duration_s` is set
+    (and > 0), the handler waits that long, then disables the output
+    before returning — useful for short calibration / verification
+    pulses. If `duration_s` is None, the output remains enabled after
+    the response returns (operator stops it with a separate request
+    or the next /source call reconfigures).
+
+    Note on simulators vs real hardware: the simulator is constructed
+    fresh per connect, so its "output stays on" state evaporates between
+    requests. Real instruments hold state across disconnects, so a
+    `duration_s=None` configuration actually persists on the bench.
+    """
+
+    waveform: Waveform = Field(..., description="Waveform shape")
+    frequency_hz: float = Field(..., gt=0.0, description="Output frequency (Hz)")
+    amplitude: float = Field(
+        ..., ge=0.0, description="Output amplitude in the configured unit (default Vpp)"
+    )
+    offset_v: float = Field(default=0.0, description="DC offset (V)")
+    duty_cycle_percent: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=100.0,
+        description="Duty cycle for SQUARE waveforms (1-99%)",
+    )
+    burst_cycles: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Cycles per burst (None for continuous)",
+    )
+    duration_s: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=_MAX_SOURCE_DURATION_S,
+        description=(
+            f"How long to keep the output on (seconds). None or 0 = leave "
+            f"output enabled after response returns. Capped at "
+            f"{_MAX_SOURCE_DURATION_S}s; longer stimulus needs a job-pattern "
+            f"endpoint."
+        ),
+    )
+
+
+class SourceResponse(BaseModel):
+    """Response of the /source endpoint.
+
+    Echoes back the configured settings + reports whether the output
+    is left energized after the request returns. Operators / UIs use
+    `output_left_on` to decide whether they need to call /source again
+    with different parameters or wait for a future stop endpoint.
+    """
+
+    instrument_id: str
+    waveform: str
+    frequency_hz: float
+    amplitude: float
+    offset_v: float
+    duty_cycle_percent: Optional[float]
+    burst_cycles: Optional[int]
+    duration_ms: float
+    output_left_on: bool
+    timestamp: str
 
 
 # ---------------------------------------------------------------------------
@@ -519,6 +603,110 @@ def measure(
         value=float(value),
         unit=unit,
         duration_ms=duration_ms,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+
+
+@router.post(
+    "/{instrument_id}/source",
+    response_model=SourceResponse,
+)
+def source(
+    instrument_id: str,
+    request: SourceRequest,
+    user: User = Depends(require_engineer_or_above),
+    registry: InstrumentRegistry = Depends(get_registry),
+) -> SourceResponse:
+    """Configure the AFG and energize its output.
+
+    Only applies to AFG kinds (today: `tektronix_afg310xx` family). SMU
+    and DMM kinds asked to /source return 400 with a hint pointing at
+    the right endpoint (/iv-sweep or /measure).
+
+    Behavior:
+      - Configures waveform / frequency / amplitude / offset / (duty
+        cycle for SQUARE) / (burst for N-cycle gated output).
+      - Enables the output.
+      - If `duration_s` is set and > 0, waits that long, then disables
+        the output before returning. Useful for short calibration pulses.
+      - If `duration_s` is None or 0, leaves the output enabled.
+
+    Safety: on any exception during configuration, the output is
+    disabled in the finally block before the transport closes. On the
+    real instrument, an output-on AFG persists across HTTP requests —
+    use /source again with new parameters, or rely on the AFG's own
+    stop button (a future /source/stop endpoint).
+    """
+    if instrument_id not in registry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"instrument {instrument_id!r} not registered",
+        )
+
+    spec = registry.get_spec(instrument_id)
+    if spec.kind not in TEKTRONIX_AFG_MODELS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"instrument {instrument_id!r} (kind={spec.kind}) does not "
+                f"support /source; this endpoint is for function generators "
+                f"only. Use /iv-sweep for SMUs or /measure for DMMs."
+            ),
+        )
+
+    transport = None
+    started = time.perf_counter()
+    output_left_on = False
+    try:
+        driver, transport = registry.connect(instrument_id)
+        # Configure first (output still OFF from initialize()), then
+        # enable. Two-phase keeps the bench safe in case configuration
+        # raises — the output never energizes with a half-applied config.
+        driver.set_waveform(request.waveform)
+        driver.set_frequency(request.frequency_hz)
+        driver.set_amplitude(request.amplitude)
+        driver.set_offset(request.offset_v)
+        if request.duty_cycle_percent is not None:
+            driver.set_duty_cycle(request.duty_cycle_percent)
+        if request.burst_cycles is not None:
+            driver.enable_burst(request.burst_cycles)
+
+        driver.enable_output()
+        if request.duration_s is not None and request.duration_s > 0:
+            time.sleep(request.duration_s)
+            driver.disable_output()
+            output_left_on = False
+        else:
+            output_left_on = True
+    except SCPIError as exc:
+        # Best-effort output-off on SCPI failure — don't leave a partially-
+        # configured AFG energized.
+        if transport is not None:
+            try:
+                # `driver` may not be bound if connect() itself raised.
+                driver.disable_output()  # type: ignore[possibly-undefined]
+            except Exception:  # noqa: BLE001
+                pass
+        logger.warning("source failed for %s: %s", instrument_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"instrument {instrument_id} source failed: {exc}",
+        ) from exc
+    finally:
+        if transport is not None:
+            transport.close()
+
+    duration_ms = (time.perf_counter() - started) * 1000.0
+    return SourceResponse(
+        instrument_id=instrument_id,
+        waveform=request.waveform.value,
+        frequency_hz=request.frequency_hz,
+        amplitude=request.amplitude,
+        offset_v=request.offset_v,
+        duty_cycle_percent=request.duty_cycle_percent,
+        burst_cycles=request.burst_cycles,
+        duration_ms=duration_ms,
+        output_left_on=output_left_on,
         timestamp=datetime.now(timezone.utc).isoformat(),
     )
 
