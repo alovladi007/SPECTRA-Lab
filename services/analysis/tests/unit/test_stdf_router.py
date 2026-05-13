@@ -39,7 +39,6 @@ from services.shared.db.deps import (  # noqa: E402
 )
 from services.shared.db.models import User, UserRole  # noqa: E402
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
