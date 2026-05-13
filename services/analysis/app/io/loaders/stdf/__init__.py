@@ -57,6 +57,15 @@ from .records import (
     RecordHeader,
     UnknownRecord,
 )
+from .summary import (
+    ParametricSummary,
+    WaferMap,
+    WaferMapEntry,
+    YieldSummary,
+    build_wafer_map,
+    compute_parametric_summary,
+    compute_yield_summary,
+)
 from .writer import write_records
 
 __all__ = [
@@ -65,10 +74,17 @@ __all__ = [
     "PIR",
     "PRR",
     "PTR",
+    "ParametricSummary",
     "RecordHeader",
     "STDFParseError",
     "STDFReader",
     "UnknownRecord",
+    "WaferMap",
+    "WaferMapEntry",
+    "YieldSummary",
+    "build_wafer_map",
+    "compute_parametric_summary",
+    "compute_yield_summary",
     "parse_records",
     "write_records",
 ]
