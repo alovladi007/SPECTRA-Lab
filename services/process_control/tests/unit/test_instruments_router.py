@@ -659,6 +659,284 @@ def test_iv_sweep_works_against_keysight_b2900(
     assert rows[0].instrument_id == "b2901a-bench"
 
 
+# ---------------------------------------------------------------------------
+# POST /api/v1/instruments/{id}/source  — AFG source endpoint
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def registry_with_afg_smu_dmm() -> InstrumentRegistry:
+    """Registry holding one AFG + one SMU + one DMM. Lets us test the
+    kind-dispatch on /source: only the AFG kind should be allowed."""
+    return InstrumentRegistry(
+        specs=[
+            InstrumentSpec(
+                instrument_id="afg-1",
+                kind="tektronix_afg31052",
+                visa_address=None,
+            ),
+            InstrumentSpec(
+                instrument_id="smu-1",
+                kind="keithley_2400",
+                visa_address=None,
+            ),
+            InstrumentSpec(
+                instrument_id="dmm-1",
+                kind="agilent_34461a",
+                visa_address=None,
+            ),
+        ]
+    )
+
+
+@pytest.fixture()
+def client_with_afg_smu_dmm(
+    app_with_routes: FastAPI,
+    registry_with_afg_smu_dmm: InstrumentRegistry,
+    test_db_session: Session,
+) -> Iterator[TestClient]:
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
+    app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_afg_smu_dmm
+
+    with TestClient(app_with_routes) as client:
+        yield client
+
+
+def test_source_sine_wave_leaves_output_on(client_with_afg_smu_dmm: TestClient):
+    """With no `duration_s`, the AFG output stays energized after the
+    response returns. Echoes back the configured settings."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/afg-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 1000.0,
+            "amplitude": 2.0,
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["instrument_id"] == "afg-1"
+    assert body["waveform"] == "SIN"
+    assert body["frequency_hz"] == 1000.0
+    assert body["amplitude"] == 2.0
+    assert body["offset_v"] == 0.0
+    assert body["output_left_on"] is True
+    assert body["duration_ms"] > 0.0
+
+
+def test_source_with_duration_disables_output_when_done(
+    client_with_afg_smu_dmm: TestClient,
+):
+    """A short `duration_s` triggers the auto-stop path: configure →
+    enable → sleep → disable. `output_left_on` must be False."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/afg-1/source",
+        json={
+            "waveform": "SQU",
+            "frequency_hz": 500.0,
+            "amplitude": 1.0,
+            "duty_cycle_percent": 25.0,
+            "duration_s": 0.05,  # 50 ms — short enough to keep tests fast
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["waveform"] == "SQU"
+    assert body["duty_cycle_percent"] == 25.0
+    assert body["output_left_on"] is False
+    # Duration must reflect the sleep + connect + close overhead. Lower
+    # bound is 50 ms; upper bound generous to avoid CI-host flakiness.
+    assert body["duration_ms"] >= 50.0
+
+
+def test_source_with_offset(client_with_afg_smu_dmm: TestClient):
+    """DC offset round-trips through the request body."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/afg-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 100.0,
+            "amplitude": 1.0,
+            "offset_v": 0.5,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["offset_v"] == 0.5
+
+
+def test_source_with_burst(client_with_afg_smu_dmm: TestClient):
+    """Burst mode (N-cycle gated output) round-trips."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/afg-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 1000.0,
+            "amplitude": 1.0,
+            "burst_cycles": 10,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["burst_cycles"] == 10
+
+
+def test_source_rejects_smu_kind(client_with_afg_smu_dmm: TestClient):
+    """Keithley SMU asked to /source must return 400 with a hint at /iv-sweep."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/smu-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 1000.0,
+            "amplitude": 1.0,
+        },
+    )
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "function generators only" in detail
+    assert "iv-sweep" in detail
+
+
+def test_source_rejects_dmm_kind(client_with_afg_smu_dmm: TestClient):
+    """DMM asked to /source must return 400 with a hint at /measure."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/dmm-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 1000.0,
+            "amplitude": 1.0,
+        },
+    )
+    assert response.status_code == 400
+    assert "/measure" in response.json()["detail"]
+
+
+def test_source_rejects_unknown_instrument(client_with_afg_smu_dmm: TestClient):
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/no-such/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 1000.0,
+            "amplitude": 1.0,
+        },
+    )
+    assert response.status_code == 404
+
+
+def test_source_rejects_overlong_duration(client_with_afg_smu_dmm: TestClient):
+    """`duration_s` is capped at 10s — anything longer must 422
+    (Pydantic boundary validation) before any SCPI runs."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/afg-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 1000.0,
+            "amplitude": 1.0,
+            "duration_s": 60.0,
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_source_rejects_negative_frequency(client_with_afg_smu_dmm: TestClient):
+    """Frequency must be > 0 (Pydantic constraint)."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/afg-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": -100.0,
+            "amplitude": 1.0,
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_source_rejects_negative_amplitude(client_with_afg_smu_dmm: TestClient):
+    """Amplitude must be >= 0 (Pydantic constraint)."""
+    response = client_with_afg_smu_dmm.post(
+        "/api/v1/instruments/afg-1/source",
+        json={
+            "waveform": "SIN",
+            "frequency_hz": 1000.0,
+            "amplitude": -1.0,
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_source_502_on_scpi_error(
+    app_with_routes,
+    registry_with_afg_smu_dmm,
+    test_db_session,
+):
+    """SCPIError mid-source bubbles as 502 with the instrument id."""
+    from app.drivers.scpi import SCPIError
+
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
+    app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_afg_smu_dmm
+
+    with patch("app.routers.instruments.InstrumentRegistry.connect") as mocked_connect:
+
+        class _Boom:
+            def set_waveform(self, *_a, **_kw):
+                raise SCPIError("afg timed out")
+
+            def disable_output(self):
+                pass
+
+            def identity(self):
+                return "x"
+
+        class _NoopTransport:
+            def close(self):
+                pass
+
+        mocked_connect.return_value = (_Boom(), _NoopTransport())
+
+        with TestClient(app_with_routes) as client:
+            response = client.post(
+                "/api/v1/instruments/afg-1/source",
+                json={
+                    "waveform": "SIN",
+                    "frequency_hz": 1000.0,
+                    "amplitude": 1.0,
+                },
+            )
+
+    assert response.status_code == 502
+    assert "afg timed out" in response.json()["detail"]
+
+
+def test_source_rbac_blocks_viewer(
+    app_with_routes,
+    registry_with_afg_smu_dmm,
+    test_db_session,
+):
+    """Viewer gets 403 before any SCPI runs — same gate as /iv-sweep
+    and /measure. AFG energizes outputs, so engineer-or-above is the
+    correct tier."""
+    viewer = _seed_user(test_db_session, UserRole.VIEWER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: viewer
+    # require_engineer_or_above NOT overridden — let the real check fire.
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_afg_smu_dmm
+
+    with TestClient(app_with_routes) as client:
+        response = client.post(
+            "/api/v1/instruments/afg-1/source",
+            json={
+                "waveform": "SIN",
+                "frequency_hz": 1000.0,
+                "amplitude": 1.0,
+            },
+        )
+    assert response.status_code == 403
+
+
 def test_identity_works_against_keysight_b2900(
     app_with_routes,
     test_db_session,
