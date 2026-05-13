@@ -86,6 +86,41 @@ class Keithley2420Simulator(Keithley2400Simulator):
     IDN_STRING = "KEITHLEY INSTRUMENTS INC.,MODEL 2420,SIM-0001,SIM-1.0.0"
 
 
+class Keithley2401Simulator(Keithley2400Simulator):
+    """SCPI simulator for the Keithley 2401 — low-voltage 2400 sibling.
+
+    The 2401 trades the 2400's ±200 V range for a tighter ±20 V at the
+    same ±1.05 A current envelope. Useful when low-voltage precision
+    matters more than headroom (small-signal MOSFET I-V, thermocouple
+    sourcing, low-V solar-cell J-V).
+    """
+
+    IDN_STRING = "KEITHLEY INSTRUMENTS INC.,MODEL 2401,SIM-0001,SIM-1.0.0"
+
+
+class Keithley2425Simulator(Keithley2400Simulator):
+    """SCPI simulator for the Keithley 2425 — wider-envelope 2400.
+
+    Reaches both 100 V and 3 A, sitting between the 2400 (200 V / 1 A)
+    and the 2420 (60 V / 3 A). The everyday do-it-all bench tool when
+    a lab keeps just one SMU.
+    """
+
+    IDN_STRING = "KEITHLEY INSTRUMENTS INC.,MODEL 2425,SIM-0001,SIM-1.0.0"
+
+
+class Keithley2461ASimulator(Keithley2400Simulator):
+    """SCPI simulator for the Keithley 2461A — modern high-power successor.
+
+    Reaches ±100 V and ±10 A pulsed (±7 A continuous), with the same
+    SCPI surface area. Common in modern power-electronics and battery-
+    test labs. The 'A' suffix is intentional — preserved through the
+    parser's alphanumeric-model regex.
+    """
+
+    IDN_STRING = "KEITHLEY INSTRUMENTS INC.,MODEL 2461A,SIM-0001,SIM-1.0.0"
+
+
 # Canonical model table. Add a new family member by adding one row.
 # Voltage / current maxima taken from the Keithley 2400-Series Reference
 # Manual (Document Number: 2400-901-01 Rev. K), section "Source/measure
@@ -97,6 +132,13 @@ KEITHLEY_SMU_MODELS: Dict[str, KeithleySMUModelSpec] = {
         max_current=1.05,
         simulator_class=Keithley2400Simulator,
         description="General-purpose SourceMeter (±200 V / ±1 A)",
+    ),
+    "keithley_2401": KeithleySMUModelSpec(
+        name="2401",
+        max_voltage=20.0,
+        max_current=1.05,
+        simulator_class=Keithley2401Simulator,
+        description="Low-voltage SourceMeter (±20 V / ±1 A)",
     ),
     "keithley_2410": KeithleySMUModelSpec(
         name="2410",
@@ -111,6 +153,20 @@ KEITHLEY_SMU_MODELS: Dict[str, KeithleySMUModelSpec] = {
         max_current=3.15,
         simulator_class=Keithley2420Simulator,
         description="High-current SourceMeter (±60 V / ±3 A)",
+    ),
+    "keithley_2425": KeithleySMUModelSpec(
+        name="2425",
+        max_voltage=100.0,
+        max_current=3.15,
+        simulator_class=Keithley2425Simulator,
+        description="Wider-envelope SourceMeter (±100 V / ±3 A)",
+    ),
+    "keithley_2461a": KeithleySMUModelSpec(
+        name="2461A",
+        max_voltage=100.0,
+        max_current=10.0,
+        simulator_class=Keithley2461ASimulator,
+        description="High-power SourceMeter (±100 V / ±10 A pulsed)",
     ),
 }
 
