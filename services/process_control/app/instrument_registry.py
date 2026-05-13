@@ -50,7 +50,12 @@ import os
 from dataclasses import dataclass
 from typing import Dict, Iterator, List, Optional
 
+from typing import Any
+
 from .drivers.scpi import (
+    Agilent34461A,
+    Agilent34461AConfig,
+    Agilent34461ASimulator,
     InMemoryTransport,
     Keithley2400,
     Keithley2400Config,
@@ -65,6 +70,10 @@ from .drivers.scpi.keithley_models import (
     validate_compliance_against_model,
     verify_idn_matches_kind,
 )
+
+# Cross-vendor kind constants. Today there's one DMM kind; future
+# additions (Keysight B2900, Tektronix-anything, etc.) extend this set.
+AGILENT_34461A_KIND = "agilent_34461a"
 
 logger = logging.getLogger(__name__)
 
@@ -184,31 +193,51 @@ class InstrumentRegistry:
             raise KeyError(instrument_id)
         return self._specs[instrument_id]
 
-    def connect(self, instrument_id: str) -> tuple[Keithley2400, SCPITransport]:
+    def connect(self, instrument_id: str) -> tuple[Any, SCPITransport]:
         """Open a driver session for `instrument_id`. Returns the
         initialized driver + its underlying transport so the caller
         can close the transport when done.
 
-        Supports every kind in `KEITHLEY_SMU_MODELS` — today that's
-        keithley_2400 (workhorse), keithley_2410 (high-voltage),
-        keithley_2420 (high-current). Same `Keithley2400` driver class
-        for all three (SCPI dialect is identical across the family);
-        the simulator class swaps so the simulator returns the right
-        IDN string.
+        Dispatches on the configured kind:
+          - keithley_2400 / 2401 / 2410 / 2420 / 2425 / 2461a → Keithley2400
+            family driver (SCPI dialect is identical across the family;
+            the simulator class swaps so *IDN? returns the right model).
+          - agilent_34461a → Agilent34461A DMM driver. Different SCPI
+            dialect (measure-only), so genuinely a different driver
+            class; reuses SCPITransport / InMemoryTransport /
+            VisaTransport via the same architecture.
 
         Raises:
             KeyError: instrument_id is not registered.
-            ValueError: kind isn't a known Keithley SMU, or the
-                configured compliance values exceed the model's
+            ValueError: kind isn't a known SMU / DMM, or the configured
+                compliance values (SMU-only) exceed the model's
                 rated maximum.
             SCPIError: transport open failed (network, auth, etc.).
         """
         spec = self.get_spec(instrument_id)
-        if spec.kind not in KEITHLEY_SMU_MODELS:
-            raise ValueError(
-                f"Instrument {instrument_id} has unsupported kind {spec.kind!r}; "
-                f"this build supports: {sorted(KEITHLEY_SMU_MODELS.keys())}"
-            )
+
+        # Dispatch on kind. Each branch returns (driver, transport).
+        if spec.kind in KEITHLEY_SMU_MODELS:
+            return self._connect_keithley_smu(instrument_id, spec)
+        if spec.kind == AGILENT_34461A_KIND:
+            return self._connect_agilent_34461a(instrument_id, spec)
+
+        supported = sorted(list(KEITHLEY_SMU_MODELS.keys()) + [AGILENT_34461A_KIND])
+        raise ValueError(
+            f"Instrument {instrument_id} has unsupported kind {spec.kind!r}; "
+            f"this build supports: {supported}"
+        )
+
+    # ------------------------------------------------------------------
+    # Per-family connect helpers
+    # ------------------------------------------------------------------
+
+    def _connect_keithley_smu(
+        self, instrument_id: str, spec: "InstrumentSpec"
+    ) -> tuple[Keithley2400, SCPITransport]:
+        """Keithley 2400-family SourceMeter connect path. Validates
+        compliance against the model table + does IDN verification
+        post-initialize."""
 
         # Validate compliance values against the model's ceiling *before*
         # any SCPI command flies. A 2400 with voltage_compliance=500.0
@@ -285,4 +314,31 @@ class InstrumentRegistry:
                         transport.close()
                         raise
 
+        return driver, transport
+
+    def _connect_agilent_34461a(
+        self, instrument_id: str, spec: "InstrumentSpec"
+    ) -> tuple[Agilent34461A, SCPITransport]:
+        """Agilent 34461A DMM connect path. No compliance limits to
+        validate (DMM doesn't source); no IDN auto-detection yet
+        (the parser knows the Keithley shape, not Agilent's — that's
+        a future generalization).
+        """
+        if _is_simulation_mode() or spec.visa_address is None:
+            sim = Agilent34461ASimulator()
+            transport: SCPITransport = InMemoryTransport(sim)
+            logger.info(
+                "InstrumentRegistry: connecting %s (34461A) in SIMULATION mode",
+                instrument_id,
+            )
+        else:
+            transport = VisaTransport(spec.visa_address)
+            logger.info(
+                "InstrumentRegistry: connecting %s (34461A) to %s",
+                instrument_id,
+                spec.visa_address,
+            )
+
+        driver = Agilent34461A(transport, config=Agilent34461AConfig())
+        driver.initialize()
         return driver, transport

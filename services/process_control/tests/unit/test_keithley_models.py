@@ -211,11 +211,14 @@ def test_registry_rejects_over_range_compliance_at_connect():
 
 
 def test_registry_rejects_unknown_kind():
+    """A kind not in any registered family must raise. (agilent_34461a
+    used to play this role here, but it's now a real supported kind —
+    the Agilent DMM PR added it. Use a truly-fake kind instead.)"""
     registry = InstrumentRegistry(
         specs=[
             InstrumentSpec(
                 instrument_id="x",
-                kind="agilent_34461a",  # not in KEITHLEY_SMU_MODELS yet
+                kind="tektronix_dpo7000",  # no driver for this exists
                 visa_address=None,
             )
         ]
