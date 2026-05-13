@@ -49,6 +49,12 @@ Public API
 - `SCPIError` — base exception for protocol-level errors.
 """
 
+from .agilent_34461a import (
+    Agilent34461A,
+    Agilent34461AConfig,
+    MeasureFunction,
+)
+from .agilent_simulator import Agilent34461ASimulator
 from .keithley_2400 import (
     Keithley2400,
     Keithley2400Config,
@@ -76,6 +82,9 @@ from .transport import InMemoryTransport, SCPIError, SCPITransport
 from .visa_transport import VisaTransport
 
 __all__ = [
+    "Agilent34461A",
+    "Agilent34461AConfig",
+    "Agilent34461ASimulator",
     "InMemoryTransport",
     "InstrumentModelMismatch",
     "KEITHLEY_SMU_MODELS",
@@ -88,6 +97,7 @@ __all__ = [
     "Keithley2425Simulator",
     "Keithley2461ASimulator",
     "KeithleySMUModelSpec",
+    "MeasureFunction",
     "MeasurementReading",
     "OutputState",
     "SCPIError",
