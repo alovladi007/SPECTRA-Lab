@@ -62,6 +62,8 @@ from .drivers.scpi import (
     KeysightB2900,
     KeysightB2900Config,
     SCPITransport,
+    TektronixAFG31000,
+    TektronixAFG31000Config,
     VisaTransport,
 )
 from .drivers.scpi.keithley_models import (
@@ -81,6 +83,15 @@ from .drivers.scpi.keysight_b2900_models import (
 )
 from .drivers.scpi.keysight_b2900_models import (
     InstrumentModelMismatch as B2900InstrumentModelMismatch,
+)
+from .drivers.scpi.tektronix_afg_models import (
+    TEKTRONIX_AFG_MODELS,
+    get_afg_model_spec,
+    parse_afg_model_from_idn,
+    verify_afg_idn_matches_kind,
+)
+from .drivers.scpi.tektronix_afg_models import (
+    InstrumentModelMismatch as AFGInstrumentModelMismatch,
 )
 
 # Cross-vendor kind constants. Today there's one DMM kind; future
@@ -222,12 +233,17 @@ class InstrumentRegistry:
             dialect (measure-only), so genuinely a different driver
             class; reuses SCPITransport / InMemoryTransport /
             VisaTransport via the same architecture.
+          - tektronix_afg31021 / 31022 / 31051 / 31052 / 31101 / 31102
+            / 31151 / 31152 / 31251 / 31252 → TektronixAFG31000 driver.
+            Third instrument category — function generator (source-only,
+            V(t) waveforms). Different abstraction from both SMU and
+            DMM; same underlying transport architecture.
 
         Raises:
             KeyError: instrument_id is not registered.
-            ValueError: kind isn't a known SMU / DMM, or the configured
-                compliance values (SMU-only) exceed the model's
-                rated maximum.
+            ValueError: kind isn't a known SMU / DMM / AFG, or the
+                configured compliance values (SMU-only) exceed the
+                model's rated maximum.
             SCPIError: transport open failed (network, auth, etc.).
         """
         spec = self.get_spec(instrument_id)
@@ -239,10 +255,13 @@ class InstrumentRegistry:
             return self._connect_keysight_b2900(instrument_id, spec)
         if spec.kind == AGILENT_34461A_KIND:
             return self._connect_agilent_34461a(instrument_id, spec)
+        if spec.kind in TEKTRONIX_AFG_MODELS:
+            return self._connect_tektronix_afg(instrument_id, spec)
 
         supported = sorted(
             list(KEITHLEY_SMU_MODELS.keys())
             + list(KEYSIGHT_B2900_MODELS.keys())
+            + list(TEKTRONIX_AFG_MODELS.keys())
             + [AGILENT_34461A_KIND]
         )
         raise ValueError(
@@ -404,6 +423,72 @@ class InstrumentRegistry:
                     try:
                         verify_b2900_idn_matches_kind(spec.kind, idn)
                     except B2900InstrumentModelMismatch:
+                        transport.close()
+                        raise
+
+        return driver, transport
+
+    def _connect_tektronix_afg(
+        self, instrument_id: str, spec: "InstrumentSpec"
+    ) -> tuple[TektronixAFG31000, SCPITransport]:
+        """Tektronix AFG31000 function-generator connect path.
+
+        No compliance limits to validate (AFG is source-only; no
+        measurement-side limits matter) — the spec's voltage_compliance
+        / current_compliance fields are ignored for AFG kinds. Frequency
+        / amplitude limits are validated per-call when the driver sets
+        them (or upstream, when a future LIMS UI surfaces the model's
+        max in the form), not at connect time.
+
+        Does post-initialize IDN verification when SCPI_VERIFY_IDN is
+        on, same policy as the SMU / DMM paths.
+        """
+        model_spec = get_afg_model_spec(spec.kind)
+
+        if _is_simulation_mode() or spec.visa_address is None:
+            sim = model_spec.simulator_class()
+            transport: SCPITransport = InMemoryTransport(sim)
+            logger.info(
+                "InstrumentRegistry: connecting %s (%s) in SIMULATION mode",
+                instrument_id,
+                model_spec.name,
+            )
+        else:
+            transport = VisaTransport(spec.visa_address)
+            logger.info(
+                "InstrumentRegistry: connecting %s (%s) to %s",
+                instrument_id,
+                model_spec.name,
+                spec.visa_address,
+            )
+
+        driver = TektronixAFG31000(transport, config=TektronixAFG31000Config())
+        driver.initialize()
+
+        if _idn_verification_enabled():
+            try:
+                idn = driver.identity()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "InstrumentRegistry: IDN probe failed for %s: %s — "
+                    "continuing without verification",
+                    instrument_id,
+                    exc,
+                )
+            else:
+                detected = parse_afg_model_from_idn(idn)
+                if detected is None:
+                    logger.warning(
+                        "InstrumentRegistry: could not parse Tektronix model "
+                        "from IDN %r for %s — clone instrument or non-standard "
+                        "firmware?",
+                        idn,
+                        instrument_id,
+                    )
+                else:
+                    try:
+                        verify_afg_idn_matches_kind(spec.kind, idn)
+                    except AFGInstrumentModelMismatch:
                         transport.close()
                         raise
 
