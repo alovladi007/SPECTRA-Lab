@@ -390,3 +390,300 @@ def test_get_iv_sweep_returns_404_for_unknown_id(
 # in SessionLocal, which needs DATABASE_URL set). The auth-success
 # path is covered above; the failure-mode is FastAPI's built-in
 # behavior, not ours.
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/instruments/{id}/measure  — DMM measurement endpoint
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def registry_with_dmm_and_smu() -> InstrumentRegistry:
+    """Registry with a DMM (Agilent 34461A) AND an SMU (Keithley 2400).
+    Lets us test the kind-dispatch on the /measure endpoint — only the
+    DMM should be allowed to /measure; the SMU must be rejected with 400."""
+    return InstrumentRegistry(
+        specs=[
+            InstrumentSpec(
+                instrument_id="dmm-1",
+                kind="agilent_34461a",
+                visa_address=None,
+            ),
+            InstrumentSpec(
+                instrument_id="smu-1",
+                kind="keithley_2400",
+                visa_address=None,
+            ),
+            InstrumentSpec(
+                instrument_id="b2901a-1",
+                kind="keysight_b2901a",
+                visa_address=None,
+            ),
+        ]
+    )
+
+
+@pytest.fixture()
+def client_with_dmm_and_smu(
+    app_with_routes: FastAPI,
+    registry_with_dmm_and_smu: InstrumentRegistry,
+    test_db_session: Session,
+) -> Iterator[TestClient]:
+    """Engineer client backed by the mixed DMM+SMU registry."""
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
+    app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_dmm_and_smu
+
+    with TestClient(app_with_routes) as client:
+        yield client
+
+
+def test_measure_voltage_dc_returns_simulated_value(client_with_dmm_and_smu: TestClient):
+    """The Agilent simulator returns ~1.234 V on VOLT:DC by default. The
+    /measure endpoint surfaces that value with unit='V'."""
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/dmm-1/measure",
+        json={"function": "VOLT:DC"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["instrument_id"] == "dmm-1"
+    assert body["function"] == "VOLT:DC"
+    assert body["unit"] == "V"
+    assert body["value"] == pytest.approx(1.234, rel=0.01)
+    assert body["duration_ms"] > 0.0
+    assert body["timestamp"] is not None
+
+
+def test_measure_resistance_returns_simulated_load(client_with_dmm_and_smu: TestClient):
+    """Simulator's default load is 1.5 kΩ on resistance reads."""
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/dmm-1/measure",
+        json={"function": "RES"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["value"] == pytest.approx(1500.0, rel=0.01)
+    assert body["unit"] == "Ω"
+
+
+def test_measure_resistance_4w_uses_kelvin_path(client_with_dmm_and_smu: TestClient):
+    """`four_wire=true` flips to the FRES SCPI command. The simulator
+    doesn't model 2W-vs-4W difference (lead resistance), so the value
+    is the same as the 2W path — point of the test is that the request
+    succeeds and routes to the 4-wire driver method."""
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/dmm-1/measure",
+        json={"function": "RES", "four_wire": True},
+    )
+    assert response.status_code == 200
+    assert response.json()["value"] == pytest.approx(1500.0, rel=0.01)
+
+
+def test_measure_frequency_returns_line_frequency(client_with_dmm_and_smu: TestClient):
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/dmm-1/measure",
+        json={"function": "FREQ"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["value"] == pytest.approx(60.0, rel=0.01)
+    assert body["unit"] == "Hz"
+
+
+def test_measure_with_explicit_range(client_with_dmm_and_smu: TestClient):
+    """Explicit range passes through to the driver. The simulator
+    doesn't enforce the range, but the request must succeed without
+    error and return the simulated value."""
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/dmm-1/measure",
+        json={"function": "VOLT:DC", "range_value": 10.0},
+    )
+    assert response.status_code == 200
+    assert response.json()["value"] == pytest.approx(1.234, rel=0.01)
+
+
+def test_measure_rejects_smu_kind(client_with_dmm_and_smu: TestClient):
+    """A Keithley SMU asked to /measure must return 400 — wrong endpoint
+    for the kind. The error body must say so explicitly so the UI can
+    surface the right message to the operator."""
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/smu-1/measure",
+        json={"function": "VOLT:DC"},
+    )
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "DMMs only" in detail
+    assert "iv-sweep" in detail  # Hint the operator at the right endpoint.
+
+
+def test_measure_rejects_b2900_smu_kind(client_with_dmm_and_smu: TestClient):
+    """Same kind-rejection should apply to the B2900 SMU family."""
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/b2901a-1/measure",
+        json={"function": "VOLT:DC"},
+    )
+    assert response.status_code == 400
+
+
+def test_measure_rejects_unknown_instrument(client_with_dmm_and_smu: TestClient):
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/no-such/measure",
+        json={"function": "VOLT:DC"},
+    )
+    assert response.status_code == 404
+
+
+def test_measure_rejects_range_on_frequency(client_with_dmm_and_smu: TestClient):
+    """`frequency` is auto-ranged only on the 34461A. Passing a range
+    must return 400 rather than silently ignoring."""
+    response = client_with_dmm_and_smu.post(
+        "/api/v1/instruments/dmm-1/measure",
+        json={"function": "FREQ", "range_value": 100.0},
+    )
+    assert response.status_code == 400
+    assert "auto-range only" in response.json()["detail"]
+
+
+def test_measure_502_on_scpi_error(
+    app_with_routes,
+    registry_with_dmm_and_smu,
+    test_db_session,
+):
+    """SCPIError during measurement bubbles up as 502 with the
+    instrument id in the body — not 500."""
+    from app.drivers.scpi import SCPIError
+
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
+    app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_dmm_and_smu
+
+    with patch("app.routers.instruments.InstrumentRegistry.connect") as mocked_connect:
+
+        class _Boom:
+            def measure_voltage_dc(self, *_args, **_kwargs):
+                raise SCPIError("dmm timed out")
+
+            def identity(self):
+                return "x"
+
+        class _NoopTransport:
+            def close(self):
+                pass
+
+        mocked_connect.return_value = (_Boom(), _NoopTransport())
+
+        with TestClient(app_with_routes) as client:
+            response = client.post(
+                "/api/v1/instruments/dmm-1/measure",
+                json={"function": "VOLT:DC"},
+            )
+
+    assert response.status_code == 502
+    assert "dmm timed out" in response.json()["detail"]
+
+
+def test_measure_rbac_blocks_viewer(
+    app_with_routes,
+    registry_with_dmm_and_smu,
+    test_db_session,
+):
+    """Viewer role gets 403 before any SCPI runs — same gate as the
+    SMU sweep, even though the DMM is read-only on the DUT."""
+    viewer = _seed_user(test_db_session, UserRole.VIEWER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: viewer
+    # require_engineer_or_above NOT overridden — let the real check fire.
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry_with_dmm_and_smu
+
+    with TestClient(app_with_routes) as client:
+        response = client.post(
+            "/api/v1/instruments/dmm-1/measure",
+            json={"function": "VOLT:DC"},
+        )
+    assert response.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Cross-vendor /iv-sweep regression — B2900 must work via the same endpoint
+# as the Keithley 2400. Validates the dispatch-by-family architecture from
+# PRs #23 + #24 at the HTTP boundary.
+# ---------------------------------------------------------------------------
+
+
+def test_iv_sweep_works_against_keysight_b2900(
+    app_with_routes,
+    test_db_session,
+):
+    """The /iv-sweep endpoint is driver-agnostic at the HTTP layer —
+    the registry returns whatever driver the kind maps to, and the
+    handler calls `driver.voltage_sweep(...)`. Both Keithley2400 and
+    KeysightB2900 implement that contract, so the same endpoint must
+    work for either kind."""
+    registry = InstrumentRegistry(
+        specs=[
+            InstrumentSpec(
+                instrument_id="b2901a-bench",
+                kind="keysight_b2901a",
+                visa_address=None,
+                voltage_compliance=10.0,
+                current_compliance=0.5,
+            )
+        ]
+    )
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
+    app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry
+
+    with TestClient(app_with_routes) as client:
+        response = client.post(
+            "/api/v1/instruments/b2901a-bench/iv-sweep",
+            json={"start_v": 0.0, "stop_v": 5.0, "steps": 10},
+        )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["instrument_id"] == "b2901a-bench"
+    assert len(body["readings"]) == 10
+    assert body["readings"][-1]["voltage"] == pytest.approx(5.0, rel=0.01)
+    # Persisted just like the Keithley case.
+    assert body["sweep_id"] is not None
+    rows = test_db_session.query(IVSweep).all()
+    assert len(rows) == 1
+    assert rows[0].instrument_id == "b2901a-bench"
+
+
+def test_identity_works_against_keysight_b2900(
+    app_with_routes,
+    test_db_session,
+):
+    """/identity must also work cross-vendor — should return the
+    B2900's "Keysight Technologies,B2901A,..." IDN."""
+    registry = InstrumentRegistry(
+        specs=[
+            InstrumentSpec(
+                instrument_id="b2901a-bench",
+                kind="keysight_b2901a",
+                visa_address=None,
+            )
+        ]
+    )
+    engineer = _seed_user(test_db_session, UserRole.ENGINEER)
+    app_with_routes.dependency_overrides[get_current_user] = lambda: engineer
+    app_with_routes.dependency_overrides[require_engineer_or_above] = lambda: engineer
+    app_with_routes.dependency_overrides[get_db] = lambda: test_db_session
+    app_with_routes.dependency_overrides[get_registry] = lambda: registry
+
+    with TestClient(app_with_routes) as client:
+        response = client.get("/api/v1/instruments/b2901a-bench/identity")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert "B2901A" in body["identity"]
+    assert "Keysight" in body["identity"]

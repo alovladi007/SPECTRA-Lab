@@ -62,8 +62,8 @@ from sqlalchemy.orm import Session
 from services.shared.db.deps import get_current_user, get_db, require_engineer_or_above
 from services.shared.db.models import User
 
-from ..drivers.scpi import MeasurementReading, SCPIError
-from ..instrument_registry import InstrumentRegistry, InstrumentSpec
+from ..drivers.scpi import MeasureFunction, MeasurementReading, SCPIError
+from ..instrument_registry import AGILENT_34461A_KIND, InstrumentRegistry, InstrumentSpec
 from ..models.iv_sweep import IVSweep
 
 logger = logging.getLogger(__name__)
@@ -130,6 +130,76 @@ class StoredSweep(BaseModel):
     duration_ms: Optional[float]
     started_at: Optional[str]  # ISO-8601 UTC
     completed_at: Optional[str]
+
+
+# ---------------------------------------------------------------------------
+# DMM measurement request / response — for the /measure endpoint
+# ---------------------------------------------------------------------------
+
+# Map driver MeasureFunction tokens to (driver-method-name, unit) tuples.
+# Used by the /measure endpoint to dispatch on the requested function
+# and to label the response with the correct SI unit.
+_DMM_FUNCTION_DISPATCH = {
+    MeasureFunction.VOLTAGE_DC: ("measure_voltage_dc", "V"),
+    MeasureFunction.VOLTAGE_AC: ("measure_voltage_ac", "V"),
+    MeasureFunction.CURRENT_DC: ("measure_current_dc", "A"),
+    MeasureFunction.CURRENT_AC: ("measure_current_ac", "A"),
+    MeasureFunction.RESISTANCE: ("measure_resistance", "Ω"),
+    MeasureFunction.FREQUENCY: ("measure_frequency", "Hz"),
+}
+
+# Functions that take an explicit-range parameter. `measure_frequency`
+# is auto-ranged only — passing a range to it would be a 400.
+_DMM_RANGE_CAPABLE_FUNCTIONS = {
+    MeasureFunction.VOLTAGE_DC,
+    MeasureFunction.VOLTAGE_AC,
+    MeasureFunction.CURRENT_DC,
+    MeasureFunction.CURRENT_AC,
+    MeasureFunction.RESISTANCE,
+}
+
+
+class MeasurementRequest(BaseModel):
+    """Body of POST /api/v1/instruments/{id}/measure.
+
+    `function` is one of the canonical DMM functions (V/A in DC or AC,
+    resistance 2-wire or 4-wire, frequency). `range_value` is the
+    optional explicit range — when omitted, the DMM auto-ranges.
+
+    `four_wire` switches the resistance measurement to 4-wire (Kelvin)
+    sensing. Required for low-resistance / lead-resistance-sensitive
+    measurements (sheet resistance, low-Rcontact). Ignored for any
+    function other than RESISTANCE.
+    """
+
+    function: MeasureFunction = Field(
+        ..., description="What to measure: voltage_dc, current_dc, resistance, etc."
+    )
+    range_value: Optional[float] = Field(
+        default=None,
+        description="Explicit measurement range. None for auto-range.",
+    )
+    four_wire: bool = Field(
+        default=False,
+        description="Use 4-wire (Kelvin) sensing. Only applies to resistance.",
+    )
+
+
+class MeasurementResponse(BaseModel):
+    """Response of the /measure endpoint.
+
+    `value` is the measurement in SI units; `unit` is the human-readable
+    label ("V", "A", "Ω", "Hz") for UI rendering. `duration_ms` is wall-
+    clock time including connect + measure + close — useful for surfacing
+    slow instruments in the LIMS.
+    """
+
+    instrument_id: str
+    function: str  # the same MeasureFunction token from the request
+    value: float
+    unit: str
+    duration_ms: float
+    timestamp: str  # ISO-8601 UTC of when the measurement completed
 
 
 # ---------------------------------------------------------------------------
@@ -354,6 +424,103 @@ def iv_sweep(
 # ---------------------------------------------------------------------------
 # GET /api/v1/instruments/iv-sweeps/{sweep_id}
 # ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/{instrument_id}/measure",
+    response_model=MeasurementResponse,
+)
+def measure(
+    instrument_id: str,
+    request: MeasurementRequest,
+    user: User = Depends(require_engineer_or_above),
+    registry: InstrumentRegistry = Depends(get_registry),
+) -> MeasurementResponse:
+    """Run a single-shot DMM measurement and return the value.
+
+    Only applies to DMM kinds (today: `agilent_34461a`). SMU kinds (any
+    Keithley 2400-family or Keysight B2900-family) don't expose a
+    single-value measurement abstraction — they always return V+I as
+    a pair, which is the IV-sweep endpoint's domain. An SMU asked to
+    /measure returns 400.
+
+    Auth: engineer-or-above. A DMM is read-only on the DUT (no source
+    energization), but bench instruments are shared lab resources;
+    matching the SMU sweep's gate keeps the role surface uniform.
+    Future read-only "monitoring" endpoints (continuous logging) can
+    relax to viewer-or-above if the use case warrants.
+    """
+    if instrument_id not in registry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"instrument {instrument_id!r} not registered",
+        )
+
+    spec = registry.get_spec(instrument_id)
+    if spec.kind != AGILENT_34461A_KIND:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"instrument {instrument_id!r} (kind={spec.kind}) does not "
+                f"support /measure; this endpoint is for DMMs only. Use "
+                f"/iv-sweep for SMU kinds."
+            ),
+        )
+
+    if request.function not in _DMM_FUNCTION_DISPATCH:
+        # Should be unreachable via the Pydantic enum, but defense-in-depth
+        # in case the enum is extended without updating the dispatch table.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"unsupported measurement function: {request.function}",
+        )
+
+    method_name, unit = _DMM_FUNCTION_DISPATCH[request.function]
+
+    if request.range_value is not None and request.function not in _DMM_RANGE_CAPABLE_FUNCTIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"function {request.function.value!r} does not accept an "
+                f"explicit range; auto-range only"
+            ),
+        )
+
+    transport = None
+    started = time.perf_counter()
+    try:
+        driver, transport = registry.connect(instrument_id)
+        # Switch to the 4-wire variant for resistance when requested.
+        # Keeps the API surface single-method-per-function while letting
+        # the operator opt into Kelvin sensing per-measurement.
+        if request.function == MeasureFunction.RESISTANCE and request.four_wire:
+            method_name = "measure_resistance_4w"
+        method = getattr(driver, method_name)
+
+        if request.function in _DMM_RANGE_CAPABLE_FUNCTIONS and request.range_value is not None:
+            # All range-capable methods accept a single positional float.
+            value = method(request.range_value)
+        else:
+            value = method()
+    except SCPIError as exc:
+        logger.warning("measure failed for %s: %s", instrument_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"instrument {instrument_id} measurement failed: {exc}",
+        ) from exc
+    finally:
+        if transport is not None:
+            transport.close()
+
+    duration_ms = (time.perf_counter() - started) * 1000.0
+    return MeasurementResponse(
+        instrument_id=instrument_id,
+        function=request.function.value,
+        value=float(value),
+        unit=unit,
+        duration_ms=duration_ms,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
 
 
 @router.get("/iv-sweeps/{sweep_id}", response_model=StoredSweep)
