@@ -94,10 +94,46 @@ from .keysight_b2900_models import (
 )
 from .keysight_b2900_simulator import KeysightB2900Simulator
 from .simulator import Keithley2400Simulator
+from .tektronix_afg31000 import (
+    OutputImpedance,
+    TektronixAFG31000,
+    TektronixAFG31000Config,
+    VoltageUnit,
+    Waveform,
+)
+from .tektronix_afg_models import (
+    AFG31021Simulator,
+    AFG31022Simulator,
+    AFG31051Simulator,
+    AFG31052Simulator,
+    AFG31101Simulator,
+    AFG31102Simulator,
+    AFG31151Simulator,
+    AFG31152Simulator,
+    AFG31251Simulator,
+    AFG31252Simulator,
+    TEKTRONIX_AFG_MODELS,
+    TektronixAFGModelSpec,
+    get_afg_model_spec,
+    parse_afg_model_from_idn,
+    validate_settings_against_afg_model,
+    verify_afg_idn_matches_kind,
+)
+from .tektronix_afg_simulator import TektronixAFG31000Simulator
 from .transport import InMemoryTransport, SCPIError, SCPITransport
 from .visa_transport import VisaTransport
 
 __all__ = [
+    "AFG31021Simulator",
+    "AFG31022Simulator",
+    "AFG31051Simulator",
+    "AFG31052Simulator",
+    "AFG31101Simulator",
+    "AFG31102Simulator",
+    "AFG31151Simulator",
+    "AFG31152Simulator",
+    "AFG31251Simulator",
+    "AFG31252Simulator",
     "Agilent34461A",
     "Agilent34461AConfig",
     "Agilent34461ASimulator",
@@ -126,18 +162,30 @@ __all__ = [
     "KeysightB2962ASimulator",
     "MeasureFunction",
     "MeasurementReading",
+    "OutputImpedance",
     "OutputState",
     "SCPIError",
     "SCPITransport",
     "SenseFunction",
     "SourceFunction",
+    "TEKTRONIX_AFG_MODELS",
+    "TektronixAFG31000",
+    "TektronixAFG31000Config",
+    "TektronixAFG31000Simulator",
+    "TektronixAFGModelSpec",
     "VisaTransport",
+    "VoltageUnit",
+    "Waveform",
+    "get_afg_model_spec",
     "get_b2900_model_spec",
     "get_model_spec",
+    "parse_afg_model_from_idn",
     "parse_keysight_model_from_idn",
     "parse_model_from_idn",
     "validate_compliance_against_b2900",
     "validate_compliance_against_model",
+    "validate_settings_against_afg_model",
+    "verify_afg_idn_matches_kind",
     "verify_b2900_idn_matches_kind",
     "verify_idn_matches_kind",
 ]
