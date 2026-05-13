@@ -45,7 +45,6 @@ from typing import Dict, Iterable, List, Optional
 
 from .records import MIR, PIR, PRR, PTR
 
-
 # ---------------------------------------------------------------------------
 # Yield summary
 # ---------------------------------------------------------------------------
