@@ -59,6 +59,8 @@ from .drivers.scpi import (
     InMemoryTransport,
     Keithley2400,
     Keithley2400Config,
+    KeysightB2900,
+    KeysightB2900Config,
     SCPITransport,
     VisaTransport,
 )
@@ -70,9 +72,19 @@ from .drivers.scpi.keithley_models import (
     validate_compliance_against_model,
     verify_idn_matches_kind,
 )
+from .drivers.scpi.keysight_b2900_models import (
+    KEYSIGHT_B2900_MODELS,
+    get_b2900_model_spec,
+    parse_keysight_model_from_idn,
+    validate_compliance_against_b2900,
+    verify_b2900_idn_matches_kind,
+)
+from .drivers.scpi.keysight_b2900_models import (
+    InstrumentModelMismatch as B2900InstrumentModelMismatch,
+)
 
 # Cross-vendor kind constants. Today there's one DMM kind; future
-# additions (Keysight B2900, Tektronix-anything, etc.) extend this set.
+# additions (Tektronix-anything, etc.) extend this set.
 AGILENT_34461A_KIND = "agilent_34461a"
 
 logger = logging.getLogger(__name__)
@@ -202,6 +214,10 @@ class InstrumentRegistry:
           - keithley_2400 / 2401 / 2410 / 2420 / 2425 / 2461a → Keithley2400
             family driver (SCPI dialect is identical across the family;
             the simulator class swaps so *IDN? returns the right model).
+          - keysight_b2901a / b2902a / b2911a / b2912a / b2961a / b2962a
+            → KeysightB2900 driver. Different SCPI dialect from both
+            Keithley (no MODEL token, different source-function token,
+            different remote-sense command), same SMU abstraction.
           - agilent_34461a → Agilent34461A DMM driver. Different SCPI
             dialect (measure-only), so genuinely a different driver
             class; reuses SCPITransport / InMemoryTransport /
@@ -219,10 +235,16 @@ class InstrumentRegistry:
         # Dispatch on kind. Each branch returns (driver, transport).
         if spec.kind in KEITHLEY_SMU_MODELS:
             return self._connect_keithley_smu(instrument_id, spec)
+        if spec.kind in KEYSIGHT_B2900_MODELS:
+            return self._connect_keysight_b2900(instrument_id, spec)
         if spec.kind == AGILENT_34461A_KIND:
             return self._connect_agilent_34461a(instrument_id, spec)
 
-        supported = sorted(list(KEITHLEY_SMU_MODELS.keys()) + [AGILENT_34461A_KIND])
+        supported = sorted(
+            list(KEITHLEY_SMU_MODELS.keys())
+            + list(KEYSIGHT_B2900_MODELS.keys())
+            + [AGILENT_34461A_KIND]
+        )
         raise ValueError(
             f"Instrument {instrument_id} has unsupported kind {spec.kind!r}; "
             f"this build supports: {supported}"
@@ -311,6 +333,77 @@ class InstrumentRegistry:
                     except InstrumentModelMismatch:
                         # Tear down the transport before re-raising —
                         # otherwise the caller leaks the open session.
+                        transport.close()
+                        raise
+
+        return driver, transport
+
+    def _connect_keysight_b2900(
+        self, instrument_id: str, spec: "InstrumentSpec"
+    ) -> tuple[KeysightB2900, SCPITransport]:
+        """Keysight B2900 SMU connect path. Validates compliance against
+        the B2900 model table + does IDN verification post-initialize.
+
+        Mirrors `_connect_keithley_smu` but with the B2900-flavored
+        parser/validator. Kept as a sibling method (rather than a
+        generic SMU helper) because the IDN format and the model-table
+        layout differ in shape, not just contents.
+        """
+        validate_compliance_against_b2900(
+            spec.kind, spec.voltage_compliance, spec.current_compliance
+        )
+        model_spec = get_b2900_model_spec(spec.kind)
+
+        config = KeysightB2900Config(
+            voltage_compliance=spec.voltage_compliance,
+            current_compliance=spec.current_compliance,
+            four_wire=spec.four_wire,
+        )
+
+        if _is_simulation_mode() or spec.visa_address is None:
+            sim = model_spec.simulator_class()
+            transport: SCPITransport = InMemoryTransport(sim)
+            logger.info(
+                "InstrumentRegistry: connecting %s (%s) in SIMULATION mode",
+                instrument_id,
+                model_spec.name,
+            )
+        else:
+            transport = VisaTransport(spec.visa_address)
+            logger.info(
+                "InstrumentRegistry: connecting %s (%s) to %s",
+                instrument_id,
+                model_spec.name,
+                spec.visa_address,
+            )
+
+        driver = KeysightB2900(transport, config=config)
+        driver.initialize()
+
+        if _idn_verification_enabled():
+            try:
+                idn = driver.identity()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "InstrumentRegistry: IDN probe failed for %s: %s — "
+                    "continuing without verification",
+                    instrument_id,
+                    exc,
+                )
+            else:
+                detected = parse_keysight_model_from_idn(idn)
+                if detected is None:
+                    logger.warning(
+                        "InstrumentRegistry: could not parse Keysight model "
+                        "from IDN %r for %s — clone instrument or non-standard "
+                        "firmware?",
+                        idn,
+                        instrument_id,
+                    )
+                else:
+                    try:
+                        verify_b2900_idn_matches_kind(spec.kind, idn)
+                    except B2900InstrumentModelMismatch:
                         transport.close()
                         raise
 

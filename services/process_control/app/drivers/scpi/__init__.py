@@ -77,6 +77,22 @@ from .keithley_models import (
     validate_compliance_against_model,
     verify_idn_matches_kind,
 )
+from .keysight_b2900 import KeysightB2900, KeysightB2900Config
+from .keysight_b2900_models import (
+    KEYSIGHT_B2900_MODELS,
+    KeysightB2900ModelSpec,
+    KeysightB2901ASimulator,
+    KeysightB2902ASimulator,
+    KeysightB2911ASimulator,
+    KeysightB2912ASimulator,
+    KeysightB2961ASimulator,
+    KeysightB2962ASimulator,
+    get_b2900_model_spec,
+    parse_keysight_model_from_idn,
+    validate_compliance_against_b2900,
+    verify_b2900_idn_matches_kind,
+)
+from .keysight_b2900_simulator import KeysightB2900Simulator
 from .simulator import Keithley2400Simulator
 from .transport import InMemoryTransport, SCPIError, SCPITransport
 from .visa_transport import VisaTransport
@@ -88,6 +104,7 @@ __all__ = [
     "InMemoryTransport",
     "InstrumentModelMismatch",
     "KEITHLEY_SMU_MODELS",
+    "KEYSIGHT_B2900_MODELS",
     "Keithley2400",
     "Keithley2400Config",
     "Keithley2400Simulator",
@@ -97,6 +114,16 @@ __all__ = [
     "Keithley2425Simulator",
     "Keithley2461ASimulator",
     "KeithleySMUModelSpec",
+    "KeysightB2900",
+    "KeysightB2900Config",
+    "KeysightB2900ModelSpec",
+    "KeysightB2900Simulator",
+    "KeysightB2901ASimulator",
+    "KeysightB2902ASimulator",
+    "KeysightB2911ASimulator",
+    "KeysightB2912ASimulator",
+    "KeysightB2961ASimulator",
+    "KeysightB2962ASimulator",
     "MeasureFunction",
     "MeasurementReading",
     "OutputState",
@@ -105,8 +132,12 @@ __all__ = [
     "SenseFunction",
     "SourceFunction",
     "VisaTransport",
+    "get_b2900_model_spec",
     "get_model_spec",
+    "parse_keysight_model_from_idn",
     "parse_model_from_idn",
+    "validate_compliance_against_b2900",
     "validate_compliance_against_model",
+    "verify_b2900_idn_matches_kind",
     "verify_idn_matches_kind",
 ]
