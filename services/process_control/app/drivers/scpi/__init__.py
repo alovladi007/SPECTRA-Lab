@@ -59,11 +59,14 @@ from .keithley_2400 import (
 )
 from .keithley_models import (
     KEITHLEY_SMU_MODELS,
+    InstrumentModelMismatch,
     Keithley2410Simulator,
     Keithley2420Simulator,
     KeithleySMUModelSpec,
     get_model_spec,
+    parse_model_from_idn,
     validate_compliance_against_model,
+    verify_idn_matches_kind,
 )
 from .simulator import Keithley2400Simulator
 from .transport import InMemoryTransport, SCPIError, SCPITransport
@@ -71,6 +74,7 @@ from .visa_transport import VisaTransport
 
 __all__ = [
     "InMemoryTransport",
+    "InstrumentModelMismatch",
     "KEITHLEY_SMU_MODELS",
     "Keithley2400",
     "Keithley2400Config",
@@ -86,5 +90,7 @@ __all__ = [
     "SourceFunction",
     "VisaTransport",
     "get_model_spec",
+    "parse_model_from_idn",
     "validate_compliance_against_model",
+    "verify_idn_matches_kind",
 ]

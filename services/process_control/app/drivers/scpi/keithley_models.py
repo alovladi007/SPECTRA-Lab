@@ -26,10 +26,24 @@ that compares actual *IDN? against expected model) reads from here.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from typing import Dict, Type
+from typing import Dict, Optional, Type
 
 from .simulator import Keithley2400Simulator
+
+
+class InstrumentModelMismatch(Exception):
+    """The instrument on the wire reports a different model than configured.
+
+    Raised by `verify_idn_matches_kind` when the *IDN? response's MODEL
+    token doesn't match the kind the InstrumentRegistry was asked to
+    connect. This is almost always a wiring / config mistake — the
+    cable goes to the wrong instrument, or someone updated the
+    instrument id but not the kind. Surfacing it as a typed exception
+    lets the registry's caller distinguish this from generic transport
+    errors and present a useful message to the operator.
+    """
 
 
 @dataclass(frozen=True)
@@ -130,4 +144,56 @@ def validate_compliance_against_model(
         raise ValueError(
             f"current_compliance={current_compliance} A exceeds {spec.name} "
             f"limit ({spec.max_current} A)"
+        )
+
+
+# ---------------------------------------------------------------------------
+# IDN parsing + verification
+# ---------------------------------------------------------------------------
+
+# Match "MODEL nnnn" in a Keithley IDN response. The real-instrument
+# format is:
+#     "KEITHLEY INSTRUMENTS INC.,MODEL 2400,1234567,1.7.5"
+# Some firmware revisions emit "Keithley Instruments, Inc." (mixed case)
+# or omit the comma between fields, so the regex is permissive about
+# surrounding whitespace and case-insensitive.
+_MODEL_TOKEN_RE = re.compile(r"\bMODEL\s+([0-9A-Z]+)\b", re.IGNORECASE)
+
+
+def parse_model_from_idn(idn: str) -> Optional[str]:
+    """Extract the MODEL token from a Keithley *IDN? response.
+
+    Returns the bare model number ("2400", "2410", ...) or None if
+    the IDN doesn't contain a recognizable MODEL token (clone
+    instruments, non-Keithley devices accidentally on the LAN, garbled
+    response from a misconfigured serial transport).
+    """
+    match = _MODEL_TOKEN_RE.search(idn)
+    return match.group(1) if match else None
+
+
+def verify_idn_matches_kind(kind: str, idn: str) -> None:
+    """Raise InstrumentModelMismatch if the on-wire *IDN? doesn't
+    match the configured kind.
+
+    Treats an unparseable IDN as a warning condition handled by the
+    caller (we log it but don't raise) — clone / non-standard
+    instruments do exist in real labs, and we don't want to refuse
+    to talk to them. A successful parse that *disagrees* with the
+    configured kind, on the other hand, is almost always a cabling
+    or config mistake; surface it loudly.
+    """
+    expected = get_model_spec(kind).name
+    detected = parse_model_from_idn(idn)
+    if detected is None:
+        # Caller decides whether to log / continue / fail. Returning
+        # None here keeps the strict-vs-permissive choice at the
+        # call site rather than baking it into this validator.
+        return
+    if detected != expected:
+        raise InstrumentModelMismatch(
+            f"Configured kind={kind!r} expects MODEL {expected}, but *IDN? "
+            f"on the wire returned MODEL {detected}. Likely a cabling or "
+            f"config mistake — either fix the INSTRUMENT_<ID>_KIND env var "
+            f"or check which instrument the VISA address points at."
         )
