@@ -52,6 +52,9 @@ from app.modules.pvd.routers import router as pvd_router
 # Import CMP router (Chemical Mechanical Planarization)
 from app.modules.cmp.routers import router as cmp_router
 
+# Import STDF router (fab production-test-data ingestion)
+from app.routers.stdf import router as stdf_router
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -190,6 +193,9 @@ app.include_router(pvd_router)
 
 # Register CMP router (already has /api/cmp prefix)
 app.include_router(cmp_router)
+
+# Register STDF router (already has /api/v1/stdf prefix)
+app.include_router(stdf_router)
 
 # Phase 6.2: admin retention controls (kill switch + status).
 from .routers.admin_retention import router as admin_retention_router  # noqa: E402
