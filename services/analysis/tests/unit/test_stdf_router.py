@@ -805,10 +805,17 @@ def test_yield_trend_time_window(client_engineer: TestClient, test_db_session: S
         base_dt=base,
     )
 
-    since_iso = "2026-05-14T13:00:00+00:00"  # hour 1
-    until_iso = "2026-05-14T15:00:00+00:00"  # hour 3
-    response = client_engineer.get(f"/api/v1/stdf/trends/yield?since={since_iso}&until={until_iso}")
-    assert response.status_code == 200
+    # Pass via params= so httpx URL-encodes the `+` in the timezone
+    # offset. Building the URL by hand and embedding the raw "+" lets
+    # the URL decoder turn it into a space and Pydantic 422s.
+    response = client_engineer.get(
+        "/api/v1/stdf/trends/yield",
+        params={
+            "since": "2026-05-14T13:00:00+00:00",  # hour 1
+            "until": "2026-05-14T15:00:00+00:00",  # hour 3
+        },
+    )
+    assert response.status_code == 200, response.text
     body = response.json()
     assert body["count"] == 3
     assert [p["yield_pct"] for p in body["series"]] == [20.0, 30.0, 40.0]
