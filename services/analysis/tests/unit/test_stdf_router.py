@@ -514,12 +514,49 @@ def test_list_imports_empty(client_engineer: TestClient):
     assert body["offset"] == 0
 
 
-def test_list_imports_returns_recent_first(client_engineer: TestClient):
-    """Upload 3 files; list returns them most-recent-first."""
-    for i in range(3):
-        blob = _build_three_dut_stdf(lot_id=f"LIST-LOT-{i}")
-        resp = _upload(client_engineer, blob, filename=f"file-{i}.stdf")
-        assert resp.status_code == 200
+def test_list_imports_returns_recent_first(client_engineer: TestClient, test_db_session: Session):
+    """Upload 3 files; list returns them most-recent-first.
+
+    SQLite's CURRENT_TIMESTAMP has second-level resolution (not
+    sub-millisecond), so rapid-fire uploads in the same test can tie
+    on created_at and break a chronological-order assertion. We post
+    one upload via the endpoint (to exercise the persistence path)
+    and then seed the other two directly through the DB session with
+    explicit, distinct timestamps. The list endpoint's ordering
+    behavior is what we want to verify, not the timestamp clock."""
+    from datetime import datetime, timedelta, timezone
+
+    # One real upload to exercise the POST → persistence path.
+    blob = _build_three_dut_stdf(lot_id="LIST-LOT-0")
+    resp = _upload(client_engineer, blob, filename="file-0.stdf")
+    assert resp.status_code == 200
+    real_import = test_db_session.query(STDFImport).first()
+    # Stamp the real upload with an explicit timestamp so we control ordering.
+    base = datetime(2026, 5, 14, 12, 0, 0, tzinfo=timezone.utc)
+    real_import.created_at = base
+    test_db_session.commit()
+
+    # Seed two more rows with later timestamps so the order is
+    # deterministic regardless of clock resolution.
+    for i in (1, 2):
+        imp = STDFImport(
+            organization_id=real_import.organization_id,
+            user_id=real_import.user_id,
+            filename=f"file-{i}.stdf",
+            size_bytes=100,
+            parse_duration_ms=1.0,
+            lot_id=f"LIST-LOT-{i}",
+            total_dut=0,
+            passed=0,
+            failed=0,
+            yield_pct=0.0,
+            bin_counts={},
+            unknown_record_count=0,
+            warnings=[],
+            created_at=base + timedelta(seconds=i),
+        )
+        test_db_session.add(imp)
+    test_db_session.commit()
 
     response = client_engineer.get("/api/v1/stdf/imports")
     assert response.status_code == 200
@@ -550,12 +587,41 @@ def test_list_imports_filter_by_lot_id(client_engineer: TestClient):
     assert all(item["lot_id"] == "LOT-A" for item in body["items"])
 
 
-def test_list_imports_pagination(client_engineer: TestClient):
-    """`limit` + `offset` round-trip cleanly. 5 uploads, limit=2, offset=2
-    yields rows 3+4 (0-indexed: 2 and 3) of the 5-row reverse-chronological list."""
-    for i in range(5):
-        blob = _build_three_dut_stdf(lot_id=f"P-{i}")
-        _upload(client_engineer, blob, filename=f"page-{i}.stdf")
+def test_list_imports_pagination(client_engineer: TestClient, test_db_session: Session):
+    """`limit` + `offset` round-trip cleanly. 5 rows seeded with
+    distinct timestamps so the order is deterministic regardless
+    of the SQLite clock granularity."""
+    from datetime import datetime, timedelta, timezone
+
+    # Seed one row via the real upload path (to ensure org/user are set up),
+    # then four more directly with explicit timestamps.
+    blob = _build_three_dut_stdf(lot_id="P-0")
+    resp = _upload(client_engineer, blob, filename="page-0.stdf")
+    assert resp.status_code == 200
+    first = test_db_session.query(STDFImport).first()
+    base = datetime(2026, 5, 14, 12, 0, 0, tzinfo=timezone.utc)
+    first.created_at = base
+    test_db_session.commit()
+
+    for i in range(1, 5):
+        imp = STDFImport(
+            organization_id=first.organization_id,
+            user_id=first.user_id,
+            filename=f"page-{i}.stdf",
+            size_bytes=100,
+            parse_duration_ms=1.0,
+            lot_id=f"P-{i}",
+            total_dut=0,
+            passed=0,
+            failed=0,
+            yield_pct=0.0,
+            bin_counts={},
+            unknown_record_count=0,
+            warnings=[],
+            created_at=base + timedelta(seconds=i),
+        )
+        test_db_session.add(imp)
+    test_db_session.commit()
 
     response = client_engineer.get("/api/v1/stdf/imports?limit=2&offset=2")
     assert response.status_code == 200
