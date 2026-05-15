@@ -337,18 +337,18 @@ def test_unknown_format_preserved_as_raw():
     SecsItemRaw rather than failing — partial parsing is more useful
     than refusing to read."""
     # Build a fake item with format code 0o21 (JIS-8) and 5 bytes of body.
-    fake_jis = bytes([(0o21 << 2) | 1, 5]) + b"\x88\x99\xAA\xBB\xCC"
+    fake_jis = bytes([(0o21 << 2) | 1, 5]) + b"\x88\x99\xaa\xbb\xcc"
     decoded, consumed = decode_item(fake_jis)
     assert isinstance(decoded, SecsItemRaw)
     assert decoded.format_code == 0o21
-    assert decoded.raw_body == b"\x88\x99\xAA\xBB\xCC"
+    assert decoded.raw_body == b"\x88\x99\xaa\xbb\xcc"
     assert consumed == 7
 
 
 def test_unknown_format_round_trip_is_bytewise_identical():
     """Round-trip via SecsItemRaw preserves bytes exactly — even
     unknown items survive an encode/decode cycle."""
-    original = bytes([(0o21 << 2) | 1, 3]) + b"\xAA\xBB\xCC"
+    original = bytes([(0o21 << 2) | 1, 3]) + b"\xaa\xbb\xcc"
     decoded, _ = decode_item(original)
     re_encoded = decoded.encode()
     assert re_encoded == original
@@ -374,7 +374,7 @@ def test_decode_body_overrun_raises():
 
 def test_decode_misaligned_primitive_raises():
     """U4 claims 5 bytes of body — not a multiple of 4."""
-    bad = b"\xB1\x05" + b"\x00" * 5
+    bad = b"\xb1\x05" + b"\x00" * 5
     with pytest.raises(SecsDecodeError, match="multiple of element size"):
         decode_item(bad)
 
