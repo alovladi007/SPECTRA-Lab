@@ -27,6 +27,16 @@ GET /api/v1/stdf/imports/{id}
     404 covers both "doesn't exist" and "exists but not yours under
     RLS" — distinguishing leaks tenancy info.
 
+GET /api/v1/stdf/trends/yield?part_typ=&lot_id=&since=&until=&limit=
+    → { series: [{ import_id, lot_id, created_at, yield_pct, ... }], count }
+    Yield trend chart — one point per upload, chronological ASC.
+
+GET /api/v1/stdf/trends/parametric/{test_num}?part_typ=&...
+    → { test_num, test_txt, units, series: [{ cpk, mean, std, ... }] }
+    Cpk-drift chart for a single parametric test across recent
+    uploads. Joins stdf_parametric_summaries → stdf_imports for
+    import-level filter facets.
+
 Why this set of endpoints
 -------------------------
 STDF is the binary format every modern ATE (Teradyne, Advantest, Cohu)
@@ -49,6 +59,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
@@ -201,6 +212,68 @@ class STDFImportListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+# ---------------------------------------------------------------------------
+# Trend response schemas — fab dashboards
+# ---------------------------------------------------------------------------
+
+
+class YieldTrendPoint(BaseModel):
+    """One point in the yield trend series — represents one upload.
+
+    Sized for charting: a few scalar fields per import, ordered by
+    `created_at`. UIs render this as a line chart of yield_pct over
+    time or a bar chart of pass/fail per lot."""
+
+    import_id: str
+    filename: str
+    lot_id: Optional[str]
+    part_typ: Optional[str]
+    created_at: str  # ISO-8601 UTC
+    total_dut: int
+    passed: int
+    failed: int
+    yield_pct: float
+
+
+class YieldTrendResponse(BaseModel):
+    """Response of GET /trends/yield."""
+
+    series: List[YieldTrendPoint]
+    count: int
+
+
+class ParametricTrendPoint(BaseModel):
+    """One point in the parametric Cpk-drift series for a given test_num.
+
+    Each point is one upload's summary for that test. Charting Cpk
+    over time across recent imports is the workhorse SPC view —
+    "is this test starting to drift?" is the question."""
+
+    import_id: str
+    lot_id: Optional[str]
+    part_typ: Optional[str]
+    created_at: str
+    count: int
+    mean: float
+    std: float
+    min: float
+    max: float
+    lo_limit: Optional[float]
+    hi_limit: Optional[float]
+    cpk: Optional[float]
+    out_of_limits: int
+
+
+class ParametricTrendResponse(BaseModel):
+    """Response of GET /trends/parametric/{test_num}."""
+
+    test_num: int
+    test_txt: str  # first non-empty test_txt seen across the matched rows
+    units: str  # first non-empty units seen
+    series: List[ParametricTrendPoint]
+    count: int
 
 
 # ---------------------------------------------------------------------------
@@ -548,3 +621,146 @@ def get_import(
             detail=f"stdf import {import_id} not found",
         )
     return stdf_import_to_full_payload(imp)
+
+
+# ---------------------------------------------------------------------------
+# Trend endpoints — what fab dashboards actually display
+# ---------------------------------------------------------------------------
+
+
+def _iso_or_none(dt) -> Optional[str]:
+    return dt.isoformat() if isinstance(dt, datetime) else None
+
+
+@router.get("/trends/yield", response_model=YieldTrendResponse)
+def yield_trend(
+    part_typ: Optional[str] = Query(default=None, description="Filter by part type"),
+    lot_id: Optional[str] = Query(default=None, description="Filter by lot id"),
+    since: Optional[datetime] = Query(
+        default=None,
+        description="Lower bound on created_at (ISO-8601). Inclusive.",
+    ),
+    until: Optional[datetime] = Query(
+        default=None,
+        description="Upper bound on created_at (ISO-8601). Inclusive.",
+    ),
+    limit: int = Query(default=100, ge=1, le=1000),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> YieldTrendResponse:
+    """Yield trend — one point per upload, ordered chronologically.
+
+    The headline fab dashboard chart: "yield over time across my
+    recent lots." Filter narrows to part_typ (typical for "show me
+    only PMOS-A imports") or lot_id (single-lot drill-in).
+
+    Time-window filters use `since` and `until` instead of `from`/`to`
+    to avoid the Python reserved-word collision (`from` would be a
+    syntax error as a kwarg). Both are inclusive bounds.
+
+    Series is ordered created_at ASC for charting (oldest → newest
+    is the natural reading order for trend lines)."""
+    query = db.query(STDFImport)
+    if part_typ is not None:
+        query = query.filter(STDFImport.part_typ == part_typ)
+    if lot_id is not None:
+        query = query.filter(STDFImport.lot_id == lot_id)
+    if since is not None:
+        query = query.filter(STDFImport.created_at >= since)
+    if until is not None:
+        query = query.filter(STDFImport.created_at <= until)
+
+    rows = query.order_by(STDFImport.created_at.asc()).limit(limit).all()
+    series = [
+        YieldTrendPoint(
+            import_id=str(r.id),
+            filename=r.filename,
+            lot_id=r.lot_id,
+            part_typ=r.part_typ,
+            created_at=_iso_or_none(r.created_at) or "",
+            total_dut=r.total_dut,
+            passed=r.passed,
+            failed=r.failed,
+            yield_pct=r.yield_pct,
+        )
+        for r in rows
+    ]
+    return YieldTrendResponse(series=series, count=len(series))
+
+
+@router.get(
+    "/trends/parametric/{test_num}",
+    response_model=ParametricTrendResponse,
+)
+def parametric_trend(
+    test_num: int,
+    part_typ: Optional[str] = Query(default=None),
+    lot_id: Optional[str] = Query(default=None),
+    since: Optional[datetime] = Query(default=None),
+    until: Optional[datetime] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=1000),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ParametricTrendResponse:
+    """Cpk-drift trend for a single parametric test across recent uploads.
+
+    Joins stdf_parametric_summaries → stdf_imports so we can filter
+    by import-level facets (part_typ, lot_id, time window) while
+    returning per-test stats. The compound index
+    `ix_stdf_psum_org_test_mean` is the relevant one for the
+    (organization_id, test_num) lookup.
+
+    Returns one point per import for the given test_num — Cpk over
+    time is the SPC view that catches "this test is starting to drift"
+    early. test_txt + units in the top-level response are taken from
+    the first non-empty values seen so the chart axis can be labeled
+    without per-point repetition."""
+    query = (
+        db.query(STDFParametricSummary, STDFImport)
+        .join(STDFImport, STDFParametricSummary.stdf_import_id == STDFImport.id)
+        .filter(STDFParametricSummary.test_num == test_num)
+    )
+    if part_typ is not None:
+        query = query.filter(STDFImport.part_typ == part_typ)
+    if lot_id is not None:
+        query = query.filter(STDFImport.lot_id == lot_id)
+    if since is not None:
+        query = query.filter(STDFImport.created_at >= since)
+    if until is not None:
+        query = query.filter(STDFImport.created_at <= until)
+
+    rows = query.order_by(STDFImport.created_at.asc()).limit(limit).all()
+
+    series: List[ParametricTrendPoint] = []
+    test_txt = ""
+    units = ""
+    for psum, imp in rows:
+        if not test_txt and psum.test_txt:
+            test_txt = psum.test_txt
+        if not units and psum.units:
+            units = psum.units
+        series.append(
+            ParametricTrendPoint(
+                import_id=str(imp.id),
+                lot_id=imp.lot_id,
+                part_typ=imp.part_typ,
+                created_at=_iso_or_none(imp.created_at) or "",
+                count=psum.count,
+                mean=psum.mean,
+                std=psum.std,
+                min=psum.min,
+                max=psum.max,
+                lo_limit=psum.lo_limit,
+                hi_limit=psum.hi_limit,
+                cpk=psum.cpk,
+                out_of_limits=psum.out_of_limits,
+            )
+        )
+
+    return ParametricTrendResponse(
+        test_num=test_num,
+        test_txt=test_txt,
+        units=units,
+        series=series,
+        count=len(series),
+    )

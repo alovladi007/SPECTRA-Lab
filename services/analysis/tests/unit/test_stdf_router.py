@@ -688,3 +688,349 @@ def test_get_import_rejects_malformed_uuid(client_engineer: TestClient):
     """A non-UUID path param → 422 from FastAPI's path-validation layer."""
     response = client_engineer.get("/api/v1/stdf/imports/not-a-uuid")
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# GET /trends/yield — yield trend over time
+# ---------------------------------------------------------------------------
+
+
+def _seed_imports_with_yields(
+    session: Session,
+    org_id,
+    user_id,
+    *,
+    yields: list,
+    part_typ: str = "MOSFET-A",
+    base_dt=None,
+) -> list:
+    """Seed N STDFImport rows with the given yield_pct values and
+    distinct, ordered created_at timestamps. Returns the inserted rows.
+
+    Used by trend tests so the time-ordering is deterministic
+    regardless of clock granularity."""
+    from datetime import datetime, timedelta, timezone
+
+    if base_dt is None:
+        base_dt = datetime(2026, 5, 14, 12, 0, 0, tzinfo=timezone.utc)
+    out = []
+    for i, y in enumerate(yields):
+        imp = STDFImport(
+            organization_id=org_id,
+            user_id=user_id,
+            filename=f"lot-{i}.stdf",
+            size_bytes=100,
+            parse_duration_ms=1.0,
+            lot_id=f"LOT-{i}",
+            part_typ=part_typ,
+            tstr_typ="J750",
+            total_dut=100,
+            passed=int(y),
+            failed=100 - int(y),
+            yield_pct=float(y),
+            bin_counts={},
+            unknown_record_count=0,
+            warnings=[],
+            created_at=base_dt + timedelta(hours=i),
+        )
+        session.add(imp)
+        out.append(imp)
+    session.commit()
+    return out
+
+
+def test_yield_trend_returns_chronological_series(
+    client_engineer: TestClient, test_db_session: Session
+):
+    """Yield trend returns one point per import, ordered created_at ASC.
+    Verifies the headline-dashboard chart shape."""
+    user = test_db_session.query(User).first()
+    _seed_imports_with_yields(
+        test_db_session, user.organization_id, user.id, yields=[80, 85, 90, 75, 95]
+    )
+
+    response = client_engineer.get("/api/v1/stdf/trends/yield")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 5
+    # Chronological ASC by created_at → matches insertion order.
+    assert [p["yield_pct"] for p in body["series"]] == [80.0, 85.0, 90.0, 75.0, 95.0]
+    assert [p["lot_id"] for p in body["series"]] == [
+        "LOT-0",
+        "LOT-1",
+        "LOT-2",
+        "LOT-3",
+        "LOT-4",
+    ]
+
+
+def test_yield_trend_filter_by_part_typ(client_engineer: TestClient, test_db_session: Session):
+    """part_typ filter narrows the series to one product."""
+    user = test_db_session.query(User).first()
+    _seed_imports_with_yields(
+        test_db_session,
+        user.organization_id,
+        user.id,
+        yields=[80, 90],
+        part_typ="MOSFET-A",
+    )
+    _seed_imports_with_yields(
+        test_db_session,
+        user.organization_id,
+        user.id,
+        yields=[60, 70],
+        part_typ="MOSFET-B",
+    )
+
+    response = client_engineer.get("/api/v1/stdf/trends/yield?part_typ=MOSFET-B")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 2
+    assert all(p["part_typ"] == "MOSFET-B" for p in body["series"])
+    assert [p["yield_pct"] for p in body["series"]] == [60.0, 70.0]
+
+
+def test_yield_trend_time_window(client_engineer: TestClient, test_db_session: Session):
+    """`since` / `until` filters narrow the time range. 5 imports over
+    5 hours; pick the middle 3."""
+    from datetime import datetime, timezone
+
+    user = test_db_session.query(User).first()
+    base = datetime(2026, 5, 14, 12, 0, 0, tzinfo=timezone.utc)
+    _seed_imports_with_yields(
+        test_db_session,
+        user.organization_id,
+        user.id,
+        yields=[10, 20, 30, 40, 50],
+        base_dt=base,
+    )
+
+    # Pass via params= so httpx URL-encodes the `+` in the timezone
+    # offset. Building the URL by hand and embedding the raw "+" lets
+    # the URL decoder turn it into a space and Pydantic 422s.
+    response = client_engineer.get(
+        "/api/v1/stdf/trends/yield",
+        params={
+            "since": "2026-05-14T13:00:00+00:00",  # hour 1
+            "until": "2026-05-14T15:00:00+00:00",  # hour 3
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["count"] == 3
+    assert [p["yield_pct"] for p in body["series"]] == [20.0, 30.0, 40.0]
+
+
+def test_yield_trend_empty_returns_empty_series(client_engineer: TestClient):
+    """No matching imports → empty series, count=0."""
+    response = client_engineer.get("/api/v1/stdf/trends/yield")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["series"] == []
+    assert body["count"] == 0
+
+
+def test_yield_trend_limit_caps_results(client_engineer: TestClient, test_db_session: Session):
+    """limit clamps the number of returned points."""
+    user = test_db_session.query(User).first()
+    _seed_imports_with_yields(
+        test_db_session, user.organization_id, user.id, yields=list(range(10))
+    )
+
+    response = client_engineer.get("/api/v1/stdf/trends/yield?limit=3")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 3
+
+
+def test_yield_trend_rejects_bad_limit(client_engineer: TestClient):
+    """Pydantic boundary validation: limit > 1000 → 422."""
+    response = client_engineer.get("/api/v1/stdf/trends/yield?limit=10000")
+    assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# GET /trends/parametric/{test_num} — Cpk drift over time
+# ---------------------------------------------------------------------------
+
+
+def _seed_parametric_trend(
+    session: Session,
+    org_id,
+    user_id,
+    *,
+    cpk_series: list,
+    test_num: int = 100,
+    test_txt: str = "VTH",
+    units: str = "V",
+) -> list:
+    """Seed N imports + parametric summaries with the given Cpk values
+    and ordered timestamps. Returns the parent imports."""
+    from datetime import datetime, timedelta, timezone
+
+    base = datetime(2026, 5, 14, 12, 0, 0, tzinfo=timezone.utc)
+    imports = []
+    for i, cpk in enumerate(cpk_series):
+        imp = STDFImport(
+            organization_id=org_id,
+            user_id=user_id,
+            filename=f"trend-{i}.stdf",
+            size_bytes=100,
+            parse_duration_ms=1.0,
+            lot_id=f"LOT-{i}",
+            part_typ="MOSFET-A",
+            total_dut=100,
+            passed=95,
+            failed=5,
+            yield_pct=95.0,
+            bin_counts={},
+            unknown_record_count=0,
+            warnings=[],
+            created_at=base + timedelta(hours=i),
+        )
+        session.add(imp)
+        session.flush()  # need imp.id
+        imp.parametric_summaries.append(
+            STDFParametricSummary(
+                organization_id=org_id,
+                test_num=test_num,
+                test_txt=test_txt,
+                units=units,
+                count=100,
+                invalid=0,
+                mean=1.0,
+                std=0.1,
+                min=0.7,
+                max=1.3,
+                p1=0.75,
+                p50=1.0,
+                p99=1.25,
+                lo_limit=0.5,
+                hi_limit=1.5,
+                cpk=cpk,
+                out_of_limits=0,
+            )
+        )
+        imports.append(imp)
+    session.commit()
+    return imports
+
+
+def test_parametric_trend_returns_chronological_cpk_series(
+    client_engineer: TestClient, test_db_session: Session
+):
+    """Cpk-drift trend: one point per import for the given test_num,
+    chronological ASC by import.created_at."""
+    user = test_db_session.query(User).first()
+    _seed_parametric_trend(
+        test_db_session,
+        user.organization_id,
+        user.id,
+        cpk_series=[1.67, 1.50, 1.40, 1.33, 1.20],
+        test_num=100,
+    )
+
+    response = client_engineer.get("/api/v1/stdf/trends/parametric/100")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["test_num"] == 100
+    assert body["test_txt"] == "VTH"
+    assert body["units"] == "V"
+    assert body["count"] == 5
+    # Cpk drifting downward across the 5 imports.
+    assert [p["cpk"] for p in body["series"]] == [1.67, 1.50, 1.40, 1.33, 1.20]
+    # Each point includes the import-level facets useful for grouping in the UI.
+    assert [p["lot_id"] for p in body["series"]] == [
+        "LOT-0",
+        "LOT-1",
+        "LOT-2",
+        "LOT-3",
+        "LOT-4",
+    ]
+
+
+def test_parametric_trend_filter_by_part_typ(client_engineer: TestClient, test_db_session: Session):
+    """part_typ filter on the JOIN narrows to one product."""
+    user = test_db_session.query(User).first()
+    # Two imports under MOSFET-A.
+    _seed_parametric_trend(test_db_session, user.organization_id, user.id, cpk_series=[1.5, 1.4])
+    # One under MOSFET-B (re-using the seed helper but tweaking part_typ
+    # is awkward; insert directly for the variant).
+    from datetime import datetime, timezone
+
+    imp = STDFImport(
+        organization_id=user.organization_id,
+        user_id=user.id,
+        filename="b.stdf",
+        size_bytes=100,
+        parse_duration_ms=1.0,
+        lot_id="LOT-B",
+        part_typ="MOSFET-B",
+        total_dut=100,
+        passed=50,
+        failed=50,
+        yield_pct=50.0,
+        bin_counts={},
+        unknown_record_count=0,
+        warnings=[],
+        created_at=datetime(2026, 5, 14, 20, 0, 0, tzinfo=timezone.utc),
+    )
+    test_db_session.add(imp)
+    test_db_session.flush()
+    imp.parametric_summaries.append(
+        STDFParametricSummary(
+            organization_id=user.organization_id,
+            test_num=100,
+            test_txt="VTH",
+            units="V",
+            count=100,
+            invalid=0,
+            mean=1.0,
+            std=0.1,
+            min=0.7,
+            max=1.3,
+            p1=0.75,
+            p50=1.0,
+            p99=1.25,
+            lo_limit=0.5,
+            hi_limit=1.5,
+            cpk=0.9,
+            out_of_limits=10,
+        )
+    )
+    test_db_session.commit()
+
+    response = client_engineer.get("/api/v1/stdf/trends/parametric/100?part_typ=MOSFET-B")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    assert body["series"][0]["part_typ"] == "MOSFET-B"
+    assert body["series"][0]["cpk"] == pytest.approx(0.9)
+
+
+def test_parametric_trend_unknown_test_num_returns_empty(
+    client_engineer: TestClient, test_db_session: Session
+):
+    """A test_num that doesn't exist in any import → empty series, not 404.
+    Trends naturally return empty when there's no data; 404 would conflate
+    'no data yet' with 'invalid test_num'."""
+    user = test_db_session.query(User).first()
+    _seed_parametric_trend(
+        test_db_session, user.organization_id, user.id, cpk_series=[1.5], test_num=100
+    )
+
+    response = client_engineer.get("/api/v1/stdf/trends/parametric/9999")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 0
+    assert body["series"] == []
+    # test_txt + units are empty when no data — the chart axis can fall
+    # back to displaying the test_num directly.
+    assert body["test_txt"] == ""
+    assert body["units"] == ""
+
+
+def test_parametric_trend_rejects_non_int_test_num(client_engineer: TestClient):
+    """`test_num` is a path int — FastAPI 422s on non-int."""
+    response = client_engineer.get("/api/v1/stdf/trends/parametric/not-a-number")
+    assert response.status_code == 422
