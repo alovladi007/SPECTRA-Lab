@@ -94,6 +94,14 @@ from .messages import (
     is_reply,
     sxfy,
 )
+from .state import (
+    HsmsConnectionError,
+    HsmsRejectError,
+    HsmsState,
+    HsmsTimeoutError,
+    HsmsTimers,
+)
+from .transport import HsmsConnection, HsmsServer
 
 __all__ = [
     "FMT_ASCII",
@@ -119,6 +127,13 @@ __all__ = [
     "HSMS_SELECT_REQ",
     "HSMS_SELECT_RSP",
     "HSMS_SEPARATE_REQ",
+    "HsmsConnection",
+    "HsmsConnectionError",
+    "HsmsRejectError",
+    "HsmsServer",
+    "HsmsState",
+    "HsmsTimeoutError",
+    "HsmsTimers",
     "PTYPE_SECS_II",
     "SecsDecodeError",
     "SecsItem",
