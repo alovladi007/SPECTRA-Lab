@@ -29,6 +29,10 @@ const nextConfig = {
         source: '/api/v1/electrical/:path*',
         destination: 'http://localhost:8001/api/v1/electrical/:path*',
       },
+      {
+        source: '/api/v1/stdf/:path*',
+        destination: 'http://localhost:8001/api/v1/stdf/:path*',
+      },
       // Other services (Port 8003)
       {
         source: '/api/v1/implant/:path*',

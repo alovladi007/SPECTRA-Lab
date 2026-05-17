@@ -187,6 +187,7 @@ const navigation: NavItem[] = [
       { name: 'Experiments', href: '/experiments' },
       { name: 'Results Browser', href: '/results' },
       { name: 'Data Export', href: '/data/export' },
+      { name: 'STDF Import', href: '/dashboard/stdf', badge: 'NEW' },
     ],
   },
   {
