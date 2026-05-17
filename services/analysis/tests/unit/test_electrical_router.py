@@ -159,23 +159,28 @@ def test_gummel_rejects_too_few_points(client: TestClient):
     assert "10 data points" in response.json()["detail"]
 
 
-def test_gummel_rejects_non_finite_values(client: TestClient):
-    """NaN in the input arrays → 400.
+def test_gummel_rejects_too_low_active_region(client: TestClient):
+    """All currents below the active-region floor → analyzer's "fewer
+    than 5 active-region points" guard fires → 400.
 
-    JSON can't natively carry NaN; the test sends a sentinel value
-    (1e308 squared which overflows to inf in numpy) by passing a very
-    large number. The analyzer detects non-finite results during its
-    own validation."""
-    vbe = [0.4 + 0.035 * i for i in range(10)]
-    ic = [1e-10] * 9 + [1e308 * 1e308]  # last one is inf in float
-    ib = [1e-12] * 10
+    The analyzer requires Ic > 1 pA AND Ib > 10 fA AND Ic/Ib < 1e6
+    for at least 5 points. Send 15 points of noise-floor data and
+    verify the API surfaces the analyzer's rejection cleanly.
+
+    (Replaces an earlier non-finite-inputs test that tried to send
+    inf via JSON — JSON's grammar rejects inf/NaN at body-serialization
+    time, so that code path is unreachable through HTTP. The
+    np.isfinite() guard in the analyzer still protects direct
+    library calls.)"""
+    vbe = [0.40 + 0.03 * i for i in range(15)]
+    ic = [1e-15] * 15  # all below the 1 pA active-region floor
+    ib = [1e-17] * 15  # all below the 10 fA floor
     response = client.post(
         "/api/v1/electrical/bjt/analyze-gummel",
         json={"vbe": vbe, "ic": ic, "ib": ib},
     )
-    # Pydantic might 422 on the inf, or the analyzer might 400 — either
-    # is acceptable. Just confirm it's a 4xx, not a 500.
-    assert 400 <= response.status_code < 500
+    assert response.status_code == 400
+    assert "active region" in response.json()["detail"].lower()
 
 
 def test_output_rejects_shape_mismatch(client: TestClient):
