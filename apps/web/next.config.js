@@ -33,7 +33,36 @@ const nextConfig = {
         source: '/api/v1/stdf/:path*',
         destination: 'http://localhost:8001/api/v1/stdf/:path*',
       },
+      // PVD / CMP / Runs / Calibrations (plural) → Analysis (8001). The
+      // frontend dashboards under /process-control/pvd, /process-control/cmp,
+      // /experiments → /runs, and the calibrations-listing page all call
+      // these prefixes; the analysis service serves them but the rewrites
+      // were missing, so every page would 404 at the dev proxy.
+      {
+        source: '/api/v1/pvd/:path*',
+        destination: 'http://localhost:8001/api/v1/pvd/:path*',
+      },
+      {
+        source: '/api/v1/cmp/:path*',
+        destination: 'http://localhost:8001/api/v1/cmp/:path*',
+      },
+      {
+        source: '/api/v1/runs/:path*',
+        destination: 'http://localhost:8001/api/v1/runs/:path*',
+      },
+      {
+        source: '/api/v1/calibrations/:path*',
+        destination: 'http://localhost:8001/api/v1/calibrations/:path*',
+      },
       // Other services (Port 8003)
+      {
+        source: '/api/v1/instruments/:path*',
+        destination: 'http://localhost:8003/api/v1/instruments/:path*',
+      },
+      {
+        source: '/api/v1/safety/:path*',
+        destination: 'http://localhost:8003/api/v1/safety/:path*',
+      },
       {
         source: '/api/v1/implant/:path*',
         destination: 'http://localhost:8003/api/v1/implant/:path*',
