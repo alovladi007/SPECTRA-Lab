@@ -50,6 +50,16 @@ from ..methods.electrical.bjt import (
     analyze_bjt_gummel,
     analyze_bjt_output,
 )
+from ..methods.electrical.cv_profiling_lite import (
+    CVAnalysisError,
+    analyze_mos_cv,
+    analyze_schottky_cv,
+)
+from ..methods.electrical.mosfet import (
+    MOSFETAnalysisError,
+    analyze_mosfet_output,
+    analyze_mosfet_transfer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -192,5 +202,173 @@ def bjt_analyze_output(request: BJTOutputRequest) -> Dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"BJT output analysis input-shape error: {exc}",
+        ) from exc
+    return _to_json_safe(result)
+
+
+# ---------------------------------------------------------------------------
+# MOSFET schemas + endpoints
+# ---------------------------------------------------------------------------
+
+
+class MOSFETTransferRequest(BaseModel):
+    """Body of POST /mosfet/analyze-transfer.
+
+    `voltage_gate` and `current_drain` must be parallel arrays (≥10
+    points). `vds_fixed` is the constant V_DS at which the sweep ran.
+    Geometry fields are in SI: width/length in metres, oxide_thickness
+    in metres. The frontend converts µm/nm before sending."""
+
+    device_type: str = Field(default="n-mos", description="'n-mos' or 'p-mos'")
+    voltage_gate: List[float] = Field(..., description="V_GS sweep (V)")
+    current_drain: List[float] = Field(..., description="I_D measurements (A)")
+    vds_fixed: float = Field(..., description="Constant V_DS during the sweep (V)")
+    width: float = Field(default=10e-6, description="Channel width (m)")
+    length: float = Field(default=1e-6, description="Channel length (m)")
+    oxide_thickness: float = Field(default=5e-9, description="Gate oxide thickness (m)")
+    config: Optional[Dict[str, Any]] = Field(default=None)
+
+
+class MOSFETOutputRequest(BaseModel):
+    """Body of POST /mosfet/analyze-output. `current_drain` is 2-D
+    with shape (n_vgs, n_vds)."""
+
+    device_type: str = Field(default="n-mos")
+    voltage_drain_array: List[float] = Field(..., description="V_DS sweep (V)")
+    current_drain: List[List[float]] = Field(
+        ...,
+        description="I_D matrix, shape (n_vgs, n_vds), units A",
+    )
+    voltage_gate_array: List[float] = Field(
+        ..., description="V_GS values, one per row of current_drain"
+    )
+    width: float = Field(default=10e-6)
+    length: float = Field(default=1e-6)
+    oxide_thickness: float = Field(default=5e-9)
+    config: Optional[Dict[str, Any]] = Field(default=None)
+
+
+@router.post("/mosfet/analyze-transfer")
+def mosfet_analyze_transfer(request: MOSFETTransferRequest) -> Dict[str, Any]:
+    """Extract Vth, gm peak, subthreshold slope, on/off ratio, μ_peak.
+
+    400 on length mismatch / <10 points / non-finite / weak active region.
+    """
+    try:
+        result = analyze_mosfet_transfer(
+            voltage_gate=np.asarray(request.voltage_gate, dtype=float),
+            current_drain=np.asarray(request.current_drain, dtype=float),
+            vds_fixed=request.vds_fixed,
+            device_type=request.device_type,
+            width=request.width,
+            length=request.length,
+            oxide_thickness=request.oxide_thickness,
+            config=request.config,
+        )
+    except MOSFETAnalysisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"MOSFET transfer analysis failed: {exc}",
+        ) from exc
+    return _to_json_safe(result)
+
+
+@router.post("/mosfet/analyze-output")
+def mosfet_analyze_output(request: MOSFETOutputRequest) -> Dict[str, Any]:
+    """Extract per-V_GS saturation knee, g_ds, λ, mean λ across curves."""
+    try:
+        result = analyze_mosfet_output(
+            voltage_drain_array=np.asarray(request.voltage_drain_array, dtype=float),
+            current_drain=np.asarray(request.current_drain, dtype=float),
+            voltage_gate_array=list(request.voltage_gate_array),
+            device_type=request.device_type,
+            width=request.width,
+            length=request.length,
+            oxide_thickness=request.oxide_thickness,
+            config=request.config,
+        )
+    except MOSFETAnalysisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"MOSFET output analysis failed: {exc}",
+        ) from exc
+    except (ValueError, TypeError) as exc:
+        logger.warning("MOSFET output input-shape error: %s", exc, exc_info=False)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"MOSFET output input-shape error: {exc}",
+        ) from exc
+    return _to_json_safe(result)
+
+
+# ---------------------------------------------------------------------------
+# C-V profiling schemas + endpoints
+# ---------------------------------------------------------------------------
+
+
+class CVMOSRequest(BaseModel):
+    """Body of POST /cv-profiling/analyze-mos.
+
+    `voltage` and `capacitance` are parallel arrays (≥10 points).
+    `area` in cm² is the device gate area. `substrate_type` is
+    'p-type' or 'n-type'."""
+
+    voltage: List[float] = Field(..., description="Gate voltage sweep (V)")
+    capacitance: List[float] = Field(..., description="C measurements (F)")
+    frequency: float = Field(default=1e6, description="Probe frequency (Hz)")
+    area: float = Field(default=1e-4, description="Gate area (cm²)")
+    substrate_type: str = Field(default="p-type")
+    config: Optional[Dict[str, Any]] = Field(default=None)
+
+
+class CVSchottkyRequest(BaseModel):
+    """Body of POST /cv-profiling/analyze-schottky. Same shape as MOS,
+    plus the canonical n-type default for Schottky barriers on n-Si."""
+
+    voltage: List[float] = Field(..., description="Applied voltage (V)")
+    capacitance: List[float] = Field(..., description="C measurements (F)")
+    frequency: float = Field(default=1e6)
+    area: float = Field(default=1e-4)
+    substrate_type: str = Field(default="n-type")
+    config: Optional[Dict[str, Any]] = Field(default=None)
+
+
+@router.post("/cv-profiling/analyze-mos")
+def cv_analyze_mos(request: CVMOSRequest) -> Dict[str, Any]:
+    """Extract Cox, t_ox, V_fb, V_th, substrate doping from a MOS C-V trace."""
+    try:
+        result = analyze_mos_cv(
+            voltage=np.asarray(request.voltage, dtype=float),
+            capacitance=np.asarray(request.capacitance, dtype=float),
+            frequency=request.frequency,
+            area=request.area,
+            substrate_type=request.substrate_type,
+            config=request.config,
+        )
+    except CVAnalysisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"MOS C-V analysis failed: {exc}",
+        ) from exc
+    return _to_json_safe(result)
+
+
+@router.post("/cv-profiling/analyze-schottky")
+def cv_analyze_schottky(request: CVSchottkyRequest) -> Dict[str, Any]:
+    """Extract V_bi, doping concentration, barrier height from a
+    Schottky-diode C-V trace via 1/C² vs V linear fit."""
+    try:
+        result = analyze_schottky_cv(
+            voltage=np.asarray(request.voltage, dtype=float),
+            capacitance=np.asarray(request.capacitance, dtype=float),
+            frequency=request.frequency,
+            area=request.area,
+            substrate_type=request.substrate_type,
+            config=request.config,
+        )
+    except CVAnalysisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Schottky C-V analysis failed: {exc}",
         ) from exc
     return _to_json_safe(result)
