@@ -283,6 +283,58 @@ export interface SweepResponse {
   sweep_id: string | null
 }
 
+// DMM measurement request — mirrors MeasurementRequest in the
+// process_control router (PR #25).
+export type MeasureFunction =
+  | 'VOLT:DC'
+  | 'VOLT:AC'
+  | 'CURR:DC'
+  | 'CURR:AC'
+  | 'RES'
+  | 'FREQ'
+
+export interface MeasurementRequest {
+  function: MeasureFunction
+  range_value?: number | null
+  four_wire?: boolean
+}
+
+export interface MeasurementResponse {
+  instrument_id: string
+  function: string
+  value: number
+  unit: string
+  duration_ms: number
+  timestamp: string
+}
+
+// AFG source request — mirrors SourceRequest in the process_control
+// router (PR #27).
+export type Waveform = 'SIN' | 'SQU' | 'RAMP' | 'PULS' | 'DC' | 'NOIS' | 'USER'
+
+export interface SourceRequest {
+  waveform: Waveform
+  frequency_hz: number
+  amplitude: number
+  offset_v?: number
+  duty_cycle_percent?: number | null
+  burst_cycles?: number | null
+  duration_s?: number | null
+}
+
+export interface SourceResponse {
+  instrument_id: string
+  waveform: string
+  frequency_hz: number
+  amplitude: number
+  offset_v: number
+  duty_cycle_percent: number | null
+  burst_cycles: number | null
+  duration_ms: number
+  output_left_on: boolean
+  timestamp: string
+}
+
 export interface StoredSweep {
   id: string
   instrument_id: string
@@ -326,6 +378,33 @@ export const processControlAPI = {
       fetchAPI<StoredSweep>(
         'process_control',
         `/api/v1/instruments/iv-sweeps/${sweepId}`,
+      ),
+
+    /** POST /api/v1/instruments/{id}/measure — DMM single-shot read.
+     *  PR #25 backend; kind=agilent_34461a or sibling DMMs only.
+     *  400 on SMU/AFG kinds with a hint pointing at the right endpoint. */
+    measure: (instrumentId: string, request: MeasurementRequest) =>
+      fetchAPI<MeasurementResponse>(
+        'process_control',
+        `/api/v1/instruments/${instrumentId}/measure`,
+        {
+          method: 'POST',
+          body: JSON.stringify(request),
+        },
+      ),
+
+    /** POST /api/v1/instruments/{id}/source — AFG waveform output.
+     *  PR #27 backend; kind=tektronix_afg310xx family only. duration_s
+     *  null = output stays on after the call; non-null + > 0 auto-stops
+     *  after that many seconds (cap 10s for synchronous handlers). */
+    source: (instrumentId: string, request: SourceRequest) =>
+      fetchAPI<SourceResponse>(
+        'process_control',
+        `/api/v1/instruments/${instrumentId}/source`,
+        {
+          method: 'POST',
+          body: JSON.stringify(request),
+        },
       ),
   },
 }
