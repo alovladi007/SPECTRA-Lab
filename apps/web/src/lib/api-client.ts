@@ -335,6 +335,43 @@ export interface SourceResponse {
   timestamp: string
 }
 
+// Equipment HTTP API types (PR #43) — mirror the Pydantic schemas in
+// services/process_control/app/routers/equipment.py.
+export interface EquipmentPayload {
+  id: string
+  name: string
+  kind: string
+  hsms_host: string
+  hsms_port: number
+  hsms_session_id: number
+  hsms_role: string
+  enabled: boolean
+  description: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface EquipmentEventPayload {
+  id: string
+  equipment_id: string
+  dataid: number
+  ceid: number
+  reports: Array<{ rptid: number; values: unknown[] }>
+  occurred_at: string | null
+}
+
+export interface EquipmentAlarmPayload {
+  id: string
+  equipment_id: string
+  alid: number
+  alcd: number
+  severity: number
+  altx: string
+  fired_at: string | null
+  cleared_at: string | null
+  is_active: boolean
+}
+
 export interface StoredSweep {
   id: string
   instrument_id: string
@@ -405,6 +442,50 @@ export const processControlAPI = {
           method: 'POST',
           body: JSON.stringify(request),
         },
+      ),
+  },
+
+  // Equipment HTTP API (PR #43) — exposes the equipment / events /
+  // alarms tables that the EquipmentManager (PR #36) populates from
+  // S6F11 / S5F1 SECS messages.
+  equipment: {
+    /** GET /api/v1/equipment — all visible equipment for this org. */
+    list: () =>
+      fetchAPI<EquipmentPayload[]>('process_control', '/api/v1/equipment'),
+
+    /** GET /api/v1/equipment/{id} — one equipment row. */
+    get: (id: string) =>
+      fetchAPI<EquipmentPayload>('process_control', `/api/v1/equipment/${id}`),
+
+    /** GET /api/v1/equipment/{id}/events — recent CEID firings. */
+    events: (id: string, params: { limit?: number; since?: string } = {}) => {
+      const q = new URLSearchParams()
+      if (params.limit !== undefined) q.set('limit', String(params.limit))
+      if (params.since) q.set('since', params.since)
+      const qs = q.toString() ? `?${q}` : ''
+      return fetchAPI<EquipmentEventPayload[]>(
+        'process_control',
+        `/api/v1/equipment/${id}/events${qs}`,
+      )
+    },
+
+    /** GET /api/v1/equipment/{id}/alarms — alarm history with active filter. */
+    alarms: (id: string, params: { active?: boolean; limit?: number } = {}) => {
+      const q = new URLSearchParams()
+      if (params.active !== undefined) q.set('active', String(params.active))
+      if (params.limit !== undefined) q.set('limit', String(params.limit))
+      const qs = q.toString() ? `?${q}` : ''
+      return fetchAPI<EquipmentAlarmPayload[]>(
+        'process_control',
+        `/api/v1/equipment/${id}/alarms${qs}`,
+      )
+    },
+
+    /** GET /api/v1/equipment/active-alarms — fab-floor "what's broken now". */
+    activeAlarms: (limit?: number) =>
+      fetchAPI<EquipmentAlarmPayload[]>(
+        'process_control',
+        `/api/v1/equipment/active-alarms${limit ? `?limit=${limit}` : ''}`,
       ),
   },
 }
