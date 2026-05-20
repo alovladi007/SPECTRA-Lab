@@ -63,6 +63,19 @@ const nextConfig = {
         source: '/api/v1/safety/:path*',
         destination: 'http://localhost:8003/api/v1/safety/:path*',
       },
+      // LIMS Service (Port 8002). The frontend calls /api/v1/lims/* but
+      // the LIMS service exposes routes at /api/* (no v1, no lims
+      // prefix). Path-remap so /api/v1/lims/samples → /api/samples.
+      //
+      // Coverage caveat: /api/v1/lims/eln/entries (frontend) does NOT
+      // map cleanly to LIMS's /api/eln/* (no /entries sub-path on the
+      // backend). That's a frontend-vs-backend API-shape mismatch
+      // beyond what a rewrite can fix; reconciling needs a backend
+      // alias or a frontend client-code change. Tracked as follow-up.
+      {
+        source: '/api/v1/lims/:path*',
+        destination: 'http://localhost:8002/api/:path*',
+      },
       {
         source: '/api/v1/implant/:path*',
         destination: 'http://localhost:8003/api/v1/implant/:path*',
