@@ -28,7 +28,6 @@ if str(_PC_ROOT) not in sys.path:
 
 from app.models.equipment import Equipment, EquipmentAlarm, EquipmentEvent  # noqa: E402
 from app.routers.equipment import router as equipment_router  # noqa: E402
-
 from services.shared.db.base import Base  # noqa: E402
 from services.shared.db.deps import get_current_user, get_db  # noqa: E402
 from services.shared.db.models import Organization, User, UserRole  # noqa: E402
