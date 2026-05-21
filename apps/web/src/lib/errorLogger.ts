@@ -12,10 +12,18 @@
 // The analysis service owns the error sink. NEXT_PUBLIC_ANALYSIS_API_URL
 // is the same env var the rest of api-client.ts reads, so a deployment
 // that has set the var anywhere has it set everywhere.
+//
+// In the browser, prefer a same-origin relative URL so the Next.js
+// rewrite (configured in next.config.js → /api/v1/client-errors) can
+// forward to analysis (8001). Hitting the absolute URL would CORS-fail
+// because the dev backend doesn't allow the browser origin.
+const isBrowser = typeof window !== "undefined";
 const ANALYSIS_BASE =
   (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_ANALYSIS_API_URL) ||
   "http://localhost:8001";
-const ENDPOINT = `${ANALYSIS_BASE.replace(/\/$/, "")}/api/v1/client-errors`;
+const ENDPOINT = isBrowser
+  ? "/api/v1/client-errors"
+  : `${ANALYSIS_BASE.replace(/\/$/, "")}/api/v1/client-errors`;
 const SEEN = new Map<string, number>();
 const THROTTLE_MS = 30_000; // same error, 30s window
 
