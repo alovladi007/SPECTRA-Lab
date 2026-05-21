@@ -32,7 +32,6 @@ from services.shared.db.base import Base  # noqa: E402
 from services.shared.db.deps import get_current_user, get_db  # noqa: E402
 from services.shared.db.models import Organization, User, UserRole  # noqa: E402
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
