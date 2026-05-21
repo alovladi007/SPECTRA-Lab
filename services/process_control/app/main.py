@@ -130,11 +130,16 @@ from app.routers.websocket import router as websocket_router  # noqa: E402
 # configured via INSTRUMENT_<ID>_VISA_ADDRESS env vars.
 from app.routers.instruments import router as instruments_router  # noqa: E402
 
+# Equipment HTTP API (PR #43). Exposes the equipment / events / alarms
+# tables created in #36; consumed by the LIMS Equipment dashboard.
+from app.routers.equipment import router as equipment_router  # noqa: E402
+
 app.include_router(ion_router)
 app.include_router(rtp_router)
 app.include_router(jobs_router)
 app.include_router(websocket_router)
 app.include_router(instruments_router)
+app.include_router(equipment_router)
 
 # SPC + VM + Safety endpoints. These are real (no longer stubs as of
 # Session 2.2). The legacy implant_router and rtp_router that lived in

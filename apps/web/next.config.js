@@ -60,6 +60,10 @@ const nextConfig = {
         destination: 'http://localhost:8003/api/v1/instruments/:path*',
       },
       {
+        source: '/api/v1/equipment/:path*',
+        destination: 'http://localhost:8003/api/v1/equipment/:path*',
+      },
+      {
         source: '/api/v1/safety/:path*',
         destination: 'http://localhost:8003/api/v1/safety/:path*',
       },

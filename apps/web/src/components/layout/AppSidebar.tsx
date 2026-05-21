@@ -190,6 +190,7 @@ const navigation: NavItem[] = [
       { name: 'STDF Import', href: '/dashboard/stdf', badge: 'NEW' },
       { name: 'STDF History', href: '/dashboard/stdf/history' },
       { name: 'STDF Trends', href: '/dashboard/stdf/trends' },
+      { name: 'Equipment', href: '/dashboard/equipment', badge: 'NEW' },
     ],
   },
   {
