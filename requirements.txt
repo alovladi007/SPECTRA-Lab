@@ -22,6 +22,9 @@ fastapi>=0.100.0
 uvicorn[standard]>=0.23.0
 python-multipart>=0.0.6
 python-jose[cryptography]>=3.3.0
+# Password hashing — used directly in services/shared/auth/jwt.py
+# (see the comment there for why we don't use passlib's bcrypt backend).
+bcrypt>=4.0.1
 
 # Configuration
 pyyaml>=6.0

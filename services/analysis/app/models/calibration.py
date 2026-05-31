@@ -16,7 +16,13 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.base import Base
+# Canonical Base import — registers this model on the single shared
+# metadata (services.shared.db.base.Base) that alembic + autogenerate +
+# the SQLite test create_all all use. The legacy `from db.base import Base`
+# loaded a SEPARATE Base instance (PYTHONPATH exposes the same base.py under
+# two names), producing a divergent metadata invisible to alembic. See
+# services/process_control/app/models/iv_sweep.py for the same fix + rationale.
+from services.shared.db.base import Base
 
 
 # Enums for Calibration status

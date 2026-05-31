@@ -217,18 +217,57 @@ def create_access_token(
     return encoded_jwt
 
 
+# LIMS/shared roles → process_control's Role enum. The platform login
+# (services/lims/app/api/auth.py) issues the shared role set
+# (admin/pi/engineer/technician/viewer); process_control only models
+# admin/engineer/operator/viewer. Map the two extras to the nearest PC role
+# (least-surprise, not least-privilege-violating): pi→engineer (senior IC,
+# full run control but not org admin), technician→operator (run start/stop).
+_SHARED_ROLE_TO_PC = {
+    "admin": "admin",
+    "pi": "engineer",
+    "engineer": "engineer",
+    "technician": "operator",
+    "operator": "operator",
+    "viewer": "viewer",
+}
+
+
 def decode_token(token: str) -> TokenData:
-    """Decode and validate JWT token.
+    """Decode and validate a JWT, accepting the canonical platform token.
 
-    Args:
-        token: JWT token string
+    Primary path: validate as the SHARED platform token that
+    ``services/lims/app/api/auth.py`` issues — signature + iss + aud, claims
+    ``sub``/``org``/``role``/``email`` — via ``services.shared.auth.jwt``. This
+    is what makes a single login authorize process_control's ion/rtp/jobs
+    endpoints too (previously they required a bespoke ``user_id`` claim the
+    platform token never carried, so a real login always 401'd here).
 
-    Returns:
-        TokenData with user information
+    Fallback: the legacy process_control token shape (``user_id``/``org_id``,
+    signed with ``JWT_SECRET_KEY``) so any already-issued PC tokens still work.
 
-    Raises:
-        HTTPException: If token is invalid or expired
+    Raises HTTPException(401) if neither path validates.
     """
+    # Primary: canonical shared token.
+    try:
+        from services.shared.auth.jwt import decode_token as shared_decode
+
+        payload = shared_decode(token)
+        sub = payload.get("sub")
+        if sub:
+            raw_role = str(payload.get("role", "viewer")).lower()
+            return TokenData(
+                user_id=sub,
+                email=payload.get("email", ""),
+                org_id=str(payload.get("org") or payload.get("org_id") or ""),
+                role=_SHARED_ROLE_TO_PC.get(raw_role, raw_role),
+                exp=payload.get("exp"),
+            )
+    except Exception:
+        # Not a valid shared token — fall through to the legacy shape.
+        pass
+
+    # Fallback: legacy process_control token.
     try:
         payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
 

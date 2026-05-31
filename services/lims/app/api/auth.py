@@ -1,169 +1,104 @@
 """
-Authentication endpoints for LIMS service
+Authentication endpoints for the LIMS service.
+
+This is the platform's single real login endpoint. It authenticates against
+the shared `users` table (bcrypt-hashed passwords) and issues the canonical
+platform JWT via `services.shared.auth.jwt` — the SAME token-minting code the
+rest of the platform validates. That means one login here authorizes calls to
+every service (analysis 8001, lims 8002, process_control 8003), because they
+all decode the same `sub`/`org`/`iss`/`aud` claim shape with the same secret.
+
+History / why this was rewritten (Phase 1 of the remediation plan):
+The previous version held an in-memory ``DEMO_USERS`` dict with PLAINTEXT
+passwords and fixed UUIDs (``00000000-…``), did a plaintext ``==`` compare,
+and minted tokens whose ``sub`` pointed at users that were never persisted.
+Every "successful" login therefore 401'd on the first protected request,
+because the shared ``get_current_user`` looks the ``sub`` up in the DB and
+found nothing. Login identity now == DB identity, by construction.
 """
 
-from fastapi import APIRouter, HTTPException, Request, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
-from fastapi import Depends
-from datetime import datetime, timedelta, timezone
-from typing import Dict, Optional
-from jose import jwt
-import os
+from sqlalchemy.orm import Session
 
+from services.shared.auth.jwt import create_token_pair, verify_password
+from services.shared.db.deps import get_current_user, get_db
+from services.shared.db.models import User
 from services.shared.middleware.rate_limit import login_limit
-
-# JWT Configuration (copied from services/shared/auth/jwt.py to avoid import issues).
-# Phase 4.4: require_secret raises in production if the env var holds
-# a known-bad placeholder.
-from services.shared.config import require_secret
-
-JWT_SECRET = require_secret("JWT_SECRET")
-JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
-JWT_ISSUER = os.getenv("JWT_ISSUER", "spectra-lab")
-JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "spectra-lab-api")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
-REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
-
-
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create JWT access token."""
-    to_encode = data.copy()
-
-    if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
-    else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-
-    to_encode.update(
-        {"exp": expire, "iat": datetime.now(timezone.utc), "iss": JWT_ISSUER, "aud": JWT_AUDIENCE}
-    )
-
-    encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
-    return encoded_jwt
-
-
-def create_refresh_token(data: dict) -> str:
-    """Create JWT refresh token (longer expiry)."""
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
-
-    to_encode.update(
-        {
-            "exp": expire,
-            "iat": datetime.now(timezone.utc),
-            "iss": JWT_ISSUER,
-            "aud": JWT_AUDIENCE,
-            "type": "refresh",
-        }
-    )
-
-    encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
-    return encoded_jwt
-
-
-def create_token_pair(user_id: str, org_id: str, role: str, email: str) -> Dict[str, str]:
-    """Create access + refresh token pair."""
-    payload = {"sub": user_id, "org_id": org_id, "role": role, "email": email}
-
-    access_token = create_access_token(payload)
-    refresh_token = create_refresh_token({"sub": user_id, "org_id": org_id})
-
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-    }
-
+from services.shared.tenancy import with_admin_tenancy
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
-# Demo users (in production, these would come from database)
-DEMO_USERS = {
-    "admin@acme.com": {
-        "id": "00000000-0000-0000-0000-000000000001",
-        "email": "admin@acme.com",
-        "password": "admin123",
-        "role": "admin",
-        "org_id": "10000000-0000-0000-0000-000000000001",
-    },
-    "pi@acme.com": {
-        "id": "00000000-0000-0000-0000-000000000002",
-        "email": "pi@acme.com",
-        "password": "pi123",
-        "role": "pi",
-        "org_id": "10000000-0000-0000-0000-000000000001",
-    },
-    "engineer@acme.com": {
-        "id": "00000000-0000-0000-0000-000000000003",
-        "email": "engineer@acme.com",
-        "password": "eng123",
-        "role": "engineer",
-        "org_id": "10000000-0000-0000-0000-000000000001",
-    },
-    "tech@acme.com": {
-        "id": "00000000-0000-0000-0000-000000000004",
-        "email": "tech@acme.com",
-        "password": "tech123",
-        "role": "technician",
-        "org_id": "10000000-0000-0000-0000-000000000001",
-    },
-    "viewer@acme.com": {
-        "id": "00000000-0000-0000-0000-000000000005",
-        "email": "viewer@acme.com",
-        "password": "view123",
-        "role": "viewer",
-        "org_id": "10000000-0000-0000-0000-000000000001",
-    },
-}
+def _authenticate(db: Session, email: str, password: str) -> Optional[User]:
+    """Return the active user matching (email, password), or None.
+
+    The ``users`` table is tenant-scoped under Postgres RLS, but login is a
+    pre-auth operation: we don't yet know the caller's org, so the lookup runs
+    in admin tenancy (RLS bypass) exactly like ``get_current_user`` does for
+    its ``sub`` lookup. On SQLite (tests) ``with_admin_tenancy`` is a no-op.
+    """
+    with with_admin_tenancy(db):
+        user = db.query(User).filter(User.email == email, User.is_active.is_(True)).first()
+    if user is None:
+        return None
+    # OIDC users have no password_hash and cannot use password login.
+    if not user.password_hash:
+        return None
+    if not verify_password(password, user.password_hash):
+        return None
+    return user
 
 
 @router.post("/login")
 @login_limit
-async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends()):
-    """
-    Login endpoint - returns JWT tokens
+async def login(
+    request: Request,
+    response: Response,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    """Password login → JWT access + refresh token pair.
 
-    Demo credentials:
-    - admin@acme.com / admin123
-    - pi@acme.com / pi123
-    - engineer@acme.com / eng123
-    - tech@acme.com / tech123
-    - viewer@acme.com / view123
-    """
-    # Check if user exists
-    user = DEMO_USERS.get(form_data.username)
+    Body is form-encoded (OAuth2 password grant): ``username`` (the email) and
+    ``password``. On success returns the shared token pair; the ``sub`` claim
+    is the caller's real DB user id, so every downstream service authorizes it.
 
-    if not user:
+    Demo credentials come from ``seed_demo.py`` (run as part of the boot flow):
+      - admin@demo.lab    / admin123   (admin)
+      - pi@demo.lab       / pi123      (pi)
+      - engineer@demo.lab / eng123     (engineer)
+      - tech@demo.lab     / tech123    (technician)
+      - viewer@demo.lab   / view123    (viewer)
+    """
+    user = _authenticate(db, form_data.username, form_data.password)
+    if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Verify password
-    if user["password"] != form_data.password:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # Create JWT tokens
-    tokens = create_token_pair(
-        user_id=user["id"],
-        org_id=user["org_id"],
-        role=user["role"],
-        email=user["email"],
+    return create_token_pair(
+        user_id=str(user.id),
+        org_id=str(user.organization_id),
+        role=user.role.value,
+        email=user.email,
     )
-
-    return tokens
 
 
 @router.get("/me")
-async def get_current_user():
-    """Get current user info (requires valid JWT token)"""
-    # In production, this would validate the JWT and return user info
-    # For now, return a placeholder
-    return {"message": "User info endpoint - requires JWT validation"}
+async def read_current_user(current_user: User = Depends(get_current_user)):
+    """Return the authenticated user. Validates the bearer token for real
+    (via the shared ``get_current_user`` dependency: signature + DB lookup +
+    is_active + RLS tenant pin). 401s if the token is missing/invalid/revoked.
+    """
+    return {
+        "id": str(current_user.id),
+        "email": current_user.email,
+        "name": current_user.name,
+        "role": current_user.role.value,
+        "organization_id": str(current_user.organization_id),
+    }
