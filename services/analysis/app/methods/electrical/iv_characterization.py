@@ -1,3 +1,4 @@
+# DAMAGED — pending Phase 4 rewrite (markdown-paste damage; excluded from lint; imported by nothing)
 # services/analysis/app/methods/electrical/iv_characterization.py
 
 “””

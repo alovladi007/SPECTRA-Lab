@@ -76,7 +76,7 @@ class BJTGummelRequest(BaseModel):
 
     `vbe` / `ic` / `ib` must be parallel arrays (same length, ≥10 points).
     `config` is the optional analysis-tuning dict — see
-    `methods.electrical.bjt_analysis.analyze_bjt_gummel` docstring for the
+    `methods.electrical.bjt.analyze_bjt_gummel` docstring for the
     full key set; common overrides are `vce` (collector-emitter voltage
     during the sweep) and `transistor_type` ('npn' | 'pnp')."""
 

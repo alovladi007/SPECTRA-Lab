@@ -6,17 +6,18 @@ line-length = 100
 
 # Files Black can't parse today — kept out of `black --check` so the
 # Lint job can pass, with the source-level breakage tracked separately
-# rather than swept under the rug. Each of the 8 files below has lost
+# rather than swept under the rug. Each of the 5 files below has lost
 # all indentation (markdown-paste damage) and uses smart-quote
 # docstrings. They are placeholder electrical-metrology modules and
-# nothing in the codebase imports them, so removing them from the Black
-# enforcement set has no runtime effect.
+# nothing in the codebase imports them.
 #
-# Resolution path (Phase B "metrology depth"): each module needs to be
-# rewritten properly. If we decide not to ship electrical metrology in
-# Phase B, delete the files instead and remove them from this list.
+# The three that had clean rewrites (bjt_analysis→bjt.py,
+# mosfet_analysis→mosfet.py, cv_profiling→cv_profiling_lite.py) were
+# deleted in the Phase 0 cleanup. The 5 below have no clean twin yet and
+# are rewritten in Phase 4 (Missing characterization methods); they are
+# marked `# DAMAGED — pending Phase 4 rewrite` at the top of each file.
 extend-exclude = '''
-/services/analysis/app/methods/electrical/(bjt_analysis|cv_profiling|dlts_analysis|four_point_probe|hall_effect|iv_characterization|mosfet_analysis|solar_cell_analysis)\.py$
+/services/analysis/app/methods/electrical/(dlts_analysis|four_point_probe|hall_effect|iv_characterization|solar_cell_analysis)\.py$
 '''
 
 
@@ -24,17 +25,15 @@ extend-exclude = '''
 line-length = 100
 target-version = "py310"
 
-# Same 8 placeholder electrical-metrology modules excluded from Black —
+# Same 5 placeholder electrical-metrology modules excluded from Black —
 # their broken indentation + smart quotes mean Ruff can't parse them
-# either. Tracked alongside the Black exclusion in Phase B.
+# either. The 3 with clean rewrites were deleted in Phase 0; these 5
+# are rewritten in Phase 4.
 extend-exclude = [
-    "services/analysis/app/methods/electrical/bjt_analysis.py",
-    "services/analysis/app/methods/electrical/cv_profiling.py",
     "services/analysis/app/methods/electrical/dlts_analysis.py",
     "services/analysis/app/methods/electrical/four_point_probe.py",
     "services/analysis/app/methods/electrical/hall_effect.py",
     "services/analysis/app/methods/electrical/iv_characterization.py",
-    "services/analysis/app/methods/electrical/mosfet_analysis.py",
     "services/analysis/app/methods/electrical/solar_cell_analysis.py",
 ]
 
