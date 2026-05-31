@@ -25,6 +25,7 @@ from .schemas import (
     DiffusionProfile,
     OxidationRequest,
     OxidationResponse,
+    CalibrationDataPoint,
     CalibrationRequest,
     CalibrationResponse,
     SimulationJob,
@@ -36,6 +37,9 @@ from app.simulation.diffusion import (
     junction_depth as calc_junction_depth,
     sheet_resistance_estimate,
 )
+
+# Import the real Deal-Grove thermal-oxidation model.
+from app.simulation.oxidation import get_rate_constants, thickness_at_time
 
 # Import database functions (with graceful fallback)
 try:
@@ -236,40 +240,56 @@ async def get_diffusion_result(simulation_id: str):
 
 @router.post("/oxidation", response_model=OxidationResponse)
 async def run_oxidation_simulation(request: OxidationRequest):
-    """
-    Run an oxidation simulation using Deal-Grove model
+    """Run a thermal-oxidation simulation using the real Deal-Grove model.
 
-    This endpoint will call the actual oxidation simulation module (deal_grove.py).
-
-    **Implementation will be completed when oxidation modules are integrated.**
+    Solves x_ox² + A·x_ox = B·(t + τ) via app.simulation.oxidation.deal_grove,
+    with temperature-dependent Arrhenius rate constants — not the previous
+    hardcoded linear ramp. The model works in hours/μm; the API contract is
+    minutes/nm, so units are converted at the boundary.
     """
     import time
 
     try:
-        # Generate unique ID and start timer
         simulation_id = str(uuid.uuid4())
         start_time = time.time()
 
-        # Placeholder response
-        # TODO: Replace with actual Deal-Grove simulation call
-        time_points = [i * request.time / 100 for i in range(101)]
-        thickness_profile = [request.initial_oxide_thickness + (i * 0.5) for i in range(101)]
+        t_min = request.time
+        x_i_um = request.initial_oxide_thickness / 1000.0  # nm → μm
+
+        time_points_min = np.linspace(0.0, t_min, 101)
+        thickness_um = np.asarray(
+            thickness_at_time(
+                time_points_min / 60.0,  # minutes → hours
+                request.temperature,
+                request.ambient,
+                request.pressure,
+                x_i=x_i_um,
+            ),
+            dtype=float,
+        )
+        thickness_nm = thickness_um * 1000.0  # μm → nm
+
+        B, B_over_A = get_rate_constants(request.temperature, request.ambient, request.pressure)
+
+        final_thickness = float(thickness_nm[-1])
+        growth_rate = (
+            (final_thickness - request.initial_oxide_thickness) / t_min if t_min > 0 else 0.0
+        )
 
         response = OxidationResponse(
             simulation_id=simulation_id,
             status="completed",
-            final_thickness=thickness_profile[-1],
-            growth_rate=thickness_profile[-1] / request.time,
-            time_points=time_points,
-            thickness_profile=thickness_profile,
+            final_thickness=final_thickness,
+            growth_rate=growth_rate,
+            time_points=time_points_min.tolist(),
+            thickness_profile=thickness_nm.tolist(),
             deal_grove_params={
-                "B": 0.1,  # Linear rate constant
-                "B_over_A": 0.5,  # Parabolic rate constant / linear rate constant
-                "tau": 0.0,  # Time offset
+                "B_um2_per_hr": float(B),
+                "B_over_A_um_per_hr": float(B_over_A),
+                "A_um": float(B / B_over_A) if B_over_A else 0.0,
             },
         )
 
-        # Store result (database or in-memory)
         execution_time_ms = int((time.time() - start_time) * 1000)
         save_simulation_result(
             simulation_id=simulation_id,
@@ -282,6 +302,9 @@ async def run_oxidation_simulation(request: OxidationRequest):
         logger.info(f"Oxidation simulation {simulation_id} completed in {execution_time_ms}ms")
         return response
 
+    except ValueError as e:
+        # e.g. invalid ambient ("dry"/"wet" only) from get_rate_constants
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Oxidation simulation failed: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -302,35 +325,108 @@ async def get_oxidation_result(simulation_id: str):
 # ============================================================================
 
 
+def _predict_for_calibration(model_type: str, dp: CalibrationDataPoint) -> float:
+    """Model prediction for one calibration point, in physical units.
+
+    oxidation → oxide thickness (nm) from the Deal-Grove model.
+    diffusion → junction depth from the erfc constant-source profile vs the
+                background doping.
+
+    `process_params` carries the per-point conditions (ambient/pressure for
+    oxidation; dopant/surface_conc/background for diffusion) with sensible
+    defaults so a minimal {temperature, time, measured_value} point still
+    works.
+    """
+    params = dp.process_params or {}
+    if model_type == "oxidation":
+        ambient = str(params.get("ambient", "dry"))
+        pressure = float(params.get("pressure", 1.0))
+        th_um = float(thickness_at_time(dp.time / 60.0, dp.temperature, ambient, pressure))
+        return th_um * 1000.0  # μm → nm
+    if model_type == "diffusion":
+        dopant = str(params.get("dopant", "boron"))
+        Cs = float(params.get("surface_concentration", 1e20))
+        N_bg = float(params.get("background_doping", 1e15))
+        depth = float(params.get("depth", 2000.0))
+        D0, Ea = {
+            "boron": (0.76, 3.46),
+            "phosphorus": (3.85, 3.66),
+            "arsenic": (0.066, 3.44),
+        }.get(dopant, (0.76, 3.46))
+        x = np.linspace(0.0, depth, 1000)
+        C = constant_source_profile(
+            x=x, t=dp.time * 60.0, T=dp.temperature, D0=D0, Ea=Ea, Cs=Cs, NA0=N_bg
+        )
+        try:
+            return float(calc_junction_depth(C, x, N_bg))
+        except ValueError:
+            # No junction within the modelled depth — treat as zero so the
+            # fit still has a finite point rather than 500ing.
+            return 0.0
+    raise HTTPException(
+        status_code=400,
+        detail=f"Unknown model_type '{model_type}'. Use 'oxidation' or 'diffusion'.",
+    )
+
+
 @router.post("/calibrate", response_model=CalibrationResponse)
 async def calibrate_model(request: CalibrationRequest):
-    """
-    Calibrate simulation model parameters from experimental data
+    """Calibrate a simulation model to measured data via least squares.
 
-    This endpoint will call the actual calibration module (calibrate.py).
-
-    **Implementation will be completed when calibration modules are integrated.**
+    Computes the model's prediction for every calibration point, then fits a
+    first-order bias correction `measured ≈ scale·predicted + offset`
+    (`np.polyfit` degree 1) and reports the REAL RMSE and R² of that fit. The
+    `scale` term absorbs unit/systematic differences; R²/RMSE measure the
+    residual fit quality. Unlike the previous implementation — which returned
+    a constant `rmse=2.5 / r²=0.98` no matter what — these numbers genuinely
+    vary with the supplied data.
     """
     try:
-        # Generate unique ID
         calibration_id = str(uuid.uuid4())
 
-        # Placeholder response
-        # TODO: Replace with actual calibration call
+        if len(request.calibration_data) < 2:
+            raise HTTPException(status_code=400, detail="Calibration needs at least 2 data points.")
+
+        predicted = np.array(
+            [_predict_for_calibration(request.model_type, dp) for dp in request.calibration_data],
+            dtype=float,
+        )
+        measured = np.array([dp.measured_value for dp in request.calibration_data], dtype=float)
+
+        if np.ptp(predicted) > 0:
+            scale, offset = np.polyfit(predicted, measured, 1)
+        else:
+            # Degenerate predictions (all equal) — fit offset only.
+            scale, offset = 1.0, float(np.mean(measured - predicted))
+
+        fitted = scale * predicted + offset
+        residuals = measured - fitted
+        rmse = float(np.sqrt(np.mean(residuals**2)))
+        ss_res = float(np.sum(residuals**2))
+        ss_tot = float(np.sum((measured - measured.mean()) ** 2))
+        r_squared = float(1.0 - ss_res / ss_tot) if ss_tot > 0 else 1.0
+
         response = CalibrationResponse(
             calibration_id=calibration_id,
             status="completed",
-            calibrated_params={"B": 0.12, "B_over_A": 0.45, "activation_energy": 1.2},
-            rmse=2.5,
-            r_squared=0.98,
+            calibrated_params={"scale": float(scale), "offset": float(offset)},
+            rmse=rmse,
+            r_squared=r_squared,
         )
 
-        # Store result
         results_db[calibration_id] = response.dict()
-
-        logger.info(f"Model calibration {calibration_id} completed")
+        logger.info(
+            "Model calibration %s (%s): rmse=%.4g r2=%.4g over %d points",
+            calibration_id,
+            request.model_type,
+            rmse,
+            r_squared,
+            len(measured),
+        )
         return response
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Model calibration failed: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
