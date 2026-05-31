@@ -13,6 +13,8 @@ from typing import Optional, List
 from datetime import datetime
 import uuid
 
+from services.shared.tenancy import set_session_tenant
+
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from pydantic import BaseModel, Field
 
@@ -577,10 +579,15 @@ async def get_dose_profile(
 ) -> dict:
     """Get dose profile details."""
     from uuid import UUID
-    from app.models.job import get_db
+    from services.shared.db.deps import get_db
     from services.shared.db.models import ImplantDoseProfile
 
     db = next(get_db())
+    # process_control uses its own (claim-only) auth, so unlike the
+    # shared get_current_user it never pinned the RLS tenant GUC — every
+    # tenant-scoped query then returned zero rows (RLS fail-closed). Pin
+    # it to the caller's org so these reads actually see their data.
+    set_session_tenant(db, str(user.org_id))
 
     try:
         profile = (
@@ -659,14 +666,19 @@ async def list_dose_profiles(
     user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
 ) -> List[dict]:
     """List dose profiles for user's organization."""
-    from app.models.job import get_db
+    from services.shared.db.deps import get_db
     from services.shared.db.models import ImplantDoseProfile
 
     db = next(get_db())
+    # process_control uses its own (claim-only) auth, so unlike the
+    # shared get_current_user it never pinned the RLS tenant GUC — every
+    # tenant-scoped query then returned zero rows (RLS fail-closed). Pin
+    # it to the caller's org so these reads actually see their data.
+    set_session_tenant(db, str(user.org_id))
 
     try:
         query = db.query(ImplantDoseProfile).filter(
-            ImplantDoseProfile.organization_id == user.org_id,
+            ImplantDoseProfile.organization_id == uuid.UUID(user.org_id),
             ImplantDoseProfile.is_deleted == False,
         )
 
@@ -736,10 +748,15 @@ async def get_run_telemetry(
 ) -> dict:
     """Get telemetry data for an ion run."""
     from uuid import UUID
-    from app.models.job import get_db
+    from services.shared.db.deps import get_db
     from services.shared.db.models import ImplantTelemetry, ImplantDoseProfile
 
     db = next(get_db())
+    # process_control uses its own (claim-only) auth, so unlike the
+    # shared get_current_user it never pinned the RLS tenant GUC — every
+    # tenant-scoped query then returned zero rows (RLS fail-closed). Pin
+    # it to the caller's org so these reads actually see their data.
+    set_session_tenant(db, str(user.org_id))
 
     try:
         # Find profile by run_id
@@ -897,10 +914,15 @@ async def get_spc_alerts(
     user: User = Depends(require_permission(Permission.ION_VIEW_RUN)),
 ) -> List[dict]:
     """Get SPC alerts for ion implantation."""
-    from app.models.job import get_db
+    from services.shared.db.deps import get_db
     from services.shared.db.models import SPCAlert
 
     db = next(get_db())
+    # process_control uses its own (claim-only) auth, so unlike the
+    # shared get_current_user it never pinned the RLS tenant GUC — every
+    # tenant-scoped query then returned zero rows (RLS fail-closed). Pin
+    # it to the caller's org so these reads actually see their data.
+    set_session_tenant(db, str(user.org_id))
 
     try:
         # Query SPC alerts for ion implantation
@@ -908,22 +930,22 @@ async def get_spc_alerts(
             db.query(SPCAlert)
             .join(SPCAlert.series)
             .filter(
-                SPCAlert.series.has(organization_id=user.org_id),
-                SPCAlert.series.has(process_type="ion_implant"),
+                SPCAlert.series.has(organization_id=uuid.UUID(user.org_id)),
+                SPCAlert.series.has(entity_type="ion_implant"),
             )
         )
 
         # Apply filters
         if start_date:
-            query = query.filter(SPCAlert.timestamp >= start_date)
+            query = query.filter(SPCAlert.opened_at >= start_date)
 
         if end_date:
-            query = query.filter(SPCAlert.timestamp <= end_date)
+            query = query.filter(SPCAlert.opened_at <= end_date)
 
         if acknowledged is not None:
             query = query.filter(SPCAlert.acknowledged == acknowledged)
 
-        alerts = query.order_by(SPCAlert.timestamp.desc()).limit(limit).all()
+        alerts = query.order_by(SPCAlert.opened_at.desc()).limit(limit).all()
 
         results = []
         for alert in alerts:
@@ -931,7 +953,7 @@ async def get_spc_alerts(
                 {
                     "id": str(alert.id),
                     "series_id": str(alert.series_id),
-                    "timestamp": alert.timestamp,
+                    "timestamp": alert.opened_at,
                     "alert_type": alert.alert_type,
                     "rule_violated": alert.rule_violated,
                     "description": alert.description,
@@ -967,10 +989,15 @@ async def acknowledge_spc_alert(
 ) -> dict:
     """Acknowledge an SPC alert."""
     from uuid import UUID
-    from app.models.job import get_db
+    from services.shared.db.deps import get_db
     from services.shared.db.models import SPCAlert
 
     db = next(get_db())
+    # process_control uses its own (claim-only) auth, so unlike the
+    # shared get_current_user it never pinned the RLS tenant GUC — every
+    # tenant-scoped query then returned zero rows (RLS fail-closed). Pin
+    # it to the caller's org so these reads actually see their data.
+    set_session_tenant(db, str(user.org_id))
 
     try:
         alert = db.query(SPCAlert).filter(SPCAlert.id == UUID(alert_id)).first()
