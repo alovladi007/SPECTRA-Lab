@@ -27,6 +27,40 @@ class APIError extends Error {
   }
 }
 
+// The Authorization header for the current session, read from the same
+// localStorage key useAuthStore writes (`auth_tokens`). Returns an empty
+// object on the server or when logged out, so unauthenticated/public
+// endpoints still work. This is the browser half of the auth keystone:
+// without it, every protected endpoint 401s no matter how good the backend
+// auth is (the original cause of the dashboard's 401s).
+export function getAccessToken(): string {
+  if (typeof window === 'undefined') return ''
+  const raw = window.localStorage.getItem('auth_tokens')
+  if (!raw) return ''
+  try {
+    return JSON.parse(raw)?.access_token ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function authHeader(): Record<string, string> {
+  const token = getAccessToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+// On a 401 from any call, the session is dead (expired/invalid/revoked
+// token). Clear it and bounce to /login so the user re-authenticates,
+// mirroring the behavior in lib/api.ts. Guarded to the browser.
+function handleUnauthorized(): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem('auth_tokens')
+  window.localStorage.removeItem('auth_user')
+  if (window.location.pathname !== '/login') {
+    window.location.href = '/login'
+  }
+}
+
 async function fetchAPI<T>(
   service: keyof typeof API_BASE_URLS,
   endpoint: string,
@@ -39,11 +73,15 @@ async function fetchAPI<T>(
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...authHeader(),
         ...options.headers,
       },
     })
 
     if (!response.ok) {
+      if (response.status === 401) {
+        handleUnauthorized()
+      }
       throw new APIError(
         response.status,
         `API request failed: ${response.statusText}`

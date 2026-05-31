@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * Ion Implantation Run Monitor
  *
@@ -108,7 +109,7 @@ export const IonRunMonitor: React.FC<IonRunMonitorProps> = ({
       return
     }
 
-    const token = localStorage.getItem('token') || 'demo-token'
+    const token = getAccessToken()
     const ws = new WebSocket(`${wsEndpoint}/api/ion/stream/${runId}?token=${token}`)
 
     ws.onopen = () => {
@@ -205,7 +206,7 @@ export const IonRunMonitor: React.FC<IonRunMonitorProps> = ({
       try {
         const response = await fetch(`${apiEndpoint}/api/ion/runs/${runId}`, {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+            'Authorization': `Bearer ${getAccessToken()}`,
           },
         })
 
@@ -275,7 +276,7 @@ export const IonRunMonitor: React.FC<IonRunMonitorProps> = ({
       const response = await fetch(`${apiEndpoint}/api/ion/runs/${runId}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+          'Authorization': `Bearer ${getAccessToken()}`,
         },
       })
 

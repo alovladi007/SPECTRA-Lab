@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * RTP Run Monitor Component
  *
@@ -162,7 +163,7 @@ export const RTPRunMonitor: React.FC<RTPRunMonitorProps> = ({
       return
     }
 
-    const token = localStorage.getItem('token') || 'demo-token'
+    const token = getAccessToken()
     const ws = new WebSocket(`${wsEndpoint}/api/rtp/stream/${runId}?token=${token}`)
 
     ws.onopen = () => {
@@ -282,7 +283,7 @@ export const RTPRunMonitor: React.FC<RTPRunMonitorProps> = ({
       const response = await fetch(`${apiEndpoint}/api/rtp/runs/${runId}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+          'Authorization': `Bearer ${getAccessToken()}`,
         },
       })
 

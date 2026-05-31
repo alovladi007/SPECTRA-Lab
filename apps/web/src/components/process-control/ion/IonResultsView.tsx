@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * Ion Implantation Results View
  *
@@ -133,7 +134,7 @@ export const IonResultsView: React.FC<IonResultsViewProps> = ({
       try {
         const response = await fetch(`${apiEndpoint}/api/ion/runs/${runId}`, {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+            'Authorization': `Bearer ${getAccessToken()}`,
           },
         })
 

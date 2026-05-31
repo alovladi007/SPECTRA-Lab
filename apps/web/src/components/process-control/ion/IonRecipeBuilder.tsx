@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * Ion Implantation Recipe Builder
  *
@@ -248,7 +249,7 @@ export const IonRecipeBuilder: React.FC<IonRecipeBuilderProps> = ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+          'Authorization': `Bearer ${getAccessToken()}`,
         },
         body: JSON.stringify({
           species: recipe.species,

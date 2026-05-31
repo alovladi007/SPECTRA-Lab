@@ -29,7 +29,7 @@ import {
   Factory, FileText, Siren, Cpu,
 } from 'lucide-react'
 
-import { processControlAPI } from '@/lib/api-client'
+import { processControlAPI, authHeader } from '@/lib/api-client'
 
 // ---------------------------------------------------------------------------
 // Live-data shapes (STDF API has no api-client surface yet; fetch directly).
@@ -54,7 +54,9 @@ interface STDFListResponse {
 }
 
 async function fetchSTDFRecent(): Promise<STDFListResponse> {
-  const res = await fetch('/api/v1/stdf/imports?limit=5&offset=0')
+  const res = await fetch('/api/v1/stdf/imports?limit=5&offset=0', {
+    headers: authHeader(),
+  })
   if (!res.ok) throw new Error(`STDF history HTTP ${res.status}`)
   return (await res.json()) as STDFListResponse
 }

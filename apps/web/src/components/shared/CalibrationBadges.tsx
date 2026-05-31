@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * Calibration Badges Component
  *
@@ -73,7 +74,7 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
 
       const response = await fetch(url, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+          'Authorization': `Bearer ${getAccessToken()}`,
         },
       })
 

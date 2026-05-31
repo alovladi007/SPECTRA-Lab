@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * Wafer/Lot Explorer Component
  *
@@ -102,7 +103,7 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
     try {
       const response = await fetch(`${apiEndpoint}/api/lots`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+          'Authorization': `Bearer ${getAccessToken()}`,
         },
       })
 
@@ -123,7 +124,7 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
     try {
       const response = await fetch(`${apiEndpoint}/api/wafers/recent`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+          'Authorization': `Bearer ${getAccessToken()}`,
         },
       })
 

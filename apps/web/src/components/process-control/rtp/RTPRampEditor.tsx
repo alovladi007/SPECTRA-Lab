@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * RTP Ramp Editor Component
  *
@@ -388,7 +389,7 @@ export const RTPRampEditor: React.FC<RTPRampEditorProps> = ({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+          'Authorization': `Bearer ${getAccessToken()}`,
         },
         body: JSON.stringify(recipe),
       })
