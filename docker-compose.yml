@@ -82,7 +82,13 @@ services:
       - ./services/shared:/app/services/shared
       - ./alembic:/app/alembic
       - ./alembic.ini:/app/alembic.ini
-    command: alembic upgrade head
+      - ./seed_demo.py:/app/seed_demo.py
+    # Migrate, then seed the demo org + login users. seed_demo.py is
+    # idempotent (no-ops if the Demo Lab org already exists), so this is
+    # safe to run on every `docker compose up`. Without the seed step a
+    # fresh stack has a schema but ZERO users, so login succeeds against
+    # no one and every authenticated call 401s.
+    command: sh -c "alembic upgrade head && python seed_demo.py"
     restart: "no"
     networks:
       - spectra-network

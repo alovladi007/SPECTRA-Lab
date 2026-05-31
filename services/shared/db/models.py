@@ -46,6 +46,16 @@ from .base import Base
 # ============================================================================
 
 
+# All the PG enum TYPES in the database store the lowercase string VALUES of
+# these Python enums (e.g. 'admin', not 'ADMIN'). SQLAlchemy's Enum defaults
+# to persisting the member NAME, which mismatches the DB labels and makes
+# every INSERT fail with "invalid input value for enum ...". Passing this as
+# `values_callable` makes SQLAlchemy persist/read the VALUE form, matching the
+# migration-created types. Reconciled in migration 0014 (Phase 1a).
+def _enum_values(obj):
+    return [e.value for e in obj]
+
+
 class UserRole(str, enum.Enum):
     ADMIN = "admin"
     PI = "pi"
@@ -163,7 +173,12 @@ class User(Base, UUIDMixin, TimestampMixin):
     )
     email = Column(String(255), nullable=False, index=True)
     name = Column(String(255), nullable=False)
-    role = Column(Enum(UserRole), nullable=False, default=UserRole.VIEWER, index=True)
+    role = Column(
+        Enum(UserRole, name="user_role", values_callable=_enum_values),
+        nullable=False,
+        default=UserRole.VIEWER,
+        index=True,
+    )
     password_hash = Column(String(255), nullable=True)  # NULL for OIDC users
     is_active = Column(Boolean, default=True, nullable=False, index=True)
     last_login = Column(TIMESTAMP(timezone=True), nullable=True)
@@ -229,7 +244,11 @@ class Instrument(Base, UUIDMixin, TimestampMixin):
     serial = Column(String(255), nullable=True)
     interface = Column(String(100), nullable=False)  # "visa_usb", "visa_gpib", etc.
     location = Column(String(255), nullable=True)
-    status = Column(Enum(InstrumentStatus), default=InstrumentStatus.OFFLINE, index=True)
+    status = Column(
+        Enum(InstrumentStatus, name="instrument_status", values_callable=_enum_values),
+        default=InstrumentStatus.OFFLINE,
+        index=True,
+    )
     extra_metadata = Column(JSONB, default={})
 
     # Relationships
@@ -268,7 +287,10 @@ class Calibration(Base, UUIDMixin, TimestampMixin):
     results = Column(JSONB, default={})
     file_uri = Column(Text, nullable=True)
     status = Column(
-        Enum(CalibrationStatus), nullable=False, default=CalibrationStatus.VALID, index=True
+        Enum(CalibrationStatus, name="calibration_status", values_callable=_enum_values),
+        nullable=False,
+        default=CalibrationStatus.VALID,
+        index=True,
     )
 
     # Relationships
@@ -410,7 +432,12 @@ class Recipe(Base, UUIDMixin, TimestampMixin):
     )
     name = Column(String(255), nullable=False)
     version = Column(String(50), nullable=False)
-    status = Column(Enum(RecipeStatus), default=RecipeStatus.DRAFT, nullable=False, index=True)
+    status = Column(
+        Enum(RecipeStatus, name="recipe_status", values_callable=_enum_values),
+        default=RecipeStatus.DRAFT,
+        nullable=False,
+        index=True,
+    )
     owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
     sop_id = Column(UUID(as_uuid=True), ForeignKey("sops.id"), nullable=True, index=True)
     params = Column(JSONB, default={})
@@ -443,7 +470,12 @@ class RecipeApproval(Base, UUIDMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False, index=True
     )
     approver_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
-    state = Column(Enum(ApprovalState), default=ApprovalState.PENDING, nullable=False, index=True)
+    state = Column(
+        Enum(ApprovalState, name="approval_state", values_callable=_enum_values),
+        default=ApprovalState.PENDING,
+        nullable=False,
+        index=True,
+    )
     comment = Column(Text, nullable=True)
     signed_at = Column(TIMESTAMP(timezone=True), nullable=True)
     signature_blob_uri = Column(Text, nullable=True)
@@ -480,7 +512,12 @@ class Run(Base, UUIDMixin, TimestampMixin):
     wafer_id = Column(UUID(as_uuid=True), ForeignKey("wafers.id"), nullable=True, index=True)
     device_id = Column(UUID(as_uuid=True), ForeignKey("devices.id"), nullable=True, index=True)
     method = Column(String(255), nullable=False)
-    status = Column(Enum(RunStatus), default=RunStatus.QUEUED, nullable=False, index=True)
+    status = Column(
+        Enum(RunStatus, name="run_status", values_callable=_enum_values),
+        default=RunStatus.QUEUED,
+        nullable=False,
+        index=True,
+    )
     started_at = Column(TIMESTAMP(timezone=True), nullable=True)
     finished_at = Column(TIMESTAMP(timezone=True), nullable=True)
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)

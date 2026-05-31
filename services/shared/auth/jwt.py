@@ -8,7 +8,7 @@ Supports both dev mode (HS256 with shared secret) and production mode (RS256 wit
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from jose import jwt, JWTError, jwk
-from passlib.context import CryptContext
+import bcrypt
 import os
 import logging
 import httpx
@@ -35,8 +35,18 @@ OIDC_ENABLED = os.getenv("OIDC_ENABLED", "false").lower() == "true"
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "")
 OIDC_ISSUER = os.getenv("OIDC_ISSUER", "")
 
-# Password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Password hashing — direct bcrypt.
+#
+# We deliberately do NOT use passlib's CryptContext here. passlib 1.7.4's
+# bcrypt backend runs a `detect_wrap_bug` self-test on first use that feeds a
+# >72-byte secret to the bcrypt C extension; modern bcrypt raises
+# "password cannot be longer than 72 bytes" instead of silently truncating,
+# so the self-test throws and EVERY verify() 500s. Calling bcrypt directly
+# (and truncating to 72 bytes ourselves, which is bcrypt's real limit) is
+# both robust across bcrypt versions and one fewer fragile dependency. The
+# on-disk hash format ($2b$, 60 chars) is identical, so hashes created by the
+# old passlib path still verify.
+_BCRYPT_MAX_BYTES = 72
 
 # JWKS cache
 _jwks_cache: Optional[Dict[str, Any]] = None
@@ -59,7 +69,17 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         bool: True if password matches
     """
-    return pwd_context.verify(plain_password, hashed_password)
+    if not hashed_password:
+        return False
+    try:
+        return bcrypt.checkpw(
+            plain_password.encode("utf-8")[:_BCRYPT_MAX_BYTES],
+            hashed_password.encode("utf-8"),
+        )
+    except (ValueError, TypeError):
+        # Malformed hash or non-bcrypt input — treat as a failed match
+        # rather than raising a 500 out of an auth check.
+        return False
 
 
 def hash_password(password: str) -> str:
@@ -72,7 +92,9 @@ def hash_password(password: str) -> str:
     Returns:
         str: Bcrypt hash
     """
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode("utf-8")[:_BCRYPT_MAX_BYTES], bcrypt.gensalt()).decode(
+        "utf-8"
+    )
 
 
 # ============================================================================
