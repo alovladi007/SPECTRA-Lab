@@ -37,7 +37,13 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install black ruff mypy pytest
+          # Pin black + ruff to the exact versions the repo is formatted
+          # against and that .pre-commit-config.yaml uses, so local == CI.
+          # Unpinned installs caused "lint vintage-skew": a newer black on
+          # PyPI would reformat files a contributor's older black left alone
+          # (or vice-versa), breaking `black --check` for nobody's fault.
+          # Bump these two lines and the pre-commit revs together.
+          pip install black==24.4.2 ruff==0.4.10 mypy pytest
 
       - name: Run Black (code formatting)
         run: |
