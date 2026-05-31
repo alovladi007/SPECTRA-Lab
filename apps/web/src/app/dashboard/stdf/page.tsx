@@ -1,5 +1,6 @@
 'use client';
 
+import { authHeader } from '@/lib/api-client';
 /**
  * STDF Import & Analysis
  * ----------------------
@@ -197,6 +198,7 @@ export default function STDFImportPage() {
       body.append('file', selected);
       const res = await fetch('/api/v1/stdf/imports', {
         method: 'POST',
+        headers: authHeader(),
         body,
       });
       if (!res.ok) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { authHeader } from '@/lib/api-client';
 /**
  * STDF Import History
  * -------------------
@@ -104,7 +105,9 @@ export default function STDFHistoryPage() {
         offset: String(offset),
       });
       if (appliedLot) params.set('lot_id', appliedLot);
-      const res = await fetch(`/api/v1/stdf/imports?${params.toString()}`);
+      const res = await fetch(`/api/v1/stdf/imports?${params.toString()}`, {
+        headers: authHeader(),
+      });
       if (!res.ok) {
         const detail = await res.json().catch(() => null);
         throw new Error(

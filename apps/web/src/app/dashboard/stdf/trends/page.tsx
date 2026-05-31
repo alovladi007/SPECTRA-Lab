@@ -1,5 +1,6 @@
 'use client';
 
+import { authHeader } from '@/lib/api-client';
 /**
  * STDF Trends
  * -----------
@@ -140,7 +141,9 @@ export default function STDFTrendsPage() {
         limit: '100',
       });
       if (appliedPartTyp) params.set('part_typ', appliedPartTyp);
-      const res = await fetch(`/api/v1/stdf/trends/yield?${params.toString()}`);
+      const res = await fetch(`/api/v1/stdf/trends/yield?${params.toString()}`, {
+        headers: authHeader(),
+      });
       if (!res.ok) {
         const detail = await res.json().catch(() => null);
         throw new Error(detail?.detail || `HTTP ${res.status}`);
@@ -173,7 +176,8 @@ export default function STDFTrendsPage() {
       });
       if (appliedPartTyp) params.set('part_typ', appliedPartTyp);
       const res = await fetch(
-        `/api/v1/stdf/trends/parametric/${appliedTestNum}?${params.toString()}`
+        `/api/v1/stdf/trends/parametric/${appliedTestNum}?${params.toString()}`,
+        { headers: authHeader() }
       );
       if (!res.ok) {
         const detail = await res.json().catch(() => null);

@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/api-client';
 /**
  * RTP Results View Component
  *
@@ -147,7 +148,7 @@ export const RTPResultsView: React.FC<RTPResultsViewProps> = ({
       try {
         const response = await fetch(`${apiEndpoint}/api/rtp/runs/${runId}`, {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token') || 'demo-token'}`,
+            'Authorization': `Bearer ${getAccessToken()}`,
           },
         })
 

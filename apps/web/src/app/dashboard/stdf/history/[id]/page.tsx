@@ -1,5 +1,6 @@
 'use client';
 
+import { authHeader } from '@/lib/api-client';
 /**
  * STDF Import Detail
  * ------------------
@@ -186,7 +187,9 @@ export default function STDFImportDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/stdf/imports/${importId}`);
+      const res = await fetch(`/api/v1/stdf/imports/${importId}`, {
+        headers: authHeader(),
+      });
       if (!res.ok) {
         const detail = await res.json().catch(() => null);
         throw new Error(detail?.detail || `Fetch failed: HTTP ${res.status}`);

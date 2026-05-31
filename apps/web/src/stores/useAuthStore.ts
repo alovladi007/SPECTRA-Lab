@@ -93,10 +93,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   login: async (email: string, password: string) => {
-    // LIMS owns the auth endpoint; same URL the old AuthContext used.
-    // Keeping it hardcoded against :8002 matches the pre-7.1 behavior;
-    // moving to a per-env API base is Phase 9 work.
-    const response = await fetch("http://localhost:8002/api/auth/login", {
+    // LIMS owns the auth endpoint. Go through the same-origin Next.js
+    // rewrite (/api/v1/lims/* → :8002/api/* in next.config.js) instead of
+    // hitting http://localhost:8002 directly — the absolute URL is
+    // cross-origin from the dev server and trips CORS, and it doesn't work
+    // at all from inside the web container. So this resolves to
+    // :8002/api/auth/login via the proxy.
+    const response = await fetch("/api/v1/lims/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ username: email, password }),
@@ -118,7 +121,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       email: payload.email,
       name: payload.email.split("@")[0],
       role: payload.role,
-      organization_id: payload.org_id,
+      // The canonical platform token uses the `org` claim; fall back to
+      // `org_id` for any legacy token shape.
+      organization_id: payload.org ?? payload.org_id,
     };
 
     if (typeof window !== "undefined") {
