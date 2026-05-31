@@ -33,6 +33,13 @@ const nextConfig = {
         source: '/api/v1/stdf/:path*',
         destination: 'http://localhost:8001/api/v1/stdf/:path*',
       },
+      // Client-error sink lives on analysis (port 8001). ErrorLogger and
+      // ErrorBoundary POST here from the browser; without this rewrite
+      // the call hits localhost:8001 cross-origin and trips CORS.
+      {
+        source: '/api/v1/client-errors',
+        destination: 'http://localhost:8001/api/v1/client-errors',
+      },
       // PVD / CMP / Runs / Calibrations (plural) → Analysis (8001). The
       // frontend dashboards under /process-control/pvd, /process-control/cmp,
       // /experiments → /runs, and the calibrations-listing page all call

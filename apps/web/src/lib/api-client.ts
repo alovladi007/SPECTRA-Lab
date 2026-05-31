@@ -3,10 +3,21 @@
  * Centralized API client for all backend services
  */
 
+// In the browser, route process_control calls through the Next.js rewrite
+// proxy (configured in next.config.js → /api/v1/equipment/* etc.) by using
+// an empty base — that turns "${''}${endpoint}" into a same-origin relative
+// URL, which Next forwards to localhost:8003. Hitting the absolute URL
+// directly trips CORS because the browser origin (127.0.0.1:3011) doesn't
+// match the backend (localhost:8003), and CORS isn't enabled on the API.
+// On the server (SSR / build), keep the absolute URL so direct calls work.
+const isBrowser = typeof window !== 'undefined'
+
 const API_BASE_URLS = {
   analysis: process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001',
   lims: process.env.NEXT_PUBLIC_LIMS_API_URL || 'http://localhost:8002',
-  process_control: process.env.NEXT_PUBLIC_PROCESS_CONTROL_API_URL || 'http://localhost:8003',
+  process_control: isBrowser
+    ? ''
+    : process.env.NEXT_PUBLIC_PROCESS_CONTROL_API_URL || 'http://localhost:8003',
 }
 
 class APIError extends Error {
