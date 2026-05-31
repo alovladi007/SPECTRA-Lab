@@ -18,6 +18,23 @@ repos:
       - id: check-merge-conflict
       - id: detect-private-key
 
+  # Black + Ruff pinned to the SAME versions CI installs (see the lint job
+  # in .github/workflows/ci.yml). This is what ends "lint vintage-skew":
+  # formatting locally with the identical tool CI checks with means a
+  # green local commit can't go red in CI on formatting alone. Scope
+  # matches CI (services/). Bump these revs and the CI pins together.
+  - repo: https://github.com/psf/black
+    rev: 24.4.2
+    hooks:
+      - id: black
+        args: ["--config", "pyproject.toml"]
+        files: ^services/
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.10
+    hooks:
+      - id: ruff
+        files: ^services/
+
   # Gitleaks — broad secret scanner.
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.18.4

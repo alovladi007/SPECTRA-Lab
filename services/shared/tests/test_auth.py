@@ -4,7 +4,16 @@ Unit tests for JWT authentication and password hashing.
 
 import pytest
 from datetime import datetime, timedelta, timezone
-import jwt as pyjwt
+
+# Use python-jose (the library the production auth code in
+# services/shared/auth/jwt.py actually uses) as the independent
+# encode/decode oracle in these tests. decode_token() raises jose
+# exceptions, so the expired/invalid-signature assertions below MUST be
+# jose's exception types — asserting on PyJWT's types (the previous
+# version of this file) could never pass and also pulled in an
+# uninstalled dependency.
+from jose import jwt as jose_jwt
+from jose.exceptions import ExpiredSignatureError, JWTError
 
 from services.shared.auth.jwt import (
     create_access_token,
@@ -35,7 +44,7 @@ class TestJWTTokens:
         token = create_access_token(payload)
 
         # Decode token
-        decoded = pyjwt.decode(
+        decoded = jose_jwt.decode(
             token, JWT_SECRET, algorithms=[JWT_ALGORITHM], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
         )
 
@@ -54,7 +63,7 @@ class TestJWTTokens:
         payload = {"sub": "user-123", "org": "org-456"}
         token = create_refresh_token(payload)
 
-        decoded = pyjwt.decode(
+        decoded = jose_jwt.decode(
             token, JWT_SECRET, algorithms=[JWT_ALGORITHM], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
         )
 
@@ -98,25 +107,25 @@ class TestJWTTokens:
         # Create token with negative expiry
         token = create_access_token(payload, expires_delta=timedelta(seconds=-10))
 
-        with pytest.raises(pyjwt.ExpiredSignatureError):
+        with pytest.raises(ExpiredSignatureError):
             decode_token(token)
 
     def test_decode_token_invalid_signature(self):
         """Test decoding token with wrong signature."""
         # Create token with different secret
-        token = pyjwt.encode(
+        token = jose_jwt.encode(
             {"sub": "user-123", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
             "wrong-secret",
             algorithm=JWT_ALGORITHM,
         )
 
-        with pytest.raises(pyjwt.InvalidSignatureError):
+        with pytest.raises(JWTError):
             decode_token(token)
 
     def test_decode_token_missing_required_claims(self):
         """Test decoding token without required claims."""
         # Token without 'sub' claim
-        token = pyjwt.encode(
+        token = jose_jwt.encode(
             {
                 "exp": datetime.now(timezone.utc) + timedelta(hours=1),
                 "iss": JWT_ISSUER,
