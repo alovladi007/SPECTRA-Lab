@@ -59,6 +59,23 @@ const STORAGE_KEY_TOKENS = "auth_tokens";
 const STORAGE_KEY_USER = "auth_user";
 
 /**
+ * True if the JWT's `exp` is in the past (or the token is unparseable).
+ * Pure client-side check — not a security boundary (the server still
+ * validates every request), just a UX guard so we don't render protected
+ * UI with a dead token and immediately bounce on the first 401.
+ */
+function isAccessTokenExpired(accessToken: string): boolean {
+  try {
+    const payload = JSON.parse(atob(accessToken.split(".")[1]));
+    if (typeof payload.exp !== "number") return false;
+    // 10s skew so we don't keep a token that's about to expire mid-flight.
+    return payload.exp * 1000 <= Date.now() + 10_000;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Read auth state from localStorage. Returns `null` for both fields if
  * either is missing or unparseable. Stale half-written data is cleared
  * so the next session starts clean.
@@ -89,6 +106,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   _hydrate: () => {
     const { user, tokens } = readPersistedAuth();
+    // Drop an obviously-dead token (expired, or from a previous backend
+    // whose users no longer exist after the schema reconciliation) at
+    // hydration time rather than optimistically trusting it and getting
+    // bounced to /login by the first 401. Expiry is a cheap local check;
+    // a structurally-broken token also fails decode and is cleared.
+    if (tokens?.access_token && isAccessTokenExpired(tokens.access_token)) {
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(STORAGE_KEY_TOKENS);
+        window.localStorage.removeItem(STORAGE_KEY_USER);
+      }
+      set({ user: null, tokens: null, loading: false, isAuthenticated: false });
+      return;
+    }
     set({ user, tokens, loading: false, isAuthenticated: !!user && !!tokens });
   },
 

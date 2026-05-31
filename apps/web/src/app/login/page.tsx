@@ -118,10 +118,11 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-4 text-xs text-gray-600 space-y-1">
-            <p><strong>Admin:</strong> admin@acme.com / admin123</p>
-            <p><strong>PI:</strong> pi@acme.com / pi123</p>
-            <p><strong>Engineer:</strong> engineer@acme.com / eng123</p>
-            <p><strong>Viewer:</strong> viewer@acme.com / view123</p>
+            <p><strong>Admin:</strong> admin@demo.lab / admin123</p>
+            <p><strong>PI:</strong> pi@demo.lab / pi123</p>
+            <p><strong>Engineer:</strong> engineer@demo.lab / eng123</p>
+            <p><strong>Technician:</strong> tech@demo.lab / tech123</p>
+            <p><strong>Viewer:</strong> viewer@demo.lab / view123</p>
           </div>
         </div>
       </div>
