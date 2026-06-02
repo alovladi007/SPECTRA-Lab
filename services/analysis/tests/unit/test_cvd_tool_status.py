@@ -10,8 +10,11 @@ replaced a fully hardcoded recipe).
 
 from __future__ import annotations
 
+# Import the pure helper from its standalone module — NOT from routers/cvd.py,
+# which pulls in app.tasks.cvd_tasks → celery (an undeclared dep absent from
+# the CI unit env). app.models.cvd is celery-free.
 from app.models.cvd import CVDRecipe
-from app.routers.cvd import _DEFAULT_SIM_RECIPE, _recipe_params_for_simulator
+from app.routers.cvd_recipe_params import _DEFAULT_SIM_RECIPE, _recipe_params_for_simulator
 
 
 def test_no_recipe_falls_back_to_defaults():
