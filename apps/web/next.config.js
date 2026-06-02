@@ -53,6 +53,14 @@ const nextConfig = {
         source: '/api/v1/cmp/:path*',
         destination: 'http://localhost:8001/api/v1/cmp/:path*',
       },
+      // Runs collection root: slashless → backend's canonical slash path, so the
+      // @router.get("/") 307-to-absolute-cross-origin redirect never fires
+      // (same reasoning as the LIMS collection roots). Must precede the generic
+      // runs rule below.
+      {
+        source: '/api/v1/runs',
+        destination: 'http://localhost:8001/api/v1/runs/',
+      },
       {
         source: '/api/v1/runs/:path*',
         destination: 'http://localhost:8001/api/v1/runs/:path*',

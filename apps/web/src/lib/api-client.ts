@@ -22,6 +22,12 @@ const API_BASE_URLS = {
   process_control: isBrowser
     ? ''
     : process.env.NEXT_PUBLIC_PROCESS_CONTROL_API_URL || 'http://localhost:8003',
+  // Browser-relative analysis base for endpoints that DO have a Next rewrite
+  // (e.g. /api/v1/runs). The legacy `analysis` base above is absolute, which
+  // trips CORS from the browser; use this for proxy-routed analysis calls.
+  analysis_proxy: isBrowser
+    ? ''
+    : process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001',
 }
 
 class APIError extends Error {
@@ -173,6 +179,39 @@ export const analysisAPI = {
 
   // Get status
   status: () => fetchAPI('analysis', '/api/status'),
+}
+
+// ==================== Runs API (Analysis service, proxy-routed) ====================
+
+/** A run/experiment execution as returned by GET /api/v1/runs/
+ *  (services/analysis/app/api/runs.py:RunResponse). */
+export interface RunSummary {
+  id: string
+  organization_id: string
+  instrument_id: string
+  sample_id: string | null
+  recipe_id: string | null
+  method: string
+  status: string
+  created_by: string
+  started_at: string | null
+  finished_at: string | null
+  blocked_reason: string | null
+  log_uri: string | null
+  created_at: string
+  updated_at: string | null
+}
+
+export const runsAPI = {
+  // Slashless collection root + explicit next.config rewrite → :8001/api/v1/runs/
+  // (the backend @router.get("/") 307-redirects the slashless form to an
+  // absolute cross-origin URL the browser can't follow — same fix as the LIMS
+  // collection roots).
+  list: (params?: { status_filter?: string; instrument_id?: string; limit?: number }) => {
+    const query = new URLSearchParams(params as Record<string, string>).toString()
+    return fetchAPI<RunSummary[]>('analysis_proxy', `/api/v1/runs${query ? `?${query}` : ''}`)
+  },
+  get: (runId: string) => fetchAPI<RunSummary>('analysis_proxy', `/api/v1/runs/${runId}`),
 }
 
 // ==================== LIMS Service API ====================
