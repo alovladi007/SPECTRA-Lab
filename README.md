@@ -100,8 +100,8 @@ services/
   shared/                   SQLAlchemy models, JWT/RBAC, SPC engine,
                             test fixtures
 
-alembic/versions/           10 migration files; chain head =
-                            20260512_1400_0010 (Phase A.next.1)
+alembic/versions/           14 migration files; chain head =
+                            20260531_1200_0014 (schema reconciliation)
 
 infra/                      Prometheus + Grafana provisioning
 k8s/                        Kustomize base + production overlay
@@ -199,9 +199,32 @@ After Phase A the codebase is honest with itself about its state —
 schema matches model, audit trail captures every mutation, Postgres
 enforces tenant isolation, every cross-service request emits a trace.
 
-Migration drift fixed in Session 3.1 + Phase A2/A.next: `alembic upgrade head`
-against a fresh DB now runs cleanly through 0001→0010 and round-trips.
-`make smoke-test` is the full-stack regression target.
+### Remediation pass (2026-05 → 2026-06)
+
+A full four-dimension audit (backend / frontend / auth-db-infra / tests-ci)
+found the platform booted but behaved like a convincing shell: auth couldn't
+complete end-to-end, ~47/87 frontend pages rendered fabricated data, a tier
+of "looks-real" endpoints returned hardcoded numbers, and CI exercised only a
+sliver. The phased fix is in [`docs/REMEDIATION_PLAN.md`](docs/REMEDIATION_PLAN.md);
+progress so far (one PR each, all green on `main`):
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Foundation cleanup: delete dead/damaged code, pin black+ruff (end lint vintage-skew) | ✅ done (#46) |
+| 1 | **Auth keystone** — real DB-backed login; one login authorizes all three services | ✅ done (#47, #48, #49) |
+| 1a | **Schema/model reconciliation** — migration 0014; fresh `upgrade head` now == the ORM models (was missing 73 cols / carrying 78 orphaned across 22 tables) | ✅ done (#47) |
+| 2 | **Backend truth** — de-fake endpoints: RTP/ion 500s, real Deal-Grove oxidation + least-squares calibration, VM predict → real physics engines, CVD tool-status; fixed the audit-context bug that 500'd every authenticated write | 🚧 5/8 (#50–#54) |
+| 3 | Frontend wiring — replace the ~47 mock pages with real API calls | ⏳ |
+| 4 | Missing characterization methods (4PP, Hall, DLTS, optical, structural) | ⏳ |
+| 5 | Test/CI/infra hardening — all-service CI, frontend typecheck gate, dep pinning | ⏳ |
+
+Demo login after `make seed-db`: `admin@demo.lab` / `admin123` (also pi/engineer/tech/viewer `@demo.lab`).
+
+Migration drift fixed in Session 3.1 + Phase A2/A.next + the remediation
+0014 (below): `alembic upgrade head` against a fresh DB now runs cleanly
+through 0001→0014, round-trips, AND the resulting schema matches the ORM
+models exactly (verified — zero residual drift). `make smoke-test` is the
+full-stack regression target.
 
 CD workflow is still disabled (`workflow_dispatch` only) until Phase 8.3
 rebuilds it correctly. As of Phase A1, CI's Lint, Migration Test, Unit
