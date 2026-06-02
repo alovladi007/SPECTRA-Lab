@@ -78,9 +78,20 @@ class EquipmentHealth(Base):
     anomalies = Column(JSONB, nullable=True)  # Detected anomalies
     recommendations = Column(JSONB, nullable=True)  # Maintenance recommendations
 
-    # Status (computed from health_score)
+    # Status (computed from health_score). values_callable so SQLAlchemy
+    # persists the lowercase enum VALUE ('warning') that the DB type
+    # `equipmentstatus` stores, not the member NAME ('WARNING') — without it
+    # every insert 500s with "invalid input value for enum equipmentstatus".
+    # Same fix as the shared enums (migration 0014) and CVDRun.status.
     status = Column(
-        SQLEnum(EquipmentStatus), nullable=False, default=EquipmentStatus.HEALTHY, index=True
+        SQLEnum(
+            EquipmentStatus,
+            name="equipmentstatus",
+            values_callable=lambda obj: [e.value for e in obj],
+        ),
+        nullable=False,
+        default=EquipmentStatus.HEALTHY,
+        index=True,
     )
 
     # Audit fields
@@ -151,9 +162,15 @@ class MaintenanceEvent(Base):
     # Equipment information
     equipment_id = Column(UUID(as_uuid=True), nullable=False, index=True)
 
-    # Event details
+    # Event details. values_callable for the same reason as
+    # EquipmentHealth.status above — DB enum `maintenanceeventtype` stores
+    # lowercase VALUES.
     event_type = Column(
-        SQLEnum(MaintenanceEventType),
+        SQLEnum(
+            MaintenanceEventType,
+            name="maintenanceeventtype",
+            values_callable=lambda obj: [e.value for e in obj],
+        ),
         nullable=False,
         default=MaintenanceEventType.PREVENTIVE,
         index=True,

@@ -3,7 +3,7 @@ Predictive Maintenance - FastAPI Routers
 REST API endpoints for equipment health monitoring and failure prediction
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from uuid import UUID
 
@@ -26,6 +26,7 @@ from ..models.predictive_maintenance import (
     EquipmentStatus,
     MaintenanceEventType,
 )
+from .pdm_predictor import compute_failure_prediction
 from ..schemas.predictive_maintenance import (
     EquipmentHealthCreate,
     EquipmentHealthUpdate,
@@ -47,9 +48,44 @@ router = APIRouter(prefix="/api/v1/predictive-maintenance", tags=["Predictive Ma
 # ============================================================================
 
 
-def update_equipment_status(equipment_health: EquipmentHealth):
-    """Update equipment status based on health_score"""
+def update_equipment_status(equipment_health: EquipmentHealth, db: Optional[Session] = None):
+    """Recompute the equipment's status AND failure prediction.
+
+    Sets `status` from the health score (as before) and now also populates
+    `predicted_failure_date` + `failure_probability` from a real estimator
+    (services/analysis/app/routers/pdm_predictor.py) instead of leaving them
+    as whatever a client happened to write. When `db` is provided, the
+    equipment's prior health records are used as a degradation trend for a
+    more accurate remaining-useful-life projection.
+    """
     equipment_health.update_status()
+
+    now = datetime.now(timezone.utc)
+    history = None
+    if db is not None and equipment_health.equipment_id is not None:
+        rows = (
+            db.query(EquipmentHealth.created_at, EquipmentHealth.health_score)
+            .filter(
+                EquipmentHealth.equipment_id == equipment_health.equipment_id,
+                EquipmentHealth.id != equipment_health.id,
+                EquipmentHealth.health_score.isnot(None),
+                EquipmentHealth.created_at.isnot(None),
+            )
+            .order_by(EquipmentHealth.created_at.asc())
+            .all()
+        )
+        history = [(ts, hs) for ts, hs in rows]
+
+    reference = equipment_health.last_maintenance_date or equipment_health.created_at or now
+    predicted_date, probability = compute_failure_prediction(
+        health_score=equipment_health.health_score,
+        mtbf_hours=equipment_health.mtbf_hours,
+        reference_date=reference,
+        now=now,
+        history=history,
+    )
+    equipment_health.predicted_failure_date = predicted_date
+    equipment_health.failure_probability = probability
 
 
 # ============================================================================
@@ -69,7 +105,7 @@ def create_equipment_health(
         db_health = EquipmentHealth(**health_record.model_dump())
 
         # Calculate and set initial status
-        update_equipment_status(db_health)
+        update_equipment_status(db_health, db)
 
         db.add(db_health)
         db.commit()
@@ -150,7 +186,7 @@ def list_equipment_health(
 
         # Update status for all records before returning
         for health in health_records:
-            update_equipment_status(health)
+            update_equipment_status(health, db)
 
         db.commit()
 
@@ -176,7 +212,7 @@ def get_equipment_health(
             raise HTTPException(status_code=404, detail="Equipment health record not found")
 
         # Update status before returning
-        update_equipment_status(health_record)
+        update_equipment_status(health_record, db)
         db.commit()
 
         return health_record
@@ -210,7 +246,7 @@ def update_equipment_health(
 
         # Recalculate status if health_score changed
         if "health_score" in update_dict:
-            update_equipment_status(health_record)
+            update_equipment_status(health_record, db)
 
         db.commit()
         db.refresh(health_record)
@@ -253,7 +289,7 @@ def get_latest_equipment_health(
             )
 
         # Update status
-        update_equipment_status(health_record)
+        update_equipment_status(health_record, db)
         db.commit()
 
         return health_record
@@ -390,7 +426,7 @@ def get_predictive_maintenance_dashboard(
 
         # Update all statuses
         for health in all_health:
-            update_equipment_status(health)
+            update_equipment_status(health, db)
         db.commit()
 
         # Calculate health statistics
@@ -506,7 +542,7 @@ def get_failure_predictions(
 
         # Update statuses and calculate days until failure
         for pred in predictions:
-            update_equipment_status(pred)
+            update_equipment_status(pred, db)
         db.commit()
 
         # Convert to FailurePrediction schema
