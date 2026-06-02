@@ -62,7 +62,19 @@ class EquipmentCalibration(Base):
 
     # Status (computed from next_calibration_date)
     status = Column(
-        SQLEnum(CalibrationStatus), nullable=False, default=CalibrationStatus.VALID, index=True
+        # values_callable so SQLAlchemy persists the lowercase enum VALUE
+        # ('valid') the DB enum `calibrationstatus` stores, not the member NAME
+        # ('VALID'). Without it every calibration insert 500s with "invalid
+        # input value for enum calibrationstatus". Same fix as the shared
+        # calibrations.status (0014), CVDRun.status, and the oxidation enums.
+        SQLEnum(
+            CalibrationStatus,
+            name="calibrationstatus",
+            values_callable=lambda obj: [e.value for e in obj],
+        ),
+        nullable=False,
+        default=CalibrationStatus.VALID,
+        index=True,
     )
 
     # Additional information
