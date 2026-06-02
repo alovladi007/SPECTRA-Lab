@@ -167,6 +167,12 @@ Report the exact curl outputs in the PR.
 
 # Phase 2 — Backend truth: replace fabricated endpoints (P1, ~2 days)
 
+> **Status: ✅ COMPLETE** (PRs #50–#54, #57, #58, #59, plus the enum sweep #60).
+> All 7 items below landed with live verification + tests. Drive-by wins: a real
+> predictive-maintenance failure estimator, and a full audit of the SQLAlchemy
+> enum name-vs-value bug (`values_callable`) across oxidation/diffusion/cvd/
+> calibration that was 500'ing create endpoints.
+
 **Goal:** every endpoint that *looks* real returns genuine compute, or is honestly marked as not-yet-implemented (503/feature-flag) rather than silently fabricating.
 
 **Gaps closed (each is an endpoint returning fake data today):**
