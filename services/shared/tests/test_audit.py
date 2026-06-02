@@ -246,6 +246,44 @@ def test_user_context_flows_into_audit_row(session: Session, org: Organization, 
     assert row.path == "/x"
 
 
+def test_session_info_context_flows_into_audit_row(session: Session, org: Organization, user: User):
+    """The listener reads the actor from session.info — NOT only the contextvar.
+
+    This is the path that matters under FastAPI: sync dependencies and sync
+    endpoints run in SEPARATE threadpool calls with independent contextvar
+    contexts, so a contextvar set in get_current_user never reaches the
+    endpoint's commit. get_current_user therefore also stashes the context on
+    db.info, which the session shares across the whole request. Here we set
+    ONLY session.info (the contextvar stays empty) and the audit row must
+    still be attributed — without this, every authenticated write 500s on the
+    NOT NULL audit_logs.organization_id.
+    """
+    session.info["audit_context"] = AuditContext(
+        user_id=user.id,
+        organization_id=org.id,
+        method="POST",
+        path="/api/v1/vm/feature-sets",
+    )
+    inst = Instrument(
+        organization_id=org.id,
+        name="SEM-C",
+        vendor="Zeiss",
+        model="Sigma",
+        serial="S3",
+        interface="visa_usb",
+        location="Imaging",
+        status=InstrumentStatus.ONLINE,
+    )
+    session.add(inst)
+    session.commit()
+
+    rows = _audit_rows(session, "instruments")
+    assert len(rows) == 1
+    assert rows[0].user_id == user.id
+    assert rows[0].organization_id == org.id
+    assert rows[0].path == "/api/v1/vm/feature-sets"
+
+
 def test_mutations_without_context_are_anonymous(session: Session, org: Organization):
     """No context set → NULL user_id / organization_id on the audit row."""
     inst = Instrument(

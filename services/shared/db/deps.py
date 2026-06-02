@@ -161,13 +161,23 @@ def get_current_user(
     # on a tenant-scoped table is RLS-filtered to this org_id.
     set_session_tenant(db, str(user.organization_id))
 
-    # Populate the audit context for the current request scope so the
-    # SQLAlchemy listener can attribute mutations to this user/org.
-    # No need to reset — the contextvar is request-scoped and gets a
-    # fresh empty value on the next request.
+    # Populate the audit context so the SQLAlchemy after-flush listener can
+    # attribute mutations to this user/org. We set it in TWO places on
+    # purpose:
+    #   - the contextvar (for code paths that read it directly), and
+    #   - `db.info` on the session itself (the source of truth for the
+    #     listener) — because FastAPI runs sync dependencies and sync
+    #     endpoints in separate threadpool calls with independent contextvar
+    #     contexts, so a contextvar set here does NOT reach the endpoint's
+    #     commit. The session instance is shared across the whole request, so
+    #     stashing it on db.info is what actually makes write-endpoint audit
+    #     rows carry a non-null organization_id (audit_logs.organization_id is
+    #     NOT NULL — without this, every authenticated write 500s).
     from services.shared.audit import AuditContext, set_audit_context
 
-    set_audit_context(AuditContext(user_id=user.id, organization_id=user.organization_id))
+    audit_ctx = AuditContext(user_id=user.id, organization_id=user.organization_id)
+    set_audit_context(audit_ctx)
+    db.info["audit_context"] = audit_ctx
 
     return user
 
