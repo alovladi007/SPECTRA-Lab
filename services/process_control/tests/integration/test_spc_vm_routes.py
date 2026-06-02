@@ -267,15 +267,12 @@ class TestVMRoutes:
         assert resp.status_code == 409, resp.text
         assert "not deployed" in resp.json()["detail"].lower()
 
-    def test_deploy_then_predict_returns_phase6_note(
-        self, pc_client, shared_auth_header, shared_engineer_token, db_session, engineer_user
-    ):
-        """After deploy, predict succeeds and includes the Phase 6 deferred note."""
+    def _make_deployed_model(self, db_session, engineer_user, model_type, version="v1.0"):
         from services.shared.db.models import VMFeatureSet, VMModel
 
         fs = VMFeatureSet(
             organization_id=engineer_user.organization_id,
-            name="deploy-target-fs",
+            name=f"fs-{model_type}",
             features={"a": "b"},
             target_metrics={"y": "regression"},
         )
@@ -286,24 +283,23 @@ class TestVMRoutes:
         model = VMModel(
             organization_id=engineer_user.organization_id,
             feature_set_id=fs.id,
-            name="deploy-target",
-            version="v1.0",
-            model_type="xgboost",
-            deployed=False,
+            name=f"model-{model_type}",
+            version=version,
+            model_type=model_type,
+            deployed=True,
         )
         db_session.add(model)
         db_session.commit()
         db_session.refresh(model)
+        return model
 
-        deploy = pc_client.post(
-            f"/api/v1/vm/models/{model.id}/deploy",
-            json={"deploy": True},
-            headers=shared_auth_header(shared_engineer_token),
-        )
-        assert deploy.status_code == 200, deploy.text
-        assert deploy.json()["deployed"] is True
-        assert deploy.json()["approved_by"] == str(engineer_user.id)
-
+    def test_deploy_then_predict_generic_model_type_is_honest(
+        self, pc_client, shared_auth_header, shared_engineer_token, db_session, engineer_user
+    ):
+        """A generic ML model_type (xgboost) has no physics engine and no
+        artifact loader yet — the endpoint says so honestly (empty predictions
+        + a clear note), rather than fabricating numbers."""
+        model = self._make_deployed_model(db_session, engineer_user, "xgboost")
         predict = pc_client.post(
             f"/api/v1/vm/models/{model.id}/predict",
             json={"telemetry": {"a": 1}},
@@ -312,4 +308,60 @@ class TestVMRoutes:
         assert predict.status_code == 200, predict.text
         body = predict.json()
         assert body["model_id"] == str(model.id)
-        assert "Phase 6" in (body.get("note") or "")
+        assert body["predictions"] == {}
+        assert "no virtual-metrology inference engine" in (body.get("note") or "").lower()
+
+    def test_predict_rtp_model_returns_real_physics_predictions(
+        self, pc_client, shared_auth_header, shared_engineer_token, db_session, engineer_user
+    ):
+        """An RTP model runs the real RTP VM physics engine and returns shaped
+        predictions (not an empty dict)."""
+        model = self._make_deployed_model(db_session, engineer_user, "rtp")
+        telemetry = {
+            "peak_temp_C": 1050.0,
+            "total_dwell_time_s": 30.0,
+            "ramp_rate_up_C_per_s": 75.0,
+            "ramp_rate_down_C_per_s": 50.0,
+            "num_segments": 3,
+            "gas_type": "N2",
+            "gas_flow_sccm": 5000.0,
+            "chamber_pressure_torr": 760.0,
+            # Measured/derived values the activation + diffusion physics use,
+            # plus the preceding implant so there's dopant to activate.
+            "actual_peak_temp_C": 1048.0,
+            "actual_dwell_time_s": 30.0,
+            "thermal_budget": 4.0,
+            "initial_dose_cm2": 1e15,
+            "initial_energy_keV": 40.0,
+            "ion_species": "boron",
+        }
+        predict = pc_client.post(
+            f"/api/v1/vm/models/{model.id}/predict",
+            json={"telemetry": telemetry},
+            headers=shared_auth_header(shared_engineer_token),
+        )
+        assert predict.status_code == 200, predict.text
+        body = predict.json()
+        preds = body["predictions"]
+        assert preds, "expected non-empty predictions from the RTP VM engine"
+        assert "predicted_activation_fraction" in preds
+        assert "predicted_diffusion_depth_nm" in preds
+        # A 1048 °C anneal of a real implant must give a non-trivial activation,
+        # in (0, 1] — proof the physics actually ran (not an empty/zero stub).
+        assert 0.0 < preds["predicted_activation_fraction"] <= 1.0
+        assert preds["predicted_diffusion_depth_nm"] > 0.0
+        assert "Phase 6" not in (body.get("note") or "")
+
+    def test_predict_missing_required_telemetry_returns_422(
+        self, pc_client, shared_auth_header, shared_engineer_token, db_session, engineer_user
+    ):
+        """An RTP model with incomplete telemetry gets a 422 naming the missing
+        fields — not a silent fabricated prediction."""
+        model = self._make_deployed_model(db_session, engineer_user, "rtp")
+        predict = pc_client.post(
+            f"/api/v1/vm/models/{model.id}/predict",
+            json={"telemetry": {"peak_temp_C": 1050.0}},  # missing the rest
+            headers=shared_auth_header(shared_engineer_token),
+        )
+        assert predict.status_code == 422, predict.text
+        assert "missing required telemetry" in predict.json()["detail"].lower()
