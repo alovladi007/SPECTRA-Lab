@@ -32,6 +32,10 @@ from ..models.cvd import (
     CVDResult,
     CVDSPCSeries,
     CVDSPCPoint,
+    # Aliased: schemas.cvd also exports a `RunStatus` (imported below) which
+    # would shadow this. The DB-column comparison in get_tool_status must use
+    # the ORM model's enum, so keep an unambiguous handle on it.
+    RunStatus as RunStatusModel,
 )
 from ..tasks.cvd_tasks import execute_cvd_run
 from ..drivers.hil_simulator import HILCVDSimulator
@@ -697,6 +701,109 @@ def get_telemetry_for_run(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+_DEFAULT_SIM_RECIPE = {
+    "temperature_c": 650.0,
+    "pressure_torr": 100.0,
+    "gas_flows_sccm": {"SiH4": 50.0, "N2": 1000.0},
+    "rf_power_w": 500.0,
+    "duration_min": 60.0,
+}
+
+
+def _recipe_params_for_simulator(recipe: Optional["CVDRecipe"]) -> dict:
+    """Map a stored CVDRecipe onto the flat parameter dict the HIL simulator's
+    ``start_deposition()`` expects.
+
+    Defensive by design: any field absent from the recipe (or no recipe at
+    all) falls back to a safe default, so the telemetry stream still starts.
+    This replaces the previously fully-hardcoded recipe — the stream now
+    reflects the run's real recipe when one exists.
+    """
+    params = dict(_DEFAULT_SIM_RECIPE)
+    if recipe is None:
+        return params
+
+    # temperature_profile: {"zones": [{"setpoint_c": 650, ...}, ...]} or a
+    # top-level setpoint_c. Use the mean zone setpoint.
+    tp = recipe.temperature_profile or {}
+    zones = tp.get("zones") if isinstance(tp, dict) else None
+    setpoints = (
+        [
+            z["setpoint_c"]
+            for z in zones
+            if isinstance(z, dict) and isinstance(z.get("setpoint_c"), (int, float))
+        ]
+        if isinstance(zones, list)
+        else []
+    )
+    if setpoints:
+        params["temperature_c"] = float(sum(setpoints) / len(setpoints))
+    elif isinstance(tp, dict) and isinstance(tp.get("setpoint_c"), (int, float)):
+        params["temperature_c"] = float(tp["setpoint_c"])
+
+    # pressure_setpoints: a dict — prefer a named key, else the first number.
+    ps = recipe.pressure_setpoints or {}
+    if isinstance(ps, dict):
+        named = next(
+            (
+                ps[k]
+                for k in ("setpoint_torr", "target_torr", "pressure_torr")
+                if isinstance(ps.get(k), (int, float))
+            ),
+            None,
+        )
+        if named is not None:
+            params["pressure_torr"] = float(named)
+        else:
+            nums = [v for v in ps.values() if isinstance(v, (int, float))]
+            if nums:
+                params["pressure_torr"] = float(nums[0])
+
+    # gas_flows is already {gas: sccm}.
+    if isinstance(recipe.gas_flows, dict) and recipe.gas_flows:
+        params["gas_flows_sccm"] = recipe.gas_flows
+
+    # plasma_settings carries RF power for PECVD recipes.
+    plasma = recipe.plasma_settings or {}
+    if isinstance(plasma, dict):
+        rf = next(
+            (
+                plasma[k]
+                for k in ("rf_power_w", "power_w", "rf_power")
+                if isinstance(plasma.get(k), (int, float))
+            ),
+            None,
+        )
+        if rf is not None:
+            params["rf_power_w"] = float(rf)
+
+    return params
+
+
+def _load_run_recipe(run_id: UUID) -> Optional["CVDRecipe"]:
+    """Look up a run's recipe for the (unauthenticated) telemetry websocket.
+
+    The stream isn't user-scoped, so the lookup runs in admin tenancy. Returns
+    None — and the caller falls back to the default sim recipe — on any error.
+    """
+    try:
+        from services.shared.tenancy import with_admin_tenancy
+
+        _db = next(get_db())
+        try:
+            with with_admin_tenancy(_db):
+                run_row = _db.query(CVDRun).filter(CVDRun.id == run_id).first()
+                if run_row is not None and run_row.cvd_recipe_id is not None:
+                    return (
+                        _db.query(CVDRecipe).filter(CVDRecipe.id == run_row.cvd_recipe_id).first()
+                    )
+        finally:
+            _db.close()
+    except Exception as e:  # pragma: no cover - defensive
+        logger.warning(f"Could not load recipe for run {run_id}, using sim defaults: {e}")
+    return None
+
+
 @router.websocket("/ws/telemetry/{run_id}")
 async def websocket_telemetry_stream(
     websocket: WebSocket,
@@ -711,22 +818,10 @@ async def websocket_telemetry_stream(
     simulator = HILCVDSimulator(tool_id="HIL-CVD-SIMULATOR-001", name="HIL CVD Simulator")
 
     try:
-        # Connect to HIL simulator telemetry stream
-        # The simulator should be running in the Celery task
-        # For now, we'll use a lightweight simulation mode for WebSocket streaming
-
-        # Start the simulator with default recipe parameters
-        # TODO: Load actual recipe from database
-        await simulator.start_deposition(
-            cvd_run_id=run_id,
-            recipe_params={
-                "temperature_c": 650.0,
-                "pressure_torr": 100.0,
-                "gas_flows_sccm": {"SiH4": 50.0, "N2": 1000.0},
-                "rf_power_w": 500.0,
-                "duration_min": 60.0,
-            },
-        )
+        # Start the simulator with the run's ACTUAL recipe (loaded from the
+        # DB), falling back to defaults if the run/recipe can't be found.
+        recipe_params = _recipe_params_for_simulator(_load_run_recipe(run_id))
+        await simulator.start_deposition(cvd_run_id=run_id, recipe_params=recipe_params)
 
         logger.info(f"HIL simulator started for run {run_id}")
 
@@ -1027,13 +1122,59 @@ def health_check():
 # ============================================================================
 
 
+_ACTIVE_RUN_STATES = (RunStatusModel.RUNNING, RunStatusModel.QUEUED, RunStatusModel.PAUSED)
+_TOOL_STATE_FROM_RUN = {
+    RunStatusModel.RUNNING: "PROCESSING",
+    RunStatusModel.QUEUED: "QUEUED",
+    RunStatusModel.PAUSED: "PAUSED",
+}
+
+
 @router.get("/tools/{tool_id}/status")
-def get_tool_status(tool_id: UUID):
-    """Get real-time tool status from simulator/hardware"""
-    # TODO: Integrate with CVDToolManager to get actual status
+def get_tool_status(
+    tool_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Current state of a CVD tool, derived from its runs in the DB.
+
+    A tool is busy (PROCESSING / QUEUED / PAUSED) when it has a run in one
+    of those states; otherwise IDLE. `current_run_id` and progress come from
+    the active run; when idle we surface the most recent run for context.
+    Replaces the previous hardcoded `state: "IDLE"` placeholder.
+    """
+    active = (
+        db.query(CVDRun)
+        .filter(
+            CVDRun.org_id == current_user.organization_id,
+            CVDRun.instrument_id == tool_id,
+            CVDRun.status.in_(_ACTIVE_RUN_STATES),
+        )
+        .order_by(CVDRun.start_time.desc().nullslast())
+        .first()
+    )
+    if active is not None:
+        return {
+            "tool_id": str(tool_id),
+            "state": _TOOL_STATE_FROM_RUN.get(active.status, "BUSY"),
+            "current_run_id": str(active.id),
+            "run_status": active.status.value,
+            "job_progress": active.job_progress,
+        }
+
+    last = (
+        db.query(CVDRun)
+        .filter(
+            CVDRun.org_id == current_user.organization_id,
+            CVDRun.instrument_id == tool_id,
+        )
+        .order_by(CVDRun.created_at.desc())
+        .first()
+    )
     return {
         "tool_id": str(tool_id),
         "state": "IDLE",
         "current_run_id": None,
-        "message": "Tool status endpoint - integration pending",
+        "last_run_id": str(last.id) if last else None,
+        "last_run_status": last.status.value if last else None,
     }

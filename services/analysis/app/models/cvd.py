@@ -271,8 +271,20 @@ class CVDRun(Base):
     sample_id = Column(UUID(as_uuid=True), nullable=True)
     wafer_id = Column(UUID(as_uuid=True), nullable=True)
 
-    # Status
-    status = Column(SQLEnum(RunStatus), nullable=False, default=RunStatus.QUEUED)
+    # Status. The DB enum `run_status_enum` stores the lowercase VALUES
+    # ('running'), but SQLAlchemy's Enum defaults to persisting the member
+    # NAME ('RUNNING') — so without values_callable every status bind/read
+    # fails with "invalid input value for enum run_status_enum". Same fix as
+    # the shared enums in migration 0014.
+    status = Column(
+        SQLEnum(
+            RunStatus,
+            name="run_status_enum",
+            values_callable=lambda obj: [e.value for e in obj],
+        ),
+        nullable=False,
+        default=RunStatus.QUEUED,
+    )
     start_time = Column(DateTime(timezone=True), nullable=True)
     end_time = Column(DateTime(timezone=True), nullable=True)
     duration_seconds = Column(Float, nullable=True)
