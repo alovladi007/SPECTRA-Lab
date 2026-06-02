@@ -1,8 +1,9 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { FileText, Plus, Search, GitBranch, CheckCircle, Clock, User, Calendar, Download, Trash2 } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { FileText, Plus, Search, GitBranch, CheckCircle, Clock, User, Calendar, Download, Loader2, AlertCircle } from 'lucide-react'
+import { limsAPI, getErrorMessage, type Sop } from '@/lib/api-client'
 import { Card } from '@/components/ui/card'
-import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,109 +45,29 @@ interface NewSOPForm {
   tags: string
 }
 
-const generateMockSOPs = (): SOP[] => [
-  {
-    id: 'SOP-2024-015',
-    title: 'Chemical Storage Safety Procedures',
-    category: 'Safety',
-    version: 'v2.1',
+// Map a real Sop (GET /api/v1/lims/sops/) onto the card view model. The backend
+// SOP model has no status workflow / category / author / approver / effective &
+// review dates / tags, so those are shown honestly as neutral defaults or "—"
+// rather than fabricated. The real fields surfaced are number, title, version
+// and hazard_level.
+function toSOP(s: Sop): SOP {
+  return {
+    id: s.id,
+    title: s.title,
+    // Backend tracks no workflow status; a stored SOP is treated as active.
     status: 'active',
-    author: 'Lab Manager',
-    effectiveDate: '2024-11-01',
-    reviewDate: '2025-05-01',
-    approver: 'Dr. Martinez',
-    description: 'Standard operating procedure for safe storage of hazardous chemicals in lab facilities',
-    tags: ['safety', 'chemicals', 'storage']
-  },
-  {
-    id: 'SOP-2024-016',
-    title: 'Wafer Cleaning Protocol for Characterization',
-    category: 'Sample Preparation',
-    version: 'v1.3',
-    status: 'active',
-    author: 'Dr. Chen',
-    effectiveDate: '2024-10-15',
-    reviewDate: '2025-04-15',
-    approver: 'Lab Manager',
-    description: 'Step-by-step procedure for cleaning silicon wafers before electrical characterization',
-    tags: ['wafer', 'cleaning', 'preparation']
-  },
-  {
-    id: 'SOP-2024-017',
-    title: 'SEM Operation and Maintenance',
-    category: 'Equipment',
-    version: 'v3.0',
-    status: 'in_review',
-    author: 'Dr. Patel',
-    effectiveDate: '',
-    reviewDate: '2024-11-15',
-    description: 'Operating procedures and routine maintenance schedule for Scanning Electron Microscope',
-    tags: ['SEM', 'equipment', 'maintenance']
-  },
-  {
-    id: 'SOP-2024-018',
-    title: 'Data Archival and Backup Procedures',
-    category: 'Data Management',
-    version: 'v1.0',
-    status: 'draft',
-    author: 'IT Manager',
-    effectiveDate: '',
-    reviewDate: '2024-11-20',
-    description: 'Guidelines for archiving experimental data and maintaining secure backups',
-    tags: ['data', 'backup', 'archival']
-  },
-  {
-    id: 'SOP-2023-089',
-    title: 'Legacy Thin Film Deposition Process',
-    category: 'Process',
-    version: 'v1.5',
-    status: 'archived',
-    author: 'Dr. Martinez',
-    effectiveDate: '2023-01-01',
-    reviewDate: '2024-01-01',
-    approver: 'Lab Manager',
-    description: 'Archived version replaced by SOP-2024-002',
-    tags: ['deprecated', 'thin-film', 'deposition']
-  },
-  {
-    id: 'SOP-2024-019',
-    title: 'Cleanroom Gowning Procedure',
-    category: 'Safety',
-    version: 'v1.2',
-    status: 'active',
-    author: 'Safety Officer',
-    effectiveDate: '2024-09-01',
-    reviewDate: '2025-03-01',
-    approver: 'Lab Manager',
-    description: 'Proper procedure for donning cleanroom garments and personal protective equipment',
-    tags: ['safety', 'cleanroom', 'PPE']
-  },
-  {
-    id: 'SOP-2024-020',
-    title: 'Emergency Spill Response Protocol',
-    category: 'Safety',
-    version: 'v2.0',
-    status: 'active',
-    author: 'Safety Officer',
-    effectiveDate: '2024-10-01',
-    reviewDate: '2025-04-01',
-    approver: 'Lab Manager',
-    description: 'Immediate response procedures for chemical spills and emergency containment',
-    tags: ['safety', 'emergency', 'spill']
-  },
-  {
-    id: 'SOP-2024-021',
-    title: 'Photolithography Best Practices',
-    category: 'Process',
-    version: 'v1.4',
-    status: 'in_review',
-    author: 'Dr. Wilson',
-    effectiveDate: '',
-    reviewDate: '2024-11-18',
-    description: 'Best practices and troubleshooting guide for photolithography processes',
-    tags: ['photolithography', 'process', 'fabrication']
+    // No category field exists; surface the real hazard_level instead.
+    category: s.hazard_level || '—',
+    // Real version is e.g. "2.1" (no "v" prefix) — render as returned.
+    version: s.version,
+    author: '—', // not tracked by the backend SOP model
+    effectiveDate: '', // not tracked; hidden when empty
+    reviewDate: s.created_at ? s.created_at.slice(0, 10) : '—',
+    // approver intentionally omitted (not tracked)
+    description: s.number, // backend has no description; surface the SOP number
+    tags: [], // not tracked by the backend SOP model
   }
-]
+}
 
 const statusConfig = {
   draft: { color: 'bg-gray-100 text-gray-800', icon: FileText, label: 'Draft' },
@@ -164,7 +85,7 @@ const categoryColors: { [key: string]: string } = {
 }
 
 export default function SOPsPage() {
-  const [sops, setSops] = useState<SOP[]>([])
+  const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [showNewSOP, setShowNewSOP] = useState(false)
@@ -178,10 +99,40 @@ export default function SOPsPage() {
     tags: ''
   })
 
-  // Generate mock data on client side to prevent hydration errors
-  useEffect(() => {
-    setSops(generateMockSOPs())
-  }, [])
+  // Real SOPs from the LIMS service.
+  const {
+    data: rawSops,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['lims', 'sops'],
+    queryFn: () => limsAPI.sops.list(),
+  })
+  const sops: SOP[] = useMemo(
+    () => (rawSops ?? []).map(toSOP),
+    [rawSops],
+  )
+
+  const createMutation = useMutation({
+    // Backend SOPCreate requires number / title / version / body_md_uri and
+    // accepts hazard_level. The form's category maps to hazard_level and the
+    // description has no backend home, so it is folded into body_md_uri as a
+    // placeholder URI. tags are UI-only and not persisted.
+    mutationFn: (input: NewSOPForm) =>
+      limsAPI.sops.create({
+        number: `SOP-${Date.now()}`,
+        title: input.title,
+        version: '1.0',
+        body_md_uri: `pending://${encodeURIComponent(input.description || input.title)}`,
+        hazard_level: input.category || 'low',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lims', 'sops'] })
+      setShowNewSOP(false)
+      setNewSOP({ title: '', category: '', description: '', tags: '' })
+    },
+  })
 
   const filteredSOPs = sops.filter(sop => {
     const matchesSearch =
@@ -194,75 +145,7 @@ export default function SOPsPage() {
     return matchesSearch && matchesStatus
   })
 
-  const handleCreateSOP = () => {
-    if (!newSOP.title || !newSOP.category || !newSOP.description) {
-      alert('Please fill in all required fields')
-      return
-    }
-
-    const currentUser = 'Current User'
-    const sop: SOP = {
-      id: `SOP-2024-${String(sops.length + 1).padStart(3, '0')}`,
-      title: newSOP.title,
-      category: newSOP.category,
-      version: 'v1.0',
-      status: 'draft',
-      author: currentUser,
-      effectiveDate: '',
-      reviewDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      description: newSOP.description,
-      tags: newSOP.tags.split(',').map(t => t.trim()).filter(t => t)
-    }
-
-    setSops([sop, ...sops])
-    setShowNewSOP(false)
-    setNewSOP({
-      title: '',
-      category: '',
-      description: '',
-      tags: ''
-    })
-  }
-
-  const handleSubmitForReview = (sopId: string) => {
-    setSops(sops.map(sop => {
-      if (sop.id === sopId && sop.status === 'draft') {
-        return { ...sop, status: 'in_review' as const }
-      }
-      return sop
-    }))
-  }
-
-  const handleApprove = (sopId: string) => {
-    setSops(sops.map(sop => {
-      if (sop.id === sopId && sop.status === 'in_review') {
-        return {
-          ...sop,
-          status: 'active' as const,
-          effectiveDate: new Date().toISOString().split('T')[0],
-          approver: 'Current User'
-        }
-      }
-      return sop
-    }))
-  }
-
-  const handleArchive = (sopId: string) => {
-    if (confirm('Are you sure you want to archive this SOP?')) {
-      setSops(sops.map(sop => {
-        if (sop.id === sopId) {
-          return { ...sop, status: 'archived' as const }
-        }
-        return sop
-      }))
-    }
-  }
-
-  const handleDelete = (sopId: string) => {
-    if (confirm('Are you sure you want to delete this SOP? This action cannot be undone.')) {
-      setSops(sops.filter(sop => sop.id !== sopId))
-    }
-  }
+  const handleCreateSOP = () => createMutation.mutate(newSOP)
 
   const handleViewDetails = (sop: SOP) => {
     setSelectedSOP(sop)
@@ -278,7 +161,6 @@ export default function SOPsPage() {
 
   return (
     <div className="space-y-6">
-      <DemoBanner message="A live SOPs API exists (GET /api/v1/lims/sops/) but this page still renders sample data — full wiring is the next step." />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -442,75 +324,27 @@ export default function SOPsPage() {
                 >
                   View SOP
                 </Button>
-                {sop.status !== 'archived' && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-blue-600 hover:text-blue-900"
-                  >
-                    Edit
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-purple-600 hover:text-purple-900"
-                >
-                  Version History
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-gray-600 hover:text-gray-900"
-                >
-                  Download PDF
-                </Button>
-                {sop.status === 'draft' && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleSubmitForReview(sop.id)}
-                      className="text-green-600 hover:text-green-900"
-                    >
-                      Submit for Review
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(sop.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </>
-                )}
-                {sop.status === 'in_review' && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleApprove(sop.id)}
-                    className="text-green-600 hover:text-green-900"
-                  >
-                    Approve
-                  </Button>
-                )}
-                {(sop.status === 'active' || sop.status === 'in_review') && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleArchive(sop.id)}
-                    className="text-orange-600 hover:text-orange-900"
-                  >
-                    Archive
-                  </Button>
-                )}
               </div>
             </Card>
           )
         })}
 
-        {filteredSOPs.length === 0 && (
+        {isLoading && (
+          <Card className="p-12 text-center">
+            <Loader2 className="w-8 h-8 text-gray-400 mx-auto mb-4 animate-spin" />
+            <p className="text-gray-500">Loading SOPs…</p>
+          </Card>
+        )}
+
+        {isError && !isLoading && (
+          <Card className="p-12 text-center">
+            <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4 opacity-60" />
+            <p className="text-lg font-medium text-red-600 mb-2">Could not load SOPs</p>
+            <p className="text-sm text-gray-500">{getErrorMessage(error)}</p>
+          </Card>
+        )}
+
+        {!isLoading && !isError && filteredSOPs.length === 0 && (
           <Card className="p-12 text-center">
             <FileText className="w-12 h-12 text-gray-400 mx-auto mb-4" />
             <p className="text-gray-500">No SOPs found matching your criteria</p>
@@ -542,21 +376,19 @@ export default function SOPsPage() {
 
             <div>
               <label className="text-sm font-medium text-gray-700 mb-1 block">
-                Category *
+                Hazard Level *
               </label>
               <Select
                 value={newSOP.category}
                 onValueChange={(value) => setNewSOP({ ...newSOP, category: value })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select category" />
+                  <SelectValue placeholder="Select hazard level" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Safety">Safety</SelectItem>
-                  <SelectItem value="Sample Preparation">Sample Preparation</SelectItem>
-                  <SelectItem value="Equipment">Equipment</SelectItem>
-                  <SelectItem value="Process">Process</SelectItem>
-                  <SelectItem value="Data Management">Data Management</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -585,6 +417,9 @@ export default function SOPsPage() {
             </div>
           </div>
 
+          {createMutation.isError && (
+            <p className="text-sm text-red-600">{getErrorMessage(createMutation.error)}</p>
+          )}
           <DialogFooter>
             <Button
               variant="outline"
@@ -592,7 +427,11 @@ export default function SOPsPage() {
             >
               Cancel
             </Button>
-            <Button onClick={handleCreateSOP}>
+            <Button
+              onClick={handleCreateSOP}
+              disabled={!newSOP.title || !newSOP.category || createMutation.isPending}
+            >
+              {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Create SOP
             </Button>
           </DialogFooter>
@@ -625,7 +464,7 @@ export default function SOPsPage() {
               </div>
 
               <div className="border-t border-gray-200 pt-4">
-                <p className="text-sm font-medium text-gray-500 mb-2">Description</p>
+                <p className="text-sm font-medium text-gray-500 mb-2">SOP Number</p>
                 <p className="text-sm text-gray-900">{selectedSOP.description}</p>
               </div>
 

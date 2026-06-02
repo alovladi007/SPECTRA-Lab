@@ -179,9 +179,18 @@ export const analysisAPI = {
 //
 // All paths are proxy-relative `/api/v1/lims/*` (rewritten to :8002/api/* by
 // next.config.js) and mirror the REAL backend shapes in services/lims/app/api/
-// (samples.py / eln.py / sops.py). Collection roots keep a trailing slash
-// because the FastAPI routers register `@router.get("/")`; hitting the
-// slashless form 307-redirects, which breaks through the rewrite proxy.
+// (samples.py / eln.py / sops.py).
+//
+// Collection roots are SLASHLESS here (`/api/v1/lims/sops`, not `.../sops/`).
+// The FastAPI routers register `@router.get("/")`, so the backend canonical is
+// `/api/sops/` (with slash) and the slashless form 307-redirects to it — with
+// an ABSOLUTE cross-origin Location (http://localhost:8002/...), which the
+// browser can't follow (auth stripped + CORS). And Next 308-redirects a
+// trailing slash the other way. Both break the proxy chain. The fix lives in
+// next.config.js: explicit per-collection rewrites map the slashless root
+// straight to the backend's slash path (`/api/v1/lims/sops` → `:8002/api/sops/`),
+// so there is NO redirect hop. Item paths (`/api/v1/lims/sops/{id}`) fall
+// through the generic lims rewrite and match the backend's slashless item route.
 
 /** A LIMS sample as returned by GET /api/samples/ (services/lims/app/api/samples.py:SampleResponse). */
 export interface LimsSample {
@@ -239,13 +248,13 @@ export const limsAPI = {
       lot_code?: string
       barcode?: string
     }) =>
-      fetchAPI<LimsSample>('lims', '/api/v1/lims/samples/', {
+      fetchAPI<LimsSample>('lims', '/api/v1/lims/samples', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
     list: (params?: { material_type?: string; barcode?: string; location?: string }) => {
       const query = new URLSearchParams(params as Record<string, string>).toString()
-      return fetchAPI<LimsSample[]>('lims', `/api/v1/lims/samples/${query ? `?${query}` : ''}`)
+      return fetchAPI<LimsSample[]>('lims', `/api/v1/lims/samples${query ? `?${query}` : ''}`)
     },
     get: (sampleId: string) => fetchAPI<LimsSample>('lims', `/api/v1/lims/samples/${sampleId}`),
     update: (sampleId: string, data: Record<string, unknown>) =>
@@ -258,11 +267,11 @@ export const limsAPI = {
   // Electronic Lab Notebook — backend: services/lims/app/api/eln.py (prefix /api/eln)
   eln: {
     create: (data: { title: string; body_markdown: string; linked_entities?: Record<string, unknown> }) =>
-      fetchAPI<ElnEntry>('lims', '/api/v1/lims/eln/', {
+      fetchAPI<ElnEntry>('lims', '/api/v1/lims/eln', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    list: () => fetchAPI<ElnEntry[]>('lims', '/api/v1/lims/eln/'),
+    list: () => fetchAPI<ElnEntry[]>('lims', '/api/v1/lims/eln'),
     get: (entryId: string) => fetchAPI<ElnEntry>('lims', `/api/v1/lims/eln/${entryId}`),
     /** POST /api/eln/{entry_id}/sign — apply a 21 CFR Part 11 e-signature. */
     sign: (entryId: string, data: { method?: string; signature_blob_uri?: string }) =>
@@ -281,11 +290,11 @@ export const limsAPI = {
       body_md_uri: string
       hazard_level?: string
     }) =>
-      fetchAPI<Sop>('lims', '/api/v1/lims/sops/', {
+      fetchAPI<Sop>('lims', '/api/v1/lims/sops', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    list: () => fetchAPI<Sop[]>('lims', '/api/v1/lims/sops/'),
+    list: () => fetchAPI<Sop[]>('lims', '/api/v1/lims/sops'),
     get: (sopId: string) => fetchAPI<Sop>('lims', `/api/v1/lims/sops/${sopId}`),
   },
 

@@ -1,8 +1,9 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { BookOpen, Plus, Search, Calendar, User, FileText, Tag, Lock, Edit3, Eye, Trash2 } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { BookOpen, Plus, Search, Calendar, User, FileText, Tag, Lock, Edit3, Eye, Loader2, AlertCircle } from 'lucide-react'
+import { limsAPI, getErrorMessage, type ElnEntry } from '@/lib/api-client'
 import { Card } from '@/components/ui/card'
-import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -43,128 +44,26 @@ interface NewEntryForm {
   content: string
 }
 
-const generateMockEntries = (): LabEntry[] => [
-  {
-    id: 'ELN-2024-001',
-    title: 'Silicon Wafer Electrical Characterization - Batch A',
-    author: 'Dr. Chen',
-    date: '2024-11-08',
-    tags: ['characterization', 'electrical', 'wafer'],
-    type: 'experiment',
-    status: 'approved',
-    attachments: 5,
-    excerpt: 'IV measurements performed on 25 sites across wafer. Average resistivity 1.2 Ω·cm...',
-    content: 'Detailed IV measurements were performed on 25 sites across the wafer surface using a 4-point probe configuration. Results show excellent uniformity with average resistivity of 1.2 Ω·cm and standard deviation of 0.08 Ω·cm.'
-  },
-  {
-    id: 'ELN-2024-002',
-    title: 'Thin Film Deposition Protocol v2.1',
-    author: 'Dr. Martinez',
-    date: '2024-11-07',
-    tags: ['protocol', 'deposition', 'thin-film'],
-    type: 'protocol',
-    status: 'locked',
-    attachments: 3,
-    excerpt: 'Updated PECVD parameters for uniform deposition. Chamber pressure: 200 mTorr...',
-    content: 'Updated PECVD parameters for achieving uniform thin film deposition. Chamber pressure maintained at 200 mTorr, RF power at 150W, substrate temperature at 300°C. Deposition rate: 50 nm/min.'
-  },
-  {
-    id: 'ELN-2024-003',
-    title: 'Device Failure Analysis - Prototype Rev3',
-    author: 'Dr. Patel',
-    date: '2024-11-09',
-    tags: ['failure-analysis', 'device', 'SEM'],
-    type: 'analysis',
-    status: 'under_review',
-    attachments: 12,
-    excerpt: 'SEM imaging reveals gate oxide breakdown at 3 locations. Suspected contamination...',
-    content: 'SEM imaging performed on failed devices reveals gate oxide breakdown at 3 distinct locations. Cross-sectional analysis indicates possible contamination during gate oxide growth. Recommended cleanroom particle count verification.'
-  },
-  {
-    id: 'ELN-2024-004',
-    title: 'Daily Observation: Cleanroom Environment',
-    author: 'Lab Manager',
-    date: '2024-11-09',
-    tags: ['observation', 'cleanroom', 'maintenance'],
-    type: 'observation',
-    status: 'approved',
-    attachments: 2,
-    excerpt: 'Particle count: 100 particles/m³ Class 100. Temperature: 21°C, Humidity: 42%...',
-    content: 'Daily cleanroom monitoring shows stable conditions. Particle count: 100 particles/m³ maintaining Class 100 specification. Temperature: 21°C, Humidity: 42%. All HEPA filters operating normally.'
-  },
-  {
-    id: 'ELN-2024-005',
-    title: 'GaN on Sapphire Material Inspection',
-    author: 'Dr. Kim',
-    date: '2024-11-09',
-    tags: ['inspection', 'GaN', 'material'],
-    type: 'experiment',
-    status: 'draft',
-    attachments: 1,
-    excerpt: 'Initial visual inspection shows good uniformity. XRD analysis pending...',
-    content: 'Initial visual inspection of GaN on Sapphire wafer shows good uniformity across the surface. No visible defects or discoloration observed. XRD analysis scheduled for detailed crystallographic characterization.'
-  },
-  {
-    id: 'ELN-2024-006',
-    title: 'Photolithography Alignment Optimization',
-    author: 'Dr. Wilson',
-    date: '2024-11-06',
-    tags: ['photolithography', 'alignment', 'process'],
-    type: 'experiment',
-    status: 'approved',
-    attachments: 8,
-    excerpt: 'Improved alignment marks design reduces overlay error to <50nm...',
-    content: 'New alignment mark design implemented using cross-grating pattern. Results show significant improvement with overlay error reduced to <50nm across full wafer. Recommended for production use.'
-  },
-  {
-    id: 'ELN-2024-007',
-    title: 'Chemical Safety Protocol Update',
-    author: 'Safety Officer',
-    date: '2024-11-05',
-    tags: ['safety', 'protocol', 'chemicals'],
-    type: 'protocol',
-    status: 'approved',
-    attachments: 4,
-    excerpt: 'Updated handling procedures for HF and piranha solution...',
-    content: 'Updated safety protocol for handling HF and piranha solution. New PPE requirements include double-glove system and face shield. Emergency shower locations verified and tested.'
-  },
-  {
-    id: 'ELN-2024-008',
-    title: 'AFM Surface Roughness Analysis',
-    author: 'Dr. Lee',
-    date: '2024-11-04',
-    tags: ['AFM', 'surface', 'roughness'],
-    type: 'analysis',
-    status: 'approved',
-    attachments: 6,
-    excerpt: 'AFM measurements show RMS roughness of 0.8nm for polished samples...',
-    content: 'AFM surface analysis performed on CMP-polished silicon wafers. RMS roughness measured at 0.8nm across 10μm x 10μm scan area. Surface quality meets specifications for subsequent processing.'
-  },
-  {
-    id: 'ELN-2024-009',
-    title: 'Temperature Cycling Reliability Test',
-    author: 'Dr. Brown',
-    date: '2024-11-03',
-    tags: ['reliability', 'temperature', 'testing'],
-    type: 'experiment',
-    status: 'under_review',
-    attachments: 10,
-    excerpt: 'Devices survived 500 thermal cycles (-40°C to 125°C) with minimal degradation...',
-    content: 'Temperature cycling reliability testing completed. Devices subjected to 500 cycles between -40°C and 125°C. Electrical parameters show <5% drift. No visual defects or delamination observed.'
-  },
-  {
-    id: 'ELN-2024-010',
-    title: 'Weekly Lab Meeting Notes',
-    author: 'Dr. Chen',
-    date: '2024-11-02',
-    tags: ['meeting', 'planning', 'discussion'],
-    type: 'observation',
-    status: 'approved',
-    attachments: 1,
-    excerpt: 'Discussed Q4 milestones and equipment maintenance schedule...',
-    content: 'Weekly lab meeting covered Q4 project milestones, upcoming equipment maintenance windows, and resource allocation for new research initiatives. Action items distributed to team members.'
+// Map a real ElnEntry (GET /api/v1/lims/eln/) onto the card view model. The
+// backend ELN model has no entry type / author name / tags / attachments, so
+// those are shown honestly as neutral defaults or "—" rather than fabricated.
+// The signing state is real: a signed entry is treated as "locked".
+function toLabEntry(e: ElnEntry): LabEntry {
+  const body = e.body_markdown || ''
+  return {
+    id: e.id,
+    title: e.title,
+    author: '—', // only an author_id UUID exists; no display name is tracked
+    date: e.created_at ? e.created_at.slice(0, 10) : '—',
+    tags: [], // not tracked by the backend ELN model
+    type: 'experiment', // backend has no entry-type field; neutral default
+    // The backend tracks signing, not a multi-step review workflow.
+    status: e.signed ? 'locked' : 'draft',
+    attachments: 0, // not tracked by the backend ELN model
+    excerpt: body.length > 140 ? `${body.slice(0, 140)}…` : body,
+    content: body,
   }
-]
+}
 
 const typeColors = {
   experiment: 'bg-blue-100 text-blue-800',
@@ -181,7 +80,7 @@ const statusConfig = {
 }
 
 export default function ELNPage() {
-  const [entries, setEntries] = useState<LabEntry[]>([])
+  const queryClient = useQueryClient()
   const [searchTerm, setSearchTerm] = useState('')
   const [typeFilter, setTypeFilter] = useState<string>('all')
   const [showNewEntry, setShowNewEntry] = useState(false)
@@ -195,10 +94,44 @@ export default function ELNPage() {
     content: ''
   })
 
-  // Generate mock data on client side to prevent hydration errors
-  useEffect(() => {
-    setEntries(generateMockEntries())
-  }, [])
+  // Real ELN entries from the LIMS service.
+  const {
+    data: rawEntries,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['lims', 'eln'],
+    queryFn: () => limsAPI.eln.list(),
+  })
+  const entries: LabEntry[] = useMemo(
+    () => (rawEntries ?? []).map(toLabEntry),
+    [rawEntries],
+  )
+
+  const createMutation = useMutation({
+    // Backend ELNCreate accepts title / body_markdown / linked_entities. The
+    // form's type/tags are UI-only and not persisted by the backend.
+    mutationFn: (input: NewEntryForm) =>
+      limsAPI.eln.create({
+        title: input.title,
+        body_markdown: input.content,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lims', 'eln'] })
+      setShowNewEntry(false)
+      setNewEntry({ title: '', type: 'experiment', tags: '', content: '' })
+    },
+  })
+
+  // Apply a real 21 CFR Part 11 e-signature (POST /api/v1/lims/eln/{id}/sign),
+  // which locks the entry.
+  const signMutation = useMutation({
+    mutationFn: (entryId: string) => limsAPI.eln.sign(entryId, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lims', 'eln'] })
+    },
+  })
 
   const filteredEntries = entries.filter(entry => {
     const matchesSearch =
@@ -211,63 +144,11 @@ export default function ELNPage() {
     return matchesSearch && matchesType
   })
 
-  const handleCreateEntry = () => {
-    if (!newEntry.title || !newEntry.content) {
-      alert('Please fill in all required fields')
-      return
-    }
-
-    const currentUser = 'Current User' // In real app, get from auth context
-    const entry: LabEntry = {
-      id: `ELN-2024-${String(entries.length + 1).padStart(3, '0')}`,
-      title: newEntry.title,
-      author: currentUser,
-      date: new Date().toISOString().split('T')[0],
-      tags: newEntry.tags.split(',').map(t => t.trim()).filter(t => t),
-      type: newEntry.type,
-      status: 'draft',
-      attachments: 0,
-      excerpt: newEntry.content.slice(0, 100) + '...',
-      content: newEntry.content
-    }
-
-    setEntries([entry, ...entries])
-    setShowNewEntry(false)
-    setNewEntry({
-      title: '',
-      type: 'experiment',
-      tags: '',
-      content: ''
-    })
-  }
+  const handleCreateEntry = () => createMutation.mutate(newEntry)
 
   const handleViewDetails = (entry: LabEntry) => {
     setSelectedEntry(entry)
     setShowDetailsDialog(true)
-  }
-
-  const handleSubmitForReview = (entryId: string) => {
-    setEntries(entries.map(entry => {
-      if (entry.id === entryId && entry.status === 'draft') {
-        return { ...entry, status: 'under_review' as const }
-      }
-      return entry
-    }))
-  }
-
-  const handleApprove = (entryId: string) => {
-    setEntries(entries.map(entry => {
-      if (entry.id === entryId && entry.status === 'under_review') {
-        return { ...entry, status: 'approved' as const }
-      }
-      return entry
-    }))
-  }
-
-  const handleDelete = (entryId: string) => {
-    if (confirm('Are you sure you want to delete this entry?')) {
-      setEntries(entries.filter(entry => entry.id !== entryId))
-    }
   }
 
   const stats = {
@@ -279,7 +160,6 @@ export default function ELNPage() {
 
   return (
     <div className="space-y-6">
-      <DemoBanner message="A live ELN API exists (GET /api/v1/lims/eln/) but this page still renders sample data — full wiring is the next step." />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -424,46 +304,16 @@ export default function ELNPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-blue-600 hover:text-blue-900"
-                  >
-                    Edit
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-gray-600 hover:text-gray-900"
-                >
-                  Export PDF
-                </Button>
-                {entry.status === 'draft' && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleSubmitForReview(entry.id)}
-                      className="text-green-600 hover:text-green-900"
-                    >
-                      Submit for Review
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDelete(entry.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </>
-                )}
-                {entry.status === 'under_review' && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleApprove(entry.id)}
+                    onClick={() => signMutation.mutate(entry.id)}
+                    disabled={signMutation.isPending && signMutation.variables === entry.id}
                     className="text-green-600 hover:text-green-900"
                   >
-                    Approve
+                    {signMutation.isPending && signMutation.variables === entry.id ? (
+                      <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    ) : (
+                      <Lock className="w-4 h-4 mr-1" />
+                    )}
+                    Sign & Lock
                   </Button>
                 )}
               </div>
@@ -471,13 +321,32 @@ export default function ELNPage() {
           )
         })}
 
-        {filteredEntries.length === 0 && (
+        {isLoading && (
+          <Card className="p-12 text-center">
+            <Loader2 className="w-8 h-8 text-gray-400 mx-auto mb-4 animate-spin" />
+            <p className="text-gray-500">Loading entries…</p>
+          </Card>
+        )}
+
+        {isError && !isLoading && (
+          <Card className="p-12 text-center">
+            <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4 opacity-60" />
+            <p className="text-lg font-medium text-red-600 mb-2">Could not load entries</p>
+            <p className="text-sm text-gray-500">{getErrorMessage(error)}</p>
+          </Card>
+        )}
+
+        {!isLoading && !isError && filteredEntries.length === 0 && (
           <Card className="p-12 text-center">
             <BookOpen className="w-12 h-12 text-gray-400 mx-auto mb-4" />
             <p className="text-gray-500">No entries found matching your criteria</p>
           </Card>
         )}
       </div>
+
+      {signMutation.isError && (
+        <p className="text-sm text-red-600">{getErrorMessage(signMutation.error)}</p>
+      )}
 
       {/* New Entry Dialog */}
       <Dialog open={showNewEntry} onOpenChange={setShowNewEntry}>
@@ -545,6 +414,9 @@ export default function ELNPage() {
             </div>
           </div>
 
+          {createMutation.isError && (
+            <p className="text-sm text-red-600">{getErrorMessage(createMutation.error)}</p>
+          )}
           <DialogFooter>
             <Button
               variant="outline"
@@ -552,7 +424,11 @@ export default function ELNPage() {
             >
               Cancel
             </Button>
-            <Button onClick={handleCreateEntry}>
+            <Button
+              onClick={handleCreateEntry}
+              disabled={!newEntry.title || !newEntry.content || createMutation.isPending}
+            >
+              {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Create Entry
             </Button>
           </DialogFooter>
