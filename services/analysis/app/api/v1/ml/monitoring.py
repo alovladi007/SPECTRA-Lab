@@ -427,9 +427,16 @@ async def detect_drift_endpoint(config: DriftMonitoringConfig):
                 ),
             )
         else:
-            rng = np.random.default_rng()
+            # Two SAME-distribution windows (state advances between draws, so
+            # they're distinct but drawn from N(100, 10) — honest ~no drift, no
+            # injected `+= randn*5`). Seeded so the demo is REPRODUCIBLE: a KS
+            # test across 6 features has a ~26% (1 - 0.95**6) chance of flagging
+            # at least one feature by chance, so an unseeded demo would flip
+            # drift_detected on otherwise-identical requests. Seed 0 lands on a
+            # clean no-drift draw (mean PSI ~0.029, no KS flag).
+            rng = np.random.default_rng(0)
             reference_data = rng.normal(100.0, 10.0, size=(500, 6))
-            current_data = rng.normal(100.0, 10.0, size=(500, 6))  # same dist → honest ~no drift
+            current_data = rng.normal(100.0, 10.0, size=(500, 6))
             data_source = "synthetic"
 
         # Detect drift using requested methods
