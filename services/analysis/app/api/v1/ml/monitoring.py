@@ -34,6 +34,12 @@ class AnomalyDetectionConfig(BaseModel):
     contamination: float = Field(0.1, description="Expected proportion of anomalies (0.0-0.5)")
     n_samples: int = Field(1000, description="Number of samples to analyze")
     feature_names: Optional[List[str]] = Field(None, description="Feature names")
+    # Pass REAL measurements here (rows = samples, cols = features) to run the
+    # IsolationForest on actual data. When omitted, the endpoint falls back to
+    # clearly-labelled synthetic demo data.
+    data: Optional[List[List[float]]] = Field(
+        None, description="Inline 2-D data (samples x features) for real analysis"
+    )
 
 
 class DriftMonitoringConfig(BaseModel):
@@ -43,6 +49,15 @@ class DriftMonitoringConfig(BaseModel):
     current_data_id: Optional[str] = Field(None, description="Current dataset ID")
     drift_threshold: float = Field(0.05, description="P-value threshold for drift detection")
     methods: List[str] = Field(["psi", "ks"], description="Drift detection methods")
+    # Pass REAL reference + current windows here for a genuine PSI/KS drift
+    # comparison. When omitted, the endpoint compares two same-distribution
+    # synthetic windows (honest ~no-drift), NOT a window with injected drift.
+    reference_data: Optional[List[List[float]]] = Field(
+        None, description="Inline reference window (samples x features)"
+    )
+    current_data: Optional[List[List[float]]] = Field(
+        None, description="Inline current window (samples x features)"
+    )
 
 
 class ForecastConfig(BaseModel):
@@ -52,6 +67,11 @@ class ForecastConfig(BaseModel):
     forecast_periods: int = Field(30, description="Number of periods to forecast")
     historical_periods: int = Field(90, description="Historical periods to use")
     confidence_level: float = Field(0.95, description="Confidence interval level")
+    # Pass the REAL historical series here to forecast actual data. When
+    # omitted, a clearly-labelled synthetic series is used.
+    historical_data: Optional[List[float]] = Field(
+        None, description="Inline historical series for real forecasting"
+    )
 
 
 class AnomalyResult(BaseModel):
@@ -255,7 +275,34 @@ async def detect_anomalies_endpoint(config: AnomalyDetectionConfig):
         ]
         n_features = len(feature_names)
 
-        data = generate_synthetic_data(config.n_samples, n_features)
+        # Real data when provided; clearly-labelled synthetic demo otherwise.
+        if config.data is not None:
+            data = np.asarray(config.data, dtype=float)
+            if data.ndim != 2 or data.shape[0] < 1:
+                raise HTTPException(
+                    status_code=400,
+                    detail="`data` must be a non-empty 2-D array (samples x features)",
+                )
+            n_samples = data.shape[0]
+            n_features = data.shape[1]
+            feature_names = (config.feature_names or feature_names)[:n_features]
+            if len(feature_names) < n_features:
+                feature_names = feature_names + [
+                    f"feature_{i}" for i in range(len(feature_names), n_features)
+                ]
+            data_source = "provided"
+        elif config.data_source == "uploaded":
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "data_source='uploaded' but no `data` was supplied and the dataset "
+                    "store is not wired yet. Pass `data` inline, or use data_source='synthetic'."
+                ),
+            )
+        else:
+            n_samples = config.n_samples
+            data = generate_synthetic_data(n_samples, n_features)
+            data_source = "synthetic"
 
         # Detect anomalies
         predictions, anomaly_scores = detect_anomalies(data, config.contamination)
@@ -299,12 +346,20 @@ async def detect_anomalies_endpoint(config: AnomalyDetectionConfig):
             anomalies_db.append(anomaly.dict())
 
         return {
-            "total_samples": config.n_samples,
+            "data_source": data_source,
+            "total_samples": int(n_samples),
             "anomalies_detected": len(results),
-            "anomaly_rate": len(results) / config.n_samples,
+            "anomaly_rate": len(results) / n_samples if n_samples else 0.0,
             "anomalies": results[:25],  # Return first 25
+            **(
+                {"note": "Synthetic demo data — pass `data` for real analysis."}
+                if data_source == "synthetic"
+                else {}
+            ),
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Anomaly detection failed: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -345,12 +400,44 @@ async def detect_drift_endpoint(config: DriftMonitoringConfig):
     Returns drift metrics and recommended actions
     """
     try:
-        # Generate reference and current datasets
-        reference_data = generate_synthetic_data(500, 6)
-
-        # Add drift to current data
-        current_data = generate_synthetic_data(500, 6)
-        current_data += np.random.randn(500, 6) * 5  # Add drift
+        # Real reference/current windows when provided; otherwise two
+        # SAME-DISTRIBUTION synthetic windows. We deliberately do NOT inject
+        # artificial drift into the synthetic case — the previous version added
+        # `+= randn*5`, which guaranteed a (false) drift finding every call.
+        if config.reference_data is not None and config.current_data is not None:
+            reference_data = np.asarray(config.reference_data, dtype=float)
+            current_data = np.asarray(config.current_data, dtype=float)
+            if reference_data.ndim != 2 or current_data.ndim != 2:
+                raise HTTPException(
+                    status_code=400,
+                    detail="reference_data and current_data must be 2-D arrays (samples x features)",
+                )
+            if reference_data.shape[1] != current_data.shape[1]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="reference_data and current_data must have the same number of features",
+                )
+            data_source = "provided"
+        elif config.reference_data_id or config.current_data_id:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "dataset-id lookup is not wired yet. Pass reference_data + current_data "
+                    "inline, or omit both for a synthetic same-distribution demo."
+                ),
+            )
+        else:
+            # Two SAME-distribution windows (state advances between draws, so
+            # they're distinct but drawn from N(100, 10) — honest ~no drift, no
+            # injected `+= randn*5`). Seeded so the demo is REPRODUCIBLE: a KS
+            # test across 6 features has a ~26% (1 - 0.95**6) chance of flagging
+            # at least one feature by chance, so an unseeded demo would flip
+            # drift_detected on otherwise-identical requests. Seed 0 lands on a
+            # clean no-drift draw (mean PSI ~0.029, no KS flag).
+            rng = np.random.default_rng(0)
+            reference_data = rng.normal(100.0, 10.0, size=(500, 6))
+            current_data = rng.normal(100.0, 10.0, size=(500, 6))
+            data_source = "synthetic"
 
         # Detect drift using requested methods
         drift_results = {}
@@ -396,10 +483,19 @@ async def detect_drift_endpoint(config: DriftMonitoringConfig):
             created_at=datetime.now().isoformat(),
         )
 
-        drift_reports_db.append(report.dict())
+        result = report.dict()
+        result["data_source"] = data_source
+        if data_source == "synthetic":
+            result["note"] = (
+                "Synthetic same-distribution demo — pass reference_data + "
+                "current_data for real drift analysis."
+            )
+        drift_reports_db.append(result)
 
-        return report.dict()
+        return result
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Drift detection failed: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -424,12 +520,24 @@ async def generate_forecast_endpoint(config: ForecastConfig):
     Returns forecast with confidence intervals
     """
     try:
-        # Generate historical data
-        np.random.seed(42)
-        trend = np.linspace(100, 110, config.historical_periods)
-        seasonal = 5 * np.sin(2 * np.pi * np.arange(config.historical_periods) / 7)
-        noise = np.random.randn(config.historical_periods) * 2
-        historical_values = trend + seasonal + noise
+        # Real historical series when provided; clearly-labelled synthetic otherwise.
+        if config.historical_data is not None:
+            historical_values = np.asarray(config.historical_data, dtype=float)
+            if historical_values.ndim != 1 or len(historical_values) < 3:
+                raise HTTPException(
+                    status_code=400,
+                    detail="`historical_data` must be a 1-D series with at least 3 points",
+                )
+            n_hist = len(historical_values)
+            data_source = "provided"
+        else:
+            n_hist = config.historical_periods
+            np.random.seed(42)
+            trend = np.linspace(100, 110, n_hist)
+            seasonal = 5 * np.sin(2 * np.pi * np.arange(n_hist) / 7)
+            noise = np.random.randn(n_hist) * 2
+            historical_values = trend + seasonal + noise
+            data_source = "synthetic"
 
         # Generate forecast
         forecast_mean, forecast_lower, forecast_upper, forecast_trend = (
@@ -438,12 +546,10 @@ async def generate_forecast_endpoint(config: ForecastConfig):
 
         # Create historical data points
         historical_data = []
-        for i in range(config.historical_periods):
+        for i in range(n_hist):
             historical_data.append(
                 {
-                    "timestamp": (
-                        datetime.now() - timedelta(days=config.historical_periods - i)
-                    ).isoformat(),
+                    "timestamp": (datetime.now() - timedelta(days=n_hist - i)).isoformat(),
                     "value": float(historical_values[i]),
                 }
             )
@@ -462,6 +568,7 @@ async def generate_forecast_endpoint(config: ForecastConfig):
 
         result = {
             "metric_name": config.metric_name,
+            "data_source": data_source,
             "forecast_generated_at": datetime.now().isoformat(),
             "historical_data": historical_data,
             "forecast": forecast_points,
@@ -474,11 +581,15 @@ async def generate_forecast_endpoint(config: ForecastConfig):
                 "confidence_level": config.confidence_level,
             },
         }
+        if data_source == "synthetic":
+            result["note"] = "Synthetic demo series — pass `historical_data` for real forecasting."
 
         forecasts_db.append(result)
 
         return result
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Forecast generation failed: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

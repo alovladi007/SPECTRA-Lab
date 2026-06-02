@@ -577,14 +577,47 @@ async def get_explainability_methods():
 
 @router.get("/available-models")
 async def get_available_models():
-    """Get list of available trained models for explainability analysis"""
-    # TODO: Load from model registry or database
-    # For now, return empty list as placeholder
-    return {
-        "models": [],
-        "total": 0,
-        "message": "No trained models available. Train a model first using AutoML.",
-    }
+    """List trained models available for explainability, read from the VM model
+    registry (services/analysis/app/ml/vm/model_registry.py) — not a hardcoded
+    empty list. Returns an honest empty set when no models are registered yet.
+    """
+    try:
+        from app.ml.vm.model_registry import VMModelRegistry
+
+        registry = VMModelRegistry()
+        models = []
+        for model_id in registry.list_models():
+            md = registry.get_metadata(model_id)
+            if md is None:
+                continue
+
+            def _enum_value(v):
+                return v.value if hasattr(v, "value") else str(v)
+
+            models.append(
+                {
+                    "model_id": md.model_id,
+                    "name": md.name,
+                    "version": md.version,
+                    "model_type": _enum_value(md.model_type),
+                    "status": _enum_value(md.status),
+                    "target_variable": md.target_variable,
+                    "metrics": md.test_metrics or md.val_metrics or md.train_metrics,
+                }
+            )
+
+        return {
+            "models": models,
+            "total": len(models),
+            "message": (
+                None
+                if models
+                else "No trained models in the VM registry yet. Train one via AutoML first."
+            ),
+        }
+    except Exception as e:
+        logger.error(f"Failed to read the model registry: {e}", exc_info=True)
+        return {"models": [], "total": 0, "message": f"Model registry unavailable: {e}"}
 
 
 @router.delete("/job/{job_id}")
