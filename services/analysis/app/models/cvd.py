@@ -41,6 +41,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 from services.shared.db.base import Base
 
 
+def _enum_values(enum_cls):
+    """values_callable so SQLAlchemy persists the lowercase enum VALUE
+    ('thermal') that the DB enum stores, not the member NAME ('THERMAL').
+    Without it inserts with a name!=value member 500 with "invalid input value
+    for enum ...". Same fix as CVDRun.status (already applied below), the shared
+    enums (migration 0014), and the oxidation enums.
+    """
+    return [e.value for e in enum_cls]
+
+
 # Enums for CVD classifications
 class PressureMode(str, Enum):
     """CVD pressure regimes"""
@@ -134,10 +144,22 @@ class CVDProcessMode(Base):
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
+    # pressure_mode's DB enum stores UPPERCASE values that match the member
+    # NAMES (APCVD="APCVD"), so it needs no values_callable. The other three
+    # store lowercase values that differ from the member names.
     pressure_mode = Column(SQLEnum(PressureMode), nullable=False)
-    energy_mode = Column(SQLEnum(EnergyMode), nullable=False)
-    reactor_type = Column(SQLEnum(ReactorType), nullable=False)
-    chemistry_type = Column(SQLEnum(ChemistryType), nullable=False)
+    energy_mode = Column(
+        SQLEnum(EnergyMode, name="energy_mode_enum", values_callable=_enum_values),
+        nullable=False,
+    )
+    reactor_type = Column(
+        SQLEnum(ReactorType, name="reactor_type_enum", values_callable=_enum_values),
+        nullable=False,
+    )
+    chemistry_type = Column(
+        SQLEnum(ChemistryType, name="chemistry_type_enum", values_callable=_enum_values),
+        nullable=False,
+    )
     variant = Column(String(100), nullable=True)  # ALCVD, pulsed, hybrid, SACVD, etc.
 
     description = Column(Text, nullable=True)

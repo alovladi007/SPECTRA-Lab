@@ -34,6 +34,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 from services.shared.db.base import Base
 
 
+def _enum_values(enum_cls):
+    """values_callable so SQLAlchemy persists the lowercase enum VALUE
+    ('horizontal') that the DB enum stores, not the member NAME
+    ('HORIZONTAL'). Without it every diffusion insert with a name!=value enum
+    member 500s with "invalid input value for enum ...". Same fix as the shared
+    enums (migration 0014), CVDRun.status, and the oxidation enums.
+    """
+    return [e.value for e in enum_cls]
+
+
 # Enums for Diffusion classifications
 class FurnaceType(str, Enum):
     """Diffusion furnace types"""
@@ -111,7 +121,10 @@ class DiffusionFurnace(Base):
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
-    furnace_type = Column(SQLEnum(FurnaceType), nullable=False)
+    furnace_type = Column(
+        SQLEnum(FurnaceType, name="furnace_type_enum", values_callable=_enum_values),
+        nullable=False,
+    )
     manufacturer = Column(String(100), nullable=True)
     model = Column(String(100), nullable=True)
     serial_number = Column(String(100), nullable=True)
@@ -169,9 +182,18 @@ class DiffusionRecipe(Base):
     )
 
     # Process type
-    diffusion_type = Column(SQLEnum(DiffusionType), nullable=False)
-    dopant = Column(SQLEnum(DopantType), nullable=False)
-    dopant_source = Column(SQLEnum(DopantSource), nullable=False)
+    diffusion_type = Column(
+        SQLEnum(DiffusionType, name="diffusion_type_enum", values_callable=_enum_values),
+        nullable=False,
+    )
+    dopant = Column(
+        SQLEnum(DopantType, name="dopant_type_enum", values_callable=_enum_values),
+        nullable=False,
+    )
+    dopant_source = Column(
+        SQLEnum(DopantSource, name="dopant_source_enum", values_callable=_enum_values),
+        nullable=False,
+    )
     target_conductivity_type = Column(String(10), nullable=False)  # n-type or p-type
 
     # Temperature profile (JSONB for flexibility)
@@ -179,7 +201,10 @@ class DiffusionRecipe(Base):
     # Example: {"ramp_rate_c_per_min": 5, "hold_temp_c": 1000, "hold_time_min": 30, "zones": {...}}
 
     # Ambient control
-    ambient_gas = Column(SQLEnum(AmbientGas), nullable=False)
+    ambient_gas = Column(
+        SQLEnum(AmbientGas, name="ambient_gas_enum", values_callable=_enum_values),
+        nullable=False,
+    )
     flow_rate_slm = Column(Float, nullable=True)  # Standard liters per minute
     ambient_sequence = Column(JSONB, nullable=True)  # Multi-step ambient changes
 
@@ -250,7 +275,16 @@ class DiffusionRun(Base):
     boat_position_map = Column(JSONB, nullable=True)  # Position mapping
 
     # Status
-    status = Column(SQLEnum(RunStatus), nullable=False, default=RunStatus.QUEUED)
+    # No explicit name= here: the DB type `run_status_enum` is also declared by
+    # CVDRun.status on the same shared metadata, and re-declaring the same enum
+    # name with a second Python class risks a duplicate-type clash in
+    # create_all/autogenerate. values_callable alone fixes the runtime bind (the
+    # column's actual DB type still accepts the lowercase values).
+    status = Column(
+        SQLEnum(RunStatus, values_callable=_enum_values),
+        nullable=False,
+        default=RunStatus.QUEUED,
+    )
     start_time = Column(DateTime(timezone=True), nullable=True)
     end_time = Column(DateTime(timezone=True), nullable=True)
     duration_seconds = Column(Float, nullable=True)
