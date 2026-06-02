@@ -1,11 +1,13 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
-  Activity, Plus, Search, Filter, Download, Eye, Edit2, Trash2,
-  Calendar, User, Tag, Clock, CheckCircle2, XCircle, PlayCircle,
-  PauseCircle, FileText, Link as LinkIcon, Beaker, Zap, Waves, Layers
+  Activity, Plus, Search, Filter, Download, Eye,
+  Calendar, User, Clock, CheckCircle2, XCircle, PlayCircle,
+  PauseCircle, FileText, Beaker, Zap, Waves, Layers, Loader2, AlertCircle
 } from 'lucide-react'
+import { runsAPI, getErrorMessage, type RunSummary } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,7 +15,6 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import { Progress } from '@/components/ui/progress'
 
 interface Experiment {
@@ -35,65 +36,78 @@ interface Experiment {
   parameters?: Record<string, any>
 }
 
-// Mock data generator
-const generateMockExperiments = (): Experiment[] => {
-  const types: Experiment['type'][] = ['Electrical', 'Optical', 'Structural', 'Chemical', 'Process Simulation']
-  const statuses: Experiment['status'][] = ['Planned', 'In Progress', 'Completed', 'Failed', 'Cancelled']
-  const priorities: Experiment['priority'][] = ['Low', 'Medium', 'High', 'Critical']
-  const owners = ['Dr. Smith', 'Dr. Johnson', 'Dr. Williams', 'Dr. Brown', 'Dr. Davis']
-  const techniques = {
-    'Electrical': ['Four-Point Probe', 'Hall Effect', 'MOSFET Analysis', 'BJT Analysis'],
-    'Optical': ['UV-Vis-NIR', 'FTIR', 'Raman', 'Ellipsometry'],
-    'Structural': ['XRD', 'SEM', 'TEM', 'AFM'],
-    'Chemical': ['XPS', 'SIMS', 'EDX', 'RBS'],
-    'Process Simulation': ['Diffusion', 'Oxidation', 'Ion Implantation']
+// Title-case a backend method slug (e.g. "iv_sweep" → "Iv Sweep") for display.
+function titleCase(method: string): string {
+  return method
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+}
+
+// Classify a run's method string into the view model's experiment type by
+// keyword. Unknown methods default to 'Electrical'.
+function methodToType(method: string): Experiment['type'] {
+  const m = method.toLowerCase()
+  const has = (...keys: string[]) => keys.some((k) => m.includes(k))
+  if (has('iv_sweep', 'iv', 'hall', 'cv', 'four_point', 'fourpoint', 'gummel', 'mosfet')) return 'Electrical'
+  if (has('uv_vis', 'uvvis', 'pl', 'photoluminescence', 'raman', 'ftir', 'ellipsometry')) return 'Optical'
+  if (has('xrd', 'sem', 'tem', 'afm', 'xrr')) return 'Structural'
+  if (has('xps', 'xrf', 'sims', 'rbs', 'naa', 'etch')) return 'Chemical'
+  if (has('sim', 'simulation', 'deal_grove', 'spice')) return 'Process Simulation'
+  return 'Electrical'
+}
+
+// Map a backend run status (lowercase) onto the view model's experiment status.
+function runStatusToExperimentStatus(status: string): Experiment['status'] {
+  switch (status) {
+    case 'succeeded': return 'Completed'
+    case 'running': return 'In Progress'
+    case 'failed': return 'Failed'
+    case 'aborted': return 'Cancelled'
+    case 'queued':
+    case 'paused':
+    case 'blocked': return 'Planned'
+    default: return 'Planned'
   }
+}
 
-  return Array.from({ length: 35 }, (_, i) => {
-    const id = `EXP-${String(i + 2000).padStart(4, '0')}`
-    const type = types[Math.floor(Math.random() * types.length)]
-    const status = statuses[Math.floor(Math.random() * statuses.length)]
-    const created = new Date(Date.now() - Math.random() * 60 * 24 * 60 * 60 * 1000).toISOString()
-    const technique = techniques[type][Math.floor(Math.random() * techniques[type].length)]
-
-    let progress = 0
-    if (status === 'Completed') progress = 100
-    else if (status === 'In Progress') progress = Math.floor(Math.random() * 80) + 10
-    else if (status === 'Failed' || status === 'Cancelled') progress = Math.floor(Math.random() * 60)
-
-    const started = status !== 'Planned' ? new Date(new Date(created).getTime() + Math.random() * 5 * 24 * 60 * 60 * 1000).toISOString() : undefined
-    const completed = status === 'Completed' || status === 'Failed' ? new Date(new Date(started || created).getTime() + Math.random() * 10 * 24 * 60 * 60 * 1000).toISOString() : undefined
-
-    const numSamples = Math.floor(Math.random() * 5) + 1
-    const samples = Array.from({ length: numSamples }, (_, j) => `SMP-${1000 + Math.floor(Math.random() * 100)}`)
-
-    return {
-      id,
-      name: `${technique} Characterization ${i + 1}`,
-      type,
-      status,
-      priority: priorities[Math.floor(Math.random() * priorities.length)],
-      owner: owners[Math.floor(Math.random() * owners.length)],
-      samples,
-      technique,
-      created,
-      started,
-      completed,
-      duration: completed && started ? Math.floor((new Date(completed).getTime() - new Date(started).getTime()) / (1000 * 60 * 60)) : undefined,
-      progress,
-      results: status === 'Completed' ? Math.floor(Math.random() * 20) + 5 : status === 'In Progress' ? Math.floor(Math.random() * 10) : 0,
-      description: `${technique} measurement of ${type.toLowerCase()} properties`,
-      parameters: {
-        temperature: '300 K',
-        pressure: '1e-6 Torr',
-        'scan_range': '400-800 nm'
-      }
-    }
-  })
+// Map a real RunSummary (GET /api/v1/runs/) onto the table view model.
+// Fields the runs backend doesn't track (priority/owner/duration/results/
+// progress) are shown honestly as neutral defaults rather than fabricated.
+function toExperiment(r: RunSummary): Experiment {
+  const status = runStatusToExperimentStatus(r.status)
+  const description =
+    r.status === 'blocked' && r.blocked_reason
+      ? r.blocked_reason
+      : `Method: ${r.method}`
+  return {
+    id: r.id,
+    name: titleCase(r.method) || r.method,
+    type: methodToType(r.method),
+    status,
+    // The runs model has no priority concept; show a neutral default.
+    priority: 'Medium',
+    // Backend exposes only created_by as a UUID, no display name.
+    owner: '—',
+    // A run links to at most one sample_id (UUID), if any.
+    samples: r.sample_id ? [r.sample_id] : [],
+    // Keep the raw method slug as the technique line.
+    technique: r.method,
+    created: r.created_at,
+    started: r.started_at ?? undefined,
+    completed: r.finished_at ?? undefined,
+    // Duration/results/progress are not provided by the runs list endpoint.
+    duration: undefined,
+    progress: status === 'Completed' ? 100 : 0,
+    results: 0,
+    description,
+    // Instrument the run executes against (UUID).
+    parameters: { instrument_id: r.instrument_id },
+  }
 }
 
 export default function ExperimentsPage() {
-  const [experiments, setExperiments] = useState<Experiment[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState<string>('all')
   const [filterStatus, setFilterStatus] = useState<string>('all')
@@ -101,21 +115,21 @@ export default function ExperimentsPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false)
 
-  // New experiment form state
-  const [newExperiment, setNewExperiment] = useState({
-    name: '',
-    type: 'Electrical' as Experiment['type'],
-    technique: '',
-    priority: 'Medium' as Experiment['priority'],
-    owner: '',
-    samples: '',
-    description: ''
+  // Real runs from the analysis service (GET /api/v1/runs/), mapped onto the
+  // experiment view model.
+  const {
+    data: rawRuns,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['analysis', 'runs'],
+    queryFn: () => runsAPI.list(),
   })
-
-  // Generate mock data on client side only to avoid hydration mismatch
-  useEffect(() => {
-    setExperiments(generateMockExperiments())
-  }, [])
+  const experiments: Experiment[] = useMemo(
+    () => (rawRuns ?? []).map(toExperiment),
+    [rawRuns],
+  )
 
   // Filtered experiments
   const filteredExperiments = useMemo(() => {
@@ -141,59 +155,6 @@ export default function ExperimentsPage() {
     completed: experiments.filter(e => e.status === 'Completed').length,
     failed: experiments.filter(e => e.status === 'Failed').length
   }), [experiments])
-
-  const handleCreateExperiment = () => {
-    const id = `EXP-${String(experiments.length + 2000).padStart(4, '0')}`
-    const now = new Date().toISOString()
-
-    const experiment: Experiment = {
-      id,
-      name: newExperiment.name,
-      type: newExperiment.type,
-      status: 'Planned',
-      priority: newExperiment.priority,
-      owner: newExperiment.owner,
-      samples: newExperiment.samples.split(',').map(s => s.trim()).filter(Boolean),
-      technique: newExperiment.technique,
-      created: now,
-      progress: 0,
-      results: 0,
-      description: newExperiment.description
-    }
-
-    setExperiments(prev => [experiment, ...prev])
-    setIsCreateDialogOpen(false)
-
-    // Reset form
-    setNewExperiment({
-      name: '',
-      type: 'Electrical',
-      technique: '',
-      priority: 'Medium',
-      owner: '',
-      samples: '',
-      description: ''
-    })
-  }
-
-  const handleDeleteExperiment = (id: string) => {
-    if (confirm('Are you sure you want to delete this experiment?')) {
-      setExperiments(prev => prev.filter(e => e.id !== id))
-      setIsDetailsDialogOpen(false)
-    }
-  }
-
-  const handleStartExperiment = (id: string) => {
-    setExperiments(prev => prev.map(e =>
-      e.id === id ? { ...e, status: 'In Progress', started: new Date().toISOString(), progress: 5 } : e
-    ))
-  }
-
-  const handleCompleteExperiment = (id: string) => {
-    setExperiments(prev => prev.map(e =>
-      e.id === id ? { ...e, status: 'Completed', completed: new Date().toISOString(), progress: 100 } : e
-    ))
-  }
 
   const getStatusColor = (status: Experiment['status']) => {
     switch (status) {
@@ -265,108 +226,26 @@ export default function ExperimentsPage() {
             <DialogHeader>
               <DialogTitle>Create New Experiment</DialogTitle>
               <DialogDescription>
-                Enter the details for the new experiment
+                Runs are created through the instrument workflow
               </DialogDescription>
             </DialogHeader>
 
-            <div className="grid grid-cols-2 gap-4 py-4">
-              <div className="col-span-2 space-y-2">
-                <Label htmlFor="exp-name">Experiment Name *</Label>
-                <Input
-                  id="exp-name"
-                  placeholder="e.g., Hall Effect Measurement Series A"
-                  value={newExperiment.name}
-                  onChange={(e) => setNewExperiment({ ...newExperiment, name: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="exp-type">Type *</Label>
-                <Select
-                  value={newExperiment.type}
-                  onValueChange={(value) => setNewExperiment({ ...newExperiment, type: value as Experiment['type'] })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Electrical">Electrical</SelectItem>
-                    <SelectItem value="Optical">Optical</SelectItem>
-                    <SelectItem value="Structural">Structural</SelectItem>
-                    <SelectItem value="Chemical">Chemical</SelectItem>
-                    <SelectItem value="Process Simulation">Process Simulation</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="exp-technique">Technique *</Label>
-                <Input
-                  id="exp-technique"
-                  placeholder="e.g., Hall Effect, XRD"
-                  value={newExperiment.technique}
-                  onChange={(e) => setNewExperiment({ ...newExperiment, technique: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="exp-priority">Priority</Label>
-                <Select
-                  value={newExperiment.priority}
-                  onValueChange={(value) => setNewExperiment({ ...newExperiment, priority: value as Experiment['priority'] })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Low">Low</SelectItem>
-                    <SelectItem value="Medium">Medium</SelectItem>
-                    <SelectItem value="High">High</SelectItem>
-                    <SelectItem value="Critical">Critical</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="exp-owner">Owner *</Label>
-                <Input
-                  id="exp-owner"
-                  placeholder="e.g., Dr. Smith"
-                  value={newExperiment.owner}
-                  onChange={(e) => setNewExperiment({ ...newExperiment, owner: e.target.value })}
-                />
-              </div>
-
-              <div className="col-span-2 space-y-2">
-                <Label htmlFor="exp-samples">Sample IDs (comma-separated)</Label>
-                <Input
-                  id="exp-samples"
-                  placeholder="e.g., SMP-1001, SMP-1002"
-                  value={newExperiment.samples}
-                  onChange={(e) => setNewExperiment({ ...newExperiment, samples: e.target.value })}
-                />
-              </div>
-
-              <div className="col-span-2 space-y-2">
-                <Label htmlFor="exp-description">Description</Label>
-                <Textarea
-                  id="exp-description"
-                  placeholder="Describe the experiment objectives and methodology..."
-                  value={newExperiment.description}
-                  onChange={(e) => setNewExperiment({ ...newExperiment, description: e.target.value })}
-                  rows={3}
-                />
+            <div className="py-4">
+              <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <AlertCircle className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
+                <p className="text-sm text-amber-800">
+                  Run creation requires an instrument — use the instrument workflow. A run is
+                  bound to a specific instrument and gated by a calibration check, neither of
+                  which can be supplied from this form.
+                </p>
               </div>
             </div>
 
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                Cancel
+                Close
               </Button>
-              <Button
-                onClick={handleCreateExperiment}
-                disabled={!newExperiment.name || !newExperiment.technique || !newExperiment.owner}
-              >
+              <Button disabled>
                 Create Experiment
               </Button>
             </DialogFooter>
@@ -572,31 +451,6 @@ export default function ExperimentsPage() {
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
-                        {exp.status === 'Planned' && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleStartExperiment(exp.id)}
-                          >
-                            <PlayCircle className="w-4 h-4 text-blue-500" />
-                          </Button>
-                        )}
-                        {exp.status === 'In Progress' && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleCompleteExperiment(exp.id)}
-                          >
-                            <CheckCircle2 className="w-4 h-4 text-green-500" />
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteExperiment(exp.id)}
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -604,14 +458,29 @@ export default function ExperimentsPage() {
               </tbody>
             </table>
 
-            {filteredExperiments.length === 0 && (
+            {isLoading && (
+              <div className="text-center py-12 text-muted-foreground">
+                <Loader2 className="w-8 h-8 mx-auto mb-4 animate-spin" />
+                <p className="text-sm">Loading experiments…</p>
+              </div>
+            )}
+
+            {isError && !isLoading && (
+              <div className="text-center py-12">
+                <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4 opacity-60" />
+                <p className="text-lg font-medium text-red-600 mb-2">Could not load experiments</p>
+                <p className="text-sm text-muted-foreground">{getErrorMessage(error)}</p>
+              </div>
+            )}
+
+            {!isLoading && !isError && filteredExperiments.length === 0 && (
               <div className="text-center py-12">
                 <Activity className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-20" />
                 <p className="text-lg font-medium text-muted-foreground mb-2">No experiments found</p>
                 <p className="text-sm text-muted-foreground">
                   {searchQuery || filterType !== 'all' || filterStatus !== 'all'
                     ? 'Try adjusting your search or filters'
-                    : 'Create your first experiment to get started'}
+                    : 'Runs appear here once they are started from the instrument workflow'}
                 </p>
               </div>
             )}
@@ -762,53 +631,6 @@ export default function ExperimentsPage() {
                 </div>
               )}
 
-              {/* Actions */}
-              <div className="flex justify-between pt-4 border-t">
-                <div className="flex gap-2">
-                  {selectedExperiment.status === 'Planned' && (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => {
-                        handleStartExperiment(selectedExperiment.id)
-                        setIsDetailsDialogOpen(false)
-                      }}
-                    >
-                      <PlayCircle className="w-4 h-4 mr-2" />
-                      Start Experiment
-                    </Button>
-                  )}
-                  {selectedExperiment.status === 'In Progress' && (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => {
-                        handleCompleteExperiment(selectedExperiment.id)
-                        setIsDetailsDialogOpen(false)
-                      }}
-                    >
-                      <CheckCircle2 className="w-4 h-4 mr-2" />
-                      Complete Experiment
-                    </Button>
-                  )}
-                  <Button variant="outline" size="sm">
-                    <FileText className="w-4 h-4 mr-2" />
-                    Generate Report
-                  </Button>
-                  <Button variant="outline" size="sm">
-                    <LinkIcon className="w-4 h-4 mr-2" />
-                    View Results
-                  </Button>
-                </div>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => handleDeleteExperiment(selectedExperiment.id)}
-                >
-                  <Trash2 className="w-4 h-4 mr-2" />
-                  Delete
-                </Button>
-              </div>
             </div>
           )}
         </DialogContent>
