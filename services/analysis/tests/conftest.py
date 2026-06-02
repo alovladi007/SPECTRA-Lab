@@ -8,6 +8,19 @@ Provides common fixtures for:
 - Temporary files
 """
 
+import sys
+from pathlib import Path
+
+# Make the analysis service's `app` package importable as a top-level module
+# (the app's own code uses `from app.X` / `from db.X` style imports). Without
+# this, bare-`app` imports in test modules only resolved by collection-order
+# luck — whichever test happened to insert the path first — so an
+# alphabetically-early test (e.g. test_cvd_*) could fail to collect with
+# "No module named 'app'". Doing it in conftest runs before ANY collection.
+_ANALYSIS_ROOT = Path(__file__).resolve().parent.parent  # services/analysis
+if str(_ANALYSIS_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ANALYSIS_ROOT))
+
 import pytest
 import tempfile
 from datetime import datetime
