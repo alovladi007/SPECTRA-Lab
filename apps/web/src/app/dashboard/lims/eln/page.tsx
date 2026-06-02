@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { BookOpen, Plus, Search, Calendar, User, FileText, Tag, Lock, Edit3, Eye, Trash2 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -278,6 +279,7 @@ export default function ELNPage() {
 
   return (
     <div className="space-y-6">
+      <DemoBanner message="A live ELN API exists (GET /api/v1/lims/eln/) but this page still renders sample data — full wiring is the next step." />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">

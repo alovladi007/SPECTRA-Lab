@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { FileText, Plus, Search, GitBranch, CheckCircle, Clock, User, Calendar, Download, Trash2 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -277,6 +278,7 @@ export default function SOPsPage() {
 
   return (
     <div className="space-y-6">
+      <DemoBanner message="A live SOPs API exists (GET /api/v1/lims/sops/) but this page still renders sample data — full wiring is the next step." />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">

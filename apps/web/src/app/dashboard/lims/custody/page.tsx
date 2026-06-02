@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { Shield, Search, Plus, ArrowRight, User, Calendar, MapPin, FileText, CheckCircle, AlertCircle, X } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -325,6 +326,7 @@ export default function CustodyPage() {
 
   return (
     <div className="space-y-6">
+      <DemoBanner message="No chain-of-custody backend exists in the LIMS service yet; the records below are illustrative only." />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">

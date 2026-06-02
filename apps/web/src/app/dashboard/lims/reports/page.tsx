@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { FileText, Plus, Search, Download, Calendar, User, Clock, CheckCircle, AlertCircle, FileSpreadsheet, Trash2 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -247,6 +248,7 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
+      <DemoBanner message="No report-generation backend exists in the LIMS service yet; the reports below are illustrative only." />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">

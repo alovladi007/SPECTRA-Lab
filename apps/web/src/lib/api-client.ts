@@ -14,7 +14,11 @@ const isBrowser = typeof window !== 'undefined'
 
 const API_BASE_URLS = {
   analysis: process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001',
-  lims: process.env.NEXT_PUBLIC_LIMS_API_URL || 'http://localhost:8002',
+  // Same browser-relative pattern as process_control: in the browser, use an
+  // empty base so LIMS calls go through the Next rewrite
+  // (/api/v1/lims/* → :8002/api/*) instead of hitting :8002 directly and
+  // tripping CORS. Absolute on the server for SSR/build.
+  lims: isBrowser ? '' : process.env.NEXT_PUBLIC_LIMS_API_URL || 'http://localhost:8002',
   process_control: isBrowser
     ? ''
     : process.env.NEXT_PUBLIC_PROCESS_CONTROL_API_URL || 'http://localhost:8003',
@@ -172,127 +176,117 @@ export const analysisAPI = {
 }
 
 // ==================== LIMS Service API ====================
+//
+// All paths are proxy-relative `/api/v1/lims/*` (rewritten to :8002/api/* by
+// next.config.js) and mirror the REAL backend shapes in services/lims/app/api/
+// (samples.py / eln.py / sops.py). Collection roots keep a trailing slash
+// because the FastAPI routers register `@router.get("/")`; hitting the
+// slashless form 307-redirects, which breaks through the rewrite proxy.
+
+/** A LIMS sample as returned by GET /api/samples/ (services/lims/app/api/samples.py:SampleResponse). */
+export interface LimsSample {
+  id: string
+  name: string
+  material_type: string | null
+  material_id: string | null
+  lot_code: string | null
+  barcode: string | null
+  location: string | null
+  extra_metadata: Record<string, unknown> | null
+  organization_id: string
+  is_deleted: boolean
+  created_at: string
+  updated_at: string | null
+}
+
+/** An ELN entry as returned by GET /api/eln/ (services/lims/app/api/eln.py:ELNEntryResponse). */
+export interface ElnEntry {
+  id: string
+  title: string
+  body_markdown: string
+  linked_entities: Record<string, unknown> | null
+  organization_id: string
+  author_id: string | null
+  signed: boolean
+  signed_at: string | null
+  created_at: string
+  updated_at: string | null
+}
+
+/** An SOP as returned by GET /api/sops/ (services/lims/app/api/sops.py:SOPResponse). */
+export interface Sop {
+  id: string
+  number: string
+  title: string
+  version: string
+  body_md_uri: string
+  hazard_level: string
+  organization_id: string
+  created_at: string
+  updated_at: string | null
+}
 
 export const limsAPI = {
   // Health check
   health: () => fetchAPI('lims', '/health'),
 
-  // Sample Management
+  // Sample Management — backend: services/lims/app/api/samples.py
   samples: {
     create: (data: {
-      sample_id?: string
       name: string
-      material_type: string
-      location: string
-      status?: string
-    }) => fetchAPI('lims', '/api/lims/samples', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-    list: (params?: { status?: string; material_type?: string; limit?: number }) => {
-      const query = new URLSearchParams(params as any).toString()
-      return fetchAPI('lims', `/api/lims/samples${query ? `?${query}` : ''}`)
+      material_type?: string
+      location?: string
+      lot_code?: string
+      barcode?: string
+    }) =>
+      fetchAPI<LimsSample>('lims', '/api/v1/lims/samples/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    list: (params?: { material_type?: string; barcode?: string; location?: string }) => {
+      const query = new URLSearchParams(params as Record<string, string>).toString()
+      return fetchAPI<LimsSample[]>('lims', `/api/v1/lims/samples/${query ? `?${query}` : ''}`)
     },
-    get: (sampleId: string) => fetchAPI('lims', `/api/lims/samples/${sampleId}`),
-    update: (sampleId: string, data: Record<string, any>) =>
-      fetchAPI('lims', `/api/lims/samples/${sampleId}`, {
+    get: (sampleId: string) => fetchAPI<LimsSample>('lims', `/api/v1/lims/samples/${sampleId}`),
+    update: (sampleId: string, data: Record<string, unknown>) =>
+      fetchAPI<LimsSample>('lims', `/api/v1/lims/samples/${sampleId}`, {
         method: 'PUT',
         body: JSON.stringify(data),
       }),
   },
 
-  // Chain of Custody
-  custody: {
-    add: (data: {
-      sample_id: string
-      action: string
-      from_user: string
-      to_user: string
-      from_location: string
-      to_location: string
-    }) => fetchAPI('lims', '/api/lims/custody', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-    get: (sampleId: string) => fetchAPI('lims', `/api/lims/custody/${sampleId}`),
-  },
-
-  // Electronic Lab Notebook
+  // Electronic Lab Notebook — backend: services/lims/app/api/eln.py (prefix /api/eln)
   eln: {
-    create: (data: {
-      entry_id?: string
-      title: string
-      content: string
-      author: string
-      project_id?: string
-      linked_samples?: string[]
-    }) => fetchAPI('lims', '/api/lims/eln/entries', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-    list: (params?: { author?: string; project_id?: string; limit?: number }) => {
-      const query = new URLSearchParams(params as any).toString()
-      return fetchAPI('lims', `/api/lims/eln/entries${query ? `?${query}` : ''}`)
-    },
-    get: (entryId: string) => fetchAPI('lims', `/api/lims/eln/entries/${entryId}`),
+    create: (data: { title: string; body_markdown: string; linked_entities?: Record<string, unknown> }) =>
+      fetchAPI<ElnEntry>('lims', '/api/v1/lims/eln/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    list: () => fetchAPI<ElnEntry[]>('lims', '/api/v1/lims/eln/'),
+    get: (entryId: string) => fetchAPI<ElnEntry>('lims', `/api/v1/lims/eln/${entryId}`),
+    /** POST /api/eln/{entry_id}/sign — apply a 21 CFR Part 11 e-signature. */
+    sign: (entryId: string, data: { method?: string; signature_blob_uri?: string }) =>
+      fetchAPI<ElnEntry>('lims', `/api/v1/lims/eln/${entryId}/sign`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
   },
 
-  // E-Signatures
-  signatures: {
-    add: (data: {
-      entry_id: string
-      user_id: string
-      signature_type: string
-      reason: string
-    }) => fetchAPI('lims', '/api/lims/signatures', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-    get: (entryId: string) => fetchAPI('lims', `/api/lims/signatures/${entryId}`),
-  },
-
-  // SOPs
+  // SOPs — backend: services/lims/app/api/sops.py
   sops: {
     create: (data: {
-      sop_number: string
+      number: string
       title: string
       version: string
-      method_name: string
-      content: string
-      status?: string
-    }) => fetchAPI('lims', '/api/lims/sops', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-    list: (params?: { method_name?: string; status?: string }) => {
-      const query = new URLSearchParams(params as any).toString()
-      return fetchAPI('lims', `/api/lims/sops${query ? `?${query}` : ''}`)
-    },
-    get: (sopNumber: string) => fetchAPI('lims', `/api/lims/sops/${sopNumber}`),
-  },
-
-  // Reports
-  reports: {
-    generate: (data: {
-      run_id: string
-      template?: string
-      include_plots?: boolean
-    }) => fetchAPI('lims', '/api/lims/reports/generate', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  },
-
-  // FAIR Export
-  export: {
-    fair: (data: {
-      run_ids: string[]
-      include_raw?: boolean
-      include_metadata?: boolean
-    }) => fetchAPI('lims', '/api/lims/export/fair', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+      body_md_uri: string
+      hazard_level?: string
+    }) =>
+      fetchAPI<Sop>('lims', '/api/v1/lims/sops/', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    list: () => fetchAPI<Sop[]>('lims', '/api/v1/lims/sops/'),
+    get: (sopId: string) => fetchAPI<Sop>('lims', `/api/v1/lims/sops/${sopId}`),
   },
 
   // Get status

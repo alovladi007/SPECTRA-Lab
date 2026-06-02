@@ -1,10 +1,12 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ClipboardCheck, Plus, Search, Filter, Download, Eye, Edit2, Trash2,
-  QrCode, MapPin, Calendar, User, Tag, AlertCircle, CheckCircle2, Package
+  ClipboardCheck, Plus, Search, Filter, Eye,
+  QrCode, MapPin, Calendar, User, AlertCircle, CheckCircle2, Package, Loader2
 } from 'lucide-react'
+import { limsAPI, getErrorMessage, type LimsSample } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,6 +16,9 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 
+// View model the table renders. Backed by the real LIMS sample shape; fields
+// the backend does not track (status/owner/experiments) are shown honestly as
+// defaults/"—" rather than fabricated.
 interface Sample {
   id: string
   barcode: string
@@ -28,37 +33,28 @@ interface Sample {
   experiments: number
 }
 
-// Mock data generator
-const generateMockSamples = (): Sample[] => {
-  const types = ['Wafer', 'Film', 'Device', 'Material', 'Substrate', 'Powder']
-  const locations = ['Cleanroom-A1', 'Cleanroom-B2', 'Storage-A3', 'Testing-Lab1', 'Archive-B1', 'Receiving']
-  const statuses: Sample['status'][] = ['received', 'in_progress', 'completed', 'archived']
-  const owners = ['Dr. Chen', 'Dr. Martinez', 'Dr. Patel', 'Dr. Kim', 'Lab Manager']
-  const temps = ['RT', '-20°C', '4°C', '-80°C']
-
-  return Array.from({ length: 25 }, (_, i) => {
-    const type = types[Math.floor(Math.random() * types.length)]
-    const status = statuses[Math.floor(Math.random() * statuses.length)]
-    const date = new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000)
-
-    return {
-      id: `SMP-${String(i + 1).padStart(3, '0')}`,
-      barcode: `${type.substring(0, 3).toUpperCase()}-2024-${String(i + 1).padStart(3, '0')}-${String.fromCharCode(65 + Math.floor(Math.random() * 26))}${Math.floor(Math.random() * 9) + 1}`,
-      name: `${type} Sample ${i + 1}`,
-      type,
-      location: locations[Math.floor(Math.random() * locations.length)],
-      status,
-      owner: owners[Math.floor(Math.random() * owners.length)],
-      received: date.toISOString().split('T')[0],
-      temperature: Math.random() > 0.3 ? temps[Math.floor(Math.random() * temps.length)] : undefined,
-      notes: Math.random() > 0.5 ? 'Sample prepared for characterization' : '',
-      experiments: Math.floor(Math.random() * 8)
-    }
-  })
+// Map a real LimsSample (GET /api/v1/lims/samples/) onto the table view model.
+function toSample(s: LimsSample): Sample {
+  const meta = (s.extra_metadata ?? {}) as Record<string, unknown>
+  return {
+    id: s.id,
+    barcode: s.barcode || s.lot_code || s.id.slice(0, 8),
+    name: s.name,
+    type: s.material_type || '—',
+    location: s.location || '—',
+    // The LIMS sample model doesn't track a workflow status; treat a live,
+    // non-deleted sample as "received".
+    status: s.is_deleted ? 'archived' : 'received',
+    owner: '—', // not tracked by the backend sample model
+    received: s.created_at ? s.created_at.slice(0, 10) : '—',
+    temperature: typeof meta.temperature === 'string' ? (meta.temperature as string) : undefined,
+    notes: typeof meta.notes === 'string' ? (meta.notes as string) : '',
+    experiments: 0, // linked-experiment count not exposed by the list endpoint
+  }
 }
 
 export default function SamplesPage() {
-  const [samples, setSamples] = useState<Sample[]>([])
+  const queryClient = useQueryClient()
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState<string>('all')
   const [filterStatus, setFilterStatus] = useState<string>('all')
@@ -76,10 +72,36 @@ export default function SamplesPage() {
     notes: ''
   })
 
-  // Generate mock data on client side only
-  useEffect(() => {
-    setSamples(generateMockSamples())
-  }, [])
+  // Real samples from the LIMS service.
+  const {
+    data: rawSamples,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['lims', 'samples'],
+    queryFn: () => limsAPI.samples.list(),
+  })
+  const samples: Sample[] = useMemo(
+    () => (rawSamples ?? []).map(toSample),
+    [rawSamples],
+  )
+
+  const createMutation = useMutation({
+    // Backend SampleCreate accepts name / material_type / location / lot_code /
+    // barcode. owner/temperature/notes are UI-only and not persisted.
+    mutationFn: (input: typeof newSample) =>
+      limsAPI.samples.create({
+        name: input.name,
+        material_type: input.type,
+        location: input.location,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lims', 'samples'] })
+      setIsCreateDialogOpen(false)
+      setNewSample({ name: '', type: 'Wafer', location: '', owner: '', temperature: 'RT', notes: '' })
+    },
+  })
 
   // Filtered samples
   const filteredSamples = useMemo(() => {
@@ -105,44 +127,7 @@ export default function SamplesPage() {
     completed: samples.filter(s => s.status === 'completed').length
   }), [samples])
 
-  const handleCreateSample = () => {
-    const id = `SMP-${String(samples.length + 1).padStart(3, '0')}`
-    const now = new Date().toISOString().split('T')[0]
-
-    const sample: Sample = {
-      id,
-      barcode: `${newSample.type.substring(0, 3).toUpperCase()}-2024-${String(samples.length + 1).padStart(3, '0')}-A1`,
-      name: newSample.name,
-      type: newSample.type,
-      location: newSample.location,
-      status: 'received',
-      owner: newSample.owner,
-      received: now,
-      temperature: newSample.temperature,
-      notes: newSample.notes,
-      experiments: 0
-    }
-
-    setSamples(prev => [sample, ...prev])
-    setIsCreateDialogOpen(false)
-
-    // Reset form
-    setNewSample({
-      name: '',
-      type: 'Wafer',
-      location: '',
-      owner: '',
-      temperature: 'RT',
-      notes: ''
-    })
-  }
-
-  const handleDeleteSample = (id: string) => {
-    if (confirm('Are you sure you want to delete this sample?')) {
-      setSamples(prev => prev.filter(s => s.id !== id))
-      setIsDetailsDialogOpen(false)
-    }
-  }
+  const handleCreateSample = () => createMutation.mutate(newSample)
 
   const getStatusColor = (status: Sample['status']) => {
     switch (status) {
@@ -266,14 +251,18 @@ export default function SamplesPage() {
               </div>
             </div>
 
+            {createMutation.isError && (
+              <p className="text-sm text-red-600">{getErrorMessage(createMutation.error)}</p>
+            )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                 Cancel
               </Button>
               <Button
                 onClick={handleCreateSample}
-                disabled={!newSample.name || !newSample.location || !newSample.owner}
+                disabled={!newSample.name || !newSample.location || createMutation.isPending}
               >
+                {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Register Sample
               </Button>
             </DialogFooter>
@@ -380,10 +369,6 @@ export default function SamplesPage() {
               </SelectContent>
             </Select>
 
-            <Button variant="outline" className="w-full md:w-auto">
-              <Download className="w-4 h-4 mr-2" />
-              Export
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -461,13 +446,6 @@ export default function SamplesPage() {
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteSample(sample.id)}
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -475,7 +453,22 @@ export default function SamplesPage() {
               </tbody>
             </table>
 
-            {filteredSamples.length === 0 && (
+            {isLoading && (
+              <div className="text-center py-12 text-muted-foreground">
+                <Loader2 className="w-8 h-8 mx-auto mb-4 animate-spin" />
+                <p className="text-sm">Loading samples…</p>
+              </div>
+            )}
+
+            {isError && !isLoading && (
+              <div className="text-center py-12">
+                <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4 opacity-60" />
+                <p className="text-lg font-medium text-red-600 mb-2">Could not load samples</p>
+                <p className="text-sm text-muted-foreground">{getErrorMessage(error)}</p>
+              </div>
+            )}
+
+            {!isLoading && !isError && filteredSamples.length === 0 && (
               <div className="text-center py-12">
                 <Package className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-20" />
                 <p className="text-lg font-medium text-muted-foreground mb-2">No samples found</p>

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { PenTool, Search, Clock, CheckCircle, XCircle, AlertCircle, User, Calendar, FileText, Plus } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -302,6 +303,7 @@ export default function SignaturesPage() {
 
   return (
     <div className="space-y-6">
+      <DemoBanner message="There is no standalone e-signature backend; ELN entries are signed via the ELN service (POST /api/v1/lims/eln/{id}/sign). The requests below are illustrative only." />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
