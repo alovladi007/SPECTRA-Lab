@@ -562,6 +562,32 @@ def get_vm_model(
     return model
 
 
+def _build_vm_features(feature_cls, telemetry: Dict[str, Any]):
+    """Construct a VM feature dataclass from a telemetry blob.
+
+    Picks the telemetry keys that match the dataclass fields; optional fields
+    fall back to their defaults. If any REQUIRED field is missing, raises 422
+    with the exact list so the caller knows what to send.
+    """
+    import dataclasses
+
+    fields = dataclasses.fields(feature_cls)
+    names = {f.name for f in fields}
+    required = {
+        f.name
+        for f in fields
+        if f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING
+    }
+    provided = {k: v for k, v in (telemetry or {}).items() if k in names}
+    missing = sorted(required - provided.keys())
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Missing required telemetry fields for this model: {missing}",
+        )
+    return feature_cls(**provided)
+
+
 @vm_router.post("/models/{model_id}/predict", response_model=VMPredictResponse)
 def predict_with_model(
     model_id: UUID,
@@ -571,13 +597,16 @@ def predict_with_model(
 ):
     """Run telemetry through a deployed VM model.
 
-    The model artifact is loaded from `model.model_uri` (S3/MinIO path)
-    in production. For local dev / Phase 2, the model store integration
-    is deferred to Phase 6 (storage & data lifecycle); this endpoint
-    currently echoes the telemetry alongside the model identifier and a
-    note. The signature is stable so Phase 6 can plug in the real
-    inference path without changing callers.
+    For ion-implant and RTP models the platform ships real physics-based
+    virtual-metrology engines (app.vm.ion_vm / app.vm.rtp_vm); this endpoint
+    maps the telemetry blob onto the engine's feature set and returns its
+    prediction. For generic trained-ML model_types (xgboost, etc.) the
+    artifact loader (deserialize model_uri from object storage) is genuinely
+    not implemented yet, so we return an explicit, honest note rather than
+    fabricating numbers.
     """
+    import dataclasses
+
     model = (
         db.query(VMModel)
         .filter(
@@ -595,17 +624,49 @@ def predict_with_model(
             detail="Model is not deployed. POST /models/{id}/deploy first.",
         )
 
-    # Phase 6 will replace this with: load model_uri -> deserialize ->
-    # run prediction against telemetry blob -> return shaped predictions.
+    kind = (model.model_type or "").lower()
+
+    if "ion" in kind:
+        from app.vm.ion_vm import IonVirtualMetrologyModel, IonVMFeatures
+
+        features = _build_vm_features(IonVMFeatures, body.telemetry)
+        prediction = IonVirtualMetrologyModel(model_version=model.version or "v1.0").predict(
+            features
+        )
+        engine_name = "ion-implant"
+    elif "rtp" in kind:
+        from app.vm.rtp_vm import RTPVirtualMetrologyModel, RTPVMFeatures
+
+        features = _build_vm_features(RTPVMFeatures, body.telemetry)
+        prediction = RTPVirtualMetrologyModel(model_version=model.version or "v1.0").predict(
+            features
+        )
+        engine_name = "RTP"
+    else:
+        # No physics engine for this model_type, and trained-artifact loading
+        # (model_uri -> deserialize -> infer) is not implemented. Be honest
+        # rather than returning fabricated numbers.
+        return VMPredictResponse(
+            model_id=model_id,
+            predictions={},
+            timestamp=datetime.now(timezone.utc),
+            note=(
+                f"No virtual-metrology inference engine for model_type "
+                f"'{model.model_type}'. Physics VM engines exist for ion-implant "
+                "and RTP models; loading a trained ML artifact from model_uri is "
+                "not yet implemented (tracked for the storage/data-lifecycle work)."
+            ),
+        )
+
     return VMPredictResponse(
         model_id=model_id,
-        predictions={},
+        predictions=dataclasses.asdict(prediction),
         timestamp=datetime.now(timezone.utc),
         note=(
-            "Model inference path is deferred to Phase 6 (storage & data "
-            "lifecycle). This endpoint validates auth, model existence, "
-            "and deployment status; once MinIO + the model loader are "
-            "wired, predictions will return shaped output without API changes."
+            f"Physics-based virtual-metrology estimate from the {engine_name} VM "
+            "engine. The predicted process metrics are first-principles "
+            "computations; prediction_confidence and feature_importance are "
+            "model-derived heuristics, not the output of a trained ML artifact."
         ),
     )
 
