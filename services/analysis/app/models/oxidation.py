@@ -34,6 +34,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 from services.shared.db.base import Base
 
 
+def _enum_values(enum_cls):
+    """values_callable so SQLAlchemy persists the lowercase enum VALUE
+    ('horizontal_tube') that the DB enum stores, not the member NAME
+    ('HORIZONTAL_TUBE'). Without it every oxidation insert 500s with
+    "invalid input value for enum ...". Same fix as the shared enums
+    (migration 0014), CVDRun.status, and the predictive-maintenance enums.
+    """
+    return [e.value for e in enum_cls]
+
+
 # Enums for Oxidation classifications
 class OxidationFurnaceType(str, Enum):
     """Oxidation furnace types"""
@@ -86,7 +96,14 @@ class OxidationFurnace(Base):
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
-    furnace_type = Column(SQLEnum(OxidationFurnaceType), nullable=False)
+    furnace_type = Column(
+        SQLEnum(
+            OxidationFurnaceType,
+            name="oxidation_furnace_type_enum",
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+    )
     manufacturer = Column(String(100), nullable=True)
     model = Column(String(100), nullable=True)
     serial_number = Column(String(100), nullable=True)
@@ -138,8 +155,14 @@ class OxidationRecipe(Base):
 
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
-    oxidation_type = Column(SQLEnum(OxidationType), nullable=False)
-    application = Column(SQLEnum(OxideApplication), nullable=True)
+    oxidation_type = Column(
+        SQLEnum(OxidationType, name="oxidation_type_enum", values_callable=_enum_values),
+        nullable=False,
+    )
+    application = Column(
+        SQLEnum(OxideApplication, name="oxide_application_enum", values_callable=_enum_values),
+        nullable=True,
+    )
 
     # Process parameters
     temperature_c = Column(Float, nullable=False)
@@ -193,7 +216,12 @@ class OxidationRun(Base):
     wafer_ids = Column(JSONB, default=[])  # List of wafer IDs
 
     # Run status
-    status = Column(SQLEnum(RunStatus), default=RunStatus.QUEUED, nullable=False, index=True)
+    status = Column(
+        SQLEnum(RunStatus, name="oxidation_run_status_enum", values_callable=_enum_values),
+        default=RunStatus.QUEUED,
+        nullable=False,
+        index=True,
+    )
 
     # Timestamps
     queued_at = Column(DateTime(timezone=True), server_default=func.now())

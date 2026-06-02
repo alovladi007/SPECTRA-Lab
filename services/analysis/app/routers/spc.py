@@ -32,6 +32,13 @@ from ..models.cvd import (
     CVDSPCSeries,
     CVDSPCPoint,
 )
+from ..models.oxidation import (
+    OxidationRecipe,
+    OxidationRun,
+)
+from .spc_oxidation import compute_spc_stats
+
+from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
@@ -227,6 +234,84 @@ async def get_cvd_series_with_counts(
     return unified_series
 
 
+def _oxidation_run_ts(run: OxidationRun) -> Optional[datetime]:
+    """Timestamp to chart an oxidation run by: when it completed, else created."""
+    return run.completed_at or run.created_at
+
+
+async def get_oxidation_series_with_counts(
+    db: Session, org_id: UUID, status_filter: Optional[str] = None
+) -> List[Dict[str, Any]]:
+    """Get oxidation SPC series with violation counts.
+
+    Oxidation has no dedicated SPCSeries/SPCPoint tables (unlike diffusion/CVD);
+    instead each OxidationRecipe defines a target thickness + tolerance, and its
+    OxidationRuns carry the measured thicknesses. We treat one recipe as one SPC
+    series (parameter "oxide_thickness_nm") and compute real I-chart statistics
+    from its runs' measurements — see app/routers/spc_oxidation.py. Recipes with
+    no measured runs yet are skipped (no fabricated points).
+    """
+    recipes = (
+        db.execute(select(OxidationRecipe).where(OxidationRecipe.org_id == org_id)).scalars().all()
+    )
+
+    unified_series = []
+    for recipe in recipes:
+        runs = (
+            db.execute(
+                select(OxidationRun)
+                .where(
+                    OxidationRun.recipe_id == recipe.id,
+                    OxidationRun.org_id == org_id,
+                    OxidationRun.measured_thickness_nm.isnot(None),
+                )
+                .order_by(OxidationRun.created_at.asc())
+            )
+            .scalars()
+            .all()
+        )
+
+        points = [(_oxidation_run_ts(r), float(r.measured_thickness_nm)) for r in runs]
+        if not points:
+            continue  # no measurements yet → no real series to chart
+
+        stats = compute_spc_stats(points, recipe.target_thickness_nm, recipe.thickness_tolerance_nm)
+        control_status = determine_control_status(None, stats["violation_count"])
+
+        # Lightweight stand-in carrying exactly the attributes the unified
+        # response schema reads off a series ORM object.
+        series = SimpleNamespace(
+            id=recipe.id,
+            org_id=recipe.org_id,
+            name=recipe.name,
+            parameter="oxide_thickness_nm",
+            ucl=stats["ucl"],
+            lcl=stats["lcl"],
+            target=stats["target"],
+            usl=stats["usl"],
+            lsl=stats["lsl"],
+            mean=stats["mean"],
+            std_dev=stats["std_dev"],
+            cp=stats["cp"],
+            cpk=stats["cpk"],
+            created_at=recipe.created_at,
+            updated_at=recipe.updated_at,
+        )
+
+        unified_series.append(
+            {
+                "series": series,
+                "sample_count": stats["sample_count"],
+                "violation_count": stats["violation_count"],
+                "control_status": control_status,
+                "process_type": "oxidation",
+                "latest_violation_time": stats["latest_violation_time"],
+            }
+        )
+
+    return unified_series
+
+
 # ============================================================================
 # Endpoints
 # ============================================================================
@@ -271,10 +356,14 @@ async def get_all_spc_series(
             cvd_series = await get_cvd_series_with_counts(db, org_id, status)
             all_series.extend(cvd_series)
 
-        # TODO: Add oxidation, ion, rtp when SPC models are available
-        # if not process_type or process_type == "oxidation":
-        #     oxidation_series = await get_oxidation_series_with_counts(db, org_id, status)
-        #     all_series.extend(oxidation_series)
+        # Fetch oxidation series (computed from recipe targets + run measurements)
+        if not process_type or process_type == "oxidation":
+            oxidation_series = await get_oxidation_series_with_counts(db, org_id, status)
+            all_series.extend(oxidation_series)
+
+        # ion + rtp have no measurement data model yet (only VM predictor
+        # engines in process_control), so there is nothing to aggregate — they
+        # are reported honestly as unsupported rather than fabricated.
 
         # Filter by status if provided
         if status and status != "ALL":
@@ -413,6 +502,56 @@ async def get_spc_points(
                 for p in points
             ]
 
+        # Try oxidation (a "series" is a recipe; "points" are its runs'
+        # measured thicknesses, flagged against the recipe's control limits).
+        oxidation_recipe = db.execute(
+            select(OxidationRecipe).where(
+                OxidationRecipe.id == series_id,
+                OxidationRecipe.org_id == org_id,
+            )
+        ).scalar_one_or_none()
+
+        if oxidation_recipe:
+            run_query = (
+                select(OxidationRun)
+                .where(
+                    OxidationRun.recipe_id == series_id,
+                    OxidationRun.org_id == org_id,
+                    OxidationRun.measured_thickness_nm.isnot(None),
+                )
+                .order_by(OxidationRun.created_at.desc())
+            )
+            runs = db.execute(run_query).scalars().all()
+
+            # Compute which points are out of control, then apply date filter +
+            # pagination for the response (stats use the full series).
+            ordered = [(_oxidation_run_ts(r), float(r.measured_thickness_nm), r.id) for r in runs]
+            stats = compute_spc_stats(
+                [(ts, val) for ts, val, _ in ordered],
+                oxidation_recipe.target_thickness_nm,
+                oxidation_recipe.thickness_tolerance_nm,
+            )
+
+            out = []
+            for (ts, val, run_id), violated in zip(ordered, stats["violation_flags"]):
+                if start_date and ts is not None and ts < start_date:
+                    continue
+                if end_date and ts is not None and ts > end_date:
+                    continue
+                out.append(
+                    UnifiedSPCPointSchema(
+                        id=run_id,
+                        series_id=series_id,
+                        value=val,
+                        ts=ts,
+                        process_type="oxidation",
+                        violates_rule=violated,
+                        rule_violations=["control_limit"] if violated else None,
+                        run_id=run_id,
+                    )
+                )
+            return out[skip : skip + limit]
+
         # Series not found in any table
         raise HTTPException(
             status_code=404, detail=f"SPC series {series_id} not found in any process"
@@ -536,6 +675,34 @@ async def get_spc_violations(
                         )
                     )
 
+        # Get oxidation violations (latest time precomputed by the helper, since
+        # oxidation has no points table to query).
+        if not process_type or process_type == "oxidation":
+            oxidation_series = await get_oxidation_series_with_counts(db, org_id)
+
+            for item in oxidation_series:
+                series = item["series"]
+                violation_count = item["violation_count"]
+
+                if violation_count >= min_violations:
+                    latest_time = item["latest_violation_time"]
+                    if start_date and latest_time and latest_time < start_date:
+                        latest_time = None
+                    if end_date and latest_time and latest_time > end_date:
+                        latest_time = None
+
+                    violations.append(
+                        SPCViolationSummary(
+                            series_id=series.id,
+                            series_name=series.name,
+                            parameter=series.parameter,
+                            process_type="oxidation",
+                            violation_count=violation_count,
+                            latest_violation_time=latest_time,
+                            control_status=item["control_status"],
+                        )
+                    )
+
         # Sort by violation count descending
         violations.sort(key=lambda x: x.violation_count, reverse=True)
 
@@ -572,15 +739,17 @@ async def get_spc_dashboard(
         # Get all series data
         diffusion_series = await get_diffusion_series_with_counts(db, org_id)
         cvd_series = await get_cvd_series_with_counts(db, org_id)
+        oxidation_series = await get_oxidation_series_with_counts(db, org_id)
 
-        all_series = diffusion_series + cvd_series
+        all_series = diffusion_series + cvd_series + oxidation_series
 
-        # Calculate counts
+        # Calculate counts. ion/rtp have no measurement data model yet, so they
+        # are honestly 0 (not fabricated) until those processes are instrumented.
         total_series = len(all_series)
         by_process = {
             "diffusion": len(diffusion_series),
             "cvd": len(cvd_series),
-            "oxidation": 0,  # TODO: Add when available
+            "oxidation": len(oxidation_series),
             "ion": 0,
             "rtp": 0,
         }
@@ -597,30 +766,37 @@ async def get_spc_dashboard(
             if item["violation_count"] > 0:
                 series = item["series"]
 
-                # Determine which point table to query
-                if item["process_type"] == "diffusion":
-                    latest_violation_query = (
-                        select(DiffusionSPCPoint.ts)
-                        .where(
-                            and_(
-                                DiffusionSPCPoint.series_id == series.id,
-                                DiffusionSPCPoint.violation == True,
+                # Determine which point table to query (oxidation has none — its
+                # latest violation time is precomputed by the helper).
+                if item["process_type"] == "oxidation":
+                    latest_time = item.get("latest_violation_time")
+                else:
+                    if item["process_type"] == "diffusion":
+                        latest_violation_query = (
+                            select(DiffusionSPCPoint.ts)
+                            .where(
+                                and_(
+                                    DiffusionSPCPoint.series_id == series.id,
+                                    DiffusionSPCPoint.violation == True,
+                                )
                             )
+                            .order_by(DiffusionSPCPoint.ts.desc())
+                            .limit(1)
                         )
-                        .order_by(DiffusionSPCPoint.ts.desc())
-                        .limit(1)
-                    )
-                else:  # cvd
-                    latest_violation_query = (
-                        select(CVDSPCPoint.ts)
-                        .where(
-                            and_(CVDSPCPoint.series_id == series.id, CVDSPCPoint.violation == True)
+                    else:  # cvd
+                        latest_violation_query = (
+                            select(CVDSPCPoint.ts)
+                            .where(
+                                and_(
+                                    CVDSPCPoint.series_id == series.id,
+                                    CVDSPCPoint.violation == True,
+                                )
+                            )
+                            .order_by(CVDSPCPoint.ts.desc())
+                            .limit(1)
                         )
-                        .order_by(CVDSPCPoint.ts.desc())
-                        .limit(1)
-                    )
 
-                latest_time = db.execute(latest_violation_query).scalar_one_or_none()
+                    latest_time = db.execute(latest_violation_query).scalar_one_or_none()
 
                 all_violations.append(
                     SPCViolationSummary(
@@ -693,8 +869,8 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "spc-aggregation",
-        "supported_processes": ["diffusion", "cvd"],
-        "future_processes": ["oxidation", "ion", "rtp"],
+        "supported_processes": ["diffusion", "cvd", "oxidation"],
+        "future_processes": ["ion", "rtp"],
         "timestamp": datetime.utcnow().isoformat(),
     }
 
@@ -750,7 +926,18 @@ async def get_available_parameters(
                 parameters[param]["processes"].append("cvd")
                 parameters[param]["total_series"] += count
 
-        # TODO: Add oxidation, ion, rtp when available
+        # Get oxidation parameters (one logical parameter, oxide_thickness_nm,
+        # with one series per recipe that has measured runs).
+        if not process_type or process_type == "oxidation":
+            oxidation_series = await get_oxidation_series_with_counts(db, org_id)
+            if oxidation_series:
+                param = "oxide_thickness_nm"
+                if param not in parameters:
+                    parameters[param] = {"parameter": param, "processes": [], "total_series": 0}
+                parameters[param]["processes"].append("oxidation")
+                parameters[param]["total_series"] += len(oxidation_series)
+
+        # ion + rtp: no measurement data model yet — nothing to list.
 
         result = list(parameters.values())
         result.sort(key=lambda x: x["total_series"], reverse=True)
