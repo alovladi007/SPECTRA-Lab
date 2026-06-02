@@ -134,7 +134,7 @@ const navigation: NavItem[] = [
       { name: 'PVD Platform', href: '/process-control/pvd', badge: 'NEW' },
       { name: 'CMP Platform', href: '/process-control/cmp', badge: 'NEW' },
       { name: 'Statistical Process Control', href: '/process-control/spc' },
-      { name: 'Virtual Metrology', href: '/process-control/vm' },
+      { name: 'Virtual Metrology', href: '/dashboard/ml/vm-models' },
     ],
   },
   {
