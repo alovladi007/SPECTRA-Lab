@@ -103,6 +103,27 @@ const nextConfig = {
       // backend). That's a frontend-vs-backend API-shape mismatch
       // beyond what a rewrite can fix; reconciling needs a backend
       // alias or a frontend client-code change. Tracked as follow-up.
+      // Collection roots: map the SLASHLESS frontend path straight to the
+      // backend's canonical slash path, so there's no redirect hop. The
+      // backend's @router.get("/") 307-redirects /api/sops → /api/sops/ with an
+      // ABSOLUTE cross-origin Location the browser can't follow (auth stripped +
+      // CORS). These explicit rules must come BEFORE the generic lims rule
+      // below (Next uses first-match) so list/create never 307.
+      {
+        source: '/api/v1/lims/samples',
+        destination: 'http://localhost:8002/api/samples/',
+      },
+      {
+        source: '/api/v1/lims/sops',
+        destination: 'http://localhost:8002/api/sops/',
+      },
+      {
+        source: '/api/v1/lims/eln',
+        destination: 'http://localhost:8002/api/eln/',
+      },
+      // Everything else under /api/v1/lims/* (item paths like /samples/{id},
+      // /eln/{id}/sign) — the backend item routes are slashless, so a direct
+      // pass-through works.
       {
         source: '/api/v1/lims/:path*',
         destination: 'http://localhost:8002/api/:path*',
