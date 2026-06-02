@@ -1,20 +1,36 @@
-"""Unit tests for the CVD tool-status + recipe de-faking (Phase 2).
+"""Unit tests for the CVD recipe → simulator-params helper (Phase 2).
 
 The tool-status ENDPOINT and the websocket can't be exercised on SQLite —
 the CVD models use raw postgresql UUID/JSONB types that SQLite can't
 compile — so those paths are verified live against Postgres (see the PR).
-What we CAN test in CI without a DB is the pure recipe→simulator-params
-extraction helper, which is the substance of the websocket fix (it
-replaced a fully hardcoded recipe).
+What we CAN test in CI without a DB is the pure recipe→params extraction
+helper, the substance of the websocket fix (it replaced a hardcoded recipe).
+
+The helper is duck-typed, so these tests use a lightweight stand-in object
+rather than the real CVDRecipe ORM model on purpose: importing
+`app.models.cvd` registers the CVD tables (raw JSONB/UUID) on the shared
+SQLAlchemy metadata, which then breaks other tests that do
+`Base.metadata.create_all()` on SQLite. The standalone helper module pulls
+in no models, so this test stays metadata-clean.
 """
 
 from __future__ import annotations
 
-# Import the pure helper from its standalone module — NOT from routers/cvd.py,
-# which pulls in app.tasks.cvd_tasks → celery (an undeclared dep absent from
-# the CI unit env). app.models.cvd is celery-free.
-from app.models.cvd import CVDRecipe
+from types import SimpleNamespace
+
 from app.routers.cvd_recipe_params import _DEFAULT_SIM_RECIPE, _recipe_params_for_simulator
+
+
+def _recipe(**kwargs):
+    """A duck-typed stand-in for CVDRecipe with the fields the helper reads."""
+    fields = {
+        "temperature_profile": None,
+        "pressure_setpoints": None,
+        "gas_flows": None,
+        "plasma_settings": None,
+    }
+    fields.update(kwargs)
+    return SimpleNamespace(**fields)
 
 
 def test_no_recipe_falls_back_to_defaults():
@@ -22,8 +38,7 @@ def test_no_recipe_falls_back_to_defaults():
 
 
 def test_extracts_real_recipe_fields():
-    # Transient ORM object (never added to a session) — we only read attrs.
-    recipe = CVDRecipe(
+    recipe = _recipe(
         temperature_profile={
             "zones": [{"zone": 1, "setpoint_c": 700}, {"zone": 2, "setpoint_c": 720}]
         },
@@ -39,7 +54,7 @@ def test_extracts_real_recipe_fields():
 
 
 def test_partial_recipe_fills_gaps_with_defaults():
-    recipe = CVDRecipe(
+    recipe = _recipe(
         temperature_profile={"setpoint_c": 650},  # top-level form
         pressure_setpoints={},
         gas_flows={},
@@ -54,7 +69,7 @@ def test_partial_recipe_fills_gaps_with_defaults():
 
 
 def test_pressure_falls_back_to_first_numeric_when_unnamed():
-    recipe = CVDRecipe(
+    recipe = _recipe(
         temperature_profile={},
         pressure_setpoints={"chamber": 90.0, "label": "x"},  # no known key
         gas_flows={"Ar": 100.0},
