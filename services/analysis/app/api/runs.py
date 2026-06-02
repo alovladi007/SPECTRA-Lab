@@ -34,7 +34,6 @@ class RunBase(BaseModel):
     sample_id: Optional[UUID4] = None
     recipe_id: Optional[UUID4] = None
     method: str
-    parameters: dict
 
 
 class RunCreate(RunBase):
@@ -45,11 +44,16 @@ class RunResponse(RunBase):
     id: UUID4
     organization_id: UUID4
     status: RunStatus
-    operator_id: UUID4
+    # The runs table tracks the creating user as `created_by` (there is no
+    # operator_id / parameters / error_message column — see the Run model in
+    # services/shared/db/models.py). The schema previously referenced those
+    # phantom fields, so every GET/POST /runs 500'd with a
+    # ResponseValidationError. This now mirrors the real model.
+    created_by: UUID4
     started_at: Optional[datetime]
     finished_at: Optional[datetime]
-    error_message: Optional[str]
     blocked_reason: Optional[str]
+    log_uri: Optional[str]
     created_at: datetime
     updated_at: datetime
 
@@ -59,7 +63,6 @@ class RunResponse(RunBase):
 
 class RunStatusUpdate(BaseModel):
     status: RunStatus
-    error_message: Optional[str] = None
 
 
 # ============================================================================
@@ -206,8 +209,6 @@ def update_run_status(
         )
 
     run.status = status_update.status
-    if status_update.error_message:
-        run.error_message = status_update.error_message
 
     # Set timestamps
     if status_update.status == RunStatus.RUNNING and not run.started_at:
