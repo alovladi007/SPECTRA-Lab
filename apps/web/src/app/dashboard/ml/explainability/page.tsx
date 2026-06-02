@@ -79,7 +79,9 @@ interface PDPResult {
   ice_lines?: number[][]
 }
 
-const API_BASE_URL = 'http://localhost:8001/api/v1'
+// Proxy-relative: routes through the Next rewrite (/api/v1/explainability/* →
+// :8001) instead of hitting :8001 directly and tripping CORS.
+const API_BASE_URL = '/api/v1'
 
 export default function ExplainabilityPage() {
   const [activeTab, setActiveTab] = useState<'shap' | 'lime' | 'pdp' | 'interactions'>('shap')

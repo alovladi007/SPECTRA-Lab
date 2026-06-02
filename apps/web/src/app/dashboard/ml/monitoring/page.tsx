@@ -843,7 +843,9 @@ export const TimeSeriesForecast: React.FC<TimeSeriesForecastProps> = ({
 // MAIN MONITORING DASHBOARD (Default Export)
 // ============================================================================
 
-const API_BASE_URL = 'http://localhost:8001/api/v1';
+// Proxy-relative: routes through the Next rewrite (/api/v1/monitoring/* →
+// :8001) instead of hitting :8001 directly and tripping CORS.
+const API_BASE_URL = '/api/v1';
 
 export default function MLMonitoringDashboard() {
   // State for active view
