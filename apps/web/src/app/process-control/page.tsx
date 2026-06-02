@@ -42,7 +42,7 @@ export default function ProcessControlPage() {
       title: 'Virtual Metrology',
       description: 'ML-based process prediction and feature engineering',
       icon: Brain,
-      href: '/process-control/vm',
+      href: '/dashboard/ml/vm-models',
       color: 'text-green-600',
       bgColor: 'bg-green-50',
     },
