@@ -61,6 +61,26 @@ const nextConfig = {
         source: '/api/v1/calibrations/:path*',
         destination: 'http://localhost:8001/api/v1/calibrations/:path*',
       },
+      // ML surfaces → Analysis (8001). The /dashboard/ml/* pages (automl,
+      // ab-testing, explainability, monitoring) used to fetch
+      // http://localhost:8001 directly, which trips CORS from the browser.
+      // These rewrites let them use proxy-relative /api/v1/* paths instead.
+      {
+        source: '/api/v1/automl/:path*',
+        destination: 'http://localhost:8001/api/v1/automl/:path*',
+      },
+      {
+        source: '/api/v1/ab-testing/:path*',
+        destination: 'http://localhost:8001/api/v1/ab-testing/:path*',
+      },
+      {
+        source: '/api/v1/explainability/:path*',
+        destination: 'http://localhost:8001/api/v1/explainability/:path*',
+      },
+      {
+        source: '/api/v1/monitoring/:path*',
+        destination: 'http://localhost:8001/api/v1/monitoring/:path*',
+      },
       // Other services (Port 8003)
       {
         source: '/api/v1/instruments/:path*',
