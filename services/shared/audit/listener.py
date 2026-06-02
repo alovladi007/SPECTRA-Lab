@@ -92,7 +92,7 @@ def _snapshot_all_columns(obj: Any) -> Dict[str, Any]:
     return {attr.key: _serialize(getattr(obj, attr.key, None)) for attr in state.attrs}
 
 
-def _build_row(obj: Any, action: str) -> Optional[Dict[str, Any]]:
+def _build_row(obj: Any, action: str, ctx: Any) -> Optional[Dict[str, Any]]:
     """Build the AuditLog kwargs for one mutation, or None to skip."""
     table = getattr(obj, "__tablename__", None)
     if table is None or table in EXCLUDED_TABLES:
@@ -111,7 +111,6 @@ def _build_row(obj: Any, action: str) -> Optional[Dict[str, Any]]:
     else:
         details = {"snapshot": _snapshot_all_columns(obj)}
 
-    ctx = get_audit_context()
     return {
         "action": f"{action}:{table}",
         "resource_type": table,
@@ -138,22 +137,33 @@ def _after_flush(session: Session, flush_context: Any) -> None:
     of a diff) is still readable at this point — once the transaction
     closes it's gone.
     """
+    # Resolve the request actor ONCE for this flush. Prefer the context
+    # stashed on the session itself (set by get_current_user) over the
+    # contextvar: FastAPI runs sync dependencies and sync endpoints in
+    # SEPARATE threadpool calls, each with its own copied contextvars
+    # context, so a contextvar set inside get_current_user does NOT reach
+    # the endpoint's commit. The session object, by contrast, is the same
+    # instance across the whole request, so session.info survives. The
+    # contextvar fallback still serves non-request callers (e.g. seed
+    # scripts that wrap work in `with audit_context(...)`).
+    ctx = session.info.get("audit_context") or get_audit_context()
+
     rows: List[Dict[str, Any]] = []
 
     for obj in session.new:
-        row = _build_row(obj, "create")
+        row = _build_row(obj, "create", ctx)
         if row is not None:
             rows.append(row)
 
     for obj in session.dirty:
         if not session.is_modified(obj, include_collections=False):
             continue
-        row = _build_row(obj, "update")
+        row = _build_row(obj, "update", ctx)
         if row is not None:
             rows.append(row)
 
     for obj in session.deleted:
-        row = _build_row(obj, "delete")
+        row = _build_row(obj, "delete", ctx)
         if row is not None:
             rows.append(row)
 
