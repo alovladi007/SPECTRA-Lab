@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { DemoBanner } from '@/components/DemoBanner'
 
 interface ExportJob {
   id: string
@@ -90,6 +91,7 @@ export default function DataExportPage() {
 
   return (
     <div className="space-y-6">
+      <DemoBanner message="No async data-export-jobs backend exists yet (only per-entity FAIR export and CVD export tasks). The export history and job statuses below are illustrative; the format/scope controls are not wired to a real export queue." />
       {/* Header */}
       <div className="flex items-center gap-4">
         <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
