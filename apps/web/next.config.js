@@ -65,6 +65,15 @@ const nextConfig = {
         source: '/api/v1/runs/:path*',
         destination: 'http://localhost:8001/api/v1/runs/:path*',
       },
+      // Results collection root + items (same slashless-root treatment as runs).
+      {
+        source: '/api/v1/results',
+        destination: 'http://localhost:8001/api/v1/results/',
+      },
+      {
+        source: '/api/v1/results/:path*',
+        destination: 'http://localhost:8001/api/v1/results/:path*',
+      },
       {
         source: '/api/v1/calibrations/:path*',
         destination: 'http://localhost:8001/api/v1/calibrations/:path*',

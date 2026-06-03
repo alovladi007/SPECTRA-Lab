@@ -214,6 +214,31 @@ export const runsAPI = {
   get: (runId: string) => fetchAPI<RunSummary>('analysis_proxy', `/api/v1/runs/${runId}`),
 }
 
+/** An analysis result as returned by GET /api/v1/results/
+ *  (services/analysis/app/api/results.py:ResultResponse). */
+export interface ResultSummary {
+  id: string
+  organization_id: string
+  run_id: string
+  result_type: string
+  metrics: Record<string, number | string | boolean | null>
+  arrays_uri: string | null
+  images_uri: string | null
+  artifacts_uri: string | null
+  report_uri: string | null
+  created_at: string
+  updated_at: string | null
+}
+
+export const resultsAPI = {
+  list: (params?: { run_id?: string; result_type?: string; limit?: number }) => {
+    const query = new URLSearchParams(params as Record<string, string>).toString()
+    return fetchAPI<ResultSummary[]>('analysis_proxy', `/api/v1/results${query ? `?${query}` : ''}`)
+  },
+  get: (resultId: string) =>
+    fetchAPI<ResultSummary>('analysis_proxy', `/api/v1/results/${resultId}`),
+}
+
 // ==================== LIMS Service API ====================
 //
 // All paths are proxy-relative `/api/v1/lims/*` (rewritten to :8002/api/* by
