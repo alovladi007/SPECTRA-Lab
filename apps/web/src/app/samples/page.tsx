@@ -1,10 +1,12 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Database, Plus, Search, Filter, Download, Eye, Edit2, Trash2,
-  QrCode, FileText, Calendar, MapPin, User, Tag, AlertCircle, CheckCircle2
+  Database, Plus, Search, Filter, Eye, Edit2,
+  QrCode, Calendar, MapPin, User, AlertCircle, CheckCircle2, Loader2
 } from 'lucide-react'
+import { limsAPI, getErrorMessage, type LimsSample } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,8 +15,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 
+// View model the table renders. Backed by the real LIMS sample shape; fields the
+// backend does not track (status/owner/experiments/dimensions/etc.) are shown
+// honestly as defaults/"—" rather than fabricated.
 interface Sample {
   id: string
   name: string
@@ -33,42 +37,45 @@ interface Sample {
   qrCode: string
 }
 
-// Mock data generator
-const generateMockSamples = (): Sample[] => {
-  const types: Sample['type'][] = ['Wafer', 'Thin Film', 'Bulk', 'Nanostructure', 'Device', 'Other']
-  const statuses: Sample['status'][] = ['Active', 'In Process', 'Completed', 'Archived', 'On Hold']
-  const materials = ['Silicon', 'GaAs', 'SiC', 'GaN', 'InP', 'Germanium', 'AlN', 'SiO2', 'Si3N4']
-  const locations = ['Cleanroom A-1', 'Storage B-2', 'Lab C-3', 'Testing D-4', 'Archive E-5']
-  const owners = ['Dr. Smith', 'Dr. Johnson', 'Dr. Williams', 'Dr. Brown', 'Dr. Davis']
+// Best-effort label for the page's strict `type` enum from the backend's free
+// `material_type` string. The backend has no type enum, so this is heuristic and
+// defaults to 'Other'.
+function toSampleType(materialType: string | null): Sample['type'] {
+  const m = (materialType ?? '').toLowerCase()
+  if (m.includes('wafer')) return 'Wafer'
+  if (m.includes('thin film') || m.includes('thin_film') || m.includes('film')) return 'Thin Film'
+  if (m.includes('bulk')) return 'Bulk'
+  if (m.includes('nano')) return 'Nanostructure'
+  if (m.includes('device')) return 'Device'
+  return 'Other'
+}
 
-  return Array.from({ length: 45 }, (_, i) => {
-    const id = `SMP-${String(i + 1000).padStart(4, '0')}`
-    const type = types[Math.floor(Math.random() * types.length)]
-    const material = materials[Math.floor(Math.random() * materials.length)]
-    const created = new Date(Date.now() - Math.random() * 90 * 24 * 60 * 60 * 1000).toISOString()
-
-    return {
-      id,
-      name: `${material} ${type} ${i + 1}`,
-      type,
-      material,
-      substrate: type === 'Thin Film' ? 'Si(100)' : undefined,
-      status: statuses[Math.floor(Math.random() * statuses.length)],
-      location: locations[Math.floor(Math.random() * locations.length)],
-      owner: owners[Math.floor(Math.random() * owners.length)],
-      created,
-      modified: new Date(new Date(created).getTime() + Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString(),
-      dimensions: type === 'Wafer' ? '100 mm' : undefined,
-      thickness: type === 'Thin Film' ? `${Math.floor(Math.random() * 500 + 50)} nm` : undefined,
-      notes: Math.random() > 0.5 ? 'Sample prepared for characterization' : '',
-      experiments: Math.floor(Math.random() * 12),
-      qrCode: `QR-${id}`
-    }
-  })
+// Map a real LimsSample (GET /api/v1/lims/samples/) onto the table view model.
+function toSample(s: LimsSample): Sample {
+  return {
+    id: s.id,
+    name: s.name,
+    type: toSampleType(s.material_type),
+    material: s.material_type ?? '—',
+    // substrate/dimensions/thickness not tracked by the backend sample model.
+    substrate: undefined,
+    // The LIMS sample model has no workflow status; show every live sample as
+    // 'Active' rather than fabricating In Process/Completed/Archived.
+    status: 'Active',
+    location: s.location ?? '—',
+    owner: '—', // not tracked by the backend sample model
+    created: s.created_at ? s.created_at.slice(0, 10) : '—',
+    modified: s.updated_at ? s.updated_at.slice(0, 10) : (s.created_at ? s.created_at.slice(0, 10) : '—'),
+    dimensions: undefined,
+    thickness: undefined,
+    notes: '',
+    experiments: 0, // linked-experiment count not exposed by the list endpoint
+    qrCode: s.barcode ?? s.lot_code ?? s.id.slice(0, 8),
+  }
 }
 
 export default function SamplesPage() {
-  const [samples, setSamples] = useState<Sample[]>([])
+  const queryClient = useQueryClient()
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState<string>('all')
   const [filterStatus, setFilterStatus] = useState<string>('all')
@@ -90,10 +97,56 @@ export default function SamplesPage() {
     notes: ''
   })
 
-  // Generate mock data on client side only to avoid hydration mismatch
-  useEffect(() => {
-    setSamples(generateMockSamples())
-  }, [])
+  // Real samples from the LIMS service.
+  const {
+    data: rawSamples,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['lims', 'samples'],
+    queryFn: () => limsAPI.samples.list(),
+  })
+  const samples: Sample[] = useMemo(
+    () => (rawSamples ?? []).map(toSample),
+    [rawSamples],
+  )
+
+  const createMutation = useMutation({
+    // Backend SampleCreate accepts name / material_type / location / lot_code /
+    // barcode. owner/substrate/dimensions/thickness/notes are UI-only and not
+    // persisted.
+    mutationFn: (input: typeof newSample) =>
+      limsAPI.samples.create({
+        name: input.name,
+        material_type: input.material || input.type,
+        location: input.location,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lims', 'samples'] })
+      setIsCreateDialogOpen(false)
+      setNewSample({
+        name: '', type: 'Wafer', material: '', substrate: '',
+        location: '', owner: '', dimensions: '', thickness: '', notes: ''
+      })
+    },
+  })
+
+  const updateMutation = useMutation({
+    // Backend PUT /samples/{id} persists name / material_type / location. Status
+    // is UI-only (no backend lifecycle), so it is not sent.
+    mutationFn: (input: Sample) =>
+      limsAPI.samples.update(input.id, {
+        name: input.name,
+        material_type: input.material === '—' ? null : input.material,
+        location: input.location === '—' ? null : input.location,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['lims', 'samples'] })
+      setIsEditDialogOpen(false)
+      setIsDetailsDialogOpen(false)
+    },
+  })
 
   // Filtered samples
   const filteredSamples = useMemo(() => {
@@ -119,62 +172,10 @@ export default function SamplesPage() {
     completed: samples.filter(s => s.status === 'Completed').length
   }), [samples])
 
-  const handleCreateSample = () => {
-    const id = `SMP-${String(samples.length + 1000).padStart(4, '0')}`
-    const now = new Date().toISOString()
-
-    const sample: Sample = {
-      id,
-      name: newSample.name,
-      type: newSample.type,
-      material: newSample.material,
-      substrate: newSample.substrate || undefined,
-      status: 'Active',
-      location: newSample.location,
-      owner: newSample.owner,
-      created: now,
-      modified: now,
-      dimensions: newSample.dimensions || undefined,
-      thickness: newSample.thickness || undefined,
-      notes: newSample.notes || undefined,
-      experiments: 0,
-      qrCode: `QR-${id}`
-    }
-
-    setSamples(prev => [sample, ...prev])
-    setIsCreateDialogOpen(false)
-
-    // Reset form
-    setNewSample({
-      name: '',
-      type: 'Wafer',
-      material: '',
-      substrate: '',
-      location: '',
-      owner: '',
-      dimensions: '',
-      thickness: '',
-      notes: ''
-    })
-  }
-
-  const handleDeleteSample = (id: string) => {
-    if (confirm('Are you sure you want to delete this sample?')) {
-      setSamples(prev => prev.filter(s => s.id !== id))
-      setIsDetailsDialogOpen(false)
-    }
-  }
+  const handleCreateSample = () => createMutation.mutate(newSample)
 
   const handleUpdateSample = () => {
-    if (selectedSample) {
-      setSamples(prev => prev.map(s =>
-        s.id === selectedSample.id
-          ? { ...selectedSample, modified: new Date().toISOString() }
-          : s
-      ))
-      setIsEditDialogOpen(false)
-      setIsDetailsDialogOpen(false)
-    }
+    if (selectedSample) updateMutation.mutate(selectedSample)
   }
 
   const getStatusColor = (status: Sample['status']) => {
@@ -331,14 +332,18 @@ export default function SamplesPage() {
               </div>
             </div>
 
+            {createMutation.isError && (
+              <p className="text-sm text-red-600">{getErrorMessage(createMutation.error)}</p>
+            )}
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                 Cancel
               </Button>
               <Button
                 onClick={handleCreateSample}
-                disabled={!newSample.name || !newSample.material || !newSample.location || !newSample.owner}
+                disabled={!newSample.name || !newSample.material || !newSample.location || createMutation.isPending}
               >
+                {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Create Sample
               </Button>
             </DialogFooter>
@@ -446,10 +451,6 @@ export default function SamplesPage() {
               </SelectContent>
             </Select>
 
-            <Button variant="outline" className="w-full md:w-auto">
-              <Download className="w-4 h-4 mr-2" />
-              Export
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -534,13 +535,6 @@ export default function SamplesPage() {
                         >
                           <Edit2 className="w-4 h-4" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteSample(sample.id)}
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -548,7 +542,22 @@ export default function SamplesPage() {
               </tbody>
             </table>
 
-            {filteredSamples.length === 0 && (
+            {isLoading && (
+              <div className="text-center py-12 text-muted-foreground">
+                <Loader2 className="w-8 h-8 mx-auto mb-4 animate-spin" />
+                <p className="text-sm">Loading samples…</p>
+              </div>
+            )}
+
+            {isError && !isLoading && (
+              <div className="text-center py-12">
+                <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4 opacity-60" />
+                <p className="text-lg font-medium text-red-600 mb-2">Could not load samples</p>
+                <p className="text-sm text-muted-foreground">{getErrorMessage(error)}</p>
+              </div>
+            )}
+
+            {!isLoading && !isError && filteredSamples.length === 0 && (
               <div className="text-center py-12">
                 <Database className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-20" />
                 <p className="text-lg font-medium text-muted-foreground mb-2">No samples found</p>
@@ -575,18 +584,10 @@ export default function SamplesPage() {
 
           {selectedSample && (
             <div className="space-y-6">
-              <Alert>
-                <QrCode className="w-4 h-4" />
-                <AlertDescription>
-                  <div className="flex items-center justify-between">
-                    <span>QR Code: {selectedSample.qrCode}</span>
-                    <Button variant="outline" size="sm">
-                      <Download className="w-3 h-3 mr-2" />
-                      Download QR
-                    </Button>
-                  </div>
-                </AlertDescription>
-              </Alert>
+              <div className="flex items-center gap-2 rounded-lg border p-3 text-sm">
+                <QrCode className="w-4 h-4 text-muted-foreground" />
+                <span>Barcode: <span className="font-mono">{selectedSample.qrCode}</span></span>
+              </div>
 
               <div className="grid grid-cols-2 gap-6">
                 <div className="space-y-4">
@@ -672,9 +673,7 @@ export default function SamplesPage() {
                     <Label className="text-muted-foreground">Created</Label>
                     <div className="flex items-center gap-2 mt-1">
                       <Calendar className="w-4 h-4 text-muted-foreground" />
-                      <p className="font-medium">
-                        {new Date(selectedSample.created).toLocaleDateString()}
-                      </p>
+                      <p className="font-medium">{selectedSample.created}</p>
                     </div>
                   </div>
 
@@ -682,9 +681,7 @@ export default function SamplesPage() {
                     <Label className="text-muted-foreground">Last Modified</Label>
                     <div className="flex items-center gap-2 mt-1">
                       <Calendar className="w-4 h-4 text-muted-foreground" />
-                      <p className="font-medium">
-                        {new Date(selectedSample.modified).toLocaleDateString()}
-                      </p>
+                      <p className="font-medium">{selectedSample.modified}</p>
                     </div>
                   </div>
                 </div>
@@ -699,24 +696,17 @@ export default function SamplesPage() {
                 </div>
               )}
 
-              <div className="flex justify-between pt-4 border-t">
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm">
-                    <FileText className="w-4 h-4 mr-2" />
-                    Generate Report
-                  </Button>
-                  <Button variant="outline" size="sm">
-                    <Tag className="w-4 h-4 mr-2" />
-                    Print Label
-                  </Button>
-                </div>
+              <div className="flex justify-end pt-4 border-t">
                 <Button
-                  variant="destructive"
+                  variant="outline"
                   size="sm"
-                  onClick={() => handleDeleteSample(selectedSample.id)}
+                  onClick={() => {
+                    setIsDetailsDialogOpen(false)
+                    setIsEditDialogOpen(true)
+                  }}
                 >
-                  <Trash2 className="w-4 h-4 mr-2" />
-                  Delete Sample
+                  <Edit2 className="w-4 h-4 mr-2" />
+                  Edit Sample
                 </Button>
               </div>
             </div>
@@ -745,72 +735,35 @@ export default function SamplesPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Status</Label>
-                <Select
-                  value={selectedSample.status}
-                  onValueChange={(value) => setSelectedSample({ ...selectedSample, status: value as Sample['status'] })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Active">Active</SelectItem>
-                    <SelectItem value="In Process">In Process</SelectItem>
-                    <SelectItem value="Completed">Completed</SelectItem>
-                    <SelectItem value="Archived">Archived</SelectItem>
-                    <SelectItem value="On Hold">On Hold</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
                 <Label>Material</Label>
                 <Input
-                  value={selectedSample.material}
+                  value={selectedSample.material === '—' ? '' : selectedSample.material}
                   onChange={(e) => setSelectedSample({ ...selectedSample, material: e.target.value })}
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="col-span-2 space-y-2">
                 <Label>Location</Label>
                 <Input
-                  value={selectedSample.location}
+                  value={selectedSample.location === '—' ? '' : selectedSample.location}
                   onChange={(e) => setSelectedSample({ ...selectedSample, location: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Owner</Label>
-                <Input
-                  value={selectedSample.owner}
-                  onChange={(e) => setSelectedSample({ ...selectedSample, owner: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>Dimensions</Label>
-                <Input
-                  value={selectedSample.dimensions || ''}
-                  onChange={(e) => setSelectedSample({ ...selectedSample, dimensions: e.target.value })}
-                />
-              </div>
-
-              <div className="col-span-2 space-y-2">
-                <Label>Notes</Label>
-                <Textarea
-                  value={selectedSample.notes || ''}
-                  onChange={(e) => setSelectedSample({ ...selectedSample, notes: e.target.value })}
-                  rows={3}
                 />
               </div>
             </div>
           )}
 
+          {updateMutation.isError && (
+            <p className="text-sm text-red-600">{getErrorMessage(updateMutation.error)}</p>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleUpdateSample}>
+            <Button
+              onClick={handleUpdateSample}
+              disabled={!selectedSample?.name || updateMutation.isPending}
+            >
+              {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save Changes
             </Button>
           </DialogFooter>
