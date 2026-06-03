@@ -1,10 +1,12 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
-  BarChart3, Plus, Search, Filter, Download, Eye, TrendingUp,
-  Calendar, FileText, Activity, Zap, Waves, Layers, Beaker, LineChart
+  BarChart3, Search, Filter, Download, Eye, TrendingUp,
+  Calendar, FileText, Activity, Zap, Waves, Layers, Beaker, Loader2, AlertCircle
 } from 'lucide-react'
+import { resultsAPI, getErrorMessage, type ResultSummary } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,124 +15,102 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { LineChart as RechartsLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart as RechartsBarChart, Bar } from 'recharts'
 
+// View model the table/dialog renders. Backed by the real analysis Result shape
+// (GET /api/v1/results/). Fields the backend does not track (operator, sample
+// reference, file size, data points, free-form notes) are shown honestly as
+// "—"/0 rather than fabricated. A stored result simply exists, so there is no
+// validity/review state: every result maps to 'Valid'.
 interface Result {
   id: string
-  experimentId: string
-  experimentName: string
-  sampleId: string
-  technique: string
+  runId: string
+  name: string
+  resultType: string
   type: 'Electrical' | 'Optical' | 'Structural' | 'Chemical' | 'Process Simulation'
-  timestamp: string
   operator: string
-  parameters: Record<string, any>
-  measurements: Record<string, number>
-  dataPoints?: number
-  fileSize: string
+  createdAt: string
+  metrics: Record<string, number | string | boolean | null>
   status: 'Valid' | 'Invalid' | 'Pending Review'
-  notes?: string
+  arraysUri: string | null
+  imagesUri: string | null
+  artifactsUri: string | null
+  reportUri: string | null
 }
 
-// Mock data generator
-const generateMockResults = (): Result[] => {
-  const types: Result['type'][] = ['Electrical', 'Optical', 'Structural', 'Chemical', 'Process Simulation']
-  const techniques = {
-    'Electrical': ['Four-Point Probe', 'Hall Effect', 'I-V Curve', 'C-V Profiling'],
-    'Optical': ['UV-Vis', 'FTIR', 'Raman', 'PL Spectroscopy'],
-    'Structural': ['XRD', 'SEM', 'TEM', 'AFM'],
-    'Chemical': ['XPS', 'SIMS', 'EDX', 'RBS'],
-    'Process Simulation': ['Diffusion Profile', 'Oxide Growth', 'Implantation']
-  }
-  const operators = ['Dr. Smith', 'Dr. Johnson', 'Dr. Williams', 'Dr. Brown']
-  const statuses: Result['status'][] = ['Valid', 'Valid', 'Valid', 'Pending Review', 'Invalid']
-
-  return Array.from({ length: 50 }, (_, i) => {
-    const type = types[Math.floor(Math.random() * types.length)]
-    const technique = techniques[type][Math.floor(Math.random() * techniques[type].length)]
-    const timestamp = new Date(Date.now() - Math.random() * 90 * 24 * 60 * 60 * 1000).toISOString()
-
-    const measurements: Record<string, number> = {}
-    if (type === 'Electrical') {
-      measurements.resistance = Math.random() * 1000
-      measurements.resistivity = Math.random() * 100
-      measurements.mobility = Math.random() * 500
-    } else if (type === 'Optical') {
-      measurements.transmittance = Math.random() * 100
-      measurements.absorbance = Math.random() * 3
-      measurements.peakWavelength = 400 + Math.random() * 400
-    } else if (type === 'Structural') {
-      measurements.grainSize = Math.random() * 100
-      measurements.roughness = Math.random() * 10
-      measurements.thickness = Math.random() * 1000
-    } else if (type === 'Chemical') {
-      measurements.concentration = Math.random() * 100
-      measurements.depth = Math.random() * 500
-    }
-
-    return {
-      id: `RES-${String(i + 5000).padStart(5, '0')}`,
-      experimentId: `EXP-${2000 + Math.floor(Math.random() * 35)}`,
-      experimentName: `${technique} Run ${i + 1}`,
-      sampleId: `SMP-${1000 + Math.floor(Math.random() * 45)}`,
-      technique,
-      type,
-      timestamp,
-      operator: operators[Math.floor(Math.random() * operators.length)],
-      parameters: {
-        temperature: '300 K',
-        pressure: '1e-6 Torr',
-        duration: `${Math.floor(Math.random() * 60 + 10)} min`
-      },
-      measurements,
-      dataPoints: Math.floor(Math.random() * 10000 + 100),
-      fileSize: `${(Math.random() * 50 + 5).toFixed(1)} MB`,
-      status: statuses[Math.floor(Math.random() * statuses.length)],
-      notes: Math.random() > 0.7 ? 'Excellent signal-to-noise ratio' : undefined
-    }
-  })
+// Classify a backend result_type string into one of the UI categories.
+function classifyType(resultType: string): Result['type'] {
+  const t = resultType.toLowerCase()
+  if (/iv|iv_analysis|hall|cv|four_point|gummel|mosfet|electrical/.test(t)) return 'Electrical'
+  if (/optical|uv_vis|pl|photoluminescence|raman|ftir|ellipsometry/.test(t)) return 'Optical'
+  if (/xrd|sem|tem|afm|xrr|structural/.test(t)) return 'Structural'
+  if (/xps|xrf|sims|rbs|naa|etch|chem/.test(t)) return 'Chemical'
+  if (/sim|simulation|deal_grove|spice/.test(t)) return 'Process Simulation'
+  return 'Electrical'
 }
 
-// Generate sample chart data
-const generateChartData = (type: string) => {
-  if (type === 'Electrical') {
-    return Array.from({ length: 20 }, (_, i) => ({
-      x: i * 0.1,
-      voltage: i * 0.1,
-      current: Math.pow(i * 0.1, 2) * 0.5 + Math.random() * 0.1
-    }))
-  } else if (type === 'Optical') {
-    return Array.from({ length: 50 }, (_, i) => ({
-      wavelength: 400 + i * 8,
-      intensity: Math.sin(i * 0.3) * 50 + 50 + Math.random() * 10
-    }))
-  } else if (type === 'Structural') {
-    return Array.from({ length: 30 }, (_, i) => ({
-      angle: 20 + i * 2,
-      intensity: Math.exp(-Math.pow(i - 15, 2) / 50) * 1000 + Math.random() * 100
-    }))
+// Title-case a snake/kebab-cased result_type, e.g. "iv_analysis" -> "Iv Analysis".
+function titleCase(raw: string): string {
+  if (!raw) return '—'
+  return raw
+    .split(/[_\-\s]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ')
+}
+
+// Map a real ResultSummary onto the table/dialog view model.
+function toResult(r: ResultSummary): Result {
+  return {
+    id: r.id,
+    runId: r.run_id,
+    name: titleCase(r.result_type),
+    resultType: r.result_type || '—',
+    type: classifyType(r.result_type || ''),
+    // The backend Result model has no operator/author field.
+    operator: '—',
+    createdAt: r.created_at,
+    // A flat key -> value object; rendered dynamically in the details dialog.
+    metrics: r.metrics ?? {},
+    // The Result model has no validity/review state — a stored result simply
+    // exists. Map everything to 'Valid'; never fabricate Invalid/Pending.
+    status: 'Valid',
+    arraysUri: r.arrays_uri,
+    imagesUri: r.images_uri,
+    artifactsUri: r.artifacts_uri,
+    reportUri: r.report_uri,
   }
-  return []
 }
 
 export default function ResultsPage() {
-  const [results, setResults] = useState<Result[]>(generateMockResults())
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState<string>('all')
   const [filterStatus, setFilterStatus] = useState<string>('all')
   const [selectedResult, setSelectedResult] = useState<Result | null>(null)
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false)
-  const [chartData, setChartData] = useState<any[]>([])
+
+  // Real analysis results through the proxy.
+  const {
+    data: rawResults,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['analysis', 'results'],
+    queryFn: () => resultsAPI.list(),
+  })
+  const results: Result[] = useMemo(
+    () => (rawResults ?? []).map(toResult),
+    [rawResults],
+  )
 
   // Filtered results
   const filteredResults = useMemo(() => {
     return results.filter(result => {
       const matchesSearch =
         result.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        result.experimentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        result.sampleId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        result.technique.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        result.operator.toLowerCase().includes(searchQuery.toLowerCase())
+        result.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        result.runId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        result.resultType.toLowerCase().includes(searchQuery.toLowerCase())
 
       const matchesType = filterType === 'all' || result.type === filterType
       const matchesStatus = filterStatus === 'all' || result.status === filterStatus
@@ -139,18 +119,23 @@ export default function ResultsPage() {
     })
   }, [results, searchQuery, filterType, filterStatus])
 
-  // Statistics
+  // Statistics. The backend tracks no validity state (all 'Valid') and no file
+  // sizes, so "Pending Review" is always 0 and there is no data-size total.
   const stats = useMemo(() => ({
     total: results.length,
     valid: results.filter(r => r.status === 'Valid').length,
     pending: results.filter(r => r.status === 'Pending Review').length,
-    totalSize: results.reduce((acc, r) => acc + parseFloat(r.fileSize), 0).toFixed(1)
+    types: new Set(results.map(r => r.type)).size,
   }), [results])
 
   const handleViewResult = (result: Result) => {
     setSelectedResult(result)
-    setChartData(generateChartData(result.type))
     setIsDetailsDialogOpen(true)
+  }
+
+  // Open an artifact/report URI in a new tab when present.
+  const openUri = (uri: string | null) => {
+    if (uri) window.open(uri, '_blank', 'noopener,noreferrer')
   }
 
   const getTypeIcon = (type: Result['type']) => {
@@ -186,11 +171,6 @@ export default function ResultsPage() {
             <p className="text-gray-600 mt-1">Browse and analyze measurement results</p>
           </div>
         </div>
-
-        <Button variant="outline" className="flex items-center gap-2">
-          <Download className="w-4 h-4" />
-          Bulk Export
-        </Button>
       </div>
 
       {/* Statistics Cards */}
@@ -235,10 +215,10 @@ export default function ResultsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Total Data Size</p>
-                <p className="text-2xl font-bold">{stats.totalSize} GB</p>
+                <p className="text-sm font-medium text-muted-foreground">Result Types</p>
+                <p className="text-2xl font-bold">{stats.types}</p>
               </div>
-              <Download className="w-8 h-8 text-purple-500" />
+              <BarChart3 className="w-8 h-8 text-purple-500" />
             </div>
           </CardContent>
         </Card>
@@ -251,7 +231,7 @@ export default function ResultsPage() {
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
-                placeholder="Search by ID, experiment, sample, technique, or operator..."
+                placeholder="Search by ID, name, run, or type..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10"
@@ -304,13 +284,12 @@ export default function ResultsPage() {
               <thead className="border-b">
                 <tr className="text-left">
                   <th className="pb-3 font-medium text-muted-foreground">ID</th>
-                  <th className="pb-3 font-medium text-muted-foreground">Experiment</th>
-                  <th className="pb-3 font-medium text-muted-foreground">Sample</th>
+                  <th className="pb-3 font-medium text-muted-foreground">Name</th>
+                  <th className="pb-3 font-medium text-muted-foreground">Run</th>
                   <th className="pb-3 font-medium text-muted-foreground">Type</th>
-                  <th className="pb-3 font-medium text-muted-foreground">Technique</th>
+                  <th className="pb-3 font-medium text-muted-foreground">Result Type</th>
                   <th className="pb-3 font-medium text-muted-foreground">Status</th>
                   <th className="pb-3 font-medium text-muted-foreground">Date</th>
-                  <th className="pb-3 font-medium text-muted-foreground">Size</th>
                   <th className="pb-3 font-medium text-muted-foreground">Actions</th>
                 </tr>
               </thead>
@@ -318,17 +297,14 @@ export default function ResultsPage() {
                 {filteredResults.map((result) => (
                   <tr key={result.id} className="border-b hover:bg-muted/50 transition-colors">
                     <td className="py-3">
-                      <span className="font-mono text-sm">{result.id}</span>
+                      <span className="font-mono text-sm">{result.id.slice(0, 8)}</span>
                     </td>
                     <td className="py-3">
-                      <div>
-                        <p className="font-medium text-sm">{result.experimentName}</p>
-                        <p className="text-xs text-muted-foreground">{result.experimentId}</p>
-                      </div>
+                      <p className="font-medium text-sm">{result.name}</p>
                     </td>
                     <td className="py-3">
                       <Badge variant="outline" className="font-mono text-xs">
-                        {result.sampleId}
+                        {result.runId.slice(0, 8)}
                       </Badge>
                     </td>
                     <td className="py-3">
@@ -337,16 +313,15 @@ export default function ResultsPage() {
                         {result.type}
                       </Badge>
                     </td>
-                    <td className="py-3 text-sm">{result.technique}</td>
+                    <td className="py-3 text-sm">{result.resultType}</td>
                     <td className="py-3">
                       <Badge className={getStatusColor(result.status)}>
                         {result.status}
                       </Badge>
                     </td>
                     <td className="py-3 text-sm text-muted-foreground">
-                      {new Date(result.timestamp).toLocaleDateString()}
+                      {result.createdAt ? result.createdAt.slice(0, 10) : '—'}
                     </td>
-                    <td className="py-3 text-sm text-muted-foreground">{result.fileSize}</td>
                     <td className="py-3">
                       <div className="flex items-center gap-1">
                         <Button
@@ -356,11 +331,13 @@ export default function ResultsPage() {
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
-                        <Button variant="ghost" size="sm">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={!result.artifactsUri && !result.arraysUri}
+                          onClick={() => openUri(result.artifactsUri ?? result.arraysUri)}
+                        >
                           <Download className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm">
-                          <LineChart className="w-4 h-4" />
                         </Button>
                       </div>
                     </td>
@@ -369,7 +346,22 @@ export default function ResultsPage() {
               </tbody>
             </table>
 
-            {filteredResults.length === 0 && (
+            {isLoading && (
+              <div className="text-center py-12 text-muted-foreground">
+                <Loader2 className="w-8 h-8 mx-auto mb-4 animate-spin" />
+                <p className="text-sm">Loading results…</p>
+              </div>
+            )}
+
+            {isError && !isLoading && (
+              <div className="text-center py-12">
+                <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4 opacity-60" />
+                <p className="text-lg font-medium text-red-600 mb-2">Could not load results</p>
+                <p className="text-sm text-muted-foreground">{getErrorMessage(error)}</p>
+              </div>
+            )}
+
+            {!isLoading && !isError && filteredResults.length === 0 && (
               <div className="text-center py-12">
                 <BarChart3 className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-20" />
                 <p className="text-lg font-medium text-muted-foreground mb-2">No results found</p>
@@ -386,21 +378,19 @@ export default function ResultsPage() {
 
       {/* Result Details Dialog */}
       <Dialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
-        <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Result Details</DialogTitle>
             <DialogDescription>
-              Detailed information and visualization for {selectedResult?.id}
+              Detailed information for {selectedResult?.id}
             </DialogDescription>
           </DialogHeader>
 
           {selectedResult && (
             <Tabs defaultValue="overview" className="w-full">
-              <TabsList className="grid w-full grid-cols-4">
+              <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="data">Data</TabsTrigger>
-                <TabsTrigger value="visualization">Visualization</TabsTrigger>
-                <TabsTrigger value="analysis">Analysis</TabsTrigger>
+                <TabsTrigger value="data">Metrics</TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" className="space-y-6 mt-4">
@@ -420,25 +410,24 @@ export default function ResultsPage() {
                   <div className="space-y-4">
                     <div>
                       <Label className="text-muted-foreground">Result ID</Label>
-                      <p className="font-mono font-medium">{selectedResult.id}</p>
+                      <p className="font-mono font-medium break-all">{selectedResult.id}</p>
                     </div>
 
                     <div>
-                      <Label className="text-muted-foreground">Experiment</Label>
-                      <p className="font-medium">{selectedResult.experimentName}</p>
-                      <p className="text-sm text-muted-foreground">{selectedResult.experimentId}</p>
+                      <Label className="text-muted-foreground">Name</Label>
+                      <p className="font-medium">{selectedResult.name}</p>
                     </div>
 
                     <div>
-                      <Label className="text-muted-foreground">Sample ID</Label>
-                      <Badge variant="outline" className="font-mono">
-                        {selectedResult.sampleId}
+                      <Label className="text-muted-foreground">Run</Label>
+                      <Badge variant="outline" className="font-mono break-all">
+                        {selectedResult.runId}
                       </Badge>
                     </div>
 
                     <div>
-                      <Label className="text-muted-foreground">Technique</Label>
-                      <p className="font-medium">{selectedResult.technique}</p>
+                      <Label className="text-muted-foreground">Result Type</Label>
+                      <p className="font-medium">{selectedResult.resultType}</p>
                     </div>
 
                     <div>
@@ -449,139 +438,56 @@ export default function ResultsPage() {
 
                   <div className="space-y-4">
                     <div>
-                      <Label className="text-muted-foreground">Timestamp</Label>
+                      <Label className="text-muted-foreground">Created</Label>
                       <div className="flex items-center gap-2 mt-1">
                         <Calendar className="w-4 h-4 text-muted-foreground" />
                         <p className="font-medium">
-                          {new Date(selectedResult.timestamp).toLocaleString()}
+                          {selectedResult.createdAt
+                            ? new Date(selectedResult.createdAt).toLocaleString()
+                            : '—'}
                         </p>
                       </div>
                     </div>
 
                     <div>
-                      <Label className="text-muted-foreground">Data Points</Label>
-                      <p className="font-medium">{selectedResult.dataPoints?.toLocaleString()}</p>
-                    </div>
-
-                    <div>
-                      <Label className="text-muted-foreground">File Size</Label>
-                      <p className="font-medium">{selectedResult.fileSize}</p>
-                    </div>
-
-                    <div>
-                      <Label className="text-muted-foreground">Parameters</Label>
-                      <div className="mt-2 space-y-1">
-                        {Object.entries(selectedResult.parameters).map(([key, value]) => (
-                          <div key={key} className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">{key}:</span>
-                            <span className="font-medium">{value}</span>
-                          </div>
-                        ))}
+                      <Label className="text-muted-foreground">Artifacts</Label>
+                      <div className="mt-2 space-y-1 text-sm">
+                        <UriRow label="Arrays" uri={selectedResult.arraysUri} onOpen={openUri} />
+                        <UriRow label="Images" uri={selectedResult.imagesUri} onOpen={openUri} />
+                        <UriRow label="Artifacts" uri={selectedResult.artifactsUri} onOpen={openUri} />
+                        <UriRow label="Report" uri={selectedResult.reportUri} onOpen={openUri} />
                       </div>
                     </div>
                   </div>
                 </div>
-
-                {/* Notes */}
-                {selectedResult.notes && (
-                  <div>
-                    <Label className="text-muted-foreground">Notes</Label>
-                    <div className="mt-2 p-3 bg-muted rounded-lg">
-                      <p className="text-sm">{selectedResult.notes}</p>
-                    </div>
-                  </div>
-                )}
               </TabsContent>
 
               <TabsContent value="data" className="space-y-4 mt-4">
                 <Card>
                   <CardHeader>
-                    <CardTitle>Measurements Summary</CardTitle>
+                    <CardTitle>Metrics</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="grid grid-cols-2 gap-4">
-                      {Object.entries(selectedResult.measurements).map(([key, value]) => (
-                        <div key={key} className="p-4 border rounded-lg">
-                          <Label className="text-muted-foreground text-sm">{key}</Label>
-                          <p className="text-2xl font-bold mt-2">
-                            {typeof value === 'number' ? value.toFixed(3) : value}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="visualization" className="space-y-4 mt-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Data Visualization</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ResponsiveContainer width="100%" height={400}>
-                      {selectedResult.type === 'Electrical' ? (
-                        <RechartsLineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="voltage" label={{ value: 'Voltage (V)', position: 'insideBottom', offset: -5 }} />
-                          <YAxis label={{ value: 'Current (A)', angle: -90, position: 'insideLeft' }} />
-                          <Tooltip />
-                          <Legend />
-                          <Line type="monotone" dataKey="current" stroke="#3b82f6" strokeWidth={2} dot={false} />
-                        </RechartsLineChart>
-                      ) : selectedResult.type === 'Optical' ? (
-                        <RechartsLineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="wavelength" label={{ value: 'Wavelength (nm)', position: 'insideBottom', offset: -5 }} />
-                          <YAxis label={{ value: 'Intensity (a.u.)', angle: -90, position: 'insideLeft' }} />
-                          <Tooltip />
-                          <Legend />
-                          <Line type="monotone" dataKey="intensity" stroke="#8b5cf6" strokeWidth={2} dot={false} />
-                        </RechartsLineChart>
-                      ) : (
-                        <RechartsBarChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="angle" label={{ value: '2θ (degrees)', position: 'insideBottom', offset: -5 }} />
-                          <YAxis label={{ value: 'Intensity (counts)', angle: -90, position: 'insideLeft' }} />
-                          <Tooltip />
-                          <Legend />
-                          <Bar dataKey="intensity" fill="#10b981" />
-                        </RechartsBarChart>
-                      )}
-                    </ResponsiveContainer>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="analysis" className="space-y-4 mt-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Statistical Analysis</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div className="p-4 border rounded-lg">
-                        <Label className="text-muted-foreground text-sm">Mean</Label>
-                        <p className="text-xl font-bold mt-2">125.4</p>
-                      </div>
-                      <div className="p-4 border rounded-lg">
-                        <Label className="text-muted-foreground text-sm">Std Dev</Label>
-                        <p className="text-xl font-bold mt-2">12.8</p>
-                      </div>
-                      <div className="p-4 border rounded-lg">
-                        <Label className="text-muted-foreground text-sm">R² Value</Label>
-                        <p className="text-xl font-bold mt-2">0.998</p>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-                      <p className="text-sm font-medium text-green-800">
-                        Data quality: Excellent
+                    {Object.keys(selectedResult.metrics).length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        No metrics recorded for this result.
                       </p>
-                      <p className="text-sm text-green-700 mt-1">
-                        Low noise level, good reproducibility, within expected ranges
-                      </p>
-                    </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-4">
+                        {Object.entries(selectedResult.metrics).map(([key, value]) => (
+                          <div key={key} className="p-4 border rounded-lg">
+                            <Label className="text-muted-foreground text-sm break-all">{key}</Label>
+                            <p className="text-2xl font-bold mt-2 break-all">
+                              {value === null
+                                ? '—'
+                                : typeof value === 'number'
+                                  ? value.toLocaleString(undefined, { maximumFractionDigits: 4 })
+                                  : String(value)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -590,13 +496,23 @@ export default function ResultsPage() {
 
           <div className="flex justify-between pt-4 border-t">
             <div className="flex gap-2">
-              <Button variant="outline" size="sm">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedResult?.arraysUri && !selectedResult?.artifactsUri}
+                onClick={() => openUri(selectedResult?.arraysUri ?? selectedResult?.artifactsUri ?? null)}
+              >
                 <Download className="w-4 h-4 mr-2" />
                 Download Raw Data
               </Button>
-              <Button variant="outline" size="sm">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedResult?.reportUri}
+                onClick={() => openUri(selectedResult?.reportUri ?? null)}
+              >
                 <FileText className="w-4 h-4 mr-2" />
-                Export Report
+                Open Report
               </Button>
             </div>
             <Button variant="outline" size="sm" onClick={() => setIsDetailsDialogOpen(false)}>
@@ -605,6 +521,35 @@ export default function ResultsPage() {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+// A single artifact URI row: a clickable download when present, otherwise "—".
+function UriRow({
+  label,
+  uri,
+  onOpen,
+}: {
+  label: string
+  uri: string | null
+  onOpen: (uri: string | null) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-muted-foreground">{label}:</span>
+      {uri ? (
+        <button
+          type="button"
+          onClick={() => onOpen(uri)}
+          className="flex items-center gap-1 font-medium text-blue-600 hover:underline"
+        >
+          <Download className="w-3 h-3" />
+          Download
+        </button>
+      ) : (
+        <span className="font-medium text-muted-foreground">—</span>
+      )}
     </div>
   )
 }

@@ -26,7 +26,7 @@ from app.api.v1 import automl_router, explainability_router, ab_testing_router, 
 from app.api.v1.simulation import simulation_router
 
 # Import runs and calibrations routers
-from app.api import runs_router, calibrations_router
+from app.api import runs_router, calibrations_router, results_router
 
 # Import CVD router
 from app.routers.cvd import router as cvd_router
@@ -172,6 +172,7 @@ app.include_router(simulation_router, prefix="/api/v1")
 # Register runs and calibrations routers
 app.include_router(runs_router)
 app.include_router(calibrations_router)
+app.include_router(results_router)
 
 # Register CVD router (already has /api/v1/cvd prefix)
 app.include_router(cvd_router)
