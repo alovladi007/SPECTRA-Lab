@@ -200,6 +200,14 @@ const nextConfig = {
         source: '/api/v1/spc/:path*',
         destination: 'http://localhost:8003/api/v1/spc/:path*',
       },
+      // The ANALYSIS unified-SPC service (process-capability over diffusion/cvd/
+      // oxidation — services/analysis/app/routers/spc.py) is a SEPARATE backend
+      // from the process_control SPC above. It's exposed under a distinct path
+      // so the two don't collide; lib/api/spc.ts (SPCMES) uses this one.
+      {
+        source: '/api/v1/analysis-spc/:path*',
+        destination: 'http://localhost:8001/api/v1/spc/:path*',
+      },
       {
         source: '/api/v1/vm/:path*',
         destination: 'http://localhost:8003/api/v1/vm/:path*',
