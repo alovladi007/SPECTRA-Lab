@@ -12,6 +12,7 @@ Tests include:
 
 import pytest
 import numpy as np
+from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from numpy.testing import assert_allclose
 import sys
 from pathlib import Path
@@ -321,7 +322,7 @@ class TestLimitedSourceProfile:
         # Integrate to get dose
         x_cm = x * 1e-7
         C_excess = C - NA0
-        Q_calculated = np.trapz(C_excess, x_cm)
+        Q_calculated = trapezoid(C_excess, x_cm)
 
         # Should match input dose within 5%
         assert_allclose(Q_calculated, Q_input, rtol=0.05)
@@ -667,7 +668,7 @@ class TestIntegration:
 
         # 2. Verify dose conservation
         x_cm = standard_grid * 1e-7
-        Q_calc = np.trapz(C - NA0, x_cm)
+        Q_calc = trapezoid(C - NA0, x_cm)
         assert_allclose(Q_calc, Q, rtol=0.05)
 
         # 3. Calculate junction depth

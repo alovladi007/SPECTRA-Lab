@@ -5,6 +5,7 @@ Production-ready implementation with comprehensive analysis capabilities
 """
 
 import numpy as np
+from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, field
 from enum import Enum
@@ -509,7 +510,7 @@ class XPSAnalyzer:
             )
 
             # Calculate peak area
-            area = np.trapz(fitted_curve, binding_energy)
+            area = trapezoid(fitted_curve, binding_energy)
 
             return {
                 "success": True,
@@ -649,7 +650,7 @@ class XPSAnalyzer:
                     if elem_symbol in elements:
                         # Simple peak fitting for quantification
                         peak_region = (be > peak["position"] - 5) & (be < peak["position"] + 5)
-                        area = np.trapz(intensity[peak_region], be[peak_region])
+                        area = trapezoid(intensity[peak_region], be[peak_region])
 
                         xps_peaks.append(
                             XPSPeak(

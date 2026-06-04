@@ -15,6 +15,7 @@ import time
 from typing import Dict, Any, List
 from datetime import datetime
 import numpy as np
+from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 
 from celery import Task
 from celery.exceptions import Ignore, SoftTimeLimitExceeded
@@ -679,13 +680,13 @@ def simulate_dose_profile(
 
     # Calculate straggle as standard deviation of the depth distribution
     # Weight depths by concentration
-    total_dose = np.trapz(profile_1d.concentration_cm3, profile_1d.depth_nm)
+    total_dose = trapezoid(profile_1d.concentration_cm3, profile_1d.depth_nm)
     mean_depth = (
-        np.trapz(profile_1d.depth_nm * profile_1d.concentration_cm3, profile_1d.depth_nm)
+        trapezoid(profile_1d.depth_nm * profile_1d.concentration_cm3, profile_1d.depth_nm)
         / total_dose
     )
     variance = (
-        np.trapz(
+        trapezoid(
             (profile_1d.depth_nm - mean_depth) ** 2 * profile_1d.concentration_cm3,
             profile_1d.depth_nm,
         )
