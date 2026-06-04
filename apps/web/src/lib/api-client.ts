@@ -230,6 +230,27 @@ export interface ResultSummary {
   updated_at: string | null
 }
 
+/** A VM model as listed by GET /api/v1/explainability/available-models
+ *  (reads the real VMModelRegistry — services/analysis/app/ml/vm/model_registry.py). */
+export interface VMModelInfo {
+  model_id: string
+  name: string
+  version: string
+  model_type: string
+  status: string
+  target_variable: string
+  metrics: Record<string, number> | null
+}
+
+export const vmRegistryAPI = {
+  // Unauthenticated registry read, proxy-relative via the explainability rewrite.
+  list: () =>
+    fetchAPI<{ models: VMModelInfo[]; total: number; message: string | null }>(
+      'analysis_proxy',
+      '/api/v1/explainability/available-models'
+    ),
+}
+
 export const resultsAPI = {
   list: (params?: { run_id?: string; result_type?: string; limit?: number }) => {
     const query = new URLSearchParams(params as Record<string, string>).toString()
