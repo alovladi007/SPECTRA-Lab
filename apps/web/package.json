@@ -9,7 +9,9 @@
     "dev:3012": "next dev -p 3012",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "typecheck:ratchet": "bash scripts/check-tsc-baseline.sh"
   },
   "dependencies": {
     "@radix-ui/react-slider": "^1.3.6",
