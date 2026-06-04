@@ -19,12 +19,14 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Activity, Plus, Layers, BarChart3, Factory, TrendingUp } from 'lucide-react'
+import { DemoBanner } from '@/components/DemoBanner'
 
 export default function PVDManufacturingPage() {
   const [activeTab, setActiveTab] = useState('tools')
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <DemoBanner message="Demo placeholder — the PVD analytics backend is mounted but its database tables (pvd_*) aren't provisioned yet, so live data isn't available." />
       {/* Header */}
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">

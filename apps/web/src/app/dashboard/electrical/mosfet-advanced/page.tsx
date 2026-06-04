@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react';
+import { DemoBanner } from '@/components/DemoBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -77,6 +78,7 @@ return 'text-red-600 bg-red-50';
 
 return (
 <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
+<DemoBanner message="Demo data — this advanced view is not wired to a backend; the curves are generated locally. The standard MOSFET page uses the real /api/v1/electrical service." />
 {/* Header */}
 <div className="flex justify-between items-center">
 <div>

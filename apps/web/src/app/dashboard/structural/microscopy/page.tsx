@@ -31,6 +31,7 @@ import {
 import * as THREE from 'three';
 import { Canvas, useFrame, useLoader } from '@react-three/fiber';
 import { OrbitControls, Grid, PerspectiveCamera } from '@react-three/drei';
+import { DemoBanner } from '@/components/DemoBanner';
 
 // Type definitions
 interface MicroscopyImage {
@@ -1272,6 +1273,7 @@ const MicroscopyInterface: React.FC = () => {
 const Session10MicroscopyInterface: React.FC = () => {
   return (
     <div className="container mx-auto p-6 space-y-6">
+      <DemoBanner message="Demo data — no microscopy backend is deployed; the images/metrics shown are generated locally for illustration." />
       {/* Session Header */}
       <Card>
         <CardHeader>

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
+import { DemoBanner } from '@/components/DemoBanner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -164,6 +165,7 @@ return 'text-red-600 bg-red-50';
 
 return (
 <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
+<DemoBanner message="Demo data — no Hall-effect backend is deployed; the results shown are illustrative." />
 {/* Header */}
 <div className="flex justify-between items-center">
 <div>

@@ -1,6 +1,7 @@
 "use client"
 
 import dynamic from 'next/dynamic'
+import { DemoBanner } from '@/components/DemoBanner'
 
 // Dynamically import the component to avoid SSR issues
 const BatchJobMES = dynamic(
@@ -9,5 +10,10 @@ const BatchJobMES = dynamic(
 )
 
 export default function BatchJobPage() {
-  return <BatchJobMES />
+  return (
+    <>
+      <DemoBanner message="Demo data — no batch-job-orchestration backend exists yet; the job list is illustrative." />
+      <BatchJobMES />
+    </>
+  )
 }
