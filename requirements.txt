@@ -81,6 +81,14 @@ pillow>=10.0.0
 redis>=5.0.0
 hiredis>=2.2.0  # C parser for Redis (performance)
 
+# Task queue. Declared at the umbrella level (matching the per-service
+# services/{analysis,process_control}/requirements.txt) so the CI unit-test env
+# — which installs ONLY this root requirements.txt — can import the analysis
+# task modules (app/tasks/*.py) and anything that transitively pulls celery.
+# Previously absent here, which forced tests to route around celery-importing
+# modules. Keep the pin in lockstep with the per-service files.
+celery>=5.3,<6.0
+
 # FAIR Data Export
 h5py>=3.10.0  # HDF5 for hierarchical scientific data
 
