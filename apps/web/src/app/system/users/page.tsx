@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
+import { DemoBanner } from '@/components/DemoBanner'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -316,6 +317,7 @@ export default function UsersPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
+      <DemoBanner message="Demo data — no user-management backend endpoint is wired yet; the users/roles shown are illustrative." />
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-4">

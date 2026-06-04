@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react';
+import { DemoBanner } from '@/components/DemoBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -199,6 +200,7 @@ a.click();
 
 return (
 <div className="w-full max-w-[1600px] mx-auto p-6 space-y-6 bg-gradient-to-br from-gray-50 to-orange-50 min-h-screen">
+<DemoBanner message="Demo data — this advanced view is not wired to a backend; the curves are generated locally. The standard BJT page uses the real /api/v1/electrical service." />
 {/* Header */}
 <div className="bg-white rounded-lg shadow-md p-6">
 <div className="flex justify-between items-start">

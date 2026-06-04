@@ -2,10 +2,12 @@
 
 import React from 'react'
 import { Zap, Activity } from 'lucide-react'
+import { DemoBanner } from '@/components/DemoBanner'
 
 export default function FourPointProbePage() {
   return (
     <div className="space-y-6">
+      <DemoBanner message="Demo data — no four-point-probe backend is deployed; the result shown is illustrative." />
       <div className="flex items-center gap-4">
         <div className="w-12 h-12 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-xl flex items-center justify-center">
           <Zap className="w-6 h-6 text-white" />

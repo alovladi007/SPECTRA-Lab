@@ -27,6 +27,7 @@ import {
   ChevronDown, ChevronRight, Search, RefreshCw,
   Info, Eye, ZoomIn, BarChart3, AlertCircle
 } from 'lucide-react';
+import { DemoBanner } from '@/components/DemoBanner';
 
 
 // ============================================================================
@@ -826,6 +827,7 @@ export const SPCDashboard: React.FC<SPCDashboardProps> = ({ results, data, onRef
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
+      <DemoBanner message="Demo data — this SPC dashboard renders illustrative data and is not wired to the SPC backend (real SPC series are served by the process-control SPC endpoints)." />
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="bg-white rounded-lg shadow p-6">

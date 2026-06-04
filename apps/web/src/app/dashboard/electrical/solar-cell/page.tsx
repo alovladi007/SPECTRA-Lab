@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react';
+import { DemoBanner } from '@/components/DemoBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -82,6 +83,7 @@ const cellInfo = getCellTypeInfo(cellType);
 
 return (
 <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
+<DemoBanner message="Demo data — no solar-cell I-V backend is deployed; the curves shown are generated locally for illustration." />
 {/* Header */}
 <div className="flex justify-between items-center">
 <div>

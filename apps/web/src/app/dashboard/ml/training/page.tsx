@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ModelTrainingDashboard } from '@/components/ml/Session14Components'
+import { DemoBanner } from '@/components/DemoBanner'
 
 // Generate mock models data
 const generateMockModels = () => {
@@ -100,9 +101,12 @@ export default function TrainingPage() {
   }
 
   return (
-    <ModelTrainingDashboard
-      onTrainModel={handleTrainModel}
-      models={models}
-    />
+    <>
+      <DemoBanner message="Demo data — no model-training backend endpoint is wired yet; training progress shown is illustrative. (AutoML, Monitoring, Explainability, and A/B Testing use real endpoints.)" />
+      <ModelTrainingDashboard
+        onTrainModel={handleTrainModel}
+        models={models}
+      />
+    </>
   )
 }
