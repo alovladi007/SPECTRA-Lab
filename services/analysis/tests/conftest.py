@@ -21,6 +21,34 @@ _ANALYSIS_ROOT = Path(__file__).resolve().parent.parent  # services/analysis
 if str(_ANALYSIS_ROOT) not in sys.path:
     sys.path.insert(0, str(_ANALYSIS_ROOT))
 
+# Make the postgres-only column types (JSONB / UUID / ARRAY) renderable on the
+# SQLite test dialect so tests can `Base.metadata.create_all()` the REAL ORM
+# models (CVD, predictive-maintenance, oxidation, diffusion, ...) instead of
+# duck-typed stand-ins. Previously, importing any of those models registered
+# JSONB/UUID tables on the shared metadata that SQLite couldn't render, so a
+# create_all() in an unrelated test (e.g. test_stdf) blew up with
+# "can't render element of type JSONB". These @compiles hooks affect ONLY the
+# SQLite dialect used in tests — postgres DDL and the real migrations are
+# untouched.
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID  # noqa: E402
+from sqlalchemy.ext.compiler import compiles  # noqa: E402
+
+
+@compiles(JSONB, "sqlite")
+def _compile_jsonb_sqlite(type_, compiler, **kw):  # pragma: no cover - DDL shim
+    return "JSON"
+
+
+@compiles(UUID, "sqlite")
+def _compile_uuid_sqlite(type_, compiler, **kw):  # pragma: no cover - DDL shim
+    return "CHAR(36)"
+
+
+@compiles(ARRAY, "sqlite")
+def _compile_array_sqlite(type_, compiler, **kw):  # pragma: no cover - DDL shim
+    return "JSON"
+
+
 import pytest
 import tempfile
 from datetime import datetime

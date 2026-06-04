@@ -175,7 +175,11 @@ class MaintenanceEvent(Base):
         default=MaintenanceEventType.PREVENTIVE,
         index=True,
     )
-    performed_date = Column(DateTime(timezone=True), nullable=False, index=True)
+    # NOTE: no inline index=True — the explicit Index in __table_args__ below
+    # already creates ix_maintenance_events_performed_date. Having both produced
+    # two same-named Index objects, which errored on create_all ("index already
+    # exists"); harmless under alembic but it broke SQLite-based tests.
+    performed_date = Column(DateTime(timezone=True), nullable=False)
     downtime_hours = Column(Float, nullable=False, default=0.0)  # Equipment downtime
     cost = Column(Float, nullable=False, default=0.0)  # Maintenance cost
 
