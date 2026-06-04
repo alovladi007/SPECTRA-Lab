@@ -1,0 +1,88 @@
+"""Optical-spectroscopy endpoints — real DSP over UV-Vis-NIR / FTIR / Raman.
+
+Backed by app/methods/optical/spectroscopy.py (Beer-Lambert, scipy peak
+detection, Tauc band-gap). Replaces the frontend's locally-generated mock
+spectra. Unauthenticated compute endpoints (like the ML monitoring surface):
+the caller passes a spectrum, we return the analysis.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import List
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from app.methods.optical.spectroscopy import analyze_peak_spectrum, analyze_uv_vis
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1/optical", tags=["Optical Spectroscopy"])
+
+
+class UVVisRequest(BaseModel):
+    wavelength_nm: List[float] = Field(..., description="Wavelength axis (nm)")
+    signal: List[float] = Field(..., description="Measured signal")
+    signal_type: str = Field(
+        "transmittance", description="transmittance | absorbance | reflectance"
+    )
+    compute_band_gap: bool = Field(True, description="Estimate the optical band gap via Tauc plot")
+    transition: str = Field("direct", description="direct | indirect (Tauc exponent)")
+
+
+class PeakSpectrumRequest(BaseModel):
+    x: List[float] = Field(..., description="Wavenumber (FTIR) or Raman shift, cm^-1")
+    intensity: List[float] = Field(..., description="Measured intensity / absorbance")
+
+
+def _bad_request(exc: Exception) -> HTTPException:
+    return HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/uv-vis/analyze", summary="Analyze a UV-Vis-NIR spectrum")
+async def uv_vis_analyze(req: UVVisRequest):
+    try:
+        return analyze_uv_vis(
+            req.wavelength_nm,
+            req.signal,
+            signal_type=req.signal_type,
+            compute_band_gap=req.compute_band_gap,
+            transition=req.transition,
+        )
+    except ValueError as e:
+        raise _bad_request(e)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.error("UV-Vis analysis failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/ftir/analyze", summary="Analyze an FTIR spectrum")
+async def ftir_analyze(req: PeakSpectrumRequest):
+    try:
+        return analyze_peak_spectrum(req.x, req.intensity, kind="ftir", x_label="wavenumber_cm-1")
+    except ValueError as e:
+        raise _bad_request(e)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.error("FTIR analysis failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/raman/analyze", summary="Analyze a Raman spectrum")
+async def raman_analyze(req: PeakSpectrumRequest):
+    try:
+        return analyze_peak_spectrum(req.x, req.intensity, kind="raman", x_label="raman_shift_cm-1")
+    except ValueError as e:
+        raise _bad_request(e)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.error("Raman analysis failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/health", summary="Optical spectroscopy module health")
+async def health():
+    return {
+        "status": "healthy",
+        "service": "optical-spectroscopy",
+        "methods": ["uv-vis", "ftir", "raman"],
+    }

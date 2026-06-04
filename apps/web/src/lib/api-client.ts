@@ -260,6 +260,60 @@ export const resultsAPI = {
     fetchAPI<ResultSummary>('analysis_proxy', `/api/v1/results/${resultId}`),
 }
 
+// ==================== Optical Spectroscopy API (Analysis, real DSP) ============
+
+export interface SpectralPeak {
+  x: number
+  height: number
+  prominence: number
+  fwhm: number
+}
+
+export interface UVVisResult {
+  signal_type: string
+  absorbance: number[]
+  peaks: SpectralPeak[]
+  peak_count: number
+  lambda_max_nm: number | null
+  band_gap: { band_gap_ev: number; transition: string; n: number } | null
+  summary: Record<string, number>
+}
+
+export interface PeakSpectrumResult {
+  kind: string
+  x_label: string
+  baseline_corrected: number[]
+  peaks: SpectralPeak[]
+  peak_count: number
+  summary: Record<string, number>
+}
+
+export const opticalAPI = {
+  // Real spectroscopy DSP (services/analysis/app/methods/optical/spectroscopy.py),
+  // proxy-relative + unauthenticated (compute endpoint).
+  analyzeUvVis: (data: {
+    wavelength_nm: number[]
+    signal: number[]
+    signal_type?: string
+    compute_band_gap?: boolean
+    transition?: string
+  }) =>
+    fetchAPI<UVVisResult>('analysis_proxy', '/api/v1/optical/uv-vis/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  analyzeFtir: (data: { x: number[]; intensity: number[] }) =>
+    fetchAPI<PeakSpectrumResult>('analysis_proxy', '/api/v1/optical/ftir/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  analyzeRaman: (data: { x: number[]; intensity: number[] }) =>
+    fetchAPI<PeakSpectrumResult>('analysis_proxy', '/api/v1/optical/raman/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+}
+
 // ==================== LIMS Service API ====================
 //
 // All paths are proxy-relative `/api/v1/lims/*` (rewritten to :8002/api/* by
