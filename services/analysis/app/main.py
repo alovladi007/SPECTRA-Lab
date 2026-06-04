@@ -174,6 +174,16 @@ app.include_router(runs_router)
 app.include_router(calibrations_router)
 app.include_router(results_router)
 
+# Chemical analysis methods (XPS/XRF surface + SIMS/RBS/NAA/etch bulk). These
+# were authored as standalone FastAPI apps that were never mounted, so the
+# frontend's /api/{sims,rbs,naa,etch,xps,xrf,simulator}/* calls all 404'd.
+# Graft their routers onto the main app so they serve natively on :8001.
+from app.methods.chemical.bulk_analysis import app as _bulk_chem_app
+from app.methods.chemical.surface_analysis import app as _surface_chem_app
+
+app.include_router(_bulk_chem_app.router)
+app.include_router(_surface_chem_app.router)
+
 # Register CVD router (already has /api/v1/cvd prefix)
 app.include_router(cvd_router)
 

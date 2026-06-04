@@ -98,6 +98,37 @@ const nextConfig = {
         source: '/api/v1/monitoring/:path*',
         destination: 'http://localhost:8001/api/v1/monitoring/:path*',
       },
+      // Chemical analysis methods → Analysis (8001). These routes live at bare
+      // /api/* (no /v1/) on the chemical sub-routers grafted into the analysis
+      // app. The bulk-analysis + surface-analysis pages call them directly.
+      {
+        source: '/api/sims/:path*',
+        destination: 'http://localhost:8001/api/sims/:path*',
+      },
+      {
+        source: '/api/rbs/:path*',
+        destination: 'http://localhost:8001/api/rbs/:path*',
+      },
+      {
+        source: '/api/naa/:path*',
+        destination: 'http://localhost:8001/api/naa/:path*',
+      },
+      {
+        source: '/api/etch/:path*',
+        destination: 'http://localhost:8001/api/etch/:path*',
+      },
+      {
+        source: '/api/xps/:path*',
+        destination: 'http://localhost:8001/api/xps/:path*',
+      },
+      {
+        source: '/api/xrf/:path*',
+        destination: 'http://localhost:8001/api/xrf/:path*',
+      },
+      {
+        source: '/api/simulator/:path*',
+        destination: 'http://localhost:8001/api/simulator/:path*',
+      },
       // Other services (Port 8003)
       {
         source: '/api/v1/instruments/:path*',
