@@ -45,13 +45,16 @@ const nextConfig = {
       // /experiments → /runs, and the calibrations-listing page all call
       // these prefixes; the analysis service serves them but the rewrites
       // were missing, so every page would 404 at the dev proxy.
+      // PVD/CMP analytics routers mount at bare /api/pvd and /api/cmp (NOT
+      // /api/v1/...) on the analysis service. Tables provisioned by migration
+      // 0015.
       {
-        source: '/api/v1/pvd/:path*',
-        destination: 'http://localhost:8001/api/v1/pvd/:path*',
+        source: '/api/pvd/:path*',
+        destination: 'http://localhost:8001/api/pvd/:path*',
       },
       {
-        source: '/api/v1/cmp/:path*',
-        destination: 'http://localhost:8001/api/v1/cmp/:path*',
+        source: '/api/cmp/:path*',
+        destination: 'http://localhost:8001/api/cmp/:path*',
       },
       // Runs collection root: slashless → backend's canonical slash path, so the
       // @router.get("/") 307-to-absolute-cross-origin redirect never fires

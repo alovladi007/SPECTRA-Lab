@@ -26,7 +26,7 @@ export default function CMPManufacturingPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <DemoBanner message="Demo placeholder — the CMP analytics backend is mounted but its database tables (cmp_*) aren't provisioned yet, so live data isn't available." />
+      <DemoBanner message="Demo data — the CMP analytics tables are provisioned (migration 0015) and the API is live, but no CMP runs have been ingested yet, so the cards below are illustrative." />
       {/* Header */}
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
