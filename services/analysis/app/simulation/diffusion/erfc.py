@@ -13,6 +13,7 @@ Session 2 - IMPLEMENTED
 
 from typing import Optional, Tuple, Union, Literal
 import numpy as np
+from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from numpy.typing import NDArray
 from scipy.special import erfc
 import warnings
@@ -407,7 +408,7 @@ def sheet_resistance_estimate(
     sigma = q * mu * C_profile
 
     # Integrate conductivity
-    sheet_conductance = np.trapz(sigma, x_cm)
+    sheet_conductance = trapezoid(sigma, x_cm)
 
     # Sheet resistance
     if sheet_conductance > 0:
@@ -453,7 +454,7 @@ def two_step_diffusion(
 
     # Calculate dose
     x_cm = x * 1e-7
-    Q = np.trapz(C_predep - NA0, x_cm)
+    Q = trapezoid(C_predep - NA0, x_cm)
 
     # Step 2: Drive-in
     C_drivein = limited_source_profile(x, t2, T2, D0, Ea, Q, NA0)

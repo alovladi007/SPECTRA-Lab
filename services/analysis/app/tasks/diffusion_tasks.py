@@ -23,6 +23,7 @@ from uuid import UUID, uuid4
 import logging
 
 import numpy as np
+from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from celery import Task
 
 from ..tasks.celery_app import app
@@ -208,7 +209,7 @@ def execute_diffusion_run(self, run_id: str):
             # 4PP-based metrology (already wired in DiffusionResult.four_point_probe_data).
             # Integrate the active dose:
             dx_cm = (depth_nm[1] - depth_nm[0]) * 1e-7  # nm → cm
-            active_dose_cm2 = float(np.trapz(conc, dx=dx_cm))
+            active_dose_cm2 = float(trapezoid(conc, dx=dx_cm))
             mobility_cm2_vs = 100.0  # rough average for B/P at high doping
             q = 1.602e-19
             sheet_resistance = (

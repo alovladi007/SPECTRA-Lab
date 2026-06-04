@@ -21,6 +21,7 @@ Session 5 - IMPLEMENTED
 
 from typing import Tuple, Callable, Optional, Any, List
 import numpy as np
+from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from numpy.typing import NDArray
 from scipy.interpolate import interp1d
 import warnings
@@ -345,8 +346,8 @@ class SegregationModel:
         x_cm = x * 1e-7
 
         # Calculate doses
-        Q_initial = np.trapz(C_initial, x_cm)
-        Q_final = np.trapz(C_final, x_cm)
+        Q_initial = trapezoid(C_initial, x_cm)
+        Q_final = trapezoid(C_final, x_cm)
 
         # Relative error
         if Q_initial > 0:

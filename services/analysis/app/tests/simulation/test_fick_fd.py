@@ -13,6 +13,7 @@ Tests include:
 
 import pytest
 import numpy as np
+from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from numpy.testing import assert_allclose
 import sys
 from pathlib import Path
@@ -227,14 +228,14 @@ class TestBoundaryConditions:
 
         # Initial total dose
         x_cm = standard_solver.x * 1e-7
-        Q_initial = np.trapz(C0, x_cm)
+        Q_initial = trapezoid(C0, x_cm)
 
         x, C_final = standard_solver.solve(
             C0, dt=1.0, steps=100, T=1000, D_model=D_model, bc=("neumann", "neumann")
         )
 
         # Total dose should be conserved (within 5%)
-        Q_final = np.trapz(C_final, x_cm)
+        Q_final = trapezoid(C_final, x_cm)
         assert_allclose(Q_final, Q_initial, rtol=0.05)
 
     def test_invalid_bc_raises_error(self, standard_solver, boron_params):
@@ -581,7 +582,7 @@ class TestPhysicalBehavior:
         C0[0:10] = 1e20
 
         x_cm = standard_solver.x * 1e-7
-        Q_initial = np.trapz(C0, x_cm)
+        Q_initial = trapezoid(C0, x_cm)
 
         def D_model(T, C):
             return diffusivity(T, **boron_params)
@@ -590,7 +591,7 @@ class TestPhysicalBehavior:
             C0, dt=1.0, steps=500, T=1000, D_model=D_model, bc=("neumann", "neumann")
         )
 
-        Q_final = np.trapz(C_final, x_cm)
+        Q_final = trapezoid(C_final, x_cm)
 
         # Mass should be conserved within 5%
         assert_allclose(Q_final, Q_initial, rtol=0.05)
