@@ -107,7 +107,7 @@ interface RTPRunMonitorProps {
 
 export const RTPRunMonitor: React.FC<RTPRunMonitorProps> = ({
   runId,
-  apiEndpoint = 'http://localhost:8003',
+  apiEndpoint = '',
   wsEndpoint = 'ws://localhost:8003',
   onComplete
 }) => {

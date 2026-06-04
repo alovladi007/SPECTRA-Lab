@@ -119,7 +119,7 @@ interface IonResultsViewProps {
 
 export const IonResultsView: React.FC<IonResultsViewProps> = ({
   runId,
-  apiEndpoint = 'http://localhost:8003'
+  apiEndpoint = ''
 }) => {
   const [results, setResults] = useState<RunResults | null>(null)
   const [isLoading, setIsLoading] = useState(true)

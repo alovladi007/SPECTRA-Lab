@@ -131,7 +131,7 @@ interface RTPResultsViewProps {
 
 export const RTPResultsView: React.FC<RTPResultsViewProps> = ({
   runId,
-  apiEndpoint = 'http://localhost:8003'
+  apiEndpoint = ''
 }) => {
   const [isLoading, setIsLoading] = useState(true)
   const [thermalProfile, setThermalProfile] = useState<ThermalProfileData[]>([])

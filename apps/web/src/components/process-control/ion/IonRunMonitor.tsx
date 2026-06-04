@@ -88,7 +88,7 @@ interface IonRunMonitorProps {
 
 export const IonRunMonitor: React.FC<IonRunMonitorProps> = ({
   runId,
-  apiEndpoint = 'http://localhost:8003',
+  apiEndpoint = '',
   wsEndpoint = 'ws://localhost:8003'
 }) => {
   // State management

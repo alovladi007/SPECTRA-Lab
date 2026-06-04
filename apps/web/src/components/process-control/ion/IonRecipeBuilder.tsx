@@ -115,7 +115,7 @@ interface IonRecipeBuilderProps {
 
 export const IonRecipeBuilder: React.FC<IonRecipeBuilderProps> = ({
   onSubmit,
-  apiEndpoint = 'http://localhost:8003',
+  apiEndpoint = '',
   userRole = 'engineer'
 }) => {
   const [recipe, setRecipe] = useState<IonRecipe>({
