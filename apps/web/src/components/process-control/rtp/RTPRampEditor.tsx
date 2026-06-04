@@ -144,7 +144,7 @@ const DEFAULT_CONTROLLER: ControllerConfig = {
 export const RTPRampEditor: React.FC<RTPRampEditorProps> = ({
   initialRecipe,
   onSubmit,
-  apiEndpoint = 'http://localhost:8003'
+  apiEndpoint = ''
 }) => {
   const [recipe, setRecipe] = useState<RTPRecipe>({
     recipe_name: initialRecipe?.recipe_name || '',

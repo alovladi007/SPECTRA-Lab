@@ -130,6 +130,18 @@ const nextConfig = {
         destination: 'http://localhost:8001/api/simulator/:path*',
       },
       // Other services (Port 8003)
+      // Ion-implant + RTP REST → process_control (8003). The components send a
+      // Bearer header so proxy-relative works; their telemetry WebSocket
+      // (/api/ion|rtp/stream/{id}) connects DIRECTLY to ws://localhost:8003
+      // because Next rewrites can't proxy WebSocket upgrades.
+      {
+        source: '/api/ion/:path*',
+        destination: 'http://localhost:8003/api/ion/:path*',
+      },
+      {
+        source: '/api/rtp/:path*',
+        destination: 'http://localhost:8003/api/rtp/:path*',
+      },
       {
         source: '/api/v1/instruments/:path*',
         destination: 'http://localhost:8003/api/v1/instruments/:path*',
