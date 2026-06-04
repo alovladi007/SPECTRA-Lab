@@ -17,7 +17,7 @@ from typing import List, Dict, Optional, Tuple, Any
 from enum import Enum
 from scipy.optimize import curve_fit
 from scipy.signal import find_peaks
-from scipy.integrate import trapz
+from scipy.integrate import trapezoid as trapz  # scipy>=1.14 removed the `trapz` alias
 from scipy.special import wofz
 import warnings
 
