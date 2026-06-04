@@ -3,7 +3,20 @@
  * Centralized SPC monitoring across all manufacturing processes
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
+import { getAccessToken } from '@/lib/api-client'
+
+// Proxy-relative. This client targets the ANALYSIS unified-SPC service
+// (diffusion/cvd/oxidation process-capability — services/analysis/app/routers/
+// spc.py). It is routed via the dedicated `/api/v1/analysis-spc/*` rewrite →
+// :8001, NOT `/api/v1/spc/*` (which the proxy sends to the SEPARATE
+// process_control SPC + alerts service on :8003, used by SPCMonitoring.tsx).
+// Two distinct SPC subsystems; this disambiguates them and stops the old
+// absolute-:8001 base from tripping CORS.
+const API_BASE_URL = ''
+
+const authInit = (): RequestInit => ({
+  headers: { Authorization: `Bearer ${getAccessToken()}` },
+})
 
 // Enums
 export type ProcessType = 'diffusion' | 'cvd' | 'oxidation' | 'ion' | 'rtp'
@@ -109,7 +122,7 @@ class SPCAPI {
     if (params?.skip !== undefined) queryParams.append('skip', params.skip.toString())
     if (params?.limit) queryParams.append('limit', params.limit.toString())
 
-    const response = await fetch(`${this.baseUrl}/api/v1/spc/series?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/series?${queryParams}`, authInit())
     if (!response.ok) {
       throw new Error(`Failed to fetch SPC series: ${response.statusText}`)
     }
@@ -133,7 +146,8 @@ class SPCAPI {
     if (params?.end_date) queryParams.append('end_date', params.end_date)
 
     const response = await fetch(
-      `${this.baseUrl}/api/v1/spc/series/${seriesId}/points?${queryParams}`
+      `${this.baseUrl}/api/v1/analysis-spc/series/${seriesId}/points?${queryParams}`,
+      authInit()
     )
     if (!response.ok) {
       throw new Error(`Failed to fetch SPC points: ${response.statusText}`)
@@ -158,7 +172,7 @@ class SPCAPI {
     if (params?.min_violations !== undefined) queryParams.append('min_violations', params.min_violations.toString())
     if (params?.limit) queryParams.append('limit', params.limit.toString())
 
-    const response = await fetch(`${this.baseUrl}/api/v1/spc/violations?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/violations?${queryParams}`, authInit())
     if (!response.ok) {
       throw new Error(`Failed to fetch SPC violations: ${response.statusText}`)
     }
@@ -167,7 +181,7 @@ class SPCAPI {
 
   // Get SPC dashboard summary
   async getDashboard(orgId: string): Promise<SPCDashboardResponse> {
-    const response = await fetch(`${this.baseUrl}/api/v1/spc/dashboard?org_id=${orgId}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/dashboard?org_id=${orgId}`, authInit())
     if (!response.ok) {
       throw new Error(`Failed to fetch SPC dashboard: ${response.statusText}`)
     }
@@ -183,7 +197,7 @@ class SPCAPI {
     if (params?.org_id) queryParams.append('org_id', params.org_id)
     if (params?.process_type) queryParams.append('process_type', params.process_type)
 
-    const response = await fetch(`${this.baseUrl}/api/v1/spc/parameters?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/parameters?${queryParams}`, authInit())
     if (!response.ok) {
       throw new Error(`Failed to fetch SPC parameters: ${response.statusText}`)
     }
