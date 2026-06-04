@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 import scipy.signal as signal
 import scipy.optimize as optimize
+from scipy.integrate import trapezoid  # np.trapz was removed in numpy 2.0
 from scipy.interpolate import interp1d
 from scipy.special import voigt_profile
 from datetime import datetime
@@ -321,7 +322,7 @@ class XRDAnalyzer:
             # Calculate area (simple trapezoidal)
             left_idx = max(0, idx - int(widths[0][0] / 2))
             right_idx = min(len(pattern.intensity), idx + int(widths[0][0] / 2))
-            area = np.trapz(
+            area = trapezoid(
                 pattern.intensity[left_idx:right_idx], pattern.two_theta[left_idx:right_idx]
             )
 

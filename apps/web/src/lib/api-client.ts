@@ -314,6 +314,44 @@ export const opticalAPI = {
     }),
 }
 
+// ==================== Structural Analysis API (XRD, real crystallography) ======
+
+export interface XRDPeak {
+  two_theta: number
+  d_spacing: number
+  intensity: number
+  fwhm: number
+  area: number
+}
+
+export interface XRDResult {
+  wavelength_angstrom: number
+  peaks: XRDPeak[]
+  peak_count: number
+  crystallite_size_nm: {
+    mean_size: number
+    std_size: number
+    min_size?: number
+    max_size?: number
+    sizes?: number[]
+  }
+  summary: Record<string, number>
+}
+
+export const structuralAPI = {
+  // Real XRD: scipy peak detection + Bragg d-spacing + Scherrer crystallite size.
+  analyzeXrd: (data: {
+    two_theta: number[]
+    intensity: number[]
+    wavelength_angstrom?: number
+    prominence?: number
+  }) =>
+    fetchAPI<XRDResult>('analysis_proxy', '/api/v1/structural/xrd/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+}
+
 // ==================== LIMS Service API ====================
 //
 // All paths are proxy-relative `/api/v1/lims/*` (rewritten to :8002/api/* by

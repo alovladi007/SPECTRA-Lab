@@ -189,6 +189,11 @@ from app.api.v1.optical import router as optical_router
 
 app.include_router(optical_router)
 
+# Structural analysis (XRD) — Bragg + Scherrer, /api/v1/structural/*
+from app.api.v1.structural import router as structural_router
+
+app.include_router(structural_router)
+
 # Register CVD router (already has /api/v1/cvd prefix)
 app.include_router(cvd_router)
 
