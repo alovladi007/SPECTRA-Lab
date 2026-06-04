@@ -184,6 +184,11 @@ from app.methods.chemical.surface_analysis import app as _surface_chem_app
 app.include_router(_bulk_chem_app.router)
 app.include_router(_surface_chem_app.router)
 
+# Optical spectroscopy (UV-Vis-NIR / FTIR / Raman) — real DSP, /api/v1/optical/*
+from app.api.v1.optical import router as optical_router
+
+app.include_router(optical_router)
+
 # Register CVD router (already has /api/v1/cvd prefix)
 app.include_router(cvd_router)
 

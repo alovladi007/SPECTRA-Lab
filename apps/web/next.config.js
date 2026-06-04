@@ -22,6 +22,10 @@ const nextConfig = {
         destination: 'http://localhost:8001/api/v1/calibration/:path*',
       },
       {
+        source: '/api/v1/optical/:path*',
+        destination: 'http://localhost:8001/api/v1/optical/:path*',
+      },
+      {
         source: '/api/v1/predictive-maintenance/:path*',
         destination: 'http://localhost:8001/api/v1/predictive-maintenance/:path*',
       },
