@@ -117,19 +117,13 @@ jobs:
         run: |
           pytest services/analysis/tests/unit -v --cov --cov-report=xml --cov-report=term
 
-      - name: Upload coverage to Codecov
-        # Coverage upload is non-essential. Codecov's tokenless upload now gets
-        # rejected ("Token required - not valid tokenless upload") and the action
-        # can be CANCELED, which fails the job despite fail_ci_if_error:false.
-        # continue-on-error keeps a green unit-test run from being sunk by a
-        # flaky third-party coverage upload. (Add CODECOV_TOKEN to re-enable.)
-        continue-on-error: true
-        uses: codecov/codecov-action@v4
-        with:
-          files: ./coverage.xml
-          flags: unittests
-          name: codecov-umbrella
-          fail_ci_if_error: false
+      # Codecov upload removed: this repo has no CODECOV_TOKEN, and codecov's
+      # tokenless upload is now rejected ("Token required - not valid tokenless
+      # upload") AND the action self-cancels on rejection — which sank the whole
+      # Unit Tests job even though every test passed (fail_ci_if_error:false and
+      # continue-on-error did NOT help, because a cancellation isn't a failure).
+      # Coverage is still computed above (--cov-report=term). To re-enable
+      # upload, add a CODECOV_TOKEN secret and restore codecov/codecov-action.
 
   # ============================================================================
   # Integration Tests (requires services)
