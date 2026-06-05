@@ -60,6 +60,7 @@ from ..methods.electrical.mosfet import (
     analyze_mosfet_output,
     analyze_mosfet_transfer,
 )
+from ..methods.electrical.transport import four_point_probe, hall_effect
 
 logger = logging.getLogger(__name__)
 
@@ -372,3 +373,62 @@ def cv_analyze_schottky(request: CVSchottkyRequest) -> Dict[str, Any]:
             detail=f"Schottky C-V analysis failed: {exc}",
         ) from exc
     return _to_json_safe(result)
+
+
+# ---------------------------------------------------------------------------
+# Resistance & Mobility — four-point probe + Hall effect (transport.py)
+# ---------------------------------------------------------------------------
+
+
+class FourPointProbeRequest(BaseModel):
+    voltage_v: float = Field(..., description="Measured voltage across the inner probes (V)")
+    current_a: float = Field(..., description="Forced current through the outer probes (A)")
+    thickness_cm: Optional[float] = Field(
+        None, description="Film thickness (cm); enables resistivity"
+    )
+
+
+class HallRequest(BaseModel):
+    hall_voltage_v: float = Field(..., description="Hall voltage V_H (V); sign sets carrier type")
+    current_a: float = Field(..., description="Bias current I (A)")
+    magnetic_field_t: float = Field(..., description="Applied magnetic field B (T)")
+    thickness_cm: float = Field(..., description="Sample thickness (cm)")
+    resistivity_ohm_cm: Optional[float] = Field(
+        None, description="Resistivity ρ (Ω·cm), for mobility"
+    )
+    sheet_resistance_ohm_sq: Optional[float] = Field(
+        None, description="Sheet resistance R_s (Ω/sq), for mobility (ρ = R_s·t)"
+    )
+
+
+@router.post("/four-point-probe/analyze")
+def four_point_probe_analyze(request: FourPointProbeRequest) -> Dict[str, Any]:
+    """Sheet resistance + resistivity from a collinear four-point-probe measurement."""
+    try:
+        return four_point_probe(
+            request.voltage_v, request.current_a, thickness_cm=request.thickness_cm
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Four-point-probe analysis failed: {exc}",
+        ) from exc
+
+
+@router.post("/hall/analyze")
+def hall_analyze(request: HallRequest) -> Dict[str, Any]:
+    """Hall coefficient, carrier type/concentration and Hall mobility."""
+    try:
+        return hall_effect(
+            request.hall_voltage_v,
+            request.current_a,
+            request.magnetic_field_t,
+            thickness_cm=request.thickness_cm,
+            resistivity_ohm_cm=request.resistivity_ohm_cm,
+            sheet_resistance_ohm_sq=request.sheet_resistance_ohm_sq,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Hall analysis failed: {exc}",
+        ) from exc
