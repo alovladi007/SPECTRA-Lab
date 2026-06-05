@@ -395,6 +395,16 @@ export interface PCDResult {
   baseline_subtracted: number
 }
 
+export interface DLTSResult {
+  trap_energy_ev: number
+  capture_cross_section_cm2: number
+  arrhenius_slope: number
+  arrhenius_intercept: number
+  r_squared: number
+  gamma_cm2_s_k2: number
+  n_points: number
+}
+
 export const electricalAPI = {
   // Real transport physics (services/analysis/app/methods/electrical/transport.py),
   // proxy-relative via the existing /api/v1/electrical rewrite. Unauthenticated.
@@ -431,6 +441,15 @@ export const electricalAPI = {
     }),
   analyzePcd: (data: { time_s: number[]; signal: number[]; fit_floor_fraction?: number }) =>
     fetchAPI<PCDResult>('analysis_proxy', '/api/v1/electrical/pcd/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  analyzeDlts: (data: {
+    temperatures_k: number[]
+    emission_rates_per_s: number[]
+    gamma_cm2_s_k2?: number
+  }) =>
+    fetchAPI<DLTSResult>('analysis_proxy', '/api/v1/electrical/dlts/analyze', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
