@@ -63,6 +63,7 @@ from ..methods.electrical.mosfet import (
 from ..methods.electrical.transport import four_point_probe, hall_effect
 from ..methods.electrical.solar_cell import analyze_solar_cell
 from ..methods.electrical.pcd import analyze_pcd
+from ..methods.electrical.dlts import analyze_dlts, GAMMA_SI_ELECTRONS
 
 logger = logging.getLogger(__name__)
 
@@ -494,4 +495,35 @@ def pcd_analyze(request: PCDRequest) -> Dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"PCD analysis failed: {exc}",
+        ) from exc
+
+
+# ---------------------------------------------------------------------------
+# DLTS — trap activation energy + capture cross-section (Arrhenius)
+# ---------------------------------------------------------------------------
+
+
+class DLTSRequest(BaseModel):
+    temperatures_k: List[float] = Field(
+        ..., description="Temperatures (K), one per rate-window peak"
+    )
+    emission_rates_per_s: List[float] = Field(..., description="Thermal emission rates e_n (s⁻¹)")
+    gamma_cm2_s_k2: float = Field(
+        GAMMA_SI_ELECTRONS, description="Arrhenius prefactor γ (material/carrier dependent)"
+    )
+
+
+@router.post("/dlts/analyze")
+def dlts_analyze(request: DLTSRequest) -> Dict[str, Any]:
+    """Trap activation energy + capture cross-section from a DLTS Arrhenius plot."""
+    try:
+        return analyze_dlts(
+            request.temperatures_k,
+            request.emission_rates_per_s,
+            gamma_cm2_s_k2=request.gamma_cm2_s_k2,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"DLTS analysis failed: {exc}",
         ) from exc
