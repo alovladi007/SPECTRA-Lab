@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.methods.structural.xrd_service import CU_KALPHA_ANGSTROM, analyze_xrd
+from app.methods.structural.profilometry import analyze_roughness
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,26 @@ async def xrd_analyze(req: XRDRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class RoughnessRequest(BaseModel):
+    profile: List[float] = Field(
+        ..., description="Height/intensity profile samples along a line (nm/µm/a.u.)"
+    )
+
+
+@router.post("/roughness/analyze", summary="Surface roughness (Ra/Rq/Rz) from a profile")
+async def roughness_analyze(request: RoughnessRequest):
+    """ISO-4287 amplitude roughness parameters from a 1-D microscopy/AFM/stylus
+    height profile."""
+    try:
+        return analyze_roughness(request.profile)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Roughness analysis failed: {exc}")
+
+
 @router.get("/health", summary="Structural analysis module health")
 async def health():
-    return {"status": "healthy", "service": "structural-analysis", "methods": ["xrd"]}
+    return {
+        "status": "healthy",
+        "service": "structural-analysis",
+        "methods": ["xrd", "roughness"],
+    }
