@@ -352,6 +352,51 @@ export const structuralAPI = {
     }),
 }
 
+// ==================== Electrical Transport API (Hall + 4-point probe) =========
+
+export interface FourPointProbeResult {
+  sheet_resistance_ohm_sq: number
+  resistivity_ohm_cm: number | null
+  conductivity_s_cm: number | null
+  geometric_factor: number
+  method: string
+}
+
+export interface HallResult {
+  hall_coefficient_cm3_C: number
+  carrier_type: string
+  carrier_concentration_cm3: number
+  sheet_carrier_density_cm2: number
+  hall_mobility_cm2_Vs: number | null
+  resistivity_ohm_cm: number | null
+}
+
+export const electricalAPI = {
+  // Real transport physics (services/analysis/app/methods/electrical/transport.py),
+  // proxy-relative via the existing /api/v1/electrical rewrite. Unauthenticated.
+  analyzeFourPointProbe: (data: {
+    voltage_v: number
+    current_a: number
+    thickness_cm?: number | null
+  }) =>
+    fetchAPI<FourPointProbeResult>('analysis_proxy', '/api/v1/electrical/four-point-probe/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  analyzeHall: (data: {
+    hall_voltage_v: number
+    current_a: number
+    magnetic_field_t: number
+    thickness_cm: number
+    resistivity_ohm_cm?: number | null
+    sheet_resistance_ohm_sq?: number | null
+  }) =>
+    fetchAPI<HallResult>('analysis_proxy', '/api/v1/electrical/hall/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+}
+
 // ==================== LIMS Service API ====================
 //
 // All paths are proxy-relative `/api/v1/lims/*` (rewritten to :8002/api/* by
