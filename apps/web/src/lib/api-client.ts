@@ -385,6 +385,16 @@ export interface SolarCellResult {
   irradiance_w_cm2: number
 }
 
+export interface PCDResult {
+  effective_lifetime_us: number
+  effective_lifetime_s: number
+  decay_rate_per_s: number
+  r_squared: number
+  peak_time_s: number
+  fit_points: number
+  baseline_subtracted: number
+}
+
 export const electricalAPI = {
   // Real transport physics (services/analysis/app/methods/electrical/transport.py),
   // proxy-relative via the existing /api/v1/electrical rewrite. Unauthenticated.
@@ -416,6 +426,11 @@ export const electricalAPI = {
     irradiance_w_cm2?: number
   }) =>
     fetchAPI<SolarCellResult>('analysis_proxy', '/api/v1/electrical/solar-cell/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  analyzePcd: (data: { time_s: number[]; signal: number[]; fit_floor_fraction?: number }) =>
+    fetchAPI<PCDResult>('analysis_proxy', '/api/v1/electrical/pcd/analyze', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
