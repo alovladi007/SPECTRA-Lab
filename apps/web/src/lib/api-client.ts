@@ -338,6 +338,17 @@ export interface XRDResult {
   summary: Record<string, number>
 }
 
+export interface RoughnessResult {
+  ra: number
+  rq: number
+  rt_peak_to_valley: number
+  rz_ten_point: number
+  skewness_rsk: number
+  kurtosis_rku: number
+  mean_height: number
+  n_points: number
+}
+
 export const structuralAPI = {
   // Real XRD: scipy peak detection + Bragg d-spacing + Scherrer crystallite size.
   analyzeXrd: (data: {
@@ -347,6 +358,12 @@ export const structuralAPI = {
     prominence?: number
   }) =>
     fetchAPI<XRDResult>('analysis_proxy', '/api/v1/structural/xrd/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  // Real ISO-4287 surface roughness (Ra/Rq/Rz) from a 1-D profile.
+  analyzeRoughness: (data: { profile: number[] }) =>
+    fetchAPI<RoughnessResult>('analysis_proxy', '/api/v1/structural/roughness/analyze', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
@@ -391,6 +408,14 @@ export interface PCDResult {
   decay_rate_per_s: number
   r_squared: number
   peak_time_s: number
+  fit_points: number
+  baseline_subtracted: number
+}
+
+export interface EBICResult {
+  diffusion_length_um: number
+  junction_position_um: number
+  r_squared: number
   fit_points: number
   baseline_subtracted: number
 }
@@ -450,6 +475,11 @@ export const electricalAPI = {
     gamma_cm2_s_k2?: number
   }) =>
     fetchAPI<DLTSResult>('analysis_proxy', '/api/v1/electrical/dlts/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  analyzeEbic: (data: { distance_um: number[]; current: number[]; fit_floor_fraction?: number }) =>
+    fetchAPI<EBICResult>('analysis_proxy', '/api/v1/electrical/ebic/analyze', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

@@ -64,6 +64,7 @@ from ..methods.electrical.transport import four_point_probe, hall_effect
 from ..methods.electrical.solar_cell import analyze_solar_cell
 from ..methods.electrical.pcd import analyze_pcd
 from ..methods.electrical.dlts import analyze_dlts, GAMMA_SI_ELECTRONS
+from ..methods.electrical.ebic import analyze_ebic
 
 logger = logging.getLogger(__name__)
 
@@ -526,4 +527,31 @@ def dlts_analyze(request: DLTSRequest) -> Dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"DLTS analysis failed: {exc}",
+        ) from exc
+
+
+# ---------------------------------------------------------------------------
+# EBIC — minority-carrier diffusion length from a line scan
+# ---------------------------------------------------------------------------
+
+
+class EBICRequest(BaseModel):
+    distance_um: List[float] = Field(..., description="Position along the line scan (µm)")
+    current: List[float] = Field(..., description="EBIC current (a.u.); peaks at the junction")
+    fit_floor_fraction: float = Field(
+        0.05, description="Fit the decay only while above this fraction of the peak"
+    )
+
+
+@router.post("/ebic/analyze")
+def ebic_analyze(request: EBICRequest) -> Dict[str, Any]:
+    """Minority-carrier diffusion length from an EBIC line-scan decay."""
+    try:
+        return analyze_ebic(
+            request.distance_um, request.current, fit_floor_fraction=request.fit_floor_fraction
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"EBIC analysis failed: {exc}",
         ) from exc
