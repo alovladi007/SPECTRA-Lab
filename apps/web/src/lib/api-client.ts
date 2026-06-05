@@ -371,6 +371,20 @@ export interface HallResult {
   resistivity_ohm_cm: number | null
 }
 
+export interface SolarCellResult {
+  voc_v: number
+  voc_measured: boolean
+  isc_a: number
+  v_mp_v: number
+  i_mp_a: number
+  p_max_w: number
+  fill_factor: number | null
+  fill_factor_percent: number | null
+  efficiency: number | null
+  efficiency_percent: number | null
+  irradiance_w_cm2: number
+}
+
 export const electricalAPI = {
   // Real transport physics (services/analysis/app/methods/electrical/transport.py),
   // proxy-relative via the existing /api/v1/electrical rewrite. Unauthenticated.
@@ -392,6 +406,16 @@ export const electricalAPI = {
     sheet_resistance_ohm_sq?: number | null
   }) =>
     fetchAPI<HallResult>('analysis_proxy', '/api/v1/electrical/hall/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  analyzeSolarCell: (data: {
+    voltage: number[]
+    current: number[]
+    cell_area_cm2?: number | null
+    irradiance_w_cm2?: number
+  }) =>
+    fetchAPI<SolarCellResult>('analysis_proxy', '/api/v1/electrical/solar-cell/analyze', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

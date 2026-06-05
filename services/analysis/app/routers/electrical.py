@@ -61,6 +61,7 @@ from ..methods.electrical.mosfet import (
     analyze_mosfet_transfer,
 )
 from ..methods.electrical.transport import four_point_probe, hall_effect
+from ..methods.electrical.solar_cell import analyze_solar_cell
 
 logger = logging.getLogger(__name__)
 
@@ -431,4 +432,38 @@ def hall_analyze(request: HallRequest) -> Dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Hall analysis failed: {exc}",
+        ) from exc
+
+
+# ---------------------------------------------------------------------------
+# Solar cell — illuminated I-V (Voc / Isc / fill factor / efficiency)
+# ---------------------------------------------------------------------------
+
+
+class SolarCellRequest(BaseModel):
+    voltage: List[float] = Field(..., description="Voltage sweep (V), ascending")
+    current: List[float] = Field(
+        ..., description="Illuminated current (A); +I_sc at V=0, falling to 0 at V_oc"
+    )
+    cell_area_cm2: Optional[float] = Field(None, description="Cell area (cm²); enables efficiency")
+    irradiance_w_cm2: float = Field(
+        0.1, description="Incident irradiance (W/cm²); default AM1.5G one-sun = 0.1"
+    )
+
+
+@router.post("/solar-cell/analyze")
+def solar_cell_analyze(request: SolarCellRequest) -> Dict[str, Any]:
+    """Extract Voc, Isc, fill factor and power-conversion efficiency from an
+    illuminated solar-cell I-V sweep."""
+    try:
+        return analyze_solar_cell(
+            request.voltage,
+            request.current,
+            cell_area_cm2=request.cell_area_cm2,
+            irradiance_w_cm2=request.irradiance_w_cm2,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Solar-cell analysis failed: {exc}",
         ) from exc
