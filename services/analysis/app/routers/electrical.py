@@ -62,6 +62,7 @@ from ..methods.electrical.mosfet import (
 )
 from ..methods.electrical.transport import four_point_probe, hall_effect
 from ..methods.electrical.solar_cell import analyze_solar_cell
+from ..methods.electrical.pcd import analyze_pcd
 
 logger = logging.getLogger(__name__)
 
@@ -466,4 +467,31 @@ def solar_cell_analyze(request: SolarCellRequest) -> Dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Solar-cell analysis failed: {exc}",
+        ) from exc
+
+
+# ---------------------------------------------------------------------------
+# Photoconductance decay (PCD) — effective minority-carrier lifetime
+# ---------------------------------------------------------------------------
+
+
+class PCDRequest(BaseModel):
+    time_s: List[float] = Field(..., description="Time stamps (seconds)")
+    signal: List[float] = Field(..., description="Photoconductance / excess-carrier signal (a.u.)")
+    fit_floor_fraction: float = Field(
+        0.05, description="Fit the decay only while above this fraction of the peak"
+    )
+
+
+@router.post("/pcd/analyze")
+def pcd_analyze(request: PCDRequest) -> Dict[str, Any]:
+    """Effective minority-carrier lifetime from a photoconductance-decay transient."""
+    try:
+        return analyze_pcd(
+            request.time_s, request.signal, fit_floor_fraction=request.fit_floor_fraction
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"PCD analysis failed: {exc}",
         ) from exc
