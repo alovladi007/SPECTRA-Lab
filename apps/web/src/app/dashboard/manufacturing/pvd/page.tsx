@@ -5,7 +5,7 @@
  * Production-grade PVD deposition MES interface
  */
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -19,14 +19,117 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Activity, Plus, Layers, BarChart3, Factory, TrendingUp } from 'lucide-react'
-import { DemoBanner } from '@/components/DemoBanner'
+import { getAccessToken } from '@/lib/api-client'
+
+/** Compact PVD run as returned by GET /api/pvd/runs
+ *  (services/analysis/app/modules/pvd/schemas.py:RunListItem). */
+interface RunListItem {
+  id: number
+  lot_id: string
+  chamber_id: number
+  recipe_id: number
+  wafer_count: number
+  start_time: string
+  end_time: string | null
+  status: string
+}
+
+function PVDRunsTable() {
+  const [runs, setRuns] = useState<RunListItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await fetch('/api/pvd/runs', {
+          headers: { Authorization: `Bearer ${getAccessToken()}` },
+        })
+        if (!res.ok) {
+          throw new Error(`Request failed (${res.status})`)
+        }
+        const data: RunListItem[] = await res.json()
+        if (!cancelled) setRuns(data)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load PVD runs')
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (loading) {
+    return (
+      <p className="text-sm text-gray-600 dark:text-gray-400 py-6">Loading PVD runs…</p>
+    )
+  }
+
+  if (error) {
+    return (
+      <p className="text-sm text-red-600 dark:text-red-400 py-6">
+        Could not load PVD runs: {error}
+      </p>
+    )
+  }
+
+  if (runs.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Activity className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+        <h3 className="text-lg font-semibold mb-2">No Runs Available</h3>
+        <p className="text-gray-600 dark:text-gray-400">
+          No PVD runs yet — runs appear here once ingested.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Lot</TableHead>
+          <TableHead>Chamber</TableHead>
+          <TableHead>Recipe</TableHead>
+          <TableHead>Wafers</TableHead>
+          <TableHead>Start</TableHead>
+          <TableHead>Status</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {runs.map((run) => (
+          <TableRow key={run.id}>
+            <TableCell className="font-medium">{run.lot_id}</TableCell>
+            <TableCell>{run.chamber_id}</TableCell>
+            <TableCell>{run.recipe_id}</TableCell>
+            <TableCell>{run.wafer_count}</TableCell>
+            <TableCell>
+              {run.start_time ? new Date(run.start_time).toLocaleString() : '—'}
+            </TableCell>
+            <TableCell>
+              <Badge variant="secondary">{run.status}</Badge>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
 
 export default function PVDManufacturingPage() {
   const [activeTab, setActiveTab] = useState('tools')
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <DemoBanner message="Demo data — the PVD analytics tables are provisioned (migration 0015) and the API is live, but no PVD runs have been ingested yet, so the cards below are illustrative." />
       {/* Header */}
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -144,17 +247,7 @@ export default function PVDManufacturingPage() {
                 <CardTitle>Deposition Runs</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-12">
-                  <Activity className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Runs Available</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">
-                    Start a new PVD run to see process data
-                  </p>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Start New Run
-                  </Button>
-                </div>
+                <PVDRunsTable />
               </CardContent>
             </Card>
           </TabsContent>

@@ -5,28 +5,90 @@
  * Chemical Mechanical Polishing/Planarization process monitoring and control
  */
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { Disc, Plus, Play, Activity, BarChart3, Settings, Droplet } from 'lucide-react'
-import { DemoBanner } from '@/components/DemoBanner'
+import { getAccessToken } from '@/lib/api-client'
+
+/** Health payload from GET /api/cmp/health
+ *  (services/analysis/app/modules/cmp/routers.py). */
+interface CMPHealth {
+  status: string
+  module: string
+}
+
+function CMPStatusPanel() {
+  const [health, setHealth] = useState<CMPHealth | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      setError(null)
+      try {
+        // Health is public; the bearer token is harmless if present.
+        const res = await fetch('/api/cmp/health', {
+          headers: { Authorization: `Bearer ${getAccessToken()}` },
+        })
+        if (!res.ok) {
+          throw new Error(`Request failed (${res.status})`)
+        }
+        const data: CMPHealth = await res.json()
+        if (!cancelled) setHealth(data)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to reach CMP service')
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const operational = health?.status === 'healthy'
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <span className="text-sm font-medium">CMP analytics service</span>
+        {loading ? (
+          <span className="text-sm text-gray-600 dark:text-gray-400">Checking…</span>
+        ) : error ? (
+          <Badge variant="destructive">Unreachable</Badge>
+        ) : operational ? (
+          <Badge variant="secondary">operational</Badge>
+        ) : (
+          <Badge variant="destructive">degraded</Badge>
+        )}
+      </div>
+      {error ? (
+        <p className="text-sm text-red-600 dark:text-red-400">
+          Could not reach the CMP service: {error}
+        </p>
+      ) : !loading && operational ? (
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          CMP analytics service: operational. No CMP runs ingested yet. Runs are
+          ingested via the CMP ingestion API and then queried by run ID.
+        </p>
+      ) : null}
+    </div>
+  )
+}
 
 export default function CMPProcessControlPage() {
   const [activeTab, setActiveTab] = useState('overview')
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <DemoBanner message="Demo data — the CMP analytics tables are provisioned (migration 0015) and the API is live, but no CMP runs have been ingested yet, so the cards below are illustrative." />
       {/* Header */}
       <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -221,12 +283,10 @@ export default function CMPProcessControlPage() {
           <TabsContent value="runs">
             <Card>
               <CardHeader>
-                <CardTitle>Active Runs</CardTitle>
+                <CardTitle>CMP Runs</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-gray-600 dark:text-gray-400">
-                  No active CMP runs. Start a new run to begin monitoring.
-                </p>
+                <CMPStatusPanel />
               </CardContent>
             </Card>
           </TabsContent>
