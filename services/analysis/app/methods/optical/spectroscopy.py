@@ -241,3 +241,27 @@ def analyze_peak_spectrum(
             "n_points": int(xa.size),
         },
     }
+
+
+# Planck-constant × speed-of-light in eV·nm (E[eV] = HC_EV_NM / λ[nm]).
+HC_EV_NM = 1239.841984
+
+
+def analyze_pl(wavelength_nm: Sequence[float], intensity: Sequence[float]) -> Dict[str, object]:
+    """Photoluminescence: baseline-correct + detect emission peaks, and convert
+    each peak wavelength to an emission energy (E = hc/λ). The dominant (most
+    intense) peak's energy approximates the emission / band-gap energy.
+    """
+    result = analyze_peak_spectrum(wavelength_nm, intensity, kind="pl", x_label="wavelength_nm")
+
+    peaks = result["peaks"]
+    for p in peaks:
+        x_nm = p.get("x")
+        p["energy_ev"] = (HC_EV_NM / x_nm) if (x_nm and x_nm > 0) else None
+
+    dominant = max(peaks, key=lambda p: p.get("height", 0.0), default=None)
+    result["dominant_peak_nm"] = dominant["x"] if dominant else None
+    result["dominant_emission_energy_ev"] = (
+        (HC_EV_NM / dominant["x"]) if (dominant and dominant.get("x", 0) > 0) else None
+    )
+    return result

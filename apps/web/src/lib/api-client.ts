@@ -288,6 +288,16 @@ export interface PeakSpectrumResult {
   summary: Record<string, number>
 }
 
+export interface PLPeak extends SpectralPeak {
+  energy_ev: number | null
+}
+
+export interface PLResult extends Omit<PeakSpectrumResult, 'peaks'> {
+  peaks: PLPeak[]
+  dominant_peak_nm: number | null
+  dominant_emission_energy_ev: number | null
+}
+
 export const opticalAPI = {
   // Real spectroscopy DSP (services/analysis/app/methods/optical/spectroscopy.py),
   // proxy-relative + unauthenticated (compute endpoint).
@@ -309,6 +319,12 @@ export const opticalAPI = {
     }),
   analyzeRaman: (data: { x: number[]; intensity: number[] }) =>
     fetchAPI<PeakSpectrumResult>('analysis_proxy', '/api/v1/optical/raman/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  // Photoluminescence: emission peaks + per-peak energy (E=hc/λ).
+  analyzePl: (data: { wavelength_nm: number[]; intensity: number[] }) =>
+    fetchAPI<PLResult>('analysis_proxy', '/api/v1/optical/pl/analyze', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
