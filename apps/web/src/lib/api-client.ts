@@ -328,6 +328,28 @@ export const opticalAPI = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  // Ellipsometry: pseudo-dielectric function + pseudo n,k from Ψ/Δ.
+  analyzeEllipsometry: (data: {
+    psi_deg: number[]
+    delta_deg: number[]
+    angle_of_incidence_deg: number
+    wavelength_nm?: number[]
+  }) =>
+    fetchAPI<EllipsometryResult>('analysis_proxy', '/api/v1/optical/ellipsometry/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+}
+
+export interface EllipsometryResult {
+  angle_of_incidence_deg: number
+  wavelength_nm: number[] | null
+  eps1: number[]
+  eps2: number[]
+  n: number[]
+  k: number[]
+  n_points: number
+  summary: { eps1_mean: number; eps2_mean: number; n_mean: number; k_mean: number }
 }
 
 // ==================== Structural Analysis API (XRD, real crystallography) ======

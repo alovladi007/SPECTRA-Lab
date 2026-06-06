@@ -9,12 +9,13 @@ the caller passes a spectrum, we return the analysis.
 from __future__ import annotations
 
 import logging
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.methods.optical.spectroscopy import analyze_peak_spectrum, analyze_pl, analyze_uv_vis
+from app.methods.optical.ellipsometry import analyze_ellipsometry
 
 logger = logging.getLogger(__name__)
 
@@ -96,10 +97,35 @@ async def pl_analyze(req: PLRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class EllipsometryRequest(BaseModel):
+    psi_deg: List[float] = Field(..., description="Ellipsometric angle Ψ (degrees)")
+    delta_deg: List[float] = Field(..., description="Ellipsometric angle Δ (degrees)")
+    angle_of_incidence_deg: float = Field(..., description="Angle of incidence (degrees)")
+    wavelength_nm: Optional[List[float]] = Field(None, description="Wavelength axis (nm), optional")
+
+
+@router.post("/ellipsometry/analyze", summary="Pseudo-dielectric function from Ψ/Δ")
+async def ellipsometry_analyze(req: EllipsometryRequest):
+    """Pseudo-dielectric function ⟨ε⟩ and pseudo n,k from the ellipsometric
+    angles via the exact two-phase (bulk) inversion."""
+    try:
+        return analyze_ellipsometry(
+            req.psi_deg,
+            req.delta_deg,
+            req.angle_of_incidence_deg,
+            wavelength_nm=req.wavelength_nm,
+        )
+    except ValueError as e:
+        raise _bad_request(e)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.error("Ellipsometry analysis failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/health", summary="Optical spectroscopy module health")
 async def health():
     return {
         "status": "healthy",
         "service": "optical-spectroscopy",
-        "methods": ["uv-vis", "ftir", "raman", "pl"],
+        "methods": ["uv-vis", "ftir", "raman", "pl", "ellipsometry"],
     }
