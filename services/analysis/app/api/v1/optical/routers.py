@@ -14,7 +14,7 @@ from typing import List
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.methods.optical.spectroscopy import analyze_peak_spectrum, analyze_uv_vis
+from app.methods.optical.spectroscopy import analyze_peak_spectrum, analyze_pl, analyze_uv_vis
 
 logger = logging.getLogger(__name__)
 
@@ -79,10 +79,27 @@ async def raman_analyze(req: PeakSpectrumRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class PLRequest(BaseModel):
+    wavelength_nm: List[float] = Field(..., description="Emission wavelength axis (nm)")
+    intensity: List[float] = Field(..., description="PL emission intensity")
+
+
+@router.post("/pl/analyze", summary="Analyze a photoluminescence spectrum")
+async def pl_analyze(req: PLRequest):
+    """Emission peaks + per-peak energy (E=hc/λ); dominant peak ≈ emission/band-gap energy."""
+    try:
+        return analyze_pl(req.wavelength_nm, req.intensity)
+    except ValueError as e:
+        raise _bad_request(e)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.error("PL analysis failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/health", summary="Optical spectroscopy module health")
 async def health():
     return {
         "status": "healthy",
         "service": "optical-spectroscopy",
-        "methods": ["uv-vis", "ftir", "raman"],
+        "methods": ["uv-vis", "ftir", "raman", "pl"],
     }
