@@ -105,6 +105,8 @@ values, a real endpoint, and a wired page.
 |---|---|---|
 | Optical | UV-Vis-NIR | Beer-Lambert absorbance, peak DSP, Tauc band gap |
 | Optical | FTIR, Raman | rolling-min baseline + scipy peak detection |
+| Optical | Photoluminescence | emission peak detection + per-peak energy E=hc/λ (dominant ≈ band gap) |
+| Optical | Ellipsometry | exact two-phase pseudo-dielectric inversion → ⟨ε⟩, pseudo n,k |
 | Structural | XRD | scipy peaks → Bragg d-spacing → Scherrer crystallite size |
 | Structural | Microscopy | ISO-4287 roughness (Ra/Rq/Rz/Rt, skew/kurtosis) from a profile |
 | Electrical | BJT, MOSFET, C-V | Gummel β, Vth/gm/SS, MOS/Schottky doping |
@@ -115,12 +117,15 @@ values, a real endpoint, and a wired page.
 | Electrical | DLTS | trap activation energy + cross-section (Arrhenius) |
 | Electrical | EBIC | minority-carrier diffusion length (line-scan decay) |
 
+**Every characterization method in the nav is real** — the optical family
+(UV-Vis/FTIR/Raman/PL/ellipsometry), structural (XRD/microscopy), and the entire
+electrical set.
+
 > The repo's older `methods/electrical/{hall_effect,four_point_probe,
-> solar_cell_analysis,dlts_analysis,iv_characterization}.py` are **corrupted**
+> solar_cell_analysis,dlts_analysis,iv_characterization}.py` were **corrupted**
 > (pasted from rendered markdown: `__name__`→`**name**`, smart quotes, lost
-> indentation — they don't import). The Phase-4 methods were written clean from
-> scratch rather than reconstructed. The corrupted files remain as dead code and
-> are a tracked cleanup item.
+> indentation — they didn't import). The Phase-4 methods were written clean from
+> scratch rather than reconstructed; the corrupted files were **deleted** (#93).
 
 ## Phase 5 — Test / CI / infra hardening
 
@@ -142,11 +147,11 @@ values, a real endpoint, and a wired page.
 ## Final frontend state (every sidebar route)
 
 - **Wired to real backends** — Data/LIMS/STDF, all ML pages, manufacturing MES,
-  simulation, the entire Electrical + Optical (UV-Vis/FTIR/Raman) + Structural
-  (XRD/microscopy) method sets, equipment, instruments, vm-models, PVD/CMP.
+  simulation, **every** Electrical + Optical (UV-Vis/FTIR/Raman/PL/ellipsometry) +
+  Structural (XRD/microscopy) method, equipment, instruments, vm-models, PVD/CMP.
 - **Zero silent fakes** — verified by an automated sweep (no page renders
   `Math.random`/`generateMock` data without either a real API call or a banner).
-- **11 honest "demo data" banners** — surfaces with genuinely no backend yet:
+- **9 honest "demo data" banners** — surfaces with genuinely no backend yet:
 
   | Banner page | Why |
   |---|---|
@@ -155,21 +160,19 @@ values, a real endpoint, and a wired page.
   | simulation/batch | no batch-orchestration backend |
   | dashboard/spc | illustrative; real SPC is the analysis-spc / process-control SPC services |
   | ml/training | no training-orchestration endpoint (AutoML covers real training) |
-  | optical/ellipsometry, optical/photoluminescence | no backend yet (PL is an easy follow-up — it can reuse the peak-spectrum endpoint) |
+  | system/users | no user-management endpoint |
 
 ---
 
 ## Known limitations / remaining work
 
-- **Optical ellipsometry & photoluminescence** — still demo. PL is a quick win
-  (peak-spectrum endpoint already exists); ellipsometry needs an n/k/thickness
-  model fit.
-- **Corrupted electrical method modules** (5 files) — dead code; delete or
-  reconstruct.
 - **CMP** has no list-all-runs endpoint (only by-id / by-layer), so its pages
   show an operational-status panel rather than a runs table.
-- **`alembic` autogenerate** required restoring `script.py.mako` (now fixed); the
-  date-prefixed revision-id convention is applied via `--rev-id`.
+- **Ellipsometry** is the exact two-phase (bulk) pseudo-dielectric inversion;
+  a full n/k/thickness multilayer-model regression is a heavier future
+  enhancement (the pseudo-⟨ε⟩ readout is correct and standard as-is).
+- The 9 banner surfaces above need real backends (workflow features, not
+  characterization) to go from honest-demo to live.
 - **Frontend pre-existing type errors (554)** are held flat by the ratchet but
   not yet driven to zero.
 
