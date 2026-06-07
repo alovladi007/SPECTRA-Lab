@@ -204,7 +204,10 @@ app.include_router(diffusion_router)
 app.include_router(oxidation_router)
 
 # Register SPC router (already has /api/v1/spc prefix)
-app.include_router(spc_router)
+app.include_router(spc_router, prefix="/api/v1/spc")
+# Alias mount so the frontend proxy can reach the analysis SPC via a same-path
+# rewrite (/api/v1/analysis-spc/* -> :8001/api/v1/analysis-spc/*).
+app.include_router(spc_router, prefix="/api/v1/analysis-spc")
 
 # Register Calibration router (already has /api/v1/calibration prefix)
 app.include_router(calibration_router)
