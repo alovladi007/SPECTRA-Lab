@@ -42,8 +42,11 @@ from types import SimpleNamespace
 
 logger = logging.getLogger(__name__)
 
-# Create router
-router = APIRouter(prefix="/api/v1/spc", tags=["SPC - Statistical Process Control"])
+# Create router. No baked-in prefix: main.py mounts it under BOTH /api/v1/spc
+# and /api/v1/analysis-spc. The alias exists because the Next dev proxy's
+# path-REMAPPING rewrite (/api/v1/analysis-spc -> /api/v1/spc) misbehaves; a
+# same-path rewrite to the alias works. Both mounts serve identical routes.
+router = APIRouter(tags=["SPC - Statistical Process Control"])
 
 
 # ============================================================================

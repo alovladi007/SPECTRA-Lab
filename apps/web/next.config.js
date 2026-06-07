@@ -225,7 +225,7 @@ const nextConfig = {
       // so the two don't collide; lib/api/spc.ts (SPCMES) uses this one.
       {
         source: '/api/v1/analysis-spc/:path*',
-        destination: 'http://localhost:8001/api/v1/spc/:path*',
+        destination: 'http://localhost:8001/api/v1/analysis-spc/:path*',
       },
       {
         source: '/api/v1/vm/:path*',
