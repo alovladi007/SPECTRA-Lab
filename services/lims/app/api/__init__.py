@@ -5,6 +5,8 @@ from .samples import router as samples_router
 from .recipes import router as recipes_router
 from .sops import router as sops_router
 from .eln import router as eln_router
+from .users import router as users_router
+from .signatures import router as signatures_router
 
 __all__ = [
     "auth_router",
@@ -12,4 +14,6 @@ __all__ = [
     "recipes_router",
     "sops_router",
     "eln_router",
+    "users_router",
+    "signatures_router",
 ]

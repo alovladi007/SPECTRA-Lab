@@ -646,8 +646,43 @@ export const limsAPI = {
     get: (sopId: string) => fetchAPI<Sop>('lims', `/api/v1/lims/sops/${sopId}`),
   },
 
+  // Users & roles directory (org-scoped). Backend: services/lims/app/api/users.py
+  users: {
+    list: () => fetchAPI<LimsUser[]>('lims', '/api/v1/lims/users'),
+  },
+
+  // 21 CFR Part 11 e-signature ledger. Backend: services/lims/app/api/signatures.py
+  signatures: {
+    list: () => fetchAPI<LimsSignature[]>('lims', '/api/v1/lims/signatures'),
+  },
+
   // Get status
   status: () => fetchAPI('lims', '/api/status'),
+}
+
+/** A user as returned by GET /api/users/ (services/lims/app/api/users.py). */
+export interface LimsUser {
+  id: string
+  organization_id: string
+  email: string
+  name: string
+  role: string
+  is_active: boolean
+  last_login: string | null
+  created_at: string
+}
+
+/** An e-signature as returned by GET /api/signatures/ (services/lims/app/api/signatures.py). */
+export interface LimsSignature {
+  id: string
+  organization_id: string
+  entry_id: string
+  entry_title: string | null
+  signer_id: string
+  signer_name: string | null
+  method: string
+  signature_blob_uri: string | null
+  signed_at: string
 }
 
 // ==================== Process Control API ====================
