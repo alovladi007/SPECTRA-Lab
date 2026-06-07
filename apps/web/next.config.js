@@ -192,6 +192,14 @@ const nextConfig = {
         source: '/api/v1/lims/eln',
         destination: 'http://localhost:8002/api/eln/',
       },
+      {
+        source: '/api/v1/lims/users',
+        destination: 'http://localhost:8002/api/users/',
+      },
+      {
+        source: '/api/v1/lims/signatures',
+        destination: 'http://localhost:8002/api/signatures/',
+      },
       // Everything else under /api/v1/lims/* (item paths like /samples/{id},
       // /eln/{id}/sign) — the backend item routes are slashless, so a direct
       // pass-through works.

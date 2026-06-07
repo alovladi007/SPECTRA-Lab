@@ -15,7 +15,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 from starlette.middleware.sessions import SessionMiddleware
 
-from .api import auth_router, samples_router, recipes_router, sops_router, eln_router
+from .api import (
+    auth_router,
+    samples_router,
+    recipes_router,
+    sops_router,
+    eln_router,
+    users_router,
+    signatures_router,
+)
 from services.shared.auth.oidc_routes import oidc_router
 from services.shared.middleware import (
     RequestIDMiddleware,
@@ -75,6 +83,8 @@ app.include_router(samples_router)
 app.include_router(recipes_router)
 app.include_router(sops_router)
 app.include_router(eln_router)
+app.include_router(users_router)
+app.include_router(signatures_router)
 
 # Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER routers
 # so the instrumentator sees the full route map for path templating.
