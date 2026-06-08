@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 
 import { processControlAPI, authHeader } from '@/lib/api-client'
+import { useSystemHealth } from '@/lib/useSystemHealth'
 
 // ---------------------------------------------------------------------------
 // Live-data shapes (STDF API has no api-client surface yet; fetch directly).
@@ -256,6 +257,7 @@ export default function DashboardPage() {
     return m
   }, [equipmentQuery.data])
 
+  const health = useSystemHealth()
   const totalEquipment = equipmentQuery.data?.length
   const enabledCount = equipmentQuery.data?.filter((e) => e.enabled).length ?? 0
   const activeAlarmCount = alarmsQuery.data?.length
@@ -495,15 +497,24 @@ export default function DashboardPage() {
           <div>
             <h3 className="text-xl font-bold">Platform Status</h3>
             <p className="text-blue-100 mt-1">
-              All systems operational · SECS/HSMS + STDF live · backend↔frontend audit closed
+              {health.loading
+                ? 'Checking backend services…'
+                : health.allHealthy
+                  ? `All ${health.total} backend services operational`
+                  : `${health.healthyCount} of ${health.total} backend services healthy`}
             </p>
           </div>
-          <CheckCircle2 className="w-12 h-12 text-white/80" />
+          {health.allHealthy ? (
+            <CheckCircle2 className="w-12 h-12 text-white/80" />
+          ) : (
+            <AlertTriangle className="w-12 h-12 text-amber-200" />
+          )}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
           <StatusTile
-            label="Sessions complete"
-            value="16 / 16 ✓"
+            label="Services healthy"
+            value={health.loading ? '—' : `${health.healthyCount} / ${health.total}`}
+            highlight={!health.loading && !health.allHealthy ? 'danger' : undefined}
           />
           <StatusTile
             label="Equipment"

@@ -34,7 +34,23 @@ interface RunListItem {
   status: string
 }
 
-function PVDRunsTable() {
+/** Health payload from GET /api/pvd/health
+ *  (services/analysis/app/modules/pvd/routers.py). */
+interface PVDHealth {
+  status: string
+  module: string
+  database?: string
+}
+
+interface RunsState {
+  runs: RunListItem[]
+  loading: boolean
+  error: string | null
+}
+
+/** Shared loader for GET /api/pvd/runs so the Runs KPI and the runs table
+ *  both reflect the same real backend data without double-fetching. */
+function usePvdRuns(): RunsState {
   const [runs, setRuns] = useState<RunListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -67,6 +83,10 @@ function PVDRunsTable() {
     }
   }, [])
 
+  return { runs, loading, error }
+}
+
+function PVDRunsTable({ runs, loading, error }: RunsState) {
   if (loading) {
     return (
       <p className="text-sm text-gray-600 dark:text-gray-400 py-6">Loading PVD runs…</p>
@@ -125,8 +145,89 @@ function PVDRunsTable() {
   )
 }
 
+/** Real health badge for the System Status card, backed by GET /api/pvd/health. */
+function PVDSystemStatus() {
+  const [health, setHealth] = useState<PVDHealth | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await fetch('/api/pvd/health', {
+          headers: { Authorization: `Bearer ${getAccessToken()}` },
+        })
+        if (!res.ok) {
+          throw new Error(`Request failed (${res.status})`)
+        }
+        const data: PVDHealth = await res.json()
+        if (!cancelled) setHealth(data)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to reach PVD service')
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const operational = health?.status === 'healthy'
+  const moduleBadge = loading ? (
+    <span className="text-sm text-gray-600 dark:text-gray-400">Checking…</span>
+  ) : error ? (
+    <Badge variant="destructive">Unreachable</Badge>
+  ) : operational ? (
+    <Badge variant="secondary">operational</Badge>
+  ) : (
+    <Badge variant="destructive">degraded</Badge>
+  )
+
+  return (
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+          <span className="text-sm font-medium">PVD analytics service</span>
+          {moduleBadge}
+        </div>
+        {!loading && !error && health?.database ? (
+          <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+            <span className="text-sm font-medium">Database</span>
+            {health.database === 'connected' ? (
+              <Badge variant="secondary">connected</Badge>
+            ) : (
+              <Badge variant="destructive">{health.database}</Badge>
+            )}
+          </div>
+        ) : null}
+      </div>
+      {error ? (
+        <p className="mt-3 text-sm text-red-600 dark:text-red-400">
+          Could not reach the PVD service: {error}
+        </p>
+      ) : null}
+      <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+        <p className="text-sm text-blue-800 dark:text-blue-300">
+          <strong>API Endpoint:</strong> <code>http://localhost:8001/api/pvd/</code>
+        </p>
+      </div>
+    </>
+  )
+}
+
 export default function PVDManufacturingPage() {
   const [activeTab, setActiveTab] = useState('tools')
+  const runsState = usePvdRuns()
+
+  /** Runs KPI: real count from /api/pvd/runs (… while loading, — on error). */
+  const runsKpi = runsState.loading ? '…' : runsState.error ? '—' : runsState.runs.length
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -171,7 +272,7 @@ export default function PVDManufacturingPage() {
               <Factory className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">0</div>
+              <div className="text-2xl font-bold">—</div>
               <p className="text-xs text-gray-500">PVD deposition tools</p>
             </CardContent>
           </Card>
@@ -182,7 +283,7 @@ export default function PVDManufacturingPage() {
               <Activity className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">0</div>
+              <div className="text-2xl font-bold">{runsKpi}</div>
               <p className="text-xs text-gray-500">Total deposition runs</p>
             </CardContent>
           </Card>
@@ -193,7 +294,7 @@ export default function PVDManufacturingPage() {
               <BarChart3 className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">0</div>
+              <div className="text-2xl font-bold">—</div>
               <p className="text-xs text-gray-500">Active recipes</p>
             </CardContent>
           </Card>
@@ -204,7 +305,7 @@ export default function PVDManufacturingPage() {
               <TrendingUp className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">--%</div>
+              <div className="text-2xl font-bold">—</div>
               <p className="text-xs text-gray-500">Overall process yield</p>
             </CardContent>
           </Card>
@@ -247,7 +348,7 @@ export default function PVDManufacturingPage() {
                 <CardTitle>Deposition Runs</CardTitle>
               </CardHeader>
               <CardContent>
-                <PVDRunsTable />
+                <PVDRunsTable {...runsState} />
               </CardContent>
             </Card>
           </TabsContent>
@@ -329,25 +430,7 @@ export default function PVDManufacturingPage() {
             <CardTitle>System Status</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium">Backend API</span>
-                <Badge variant="secondary">Connected</Badge>
-              </div>
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium">Database</span>
-                <Badge variant="secondary">Ready</Badge>
-              </div>
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium">PVD Module</span>
-                <Badge variant="secondary">Online</Badge>
-              </div>
-            </div>
-            <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-              <p className="text-sm text-blue-800 dark:text-blue-300">
-                <strong>API Endpoint:</strong> <code>http://localhost:8001/api/v1/pvd/</code>
-              </p>
-            </div>
+            <PVDSystemStatus />
           </CardContent>
         </Card>
       </div>

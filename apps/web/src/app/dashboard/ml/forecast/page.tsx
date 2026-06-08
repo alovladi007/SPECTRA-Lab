@@ -2,7 +2,11 @@
 
 import { useState } from 'react'
 import { TimeSeriesForecast } from '@/components/ml/Session14Components'
+import { DemoBanner } from '@/components/DemoBanner'
 
+// Synthetic sample data — this page is an illustrative showcase of the
+// TimeSeriesForecast UI component (see the DemoBanner below). Real forecasting
+// is wired on the Monitoring Dashboard (ml/monitoring).
 // Generate mock historical data
 const generateHistoricalData = () => {
   const baseValue = 100
@@ -59,10 +63,13 @@ export default function ForecastPage() {
   }
 
   return (
-    <TimeSeriesForecast
-      historicalData={historicalData}
-      forecast={forecast}
-      onReforecast={handleReforecast}
-    />
+    <>
+      <DemoBanner message="Illustrative demo — this forecast is synthetic sample data showcasing the TimeSeriesForecast UI. Real, model-backed forecasting runs on the Monitoring Dashboard (ML → Monitoring Dashboard) against the live /api/v1/monitoring/forecast endpoint." />
+      <TimeSeriesForecast
+        historicalData={historicalData}
+        forecast={forecast}
+        onReforecast={handleReforecast}
+      />
+    </>
   )
 }

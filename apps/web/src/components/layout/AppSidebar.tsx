@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useSystemHealth } from '@/lib/useSystemHealth'
 import {
   Home, Zap, Waves, Layers, Beaker, TrendingUp, Brain,
   ChevronDown, ChevronRight, Activity, BarChart3,
@@ -295,16 +296,36 @@ export function AppSidebar() {
         ))}
       </nav>
 
-      {/* Status */}
-      <div className="px-4 py-3 border-t border-gray-800">
-        <div className="flex items-center gap-2 text-xs">
-          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-          <span className="text-gray-400">All Systems Operational</span>
-        </div>
-        <div className="mt-2 text-xs text-gray-500">
-          v2.0.0 • 16/16 Sessions ✓
-        </div>
+      {/* Status — real health poll of the three backends (no hardcoded claim) */}
+      <SidebarStatus />
+    </div>
+  )
+}
+
+function SidebarStatus() {
+  const { allHealthy, healthyCount, total, loading } = useSystemHealth()
+
+  const dotColor = loading
+    ? 'bg-gray-500'
+    : allHealthy
+      ? 'bg-green-500 animate-pulse'
+      : healthyCount === 0
+        ? 'bg-red-500'
+        : 'bg-amber-500'
+
+  const label = loading
+    ? 'Checking services…'
+    : allHealthy
+      ? 'All systems operational'
+      : `${healthyCount}/${total} services healthy`
+
+  return (
+    <div className="px-4 py-3 border-t border-gray-800">
+      <div className="flex items-center gap-2 text-xs">
+        <div className={`w-2 h-2 rounded-full ${dotColor}`}></div>
+        <span className="text-gray-400">{label}</span>
       </div>
+      <div className="mt-2 text-xs text-gray-500">v2.0.0</div>
     </div>
   )
 }

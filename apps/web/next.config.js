@@ -4,6 +4,22 @@ const nextConfig = {
   output: 'standalone',
   async rewrites() {
     return [
+      // Per-service health probes for the live "system status" indicator in the
+      // sidebar + dashboard. Each backend exposes an unauthenticated /health at
+      // its root; expose them under /healthz/* so the browser can poll real
+      // status instead of a hardcoded "All systems operational" string.
+      {
+        source: '/healthz/analysis',
+        destination: 'http://localhost:8001/health',
+      },
+      {
+        source: '/healthz/lims',
+        destination: 'http://localhost:8002/health',
+      },
+      {
+        source: '/healthz/process-control',
+        destination: 'http://localhost:8003/health',
+      },
       // Analysis Service (Port 8001) - CVD, Diffusion, Oxidation, Calibration, Predictive Maintenance
       {
         source: '/api/v1/cvd/:path*',

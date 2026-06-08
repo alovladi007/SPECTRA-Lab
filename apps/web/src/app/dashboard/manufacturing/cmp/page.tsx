@@ -18,9 +18,18 @@ import { getAccessToken } from '@/lib/api-client'
 interface CMPHealth {
   status: string
   module: string
+  database?: string
 }
 
-function CMPStatusPanel() {
+interface CMPHealthState {
+  health: CMPHealth | null
+  loading: boolean
+  error: string | null
+}
+
+/** Shared loader for GET /api/cmp/health, reused by the Runs tab panel and
+ *  the System Status card so both reflect the same real backend probe. */
+function useCmpHealth(): CMPHealthState {
   const [health, setHealth] = useState<CMPHealth | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +63,12 @@ function CMPStatusPanel() {
     }
   }, [])
 
+  return { health, loading, error }
+}
+
+function CMPStatusPanel() {
+  const { health, loading, error } = useCmpHealth()
+
   const operational = health?.status === 'healthy'
 
   return (
@@ -81,6 +96,53 @@ function CMPStatusPanel() {
         </p>
       ) : null}
     </div>
+  )
+}
+
+/** Real health badge for the System Status card, backed by GET /api/cmp/health. */
+function CMPSystemStatus() {
+  const { health, loading, error } = useCmpHealth()
+
+  const operational = health?.status === 'healthy'
+  const moduleBadge = loading ? (
+    <span className="text-sm text-gray-600 dark:text-gray-400">Checking…</span>
+  ) : error ? (
+    <Badge variant="destructive">Unreachable</Badge>
+  ) : operational ? (
+    <Badge variant="secondary">operational</Badge>
+  ) : (
+    <Badge variant="destructive">degraded</Badge>
+  )
+
+  return (
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+          <span className="text-sm font-medium">CMP analytics service</span>
+          {moduleBadge}
+        </div>
+        {!loading && !error && health?.database ? (
+          <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+            <span className="text-sm font-medium">Database</span>
+            {health.database === 'connected' ? (
+              <Badge variant="secondary">connected</Badge>
+            ) : (
+              <Badge variant="destructive">{health.database}</Badge>
+            )}
+          </div>
+        ) : null}
+      </div>
+      {error ? (
+        <p className="mt-3 text-sm text-red-600 dark:text-red-400">
+          Could not reach the CMP service: {error}
+        </p>
+      ) : null}
+      <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+        <p className="text-sm text-blue-800 dark:text-blue-300">
+          <strong>API Endpoint:</strong> <code>http://localhost:8001/api/cmp/</code>
+        </p>
+      </div>
+    </>
   )
 }
 
@@ -130,7 +192,7 @@ export default function CMPManufacturingPage() {
               <Factory className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">0</div>
+              <div className="text-2xl font-bold">—</div>
               <p className="text-xs text-gray-500">CMP polishing tools</p>
             </CardContent>
           </Card>
@@ -141,7 +203,7 @@ export default function CMPManufacturingPage() {
               <Activity className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">0</div>
+              <div className="text-2xl font-bold">—</div>
               <p className="text-xs text-gray-500">Total polish runs</p>
             </CardContent>
           </Card>
@@ -152,7 +214,7 @@ export default function CMPManufacturingPage() {
               <BarChart3 className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">0</div>
+              <div className="text-2xl font-bold">—</div>
               <p className="text-xs text-gray-500">Active recipes</p>
             </CardContent>
           </Card>
@@ -163,7 +225,7 @@ export default function CMPManufacturingPage() {
               <TrendingUp className="w-4 h-4 text-gray-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">--%</div>
+              <div className="text-2xl font-bold">—</div>
               <p className="text-xs text-gray-500">Overall process yield</p>
             </CardContent>
           </Card>
@@ -288,25 +350,7 @@ export default function CMPManufacturingPage() {
             <CardTitle>System Status</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium">Backend API</span>
-                <Badge variant="secondary">Connected</Badge>
-              </div>
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium">Database</span>
-                <Badge variant="secondary">Ready</Badge>
-              </div>
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium">CMP Module</span>
-                <Badge variant="secondary">Online</Badge>
-              </div>
-            </div>
-            <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-              <p className="text-sm text-blue-800 dark:text-blue-300">
-                <strong>API Endpoint:</strong> <code>http://localhost:8001/api/v1/cmp/</code>
-              </p>
-            </div>
+            <CMPSystemStatus />
           </CardContent>
         </Card>
       </div>
