@@ -89,6 +89,10 @@ const nextConfig = {
         source: '/api/v1/calibrations/:path*',
         destination: 'http://localhost:8001/api/v1/calibrations/:path*',
       },
+      {
+        source: '/api/v1/fair/:path*',
+        destination: 'http://localhost:8001/api/v1/fair/:path*',
+      },
       // ML surfaces → Analysis (8001). The /dashboard/ml/* pages (automl,
       // ab-testing, explainability, monitoring) used to fetch
       // http://localhost:8001 directly, which trips CORS from the browser.
