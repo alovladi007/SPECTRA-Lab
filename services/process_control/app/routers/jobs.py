@@ -9,6 +9,7 @@ Cross-cutting job management endpoints for:
 These endpoints work with jobs from all process types (Ion, RTP, etc.)
 """
 
+import logging
 from typing import Optional, List
 from datetime import datetime
 
@@ -27,6 +28,27 @@ from app.models.job import (
     JobStore,
     JobType,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _best_effort(fn, description: str) -> None:
+    """Run a Celery broker control/enqueue call without letting a broker
+    outage fail the request.
+
+    The in-memory JobStore is the source of truth for a job's state; the
+    Celery signal (revoke / apply_async) is a side effect that targets a
+    worker. When the broker or its transport is unreachable (e.g. kombu's
+    redis transport can't import, or Redis is down), the state change has
+    already been committed, so swallowing the broker error keeps the API
+    honest: the job really is cancelled/queued, only the worker wasn't
+    notified. The failure is logged for operators.
+    """
+    try:
+        fn()
+    except Exception as exc:  # noqa: BLE001 - intentionally broad: broker is optional
+        logger.warning("Celery %s failed (broker unavailable?): %s", description, exc)
+
 
 # ============================================================================
 # Router Setup
@@ -338,10 +360,14 @@ async def cancel_job(
         completed_at=datetime.utcnow(),
     )
 
-    # Revoke Celery task
+    # Revoke Celery task (best-effort: the job is already marked cancelled
+    # above, so a broker outage must not turn a successful cancel into a 500).
     from app.celery_app import celery_app
 
-    celery_app.control.revoke(job_id, terminate=True)
+    _best_effort(
+        lambda: celery_app.control.revoke(job_id, terminate=True),
+        f"revoke({job_id})",
+    )
 
     # Audit log
     AuditLogger.log_access(
@@ -427,32 +453,28 @@ async def retry_job(
 
     JobStore.create_job(new_job)
 
-    # Enqueue appropriate task
+    # Enqueue appropriate task (best-effort: the new job record is already
+    # created above, so a broker outage must not fail the retry request).
+    kwargs = {
+        "job_id": new_job_id,
+        "run_id": new_run_id,
+        "org_id": job.org_id,
+        "recipe": job.recipe_data,
+        "user_id": user.user_id,
+    }
     if job.job_type == JobType.ION_IMPLANT:
         from app.tasks.ion_tasks import execute_ion_run
 
-        execute_ion_run.apply_async(
-            kwargs={
-                "job_id": new_job_id,
-                "run_id": new_run_id,
-                "org_id": job.org_id,
-                "recipe": job.recipe_data,
-                "user_id": user.user_id,
-            },
-            task_id=new_job_id,
+        _best_effort(
+            lambda: execute_ion_run.apply_async(kwargs=kwargs, task_id=new_job_id),
+            f"apply_async(ion, {new_job_id})",
         )
     elif job.job_type == JobType.RTP:
         from app.tasks.rtp_tasks import execute_rtp_run
 
-        execute_rtp_run.apply_async(
-            kwargs={
-                "job_id": new_job_id,
-                "run_id": new_run_id,
-                "org_id": job.org_id,
-                "recipe": job.recipe_data,
-                "user_id": user.user_id,
-            },
-            task_id=new_job_id,
+        _best_effort(
+            lambda: execute_rtp_run.apply_async(kwargs=kwargs, task_id=new_job_id),
+            f"apply_async(rtp, {new_job_id})",
         )
 
     # Audit log
