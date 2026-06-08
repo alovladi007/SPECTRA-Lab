@@ -7,6 +7,7 @@ from .sops import router as sops_router
 from .eln import router as eln_router
 from .users import router as users_router
 from .signatures import router as signatures_router
+from .custody import router as custody_router
 
 __all__ = [
     "auth_router",
@@ -16,4 +17,5 @@ __all__ = [
     "eln_router",
     "users_router",
     "signatures_router",
+    "custody_router",
 ]

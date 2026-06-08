@@ -23,6 +23,7 @@ from .api import (
     eln_router,
     users_router,
     signatures_router,
+    custody_router,
 )
 from services.shared.auth.oidc_routes import oidc_router
 from services.shared.middleware import (
@@ -85,6 +86,7 @@ app.include_router(sops_router)
 app.include_router(eln_router)
 app.include_router(users_router)
 app.include_router(signatures_router)
+app.include_router(custody_router)
 
 # Phase 5.2: /metrics + Prometheus instrumentation. Mount AFTER routers
 # so the instrumentator sees the full route map for path templating.

@@ -685,6 +685,25 @@ export const limsAPI = {
     list: () => fetchAPI<LimsSignature[]>('lims', '/api/v1/lims/signatures'),
   },
 
+  // Chain of custody. Backend: services/lims/app/api/custody.py
+  custody: {
+    list: (params?: { sample_id?: string }) => {
+      const q = new URLSearchParams(params as Record<string, string>).toString()
+      return fetchAPI<LimsCustodyEvent[]>('lims', `/api/v1/lims/custody${q ? `?${q}` : ''}`)
+    },
+    create: (data: {
+      sample_id: string
+      to_user: string
+      from_user?: string
+      location?: string
+      note?: string
+    }) =>
+      fetchAPI<LimsCustodyEvent>('lims', '/api/v1/lims/custody', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+  },
+
   // Get status
   status: () => fetchAPI('lims', '/api/status'),
 }
@@ -698,6 +717,19 @@ export interface LimsUser {
   role: string
   is_active: boolean
   last_login: string | null
+  created_at: string
+}
+
+/** A chain-of-custody event (services/lims/app/api/custody.py). */
+export interface LimsCustodyEvent {
+  id: string
+  organization_id: string
+  sample_id: string
+  sample_name: string | null
+  from_user: string | null
+  to_user: string
+  location: string | null
+  note: string | null
   created_at: string
 }
 
