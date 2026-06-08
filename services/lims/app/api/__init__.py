@@ -8,6 +8,7 @@ from .eln import router as eln_router
 from .users import router as users_router
 from .signatures import router as signatures_router
 from .custody import router as custody_router
+from .reports import router as reports_router
 
 __all__ = [
     "auth_router",
@@ -18,4 +19,5 @@ __all__ = [
     "users_router",
     "signatures_router",
     "custody_router",
+    "reports_router",
 ]

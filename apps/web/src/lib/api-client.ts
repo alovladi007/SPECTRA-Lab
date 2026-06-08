@@ -704,8 +704,66 @@ export const limsAPI = {
       }),
   },
 
+  // On-demand report generation. Backend: services/lims/app/api/reports.py
+  reports: {
+    /** Catalog of report types this service can generate. */
+    types: () => fetchAPI<LimsReportType[]>('lims', '/api/v1/lims/reports/types'),
+    /**
+     * POST /api/reports/generate — the backend streams a real PDF/CSV built from
+     * the caller's org-scoped data. fetchAPI assumes JSON, so this issues the
+     * request directly to handle the binary body and trigger a browser download.
+     * Resolves to the downloaded filename.
+     */
+    generate: async (body: {
+      report_type: string
+      format: 'pdf' | 'csv'
+      date_from?: string
+      date_to?: string
+    }): Promise<string> => {
+      const res = await fetch(`${API_BASE_URLS.lims}/api/v1/lims/reports/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader() },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) {
+        if (res.status === 401) handleUnauthorized()
+        let detail = `Report generation failed (${res.status})`
+        try {
+          const j = await res.json()
+          detail = j?.detail ?? detail
+        } catch {
+          /* non-JSON error body */
+        }
+        throw new APIError(res.status, detail)
+      }
+      const blob = await res.blob()
+      const cd = res.headers.get('Content-Disposition') || ''
+      const match = cd.match(/filename="?([^"]+)"?/)
+      const filename = match?.[1] || `${body.report_type}.${body.format}`
+      if (typeof window !== 'undefined') {
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        window.URL.revokeObjectURL(url)
+      }
+      return filename
+    },
+  },
+
   // Get status
   status: () => fetchAPI('lims', '/api/status'),
+}
+
+/** A report type as returned by GET /api/reports/types (services/lims/app/api/reports.py). */
+export interface LimsReportType {
+  key: string
+  label: string
+  description: string
+  formats: string[]
 }
 
 /** A user as returned by GET /api/users/ (services/lims/app/api/users.py). */
