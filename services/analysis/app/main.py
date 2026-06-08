@@ -174,6 +174,11 @@ app.include_router(runs_router)
 app.include_router(calibrations_router)
 app.include_router(results_router)
 
+# FAIR data export (JSON-LD / RO-Crate / DataCite) — /api/v1/fair/*
+from app.api.v1.fair_routes import router as fair_router
+
+app.include_router(fair_router)
+
 # Chemical analysis methods (XPS/XRF surface + SIMS/RBS/NAA/etch bulk). These
 # were authored as standalone FastAPI apps that were never mounted, so the
 # frontend's /api/{sims,rbs,naa,etch,xps,xrf,simulator}/* calls all 404'd.

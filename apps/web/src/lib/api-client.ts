@@ -251,6 +251,35 @@ export const vmRegistryAPI = {
     ),
 }
 
+/** A FAIR package as returned by POST /api/v1/fair/export. */
+export interface FAIRPackage {
+  dataset_id: string
+  title: string
+  json_ld: Record<string, unknown>
+  ro_crate: Record<string, unknown>
+  datacite_xml: string
+  checksum_sha256: string
+  license: string
+}
+
+export const fairAPI = {
+  // Real FAIR package (JSON-LD/RO-Crate/DataCite/checksum) from dataset metadata.
+  exportPackage: (data: {
+    title: string
+    description: string
+    creators: string[]
+    organization?: string
+    process_type?: string
+    wafer_id?: string
+    lot_id?: string
+    recipe_id?: string
+  }) =>
+    fetchAPI<FAIRPackage>('analysis_proxy', '/api/v1/fair/export', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+}
+
 export const resultsAPI = {
   list: (params?: { run_id?: string; result_type?: string; limit?: number }) => {
     const query = new URLSearchParams(params as Record<string, string>).toString()
