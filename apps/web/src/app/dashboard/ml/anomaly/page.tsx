@@ -2,8 +2,11 @@
 
 import { useState } from 'react'
 import { AnomalyMonitor } from '@/components/ml/Session14Components'
+import { DemoBanner } from '@/components/DemoBanner'
 
-// Mock anomaly data
+// Synthetic sample data — this page is an illustrative showcase of the
+// AnomalyMonitor UI component (see the DemoBanner below). Real anomaly
+// detection is wired on the Monitoring Dashboard (ml/monitoring).
 const generateMockAnomalies = () => {
   const anomalyTypes = ['point', 'contextual', 'collective']
   const features = ['temperature', 'pressure', 'flow_rate', 'power', 'gas_concentration', 'chamber_pressure']
@@ -65,10 +68,13 @@ export default function AnomalyPage() {
   }
 
   return (
-    <AnomalyMonitor
-      anomalies={anomalies}
-      onResolve={handleResolve}
-      onInvestigate={handleInvestigate}
-    />
+    <>
+      <DemoBanner message="Illustrative demo — this anomaly feed is synthetic sample data showcasing the AnomalyMonitor UI. Real, model-backed anomaly detection runs on the Monitoring Dashboard (ML → Monitoring Dashboard) against the live /api/v1/monitoring endpoints." />
+      <AnomalyMonitor
+        anomalies={anomalies}
+        onResolve={handleResolve}
+        onInvestigate={handleInvestigate}
+      />
+    </>
   )
 }

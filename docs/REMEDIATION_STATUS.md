@@ -154,9 +154,21 @@ electrical set.
   Structural (XRD/microscopy) method, equipment, instruments, vm-models, PVD/CMP.
 - **Zero silent fakes** — verified by an automated sweep (no page renders
   `Math.random`/`generateMock` data without either a real API call or a banner).
-- **Zero "demo data" banners remain** — every one of the 9 honest-demo
-  surfaces has been replaced with a real backend (`grep -rln DemoBanner
-  apps/web/src/app` → none):
+  The two remaining `Math.random` pages (`ml/forecast`, `ml/anomaly`) are
+  **non-nav orphan routes** that showcase UI components; they now carry an honest
+  `DemoBanner` pointing to their real wired equivalent (ML → Monitoring Dashboard).
+- **Live system-health indicator** — the sidebar footer and the dashboard
+  "Platform Status" tile poll the three backends' `/health` (proxied under
+  `/healthz/*`) and show real status, replacing the former hardcoded
+  "All Systems Operational" / "16/16 Sessions ✓" strings.
+- **MES dashboards show real data, not placeholders** — the PVD/CMP MES KPI
+  cards derive from `/api/pvd/runs` (or honest `—` where no metric source
+  exists) and their "System Status" panels reflect real `/api/{pvd,cmp}/health`
+  (the previously hardcoded "Connected/Ready/Online" badges + wrong
+  `/api/v1/...` endpoint labels are gone).
+- **Every nav-reachable honest-demo surface is now a real backend** — all 9 of
+  the former banner pages (`grep -rln DemoBanner` over the **nav-reachable**
+  routes → none; only the two orphan demos above retain a disclosure banner):
 
   | Former banner page | How it was made real |
   |---|---|
