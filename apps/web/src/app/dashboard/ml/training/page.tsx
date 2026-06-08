@@ -1,112 +1,330 @@
 'use client'
 
-import { useState } from 'react'
-import { ModelTrainingDashboard } from '@/components/ml/Session14Components'
-import { DemoBanner } from '@/components/DemoBanner'
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Loader2, Cpu, Clock, ListChecks, AlertCircle } from 'lucide-react'
 
-// Generate mock models data
-const generateMockModels = () => {
-  const algorithms = ['random_forest', 'gradient_boosting', 'lightgbm', 'isolation_forest']
-  const statuses = ['deployed', 'ready', 'training', 'archived']
+// Proxy-relative: routes through the Next rewrite (/api/v1/* → backend)
+// instead of hitting the backend directly and tripping CORS.
+const API_BASE_URL = '/api/v1'
 
-  return Array.from({ length: 15 }, (_, i) => ({
-    id: i + 1,
-    name: `VM_Model_${i + 1}`,
-    version: `${Math.floor(i / 3) + 1}.${i % 3}`,
-    type: i % 4 === 3 ? 'anomaly_detection' : 'virtual_metrology',
-    algorithm: algorithms[Math.floor(Math.random() * algorithms.length)],
-    status: statuses[Math.floor(Math.random() * statuses.length)],
-    metrics: {
-      train: {
-        r2: 0.85 + Math.random() * 0.1,
-        rmse: 2 + Math.random() * 3,
-        mae: 1.5 + Math.random() * 2,
-        mape: 3 + Math.random() * 5
-      },
-      test: {
-        r2: 0.80 + Math.random() * 0.1,
-        rmse: 2.5 + Math.random() * 3,
-        mae: 2 + Math.random() * 2,
-        mape: 4 + Math.random() * 5
-      },
-      cv: {
-        r2_mean: 0.82 + Math.random() * 0.08,
-        r2_std: 0.02 + Math.random() * 0.03
-      }
-    },
-    feature_importance: {
-      temperature: 0.25 + Math.random() * 0.1,
-      pressure: 0.20 + Math.random() * 0.1,
-      flow_rate: 0.18 + Math.random() * 0.1,
-      power: 0.15 + Math.random() * 0.1,
-      gas_concentration: 0.12 + Math.random() * 0.08,
-      chamber_pressure: 0.10 + Math.random() * 0.08
-    },
-    deployed_at: i % 2 === 0 ? new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString() : undefined,
-    prediction_count: Math.floor(Math.random() * 10000),
-    drift_detected: Math.random() > 0.7
-  }))
+interface TrainingJob {
+  job_id: string
+  status: string
+  [key: string]: unknown
+}
+
+interface AlgorithmCatalog {
+  regression?: string[]
+  classification?: string[]
+}
+
+interface Preset {
+  name?: string
+  description?: string
+  max_time_minutes?: number
+  algorithms?: string[]
+}
+
+// Map a job status string onto one of the Badge variants.
+function statusVariant(
+  status: string
+): 'default' | 'success' | 'destructive' | 'secondary' | 'warning' | 'outline' {
+  const s = (status || '').toLowerCase()
+  if (s === 'completed' || s === 'succeeded' || s === 'success') return 'success'
+  if (s === 'failed' || s === 'error') return 'destructive'
+  if (s === 'running' || s === 'in_progress') return 'secondary'
+  if (s === 'pending' || s === 'queued') return 'warning'
+  return 'outline'
+}
+
+// Render an arbitrary job field value defensively (job shape may vary).
+function renderValue(value: unknown): string {
+  if (value === null || value === undefined) return '-'
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value)
+    } catch {
+      return String(value)
+    }
+  }
+  return String(value)
 }
 
 export default function TrainingPage() {
-  const [models, setModels] = useState(generateMockModels())
+  const [jobs, setJobs] = useState<TrainingJob[]>([])
+  const [algorithms, setAlgorithms] = useState<AlgorithmCatalog>({})
+  const [presets, setPresets] = useState<Record<string, Preset>>({})
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const handleTrainModel = async (config: any) => {
+  useEffect(() => {
+    let cancelled = false
 
-    // Simulate model training API call
-    await new Promise(resolve => setTimeout(resolve, 3000))
+    async function loadAll() {
+      setIsLoading(true)
+      setError(null)
+      try {
+        const [jobsRes, algosRes, presetsRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/automl/jobs`),
+          fetch(`${API_BASE_URL}/automl/algorithms`),
+          fetch(`${API_BASE_URL}/automl/presets`),
+        ])
 
-    // Add new model to the list
-    const newModel = {
-      id: models.length + 1,
-      name: `VM_Model_${models.length + 1}`,
-      version: '1.0',
-      type: config.model_type,
-      algorithm: config.algorithm,
-      status: 'ready',
-      metrics: {
-        train: {
-          r2: 0.85 + Math.random() * 0.1,
-          rmse: 2 + Math.random() * 3,
-          mae: 1.5 + Math.random() * 2,
-          mape: 3 + Math.random() * 5
-        },
-        test: {
-          r2: 0.80 + Math.random() * 0.1,
-          rmse: 2.5 + Math.random() * 3,
-          mae: 2 + Math.random() * 2,
-          mape: 4 + Math.random() * 5
-        },
-        cv: {
-          r2_mean: 0.82 + Math.random() * 0.08,
-          r2_std: 0.02 + Math.random() * 0.03
-        }
-      },
-      feature_importance: {
-        temperature: 0.25 + Math.random() * 0.1,
-        pressure: 0.20 + Math.random() * 0.1,
-        flow_rate: 0.18 + Math.random() * 0.1,
-        power: 0.15 + Math.random() * 0.1,
-        gas_concentration: 0.12 + Math.random() * 0.08,
-        chamber_pressure: 0.10 + Math.random() * 0.08
-      },
-      deployed_at: undefined,
-      prediction_count: 0,
-      drift_detected: false
+        if (!jobsRes.ok) throw new Error(`Failed to load jobs (HTTP ${jobsRes.status})`)
+        if (!algosRes.ok) throw new Error(`Failed to load algorithms (HTTP ${algosRes.status})`)
+        if (!presetsRes.ok) throw new Error(`Failed to load presets (HTTP ${presetsRes.status})`)
+
+        const jobsData = await jobsRes.json()
+        const algosData = await algosRes.json()
+        const presetsData = await presetsRes.json()
+
+        if (cancelled) return
+
+        setJobs(Array.isArray(jobsData?.jobs) ? jobsData.jobs : [])
+        setAlgorithms(algosData?.algorithms ?? {})
+        setPresets(presetsData?.presets ?? {})
+      } catch (err) {
+        if (cancelled) return
+        setError(err instanceof Error ? err.message : 'Failed to load training data')
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
     }
 
-    setModels(prev => [newModel, ...prev])
+    loadAll()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
-    console.log('Model trained successfully:', newModel)
-  }
+  // Columns shown in the jobs table: job_id + status first, then any other
+  // fields present on the returned jobs (rendered generically).
+  const extraColumns = Array.from(
+    new Set(
+      jobs.flatMap((job) =>
+        Object.keys(job ?? {}).filter((k) => k !== 'job_id' && k !== 'status')
+      )
+    )
+  )
+
+  const regression = algorithms?.regression ?? []
+  const classification = algorithms?.classification ?? []
+  const presetEntries = Object.entries(presets ?? {})
 
   return (
-    <>
-      <DemoBanner message="Demo data — no model-training backend endpoint is wired yet; training progress shown is illustrative. (AutoML, Monitoring, Explainability, and A/B Testing use real endpoints.)" />
-      <ModelTrainingDashboard
-        onTrainModel={handleTrainModel}
-        models={models}
-      />
-    </>
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Model Training</h1>
+        <p className="text-muted-foreground mt-2">
+          Live view of AutoML training jobs, the supported algorithm catalog, and
+          tuning presets.
+        </p>
+      </div>
+
+      {/* Loading state */}
+      {isLoading && (
+        <div className="flex items-center justify-center py-16 text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin mr-3" />
+          <span>Loading training data…</span>
+        </div>
+      )}
+
+      {/* Error state */}
+      {!isLoading && error && (
+        <Card>
+          <CardContent className="flex items-start gap-3 py-6">
+            <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 shrink-0" />
+            <div>
+              <div className="font-semibold text-red-700 mb-1">
+                Could not load training data
+              </div>
+              <div className="text-sm text-muted-foreground">{error}</div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isLoading && !error && (
+        <>
+          {/* Training jobs */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Training Jobs
+              </CardTitle>
+              <CardDescription>
+                {jobs.length} job{jobs.length === 1 ? '' : 's'} from the AutoML pipeline
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {jobs.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <Clock className="h-12 w-12 text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-1">No training jobs yet</h3>
+                  <p className="text-muted-foreground max-w-md mb-4">
+                    No training jobs yet — start one from the AutoML page.
+                  </p>
+                  <Link href="/dashboard/ml/automl">
+                    <Button>Go to AutoML</Button>
+                  </Link>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Job ID</TableHead>
+                      <TableHead>Status</TableHead>
+                      {extraColumns.map((col) => (
+                        <TableHead key={col}>{col}</TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {jobs.map((job, idx) => (
+                      <TableRow key={job?.job_id ?? idx}>
+                        <TableCell className="font-mono text-xs">
+                          {renderValue(job?.job_id)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={statusVariant(job?.status)}>
+                            {renderValue(job?.status)}
+                          </Badge>
+                        </TableCell>
+                        {extraColumns.map((col) => (
+                          <TableCell key={col} className="text-sm">
+                            {renderValue(job?.[col])}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Algorithm catalog */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Cpu className="h-5 w-5" />
+                Algorithm Catalog
+              </CardTitle>
+              <CardDescription>
+                Algorithms supported by the AutoML platform
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <h3 className="text-sm font-semibold mb-2">
+                  Regression{' '}
+                  <span className="text-muted-foreground font-normal">
+                    ({regression.length})
+                  </span>
+                </h3>
+                {regression.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No regression algorithms reported.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {regression.map((algo) => (
+                      <Badge key={algo} variant="secondary">
+                        {algo}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="text-sm font-semibold mb-2">
+                  Classification{' '}
+                  <span className="text-muted-foreground font-normal">
+                    ({classification.length})
+                  </span>
+                </h3>
+                {classification.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No classification algorithms reported.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {classification.map((algo) => (
+                      <Badge key={algo} variant="outline">
+                        {algo}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Presets */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ListChecks className="h-5 w-5" />
+                Training Presets
+              </CardTitle>
+              <CardDescription>
+                Predefined AutoML configurations and time budgets
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {presetEntries.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No presets available.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {presetEntries.map(([key, preset]) => (
+                    <div
+                      key={key}
+                      className="rounded-lg border p-4 flex flex-col h-full"
+                    >
+                      <div className="font-semibold mb-1">
+                        {preset?.name ?? key}
+                      </div>
+                      <p className="text-sm text-muted-foreground flex-1">
+                        {preset?.description ?? 'No description provided.'}
+                      </p>
+                      <div className="mt-3 flex items-center gap-2 flex-wrap">
+                        {typeof preset?.max_time_minutes === 'number' && (
+                          <Badge variant="default">
+                            <Clock className="h-3 w-3 mr-1" />
+                            {preset.max_time_minutes} min
+                          </Badge>
+                        )}
+                        {(preset?.algorithms?.length ?? 0) > 0 && (
+                          <Badge variant="outline">
+                            {preset!.algorithms!.length} algorithms
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
   )
 }
