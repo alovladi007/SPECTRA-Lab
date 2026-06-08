@@ -1,97 +1,159 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Download, FileText, Calendar, CheckCircle2, Clock, AlertCircle,
-  Settings, Database, FileJson, Table, FileSpreadsheet, Package
-} from 'lucide-react'
+import { Download, FileJson, Table as TableIcon, AlertCircle, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { DemoBanner } from '@/components/DemoBanner'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
+import {
+  Table, TableHeader, TableBody, TableHead, TableRow, TableCell,
+} from '@/components/ui/table'
+import { limsAPI, runsAPI, resultsAPI, getErrorMessage } from '@/lib/api-client'
 
-interface ExportJob {
-  id: string
-  name: string
-  format: string
-  dataType: string
-  status: 'Completed' | 'In Progress' | 'Failed' | 'Queued'
-  created: string
-  fileSize?: string
-  recordCount?: number
+type DatasetKey = 'samples' | 'runs' | 'results'
+type FormatKey = 'csv' | 'json'
+
+type Row = Record<string, unknown>
+
+// Each fetcher returns the concrete typed array from its real API client; we
+// widen to `unknown[]` here (always safe) and normalize to Row[] at runtime,
+// avoiding an unsound object-to-index-signature cast.
+const DATASETS: Record<DatasetKey, { label: string; fetch: () => Promise<unknown[]> }> = {
+  samples: { label: 'Samples', fetch: () => limsAPI.samples.list() },
+  runs: { label: 'Runs', fetch: () => runsAPI.list() },
+  results: { label: 'Results', fetch: () => resultsAPI.list() },
 }
 
-// Mock export history
-const generateExportHistory = (): ExportJob[] => {
-  const formats = ['CSV', 'JSON', 'Excel', 'HDF5', 'FAIR']
-  const dataTypes = ['Samples', 'Experiments', 'Results', 'All Data']
-  const statuses: ExportJob['status'][] = ['Completed', 'Completed', 'In Progress', 'Failed']
+/** Coerce an API payload into an array of plain object rows, dropping any
+ *  non-object entries so serialization never sees an unexpected shape. */
+function toRows(payload: unknown): Row[] {
+  if (!Array.isArray(payload)) return []
+  return payload.filter(
+    (item): item is Row => typeof item === 'object' && item !== null,
+  )
+}
 
-  return Array.from({ length: 12 }, (_, i) => {
-    const status = statuses[Math.floor(Math.random() * statuses.length)]
-    return {
-      id: `EXP-${String(i + 1000).padStart(4, '0')}`,
-      name: `Export ${i + 1}`,
-      format: formats[Math.floor(Math.random() * formats.length)],
-      dataType: dataTypes[Math.floor(Math.random() * dataTypes.length)],
-      status,
-      created: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString(),
-      fileSize: status === 'Completed' ? `${(Math.random() * 500 + 10).toFixed(1)} MB` : undefined,
-      recordCount: status === 'Completed' ? Math.floor(Math.random() * 10000 + 100) : undefined
+/** Render a single cell value as a flat string. Nested objects/arrays
+ *  (e.g. a result's `metrics`) are JSON-stringified rather than dropped, so
+ *  no data is silently lost and serialization never throws. */
+function cellToString(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value)
+    } catch {
+      return String(value)
     }
-  })
+  }
+  return String(value)
+}
+
+/** Quote/escape a CSV field per RFC 4180 when it contains a comma, quote,
+ *  CR or LF; otherwise return it as-is. */
+function csvEscape(field: string): string {
+  if (/[",\r\n]/.test(field)) {
+    return `"${field.replace(/"/g, '""')}"`
+  }
+  return field
+}
+
+/** Build the column set from the union of keys across all rows (preserving
+ *  first-seen order), then emit a header row + one row per record. Empty
+ *  input yields a single honest "no rows" marker rather than an empty file. */
+function toCSV(rows: Row[]): string {
+  if (rows.length === 0) return 'no rows'
+  const columns: string[] = []
+  const seen = new Set<string>()
+  for (const row of rows) {
+    for (const key of Object.keys(row)) {
+      if (!seen.has(key)) {
+        seen.add(key)
+        columns.push(key)
+      }
+    }
+  }
+  const lines = [columns.map(csvEscape).join(',')]
+  for (const row of rows) {
+    lines.push(columns.map((col) => csvEscape(cellToString(row[col]))).join(','))
+  }
+  return lines.join('\n')
+}
+
+function serialize(rows: Row[], format: FormatKey): string {
+  if (format === 'json') return JSON.stringify(rows, null, 2)
+  return toCSV(rows)
+}
+
+function triggerDownload(content: string, filename: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 export default function DataExportPage() {
-  const [exportHistory] = useState<ExportJob[]>(generateExportHistory())
-  const [selectedFormat, setSelectedFormat] = useState('csv')
-  const [selectedDataType, setSelectedDataType] = useState('results')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [includeMetadata, setIncludeMetadata] = useState(true)
-  const [includeParameters, setIncludeParameters] = useState(true)
-  const [includeStatistics, setIncludeStatistics] = useState(false)
-
-  const [isExporting, setIsExporting] = useState(false)
+  const [dataset, setDataset] = useState<DatasetKey>('samples')
+  const [format, setFormat] = useState<FormatKey>('csv')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [exported, setExported] = useState<{ dataset: DatasetKey; format: FormatKey } | null>(null)
 
   const handleExport = async () => {
-    setIsExporting(true)
-    // Simulate export
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    setIsExporting(false)
-    alert('Export started! You will be notified when it completes.')
-  }
+    setLoading(true)
+    setError(null)
+    try {
+      const fetched = await DATASETS[dataset].fetch()
+      const safeRows = toRows(fetched)
+      setRows(safeRows)
+      setExported({ dataset, format })
 
-  const getStatusColor = (status: ExportJob['status']) => {
-    switch (status) {
-      case 'Completed': return 'bg-green-100 text-green-800'
-      case 'In Progress': return 'bg-blue-100 text-blue-800'
-      case 'Failed': return 'bg-red-100 text-red-800'
-      case 'Queued': return 'bg-yellow-100 text-yellow-800'
-      default: return 'bg-gray-100 text-gray-800'
+      const content = serialize(safeRows, format)
+      const filename = `${dataset}-${Date.now()}.${format}`
+      const mimeType = format === 'json' ? 'application/json' : 'text/csv'
+      triggerDownload(content, filename, mimeType)
+    } catch (err) {
+      setError(getErrorMessage(err))
+      setRows(null)
+      setExported(null)
+    } finally {
+      setLoading(false)
     }
   }
 
-  const getStatusIcon = (status: ExportJob['status']) => {
-    switch (status) {
-      case 'Completed': return <CheckCircle2 className="w-4 h-4" />
-      case 'In Progress': return <Clock className="w-4 h-4" />
-      case 'Failed': return <AlertCircle className="w-4 h-4" />
-      case 'Queued': return <Clock className="w-4 h-4" />
-      default: return null
+  // Preview columns derived the same way as the CSV writer, so the table the
+  // user sees matches what gets serialized.
+  const previewColumns: string[] = (() => {
+    if (!rows || rows.length === 0) return []
+    const cols: string[] = []
+    const seen = new Set<string>()
+    for (const row of rows.slice(0, 5)) {
+      for (const key of Object.keys(row)) {
+        if (!seen.has(key)) {
+          seen.add(key)
+          cols.push(key)
+        }
+      }
     }
-  }
+    return cols
+  })()
+
+  const serializedPreview =
+    rows && rows.length > 0 && exported
+      ? serialize(rows.slice(0, 5), exported.format)
+      : ''
 
   return (
     <div className="space-y-6">
-      <DemoBanner message="No async data-export-jobs backend exists yet (only per-entity FAIR export and CVD export tasks). The export history and job statuses below are illustrative; the format/scope controls are not wired to a real export queue." />
       {/* Header */}
       <div className="flex items-center gap-4">
         <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
@@ -99,454 +161,189 @@ export default function DataExportPage() {
         </div>
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Data Export</h1>
-          <p className="text-gray-600 mt-1">Export data in various formats for analysis and archival</p>
+          <p className="text-gray-600 mt-1">
+            Export your real org data to CSV or JSON, serialized in your browser
+          </p>
         </div>
       </div>
 
-      <Tabs defaultValue="export" className="w-full">
-        <TabsList>
-          <TabsTrigger value="export">New Export</TabsTrigger>
-          <TabsTrigger value="history">Export History</TabsTrigger>
-          <TabsTrigger value="templates">Templates</TabsTrigger>
-          <TabsTrigger value="scheduled">Scheduled Exports</TabsTrigger>
-        </TabsList>
-
-        {/* New Export Tab */}
-        <TabsContent value="export" className="space-y-6 mt-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Export Configuration */}
-            <div className="lg:col-span-2 space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Export Configuration</CardTitle>
-                  <CardDescription>Configure your data export settings</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  {/* Data Type Selection */}
-                  <div className="space-y-2">
-                    <Label>Data Type</Label>
-                    <Select value={selectedDataType} onValueChange={setSelectedDataType}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="samples">Samples</SelectItem>
-                        <SelectItem value="experiments">Experiments</SelectItem>
-                        <SelectItem value="results">Results</SelectItem>
-                        <SelectItem value="all">All Data</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Date Range */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>From Date</Label>
-                      <Input
-                        type="date"
-                        value={dateFrom}
-                        onChange={(e) => setDateFrom(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>To Date</Label>
-                      <Input
-                        type="date"
-                        value={dateTo}
-                        onChange={(e) => setDateTo(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Format Selection */}
-                  <div className="space-y-2">
-                    <Label>Export Format</Label>
-                    <div className="grid grid-cols-2 gap-4">
-                      <Card
-                        className={`cursor-pointer transition-all ${selectedFormat === 'csv' ? 'border-blue-500 bg-blue-50' : 'hover:border-gray-400'}`}
-                        onClick={() => setSelectedFormat('csv')}
-                      >
-                        <CardContent className="pt-6">
-                          <div className="flex items-center gap-3">
-                            <Table className="w-8 h-8 text-blue-500" />
-                            <div>
-                              <p className="font-semibold">CSV</p>
-                              <p className="text-xs text-muted-foreground">Comma-separated values</p>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      <Card
-                        className={`cursor-pointer transition-all ${selectedFormat === 'json' ? 'border-blue-500 bg-blue-50' : 'hover:border-gray-400'}`}
-                        onClick={() => setSelectedFormat('json')}
-                      >
-                        <CardContent className="pt-6">
-                          <div className="flex items-center gap-3">
-                            <FileJson className="w-8 h-8 text-green-500" />
-                            <div>
-                              <p className="font-semibold">JSON</p>
-                              <p className="text-xs text-muted-foreground">JavaScript Object Notation</p>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      <Card
-                        className={`cursor-pointer transition-all ${selectedFormat === 'excel' ? 'border-blue-500 bg-blue-50' : 'hover:border-gray-400'}`}
-                        onClick={() => setSelectedFormat('excel')}
-                      >
-                        <CardContent className="pt-6">
-                          <div className="flex items-center gap-3">
-                            <FileSpreadsheet className="w-8 h-8 text-green-600" />
-                            <div>
-                              <p className="font-semibold">Excel</p>
-                              <p className="text-xs text-muted-foreground">Microsoft Excel format</p>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      <Card
-                        className={`cursor-pointer transition-all ${selectedFormat === 'hdf5' ? 'border-blue-500 bg-blue-50' : 'hover:border-gray-400'}`}
-                        onClick={() => setSelectedFormat('hdf5')}
-                      >
-                        <CardContent className="pt-6">
-                          <div className="flex items-center gap-3">
-                            <Database className="w-8 h-8 text-purple-500" />
-                            <div>
-                              <p className="font-semibold">HDF5</p>
-                              <p className="text-xs text-muted-foreground">Hierarchical Data Format</p>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      <Card
-                        className={`cursor-pointer transition-all col-span-2 ${selectedFormat === 'fair' ? 'border-blue-500 bg-blue-50' : 'hover:border-gray-400'}`}
-                        onClick={() => setSelectedFormat('fair')}
-                      >
-                        <CardContent className="pt-6">
-                          <div className="flex items-center gap-3">
-                            <Package className="w-8 h-8 text-orange-500" />
-                            <div>
-                              <p className="font-semibold">FAIR Data Package</p>
-                              <p className="text-xs text-muted-foreground">
-                                Findable, Accessible, Interoperable, Reusable format with full metadata
-                              </p>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </div>
-                  </div>
-
-                  {/* Export Options */}
-                  <div className="space-y-3">
-                    <Label>Export Options</Label>
-                    <div className="space-y-2">
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="metadata"
-                          checked={includeMetadata}
-                          onCheckedChange={(checked) => setIncludeMetadata(checked as boolean)}
-                        />
-                        <label
-                          htmlFor="metadata"
-                          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                        >
-                          Include metadata
-                        </label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="parameters"
-                          checked={includeParameters}
-                          onCheckedChange={(checked) => setIncludeParameters(checked as boolean)}
-                        />
-                        <label
-                          htmlFor="parameters"
-                          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                        >
-                          Include experimental parameters
-                        </label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="statistics"
-                          checked={includeStatistics}
-                          onCheckedChange={(checked) => setIncludeStatistics(checked as boolean)}
-                        />
-                        <label
-                          htmlFor="statistics"
-                          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                        >
-                          Include statistical summaries
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Additional Settings */}
-                  {selectedFormat === 'fair' && (
-                    <div className="space-y-2">
-                      <Label>Data Package Description</Label>
-                      <Textarea
-                        placeholder="Describe the contents and purpose of this data export..."
-                        rows={3}
-                      />
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Configuration */}
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <CardTitle>Export your data</CardTitle>
+            <CardDescription>
+              Pick a dataset and format, then generate &amp; download.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="space-y-2">
+              <Label>Dataset</Label>
+              <Select
+                value={dataset}
+                onValueChange={(value) => setDataset(value as DatasetKey)}
+                disabled={loading}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="samples">Samples</SelectItem>
+                  <SelectItem value="runs">Runs</SelectItem>
+                  <SelectItem value="results">Results</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
-            {/* Export Preview */}
-            <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Export Preview</CardTitle>
-                  <CardDescription>Summary of your export</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <Label className="text-muted-foreground">Data Type</Label>
-                    <p className="font-medium capitalize">{selectedDataType}</p>
-                  </div>
-
-                  <div>
-                    <Label className="text-muted-foreground">Format</Label>
-                    <p className="font-medium uppercase">{selectedFormat}</p>
-                  </div>
-
-                  {(dateFrom || dateTo) && (
-                    <div>
-                      <Label className="text-muted-foreground">Date Range</Label>
-                      <p className="font-medium text-sm">
-                        {dateFrom || 'Beginning'} → {dateTo || 'Now'}
-                      </p>
+            <div className="space-y-2">
+              <Label>Format</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <Card
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={format === 'csv'}
+                  className={`cursor-pointer transition-all ${
+                    format === 'csv' ? 'border-blue-500 bg-blue-50' : 'hover:border-gray-400'
+                  }`}
+                  onClick={() => setFormat('csv')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') setFormat('csv')
+                  }}
+                >
+                  <CardContent className="pt-6">
+                    <div className="flex items-center gap-3">
+                      <TableIcon className="w-7 h-7 text-blue-500" />
+                      <div>
+                        <p className="font-semibold">CSV</p>
+                        <p className="text-xs text-muted-foreground">Comma-separated</p>
+                      </div>
                     </div>
-                  )}
+                  </CardContent>
+                </Card>
 
-                  <div>
-                    <Label className="text-muted-foreground">Estimated Records</Label>
-                    <p className="text-2xl font-bold">~2,450</p>
-                  </div>
-
-                  <div>
-                    <Label className="text-muted-foreground">Estimated Size</Label>
-                    <p className="text-2xl font-bold">~125 MB</p>
-                  </div>
-
-                  <Alert>
-                    <AlertCircle className="w-4 h-4" />
-                    <AlertDescription className="text-sm">
-                      Large exports may take several minutes to complete
-                    </AlertDescription>
-                  </Alert>
-
-                  <Button
-                    className="w-full"
-                    size="lg"
-                    onClick={handleExport}
-                    disabled={isExporting}
-                  >
-                    {isExporting ? (
-                      <>
-                        <Clock className="w-4 h-4 mr-2 animate-spin" />
-                        Exporting...
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-4 h-4 mr-2" />
-                        Start Export
-                      </>
-                    )}
-                  </Button>
-                </CardContent>
-              </Card>
-
-              {/* Quick Export Templates */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Quick Templates</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <Button variant="outline" className="w-full justify-start">
-                    <FileText className="w-4 h-4 mr-2" />
-                    All Results (CSV)
-                  </Button>
-                  <Button variant="outline" className="w-full justify-start">
-                    <FileJson className="w-4 h-4 mr-2" />
-                    Recent Experiments (JSON)
-                  </Button>
-                  <Button variant="outline" className="w-full justify-start">
-                    <Package className="w-4 h-4 mr-2" />
-                    Complete Archive (FAIR)
-                  </Button>
-                </CardContent>
-              </Card>
+                <Card
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={format === 'json'}
+                  className={`cursor-pointer transition-all ${
+                    format === 'json' ? 'border-blue-500 bg-blue-50' : 'hover:border-gray-400'
+                  }`}
+                  onClick={() => setFormat('json')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') setFormat('json')
+                  }}
+                >
+                  <CardContent className="pt-6">
+                    <div className="flex items-center gap-3">
+                      <FileJson className="w-7 h-7 text-green-500" />
+                      <div>
+                        <p className="font-semibold">JSON</p>
+                        <p className="text-xs text-muted-foreground">Pretty-printed</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
-          </div>
-        </TabsContent>
 
-        {/* Export History Tab */}
-        <TabsContent value="history" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Export History</CardTitle>
-              <CardDescription>View and download previous exports</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="border-b">
-                    <tr className="text-left">
-                      <th className="pb-3 font-medium text-muted-foreground">ID</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Name</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Format</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Data Type</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Status</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Created</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Size</th>
-                      <th className="pb-3 font-medium text-muted-foreground">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {exportHistory.map((job) => (
-                      <tr key={job.id} className="border-b hover:bg-muted/50 transition-colors">
-                        <td className="py-3">
-                          <span className="font-mono text-sm">{job.id}</span>
-                        </td>
-                        <td className="py-3 font-medium">{job.name}</td>
-                        <td className="py-3">
-                          <Badge variant="outline">{job.format}</Badge>
-                        </td>
-                        <td className="py-3 text-sm">{job.dataType}</td>
-                        <td className="py-3">
-                          <Badge className={getStatusColor(job.status)}>
-                            <div className="flex items-center gap-1">
-                              {getStatusIcon(job.status)}
-                              {job.status}
-                            </div>
-                          </Badge>
-                        </td>
-                        <td className="py-3 text-sm text-muted-foreground">
-                          {new Date(job.created).toLocaleDateString()}
-                        </td>
-                        <td className="py-3 text-sm text-muted-foreground">
-                          {job.fileSize || '-'}
-                        </td>
-                        <td className="py-3">
-                          {job.status === 'Completed' && (
-                            <Button variant="ghost" size="sm">
-                              <Download className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <Button className="w-full" size="lg" onClick={handleExport} disabled={loading}>
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Fetching…
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4 mr-2" />
+                  Generate &amp; Download
+                </>
+              )}
+            </Button>
+
+            {error && (
+              <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>{error}</span>
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+            )}
+          </CardContent>
+        </Card>
 
-        {/* Templates Tab */}
-        <TabsContent value="templates" className="mt-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="cursor-pointer hover:border-blue-500 transition-colors">
-              <CardHeader>
-                <CardTitle className="text-lg">Complete Results Export</CardTitle>
-                <CardDescription>All measurement results with metadata</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Format:</span>
-                    <Badge>CSV</Badge>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Data Type:</span>
-                    <span>Results</span>
-                  </div>
-                </div>
-                <Button className="w-full mt-4" variant="outline">
-                  Use Template
-                </Button>
-              </CardContent>
-            </Card>
+        {/* Preview */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Preview</CardTitle>
+            <CardDescription>
+              {rows === null
+                ? 'Run an export to see what will be downloaded.'
+                : `${rows.length} row${rows.length === 1 ? '' : 's'} from ${
+                    exported ? DATASETS[exported.dataset].label : DATASETS[dataset].label
+                  }${rows.length > 5 ? ' (showing first 5)' : ''}`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {rows === null && (
+              <p className="text-sm text-muted-foreground py-8 text-center">
+                No data fetched yet.
+              </p>
+            )}
 
-            <Card className="cursor-pointer hover:border-blue-500 transition-colors">
-              <CardHeader>
-                <CardTitle className="text-lg">Sample Database</CardTitle>
-                <CardDescription>All samples with tracking info</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Format:</span>
-                    <Badge>Excel</Badge>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Data Type:</span>
-                    <span>Samples</span>
-                  </div>
-                </div>
-                <Button className="w-full mt-4" variant="outline">
-                  Use Template
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card className="cursor-pointer hover:border-blue-500 transition-colors">
-              <CardHeader>
-                <CardTitle className="text-lg">FAIR Data Archive</CardTitle>
-                <CardDescription>Complete dataset for publication</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Format:</span>
-                    <Badge>FAIR</Badge>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Data Type:</span>
-                    <span>All Data</span>
-                  </div>
-                </div>
-                <Button className="w-full mt-4" variant="outline">
-                  Use Template
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        {/* Scheduled Exports Tab */}
-        <TabsContent value="scheduled" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Scheduled Exports</CardTitle>
-              <CardDescription>Automate regular data exports</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12">
-                <Calendar className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-20" />
-                <p className="text-lg font-medium text-muted-foreground mb-2">No scheduled exports</p>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Set up automated exports to run daily, weekly, or monthly
-                </p>
-                <Button>
-                  <Settings className="w-4 h-4 mr-2" />
-                  Create Schedule
-                </Button>
+            {rows !== null && rows.length === 0 && (
+              <div className="flex items-center gap-2 py-8 justify-center text-sm text-muted-foreground">
+                <AlertCircle className="w-4 h-4" />
+                0 rows — nothing to export yet.
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            )}
+
+            {rows !== null && rows.length > 0 && (
+              <div className="space-y-4">
+                {exported && (
+                  <Badge variant="outline" className="uppercase">
+                    {exported.format}
+                  </Badge>
+                )}
+                <div className="overflow-x-auto rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        {previewColumns.map((col) => (
+                          <TableHead key={col} className="whitespace-nowrap">
+                            {col}
+                          </TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.slice(0, 5).map((row, i) => (
+                        <TableRow key={i}>
+                          {previewColumns.map((col) => (
+                            <TableCell
+                              key={col}
+                              className="max-w-[16rem] truncate font-mono text-xs"
+                              title={cellToString(row[col])}
+                            >
+                              {cellToString(row[col])}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <div>
+                  <Label className="text-muted-foreground text-xs">
+                    Serialized preview (first 5 rows)
+                  </Label>
+                  <pre className="mt-1 max-h-72 overflow-auto rounded-md bg-gray-50 p-3 text-xs">
+                    {serializedPreview}
+                  </pre>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }
