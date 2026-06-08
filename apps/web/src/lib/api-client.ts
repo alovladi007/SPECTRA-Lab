@@ -214,6 +214,58 @@ export const runsAPI = {
   get: (runId: string) => fetchAPI<RunSummary>('analysis_proxy', `/api/v1/runs/${runId}`),
 }
 
+/** A job as returned by the process_control orchestrator
+ *  (services/process_control/app/routers/jobs.py:JobStatusResponse). */
+export interface ProcessJob {
+  job_id: string
+  run_id: string
+  job_type: string // ion_implant | rtp | simulation | calibration
+  status: string // queued | running | completed | failed | cancelled | retrying
+  progress: number // 0–100
+  current_step: string
+  created_at: string
+  started_at: string | null
+  completed_at: string | null
+  duration_seconds: number | null
+  error_message: string | null
+  retry_count: number
+  logs_uri: string | null
+  artifacts: Array<Record<string, string>>
+  metadata: Record<string, unknown>
+}
+
+/** Paginated job list (JobListResponse). */
+export interface ProcessJobList {
+  jobs: ProcessJob[]
+  total: number
+  page: number
+  page_size: number
+  has_more: boolean
+}
+
+/**
+ * Cross-cutting job orchestration. Backend: process_control /api/jobs.
+ * These are REAL orchestrator jobs (ion/rtp/etc.); the store is per-process,
+ * so an idle orchestrator returns an empty list (honest, not fabricated).
+ */
+export const jobsAPI = {
+  list: (params?: { job_type?: string; status?: string; page?: number; page_size?: number }) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(
+        Object.entries(params ?? {}).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]),
+      ),
+    ).toString()
+    return fetchAPI<ProcessJobList>('process_control', `/api/jobs${query ? `?${query}` : ''}`)
+  },
+  get: (jobId: string) => fetchAPI<ProcessJob>('process_control', `/api/jobs/${jobId}`),
+  cancel: (jobId: string) =>
+    fetchAPI<{ job_id: string; status: string; message: string }>(
+      'process_control',
+      `/api/jobs/${jobId}/cancel`,
+      { method: 'POST' },
+    ),
+}
+
 /** An analysis result as returned by GET /api/v1/results/
  *  (services/analysis/app/api/results.py:ResultResponse). */
 export interface ResultSummary {

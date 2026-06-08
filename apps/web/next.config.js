@@ -157,6 +157,18 @@ const nextConfig = {
         source: '/api/rtp/:path*',
         destination: 'http://localhost:8003/api/rtp/:path*',
       },
+      // Cross-cutting job orchestration → process_control (8003). The Batch Job
+      // Manager lists/cancels real orchestrator jobs (ion/rtp/etc.). The list
+      // route is mounted at exactly /api/jobs (no trailing slash), so the
+      // slashless source maps straight through; item routes use /api/jobs/{id}.
+      {
+        source: '/api/jobs',
+        destination: 'http://localhost:8003/api/jobs',
+      },
+      {
+        source: '/api/jobs/:path*',
+        destination: 'http://localhost:8003/api/jobs/:path*',
+      },
       {
         source: '/api/v1/instruments/:path*',
         destination: 'http://localhost:8003/api/v1/instruments/:path*',
