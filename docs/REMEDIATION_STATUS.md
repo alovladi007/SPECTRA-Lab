@@ -1,6 +1,6 @@
 # SPECTRA-Lab — Remediation Status
 
-_Last updated: 2026-06-05_
+_Last updated: 2026-06-07_
 
 This document records the state of the platform after the multi-phase
 remediation pass that closed the gaps found in the full 4-dimension audit
@@ -14,8 +14,11 @@ The platform is **functionally whole and honest end-to-end**:
 - Every backend endpoint that *looks* real returns **genuine compute** or an
   explicit `400`/`503`/empty-but-honest response — no silently fabricated data.
 - **Every** characterization method in the nav is backed by real physics.
-- The frontend has **zero silent fakes**: each of the ~68 sidebar routes either
-  fetches real backend data or carries an explicit "demo data" banner.
+- The frontend has **zero silent fakes _and_ zero demo banners**: every one of
+  the ~68 sidebar routes now fetches real backend data. The 9 former honest-demo
+  surfaces (LIMS custody/signatures/reports, fair-export, data/export,
+  simulation/batch, dashboard/spc, ml/training, system/users) were each replaced
+  with a real endpoint (#95–#103).
 - CI now guards the backend (lint, unit/integration tests, migrations) **and**
   the frontend type surface (a ratchet that only tightens).
 
@@ -131,7 +134,7 @@ electrical set.
 
 - **Frontend typecheck ratchet** — CI had zero frontend coverage; now `tsc
   --noEmit` runs on every PR and fails on any new error vs the committed baseline
-  (`apps/web/tsc-baseline.txt`, currently **554**, down from 692 as mock pages
+  (`apps/web/tsc-baseline.txt`, currently **512**, down from 692 as mock pages
   were replaced). Wired into the required `status` gate.
 - **`celery`** declared in root `requirements.txt` (the CI unit env installed only
   root reqs, so task-module imports failed).
@@ -151,16 +154,21 @@ electrical set.
   Structural (XRD/microscopy) method, equipment, instruments, vm-models, PVD/CMP.
 - **Zero silent fakes** — verified by an automated sweep (no page renders
   `Math.random`/`generateMock` data without either a real API call or a banner).
-- **9 honest "demo data" banners** — surfaces with genuinely no backend yet:
+- **Zero "demo data" banners remain** — every one of the 9 honest-demo
+  surfaces has been replaced with a real backend (`grep -rln DemoBanner
+  apps/web/src/app` → none):
 
-  | Banner page | Why |
+  | Former banner page | How it was made real |
   |---|---|
-  | LIMS custody / signatures / reports / fair-export | no chain-of-custody / standalone-signature / report-gen / FAIR-export backend |
-  | data/export | no async export-jobs queue |
-  | simulation/batch | no batch-orchestration backend |
-  | dashboard/spc | illustrative; real SPC is the analysis-spc / process-control SPC services |
-  | ml/training | no training-orchestration endpoint (AutoML covers real training) |
-  | system/users | no user-management endpoint |
+  | LIMS custody | `services/lims/app/api/custody.py` over the existing `CustodyEvent` model (#101) |
+  | LIMS signatures | `services/lims/app/api/signatures.py` e-signature ledger (#95) |
+  | LIMS reports | `services/lims/app/api/reports.py` — on-demand PDF/CSV report engine (#102) |
+  | fair-export | `services/analysis/app/api/v1/fair_routes.py` FAIR export endpoint (#99) |
+  | data/export | client-side export of real fetched data (#100) |
+  | simulation/batch | wired to the real process_control `/api/jobs` orchestrator (#103) |
+  | dashboard/spc | wired to the analysis-spc service (#98) |
+  | ml/training | wired to the AutoML training endpoints (#97) |
+  | system/users | `services/lims/app/api/users.py` org user directory (#95) |
 
 ---
 
@@ -171,10 +179,15 @@ electrical set.
 - **Ellipsometry** is the exact two-phase (bulk) pseudo-dielectric inversion;
   a full n/k/thickness multilayer-model regression is a heavier future
   enhancement (the pseudo-⟨ε⟩ readout is correct and standard as-is).
-- The 9 banner surfaces above need real backends (workflow features, not
-  characterization) to go from honest-demo to live.
-- **Frontend pre-existing type errors (554)** are held flat by the ratchet but
-  not yet driven to zero.
+- All 9 former banner surfaces are now backed by real endpoints (see table
+  above); none remain honest-demo.
+- **Frontend pre-existing type errors (512)** are held flat by the ratchet and
+  driven down as mock pages are replaced (692 → 512), but not yet at zero.
+- **process_control test tree is not yet in the CI matrix** — CI's Unit job runs
+  `services/analysis/tests/unit` and Integration runs `services/analysis/tests/integration`
+  only. The pc tests (e.g. `test_jobs_cancel_resilience.py`) run locally; bringing
+  them into CI needs the pc-local SQLAlchemy models (raw `UUID` columns) made
+  SQLite-compatible first.
 
 ---
 
