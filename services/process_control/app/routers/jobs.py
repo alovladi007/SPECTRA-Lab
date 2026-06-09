@@ -9,7 +9,6 @@ Cross-cutting job management endpoints for:
 These endpoints work with jobs from all process types (Ion, RTP, etc.)
 """
 
-import logging
 from typing import Optional, List
 from datetime import datetime
 
@@ -28,27 +27,7 @@ from app.models.job import (
     JobStore,
     JobType,
 )
-
-logger = logging.getLogger(__name__)
-
-
-def _best_effort(fn, description: str) -> None:
-    """Run a Celery broker control/enqueue call without letting a broker
-    outage fail the request.
-
-    The in-memory JobStore is the source of truth for a job's state; the
-    Celery signal (revoke / apply_async) is a side effect that targets a
-    worker. When the broker or its transport is unreachable (e.g. kombu's
-    redis transport can't import, or Redis is down), the state change has
-    already been committed, so swallowing the broker error keeps the API
-    honest: the job really is cancelled/queued, only the worker wasn't
-    notified. The failure is logged for operators.
-    """
-    try:
-        fn()
-    except Exception as exc:  # noqa: BLE001 - intentionally broad: broker is optional
-        logger.warning("Celery %s failed (broker unavailable?): %s", description, exc)
-
+from app.celery_safe import best_effort as _best_effort
 
 # ============================================================================
 # Router Setup
