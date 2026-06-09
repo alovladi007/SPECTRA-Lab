@@ -109,9 +109,15 @@ def validate_rtp_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
         if duration_s < 0 or duration_s > 300:
             errors.append(f"Segment {i+1}: Duration {duration_s}s out of range [0, 300]")
 
-        # Ramp rate check
-        if i > 0 or "ramp_rate_c_s" in seg:
-            ramp_rate = seg.get("ramp_rate_c_s", abs(target_temp - prev_temp) / max(duration_s, 1))
+        # Ramp rate check. ramp_rate_c_s may be absent OR explicitly null —
+        # a hold segment legitimately carries no ramp, and Pydantic serialises
+        # the optional field as None rather than omitting it. In both cases fall
+        # back to the rate implied by the temperature delta over the duration,
+        # so a valid recipe never 500s here (`abs(None)` used to crash).
+        if i > 0 or seg.get("ramp_rate_c_s") is not None:
+            ramp_rate = seg.get("ramp_rate_c_s")
+            if ramp_rate is None:
+                ramp_rate = abs(target_temp - prev_temp) / max(duration_s, 1)
 
             if target_temp > prev_temp:  # Heating
                 if ramp_rate > 100:

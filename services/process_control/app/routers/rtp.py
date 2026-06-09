@@ -35,6 +35,7 @@ from app.tasks.rtp_tasks import (
     tune_controller,
     validate_rtp_recipe,
 )
+from app.celery_safe import best_effort
 
 # ============================================================================
 # Router Setup
@@ -270,16 +271,21 @@ async def create_rtp_run(
 
     JobStore.create_job(job)
 
-    # Enqueue Celery task
-    execute_rtp_run.apply_async(
-        kwargs={
-            "job_id": job_id,
-            "run_id": run_id,
-            "org_id": user.org_id,
-            "recipe": recipe,
-            "user_id": user.user_id,
-        },
-        task_id=job_id,
+    # Enqueue Celery task. The job is already committed to the JobStore above,
+    # so a broker outage must not 500 this request — the run really is queued,
+    # only the worker wasn't notified. (best_effort logs the failure.)
+    best_effort(
+        lambda: execute_rtp_run.apply_async(
+            kwargs={
+                "job_id": job_id,
+                "run_id": run_id,
+                "org_id": user.org_id,
+                "recipe": recipe,
+                "user_id": user.user_id,
+            },
+            task_id=job_id,
+        ),
+        f"apply_async(rtp, {job_id})",
     )
 
     # Audit log
@@ -590,10 +596,14 @@ async def cancel_rtp_run(
         completed_at=datetime.utcnow(),
     )
 
-    # Revoke Celery task
+    # Revoke Celery task. The job is already marked CANCELLED in the JobStore,
+    # so a broker outage must not 500 this request.
     from app.celery_app import celery_app
 
-    celery_app.control.revoke(job.id, terminate=True)
+    best_effort(
+        lambda: celery_app.control.revoke(job.id, terminate=True),
+        f"revoke({job.id})",
+    )
 
     # Audit log
     AuditLogger.log_access(
