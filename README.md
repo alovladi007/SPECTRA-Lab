@@ -2,7 +2,7 @@
 
 A semiconductor characterization and manufacturing-execution platform. Combines a Python/FastAPI backend, a Next.js 14 frontend, PostgreSQL persistence, and a Celery+Redis async layer into one repo. Covers metrology (electrical, optical, structural, chemical), process control (CVD, PVD, CMP, Diffusion, Oxidation, Ion Implant, RTP), SPC, ML/virtual-metrology, and a LIMS/ELN.
 
-> **Project status (2026-05-02):** core architecture is in place from Sessions 1–17. The repo is currently undergoing structural cleanup and finishing-work to reach production. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) for the phased path and [Phase progress](#phase-progress) below for what's done.
+> **Project status (2026-06-09):** the multi-phase remediation pass is **complete** — the platform is functionally whole and honest end-to-end: real DB-backed login authorizes all three services, every one of the ~68 sidebar routes fetches real backend data, every characterization method is backed by real physics, and there are **zero silently-fabricated values** anywhere in the UI. See [`docs/REMEDIATION_STATUS.md`](docs/REMEDIATION_STATUS.md) for the authoritative current state and the [Remediation pass](#remediation-pass-2026-05--2026-06) section below.
 
 ## Architecture
 
@@ -100,8 +100,8 @@ services/
   shared/                   SQLAlchemy models, JWT/RBAC, SPC engine,
                             test fixtures
 
-alembic/versions/           14 migration files; chain head =
-                            20260531_1200_0014 (schema reconciliation)
+alembic/versions/           15 migration files; chain head =
+                            20260604_1800_0015 (PVD/CMP tables)
 
 infra/                      Prometheus + Grafana provisioning
 k8s/                        Kustomize base + production overlay
@@ -206,7 +206,9 @@ found the platform booted but behaved like a convincing shell: auth couldn't
 complete end-to-end, ~47/87 frontend pages rendered fabricated data, a tier
 of "looks-real" endpoints returned hardcoded numbers, and CI exercised only a
 sliver. The phased fix is in [`docs/REMEDIATION_PLAN.md`](docs/REMEDIATION_PLAN.md);
-progress so far (one PR each, all green on `main`):
+the authoritative end-state is [`docs/REMEDIATION_STATUS.md`](docs/REMEDIATION_STATUS.md).
+**The pass is complete** — every phase landed as its own CI-green PR, one
+branch (`main`) on origin throughout:
 
 | Phase | What | Status |
 |---|---|---|
@@ -215,9 +217,11 @@ progress so far (one PR each, all green on `main`):
 | 1a | **Schema/model reconciliation** — migration 0014; fresh `upgrade head` now == the ORM models (was missing 73 cols / carrying 78 orphaned across 22 tables) | ✅ done (#47) |
 | 2 | **Backend truth** — de-fake every "looks-real" endpoint: RTP/ion 500s, real Deal-Grove oxidation + least-squares calibration, VM predict → real physics engines, CVD tool-status/recipe, a real predictive-maintenance failure estimator, ML monitoring/explainability (removed forced-drift + seeded-random masquerading as live data), oxidation folded into the unified SPC roll-ups; fixed the audit-context bug that 500'd every authenticated write | ✅ done (#50–#54, #57, #58, #59) |
 | 2.x | **Enum name-vs-value sweep** — audited every enum-typed column vs the live DB labels; fixed the `values_callable` bug (DB stores `'horizontal'`, ORM sent `'HORIZONTAL'`) that 500'd create endpoints across oxidation, diffusion, cvd and calibration | ✅ done (#59, #60) |
-| 3 | Frontend wiring — replace the ~47 mock pages with real API calls | ⏳ |
-| 4 | Missing characterization methods (4PP, Hall, DLTS, optical, structural) | ⏳ |
-| 5 | Test/CI/infra hardening — all-service CI, frontend typecheck gate, dep pinning | ⏳ |
+| 3 | **Frontend wiring + proxy fixes** — replaced the ~47 mock pages with real API calls; fixed the Next-14 path-remap + collection-root trailing-slash proxy bugs; PVD/CMP/ion/RTP/chemical wired | ✅ done (#70–#90) |
+| 4 | **Missing characterization methods** — real physics backends + unit tests for 4PP, Hall, solar cell, PCD, DLTS, EBIC (electrical); UV-Vis Tauc, FTIR/Raman, PL, ellipsometry (optical); XRD Bragg/Scherrer, ISO-4287 roughness (structural) | ✅ done |
+| 5 | **Test/CI/infra hardening** — all-service CI, frontend typecheck ratchet (now 512, only tightens), celery pinned, SQLite-compatible test models, numpy-2.0 sweep | ✅ done |
+| 6 | **Honest-demo surfaces → real features** — the 9 remaining banner surfaces each got a real backend: LIMS users/signatures/custody/reports, FAIR export, data export, batch orchestrator, dashboard SPC, ML training | ✅ done (#95–#103) |
+| 7 | **Frontend accuracy pass** — real per-service health indicator (replacing hardcoded "All Systems Operational"/"16/16 Sessions"), honest PVD/CMP MES KPIs, disclosed the two orphan UI-demo pages | ✅ done (#104) |
 
 Demo login after `make seed-db`: `admin@demo.lab` / `admin123` (also pi/engineer/tech/viewer `@demo.lab`).
 
@@ -228,9 +232,11 @@ models exactly (verified — zero residual drift). `make smoke-test` is the
 full-stack regression target.
 
 CD workflow is still disabled (`workflow_dispatch` only) until Phase 8.3
-rebuilds it correctly. As of Phase A1, CI's Lint, Migration Test, Unit
-Tests (3.10/3.11/3.12), Integration Tests, Docker Build, and Security
-jobs are all green on `main`.
+rebuilds it correctly. CI's Lint, Migration Test, Unit Tests
+(3.10/3.11/3.12), Integration Tests, Docker Build, Security, and the
+**Frontend Typecheck** ratchet (added in Phase 5; fails if the `tsc`
+error count regresses past the committed baseline) are all green on
+`main` — 14 required checks per PR.
 
 ## Contributing
 
