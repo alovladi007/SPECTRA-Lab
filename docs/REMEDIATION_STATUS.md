@@ -228,12 +228,12 @@ pass — each its own CI-green PR:
   Unit job runs `services/analysis/tests/unit` (with coverage) **and**
   `services/lims/tests` (`--no-cov`, shared in-memory SQLite — no Postgres
   needed), so the samples/recipes/sops/eln, reports, custody, and
-  users+signatures suites are enforced. The **process_control** tree
-  (e.g. `test_jobs_cancel_resilience.py`, `test_ion_rtp_submit_resilience.py`)
-  still runs locally only; bringing the full pc tree into CI needs the pc-local
-  SQLAlchemy models (raw `UUID` columns) made SQLite-compatible first (the
-  broker-resilience tests themselves touch no DB and could be added as a curated
-  subset sooner).
+  users+signatures suites are enforced. The **process_control**
+  broker-resilience tests (`test_jobs_cancel_resilience.py`,
+  `test_ion_rtp_submit_resilience.py`) also gate now as a curated `--no-cov`
+  subset — they mount routers over the in-memory JobStore and touch no DB. The
+  **full** pc tree is still local-only; bringing it into CI needs the pc-local
+  SQLAlchemy models (raw `UUID` columns) made SQLite-compatible first.
 - The integration job's test step is `continue-on-error: true` (advisory, not
   gating) — a known soft spot to tighten when the integration suite is stable.
 
