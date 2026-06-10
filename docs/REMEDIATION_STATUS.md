@@ -1,6 +1,6 @@
 # SPECTRA-Lab — Remediation Status
 
-_Last updated: 2026-06-07_
+_Last updated: 2026-06-10_
 
 This document records the state of the platform after the multi-phase
 remediation pass that closed the gaps found in the full 4-dimension audit
@@ -22,8 +22,9 @@ The platform is **functionally whole and honest end-to-end**:
 - CI now guards the backend (lint, unit/integration tests, migrations) **and**
   the frontend type surface (a ratchet that only tightens).
 
-**~48 PRs merged** across the pass (#43–#90). One branch (`main`) on origin
-throughout; every change verified live and CI-green before merge.
+**60+ PRs merged** across the pass and the post-remediation hardening that
+followed (#43–#108). One branch (`main`) on origin throughout; every change
+verified live and CI-green before merge.
 
 ---
 
@@ -38,6 +39,7 @@ throughout; every change verified live and CI-green before merge.
 | **3** | Frontend wiring + proxy fixes — kill mock pages / fix the proxy | ✅ complete |
 | **4** | Missing characterization methods — real method backends | ✅ complete |
 | **5** | Test / CI / infra hardening | ✅ complete |
+| **H** | Post-remediation hardening (accuracy, resilience, coverage) | ✅ complete |
 
 ---
 
@@ -147,6 +149,33 @@ electrical set.
 
 ---
 
+## Phase H — Post-remediation hardening
+
+After the remediation closed, a re-audit + verification sweep drove a hardening
+pass — each its own CI-green PR:
+
+- **Honest-demo surfaces → real features** (#95–#103): LIMS users/signatures
+  (#95), the SPC/AutoML/FAIR/data-export wirings, **chain-of-custody** (#101,
+  real `CustodyEvent` backend + page), the **on-demand report engine** (#102,
+  PDF/CSV over real org data), and the **Batch Job Manager** wired to the real
+  `/api/jobs` orchestrator (#103). This took the nav to **zero demo banners**.
+- **Frontend accuracy pass** (#104): replaced hardcoded "All Systems
+  Operational" / "16/16 Sessions" claims (sidebar **and** dashboard) with a
+  **real health poll** of the three backends (`useSystemHealth` → `/healthz/*`);
+  made the PVD/CMP MES KPI cards honest (real counts or `—`, not fabricated `0`)
+  with health-backed status + corrected endpoint labels; and disclosed the two
+  non-nav orphan UI-demo pages (`ml/forecast`, `ml/anomaly`) with honest banners.
+- **Broker resilience** (#106): the standalone ion/RTP submit + cancel endpoints
+  (and the jobs orchestrator) now wrap `apply_async`/`revoke` in a shared
+  `best_effort` helper, so a Celery broker outage can't 500 an already-committed
+  run. Also fixed a real `validate_rtp_recipe` `abs(None)` crash on hold segments.
+- **Test coverage for the new endpoints** (#107, #108): integration suites for
+  every LIMS endpoint added during the arc — chain-of-custody (11 tests) and
+  users + signatures (7 tests) — covering list/create/filter, auth, and org
+  isolation. Full LIMS suite: **39 passing**.
+
+---
+
 ## Final frontend state (every sidebar route)
 
 - **Wired to real backends** — Data/LIMS/STDF, all ML pages, manufacturing MES,
@@ -195,11 +224,18 @@ electrical set.
   above); none remain honest-demo.
 - **Frontend pre-existing type errors (512)** are held flat by the ratchet and
   driven down as mock pages are replaced (692 → 512), but not yet at zero.
-- **process_control test tree is not yet in the CI matrix** — CI's Unit job runs
-  `services/analysis/tests/unit` and Integration runs `services/analysis/tests/integration`
-  only. The pc tests (e.g. `test_jobs_cancel_resilience.py`) run locally; bringing
-  them into CI needs the pc-local SQLAlchemy models (raw `UUID` columns) made
-  SQLite-compatible first.
+- **CI test matrix** — the **analysis** and **LIMS** trees both gate now: CI's
+  Unit job runs `services/analysis/tests/unit` (with coverage) **and**
+  `services/lims/tests` (`--no-cov`, shared in-memory SQLite — no Postgres
+  needed), so the samples/recipes/sops/eln, reports, custody, and
+  users+signatures suites are enforced. The **process_control** tree
+  (e.g. `test_jobs_cancel_resilience.py`, `test_ion_rtp_submit_resilience.py`)
+  still runs locally only; bringing the full pc tree into CI needs the pc-local
+  SQLAlchemy models (raw `UUID` columns) made SQLite-compatible first (the
+  broker-resilience tests themselves touch no DB and could be added as a curated
+  subset sooner).
+- The integration job's test step is `continue-on-error: true` (advisory, not
+  gating) — a known soft spot to tighten when the integration suite is stable.
 
 ---
 

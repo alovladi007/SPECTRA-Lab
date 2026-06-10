@@ -117,6 +117,16 @@ jobs:
         run: |
           pytest services/analysis/tests/unit -v --cov --cov-report=xml --cov-report=term
 
+      # LIMS test tree gates here too. It uses the shared in-memory SQLite
+      # fixture (no Postgres needed), so it belongs in the unit matrix rather
+      # than the integration job. Run as a separate process with --no-cov so it
+      # doesn't perturb the analysis coverage floor (it exercises lims/app, not
+      # analysis/app). Covers samples/recipes/sops/eln, reports, custody,
+      # users + signatures. Previously these ran only locally.
+      - name: Run LIMS tests
+        run: |
+          pytest services/lims/tests -v --no-cov
+
       # Codecov upload removed: this repo has no CODECOV_TOKEN, and codecov's
       # tokenless upload is now rejected ("Token required - not valid tokenless
       # upload") AND the action self-cancels on rejection — which sank the whole

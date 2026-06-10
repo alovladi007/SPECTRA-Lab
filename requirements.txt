@@ -22,6 +22,22 @@ fastapi>=0.100.0
 uvicorn[standard]>=0.23.0
 python-multipart>=0.0.6
 python-jose[cryptography]>=3.3.0
+# Middleware used by all three services' main.py (rate limiting, session
+# signing, structured logging). These were pinned only in the per-service
+# requirements.txt, so a root-only install (and CI's unit job) could not import
+# any service app — `import slowapi` failed. Kept in sync with the per-service
+# pins.
+slowapi>=0.1.9
+itsdangerous>=2.1
+structlog>=24.1
+# Prometheus metrics — setup_metrics() (called at app import in every main.py)
+# needs both; prometheus_client is imported at module level in
+# services/shared/observability/metrics.py.
+prometheus-client>=0.20
+prometheus-fastapi-instrumentator>=7.0
+# httpx — imported at module level in services/shared/auth/jwt.py (OIDC) and by
+# Starlette's TestClient. Was only in the per-service reqs.
+httpx>=0.24,<0.26
 # Password hashing — used directly in services/shared/auth/jwt.py
 # (see the comment there for why we don't use passlib's bcrypt backend).
 bcrypt>=4.0.1
