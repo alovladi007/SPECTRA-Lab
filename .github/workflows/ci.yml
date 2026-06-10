@@ -127,6 +127,19 @@ jobs:
         run: |
           pytest services/lims/tests -v --no-cov
 
+      # process_control broker-resilience tests. The full pc tree can't run in
+      # CI yet (its SQLAlchemy models use raw UUID columns that don't compile on
+      # SQLite), but these two suites are self-contained — they mount routers on
+      # a throwaway app over the in-memory JobStore and touch NO database. Their
+      # only pc-specific transitive dep is kombu (pulled by celery, in root
+      # reqs). Run as a separate --no-cov process so the broker-outage
+      # regressions (submit/cancel must survive a dead broker; #103/#106) gate.
+      - name: Run process_control resilience tests
+        run: |
+          pytest services/process_control/tests/unit/test_jobs_cancel_resilience.py \
+                 services/process_control/tests/unit/test_ion_rtp_submit_resilience.py \
+                 -v --no-cov
+
       # Codecov upload removed: this repo has no CODECOV_TOKEN, and codecov's
       # tokenless upload is now rejected ("Token required - not valid tokenless
       # upload") AND the action self-cancels on rejection — which sank the whole
