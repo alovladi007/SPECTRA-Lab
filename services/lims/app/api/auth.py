@@ -21,15 +21,21 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
+from jose import JWTError
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from services.shared.auth.jwt import create_token_pair, verify_password
+from services.shared.auth.jwt import create_token_pair, decode_token, verify_password
 from services.shared.db.deps import get_current_user, get_db
 from services.shared.db.models import User
 from services.shared.middleware.rate_limit import login_limit
 from services.shared.tenancy import with_admin_tenancy
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
 
 
 def _authenticate(db: Session, email: str, password: str) -> Optional[User]:
@@ -79,6 +85,57 @@ async def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return create_token_pair(
+        user_id=str(user.id),
+        org_id=str(user.organization_id),
+        role=user.role.value,
+        email=user.email,
+    )
+
+
+@router.post("/refresh")
+async def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
+    """Exchange a valid refresh token for a fresh access + refresh pair.
+
+    Enables silent session renewal: the web client calls this shortly before its
+    15-minute access token expires, so an active user is never bounced to /login.
+
+    Unlike the bare ``refresh_access_token`` helper (which re-emits an access
+    token carrying only ``sub``/``org``), this re-validates the user against the
+    DB (must still exist and be active) and mints a FULL token pair via
+    ``create_token_pair`` — so ``role``/``email`` claims are present and the
+    refresh token rotates, sliding the session window forward. A revoked or
+    deactivated user can't refresh (the DB lookup fails → 401).
+    """
+    try:
+        payload = decode_token(body.refresh_token)
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if payload.get("type") != "refresh":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not a refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed refresh token"
+        )
+
+    with with_admin_tenancy(db):
+        user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive"
         )
 
     return create_token_pair(

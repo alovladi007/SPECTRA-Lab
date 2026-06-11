@@ -50,6 +50,13 @@ interface AuthState {
 
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /**
+   * Exchange the stored refresh token for a fresh access + refresh pair.
+   * Resolves on success (state + localStorage updated); on a hard auth failure
+   * it logs out (so the route guard bounces to /login) and rejects. Network
+   * errors reject WITHOUT logging out (the session may still be valid).
+   */
+  refresh: () => Promise<void>;
 
   /** Internal: rehydrate from localStorage. Called once at module load. */
   _hydrate: () => void;
@@ -73,6 +80,24 @@ function isAccessTokenExpired(accessToken: string): boolean {
   } catch {
     return true;
   }
+}
+
+/**
+ * Build the User object from an access token's claims. Not a verification —
+ * the server validates every request; this is just to populate the UI. Shared
+ * by `login` and `refresh` so the two stay in lockstep.
+ */
+function userFromAccessToken(accessToken: string): User {
+  const payload = JSON.parse(atob(accessToken.split(".")[1]));
+  return {
+    id: payload.sub,
+    email: payload.email,
+    name: payload.email.split("@")[0],
+    role: payload.role,
+    // The canonical platform token uses the `org` claim; fall back to
+    // `org_id` for any legacy token shape.
+    organization_id: payload.org ?? payload.org_id,
+  };
 }
 
 /**
@@ -106,12 +131,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   _hydrate: () => {
     const { user, tokens } = readPersistedAuth();
-    // Drop an obviously-dead token (expired, or from a previous backend
-    // whose users no longer exist after the schema reconciliation) at
-    // hydration time rather than optimistically trusting it and getting
-    // bounced to /login by the first 401. Expiry is a cheap local check;
-    // a structurally-broken token also fails decode and is cleared.
-    if (tokens?.access_token && isAccessTokenExpired(tokens.access_token)) {
+
+    // No usable session persisted.
+    if (!tokens?.access_token || !tokens?.refresh_token) {
+      set({ user: null, tokens: null, loading: false, isAuthenticated: false });
+      return;
+    }
+
+    // The refresh token is dead too → the session is unrecoverable; clear it so
+    // we don't optimistically trust it and get bounced on the first 401.
+    if (isAccessTokenExpired(tokens.refresh_token)) {
       if (typeof window !== "undefined") {
         window.localStorage.removeItem(STORAGE_KEY_TOKENS);
         window.localStorage.removeItem(STORAGE_KEY_USER);
@@ -119,7 +148,29 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ user: null, tokens: null, loading: false, isAuthenticated: false });
       return;
     }
-    set({ user, tokens, loading: false, isAuthenticated: !!user && !!tokens });
+
+    // Access token still valid → authenticated right away.
+    if (!isAccessTokenExpired(tokens.access_token)) {
+      set({ user, tokens, loading: false, isAuthenticated: true });
+      return;
+    }
+
+    // Access token expired but the refresh token is still good: keep the
+    // session and silently renew. Stay `loading` so ProtectedRoute shows a
+    // spinner (not the page, not a /login redirect) until the new access token
+    // lands — so no child fires an authed fetch with the dead token.
+    set({ user, tokens, loading: true, isAuthenticated: true });
+    if (typeof window !== "undefined") {
+      void get()
+        .refresh()
+        .catch(() => {
+          // refresh() already logs out on a hard auth failure; for a transient
+          // (network) failure just stop the spinner — the guard/UI can retry.
+          set({ loading: false });
+        });
+    } else {
+      set({ loading: false });
+    }
   },
 
   login: async (email: string, password: string) => {
@@ -141,26 +192,42 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     const tokens: AuthTokens = await response.json();
-
-    // Decode JWT payload (not a verification — that's the server's job).
-    // atob is browser-native; .split('.')[1] is the base64url payload.
-    const payload = JSON.parse(atob(tokens.access_token.split(".")[1]));
-
-    const user: User = {
-      id: payload.sub,
-      email: payload.email,
-      name: payload.email.split("@")[0],
-      role: payload.role,
-      // The canonical platform token uses the `org` claim; fall back to
-      // `org_id` for any legacy token shape.
-      organization_id: payload.org ?? payload.org_id,
-    };
+    const user = userFromAccessToken(tokens.access_token);
 
     if (typeof window !== "undefined") {
       window.localStorage.setItem(STORAGE_KEY_TOKENS, JSON.stringify(tokens));
       window.localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
     }
     set({ user, tokens, loading: false, isAuthenticated: true });
+  },
+
+  refresh: async () => {
+    const { tokens } = get();
+    if (!tokens?.refresh_token) {
+      get().logout();
+      throw new Error("No refresh token");
+    }
+
+    // Network errors propagate WITHOUT clearing the session (transient); only a
+    // real auth rejection (non-2xx) means the refresh token is dead.
+    const response = await fetch("/api/v1/lims/auth/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: tokens.refresh_token }),
+    });
+
+    if (!response.ok) {
+      get().logout();
+      throw new Error("Session expired");
+    }
+
+    const next: AuthTokens = await response.json();
+    const user = userFromAccessToken(next.access_token);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(STORAGE_KEY_TOKENS, JSON.stringify(next));
+      window.localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+    }
+    set({ user, tokens: next, loading: false, isAuthenticated: true });
   },
 
   logout: () => {
@@ -197,6 +264,7 @@ export function useAuth() {
       isAuthenticated: s.isAuthenticated,
       login: s.login,
       logout: s.logout,
+      refresh: s.refresh,
     }),
     shallow,
   );
