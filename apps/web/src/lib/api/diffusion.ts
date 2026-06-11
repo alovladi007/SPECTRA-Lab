@@ -3,7 +3,15 @@
  * TypeScript client for Diffusion REST API
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_ANALYSIS_API_URL || "http://localhost:8001/api/v1";
+// Browser → proxy-relative base ('/api/v1') so requests route through the Next
+// dev proxy (next.config.js rewrites /api/v1/diffusion/* → :8001) instead of a
+// CORS-blocked cross-origin call to :8001. This client's paths omit /api/v1
+// (e.g. `${base}/diffusion/furnaces`), so the browser base carries it. SSR keeps
+// the absolute URL.
+const isBrowser = typeof window !== "undefined";
+const API_BASE_URL = isBrowser
+  ? "/api/v1"
+  : process.env.NEXT_PUBLIC_ANALYSIS_API_URL || "http://localhost:8001/api/v1";
 
 // ============================================================================
 // Types
