@@ -1,4 +1,5 @@
-import { getAccessToken } from '@/lib/api-client';
+"use client"
+
 /**
  * RTP Run Monitor Component
  *
@@ -14,7 +15,7 @@ import { getAccessToken } from '@/lib/api-client';
  * - Run control (pause/resume/cancel)
  */
 
-"use client"
+import { getAccessToken } from '@/lib/api-client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'

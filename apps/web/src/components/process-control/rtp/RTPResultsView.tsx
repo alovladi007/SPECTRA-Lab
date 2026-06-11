@@ -1,4 +1,5 @@
-import { getAccessToken } from '@/lib/api-client';
+"use client"
+
 /**
  * RTP Results View Component
  *
@@ -13,7 +14,7 @@ import { getAccessToken } from '@/lib/api-client';
  * - Report download (PDF/CSV)
  */
 
-"use client"
+import { getAccessToken } from '@/lib/api-client';
 
 import React, { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'

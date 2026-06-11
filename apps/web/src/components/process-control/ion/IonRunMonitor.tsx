@@ -1,4 +1,5 @@
-import { getAccessToken } from '@/lib/api-client';
+"use client"
+
 /**
  * Ion Implantation Run Monitor
  *
@@ -13,7 +14,7 @@ import { getAccessToken } from '@/lib/api-client';
  * - Progress tracking
  */
 
-"use client"
+import { getAccessToken } from '@/lib/api-client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
