@@ -1,4 +1,5 @@
-import { getAccessToken } from '@/lib/api-client';
+"use client"
+
 /**
  * FAIR Export Button Component
  *
@@ -11,7 +12,7 @@ import { getAccessToken } from '@/lib/api-client';
  * - Metadata schema validation
  */
 
-"use client"
+import { getAccessToken } from '@/lib/api-client';
 
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'

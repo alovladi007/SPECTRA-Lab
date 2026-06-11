@@ -1,4 +1,5 @@
-import { getAccessToken } from '@/lib/api-client';
+"use client"
+
 /**
  * Wafer/Lot Explorer Component
  *
@@ -11,7 +12,7 @@ import { getAccessToken } from '@/lib/api-client';
  * - Multi-select capability
  */
 
-"use client"
+import { getAccessToken } from '@/lib/api-client';
 
 import React, { useState, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'

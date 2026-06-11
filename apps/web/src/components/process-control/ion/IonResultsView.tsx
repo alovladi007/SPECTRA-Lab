@@ -1,4 +1,5 @@
-import { getAccessToken } from '@/lib/api-client';
+"use client"
+
 /**
  * Ion Implantation Results View
  *
@@ -11,7 +12,7 @@ import { getAccessToken } from '@/lib/api-client';
  * - Report download functionality
  */
 
-"use client"
+import { getAccessToken } from '@/lib/api-client';
 
 import React, { useState, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'

@@ -1,4 +1,5 @@
-import { getAccessToken } from '@/lib/api-client';
+"use client"
+
 /**
  * Calibration Badges Component
  *
@@ -11,8 +12,7 @@ import { getAccessToken } from '@/lib/api-client';
  * - Calibration history tracking
  */
 
-"use client"
-
+import { getAccessToken } from '@/lib/api-client';
 import React, { useState, useEffect } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
