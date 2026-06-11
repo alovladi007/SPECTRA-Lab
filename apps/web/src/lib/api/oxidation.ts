@@ -3,7 +3,12 @@
  * Thermal oxidation process management with furnaces, recipes, runs, and results
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
+// In the browser, use a proxy-relative base ('') so requests go through the
+// Next dev proxy (next.config.js rewrites /api/v1/oxidation/* → :8001) instead
+// of hitting :8001 cross-origin, which the browser blocks via CORS. SSR / Node
+// keeps an absolute URL. Mirrors the analysis_proxy pattern in lib/api-client.ts.
+const isBrowser = typeof window !== 'undefined'
+const API_BASE_URL = isBrowser ? '' : process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
 
 // Enums matching backend
 export type OxidationFurnaceType = 'horizontal_tube' | 'vertical_tube' | 'batch' | 'rapid_thermal'

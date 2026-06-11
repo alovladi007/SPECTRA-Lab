@@ -3,7 +3,23 @@
  * Equipment calibration tracking, scheduling, and compliance
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
+import { getAccessToken } from '@/lib/api-client'
+
+// Browser → proxy-relative base ('') so requests route through the Next dev
+// proxy (next.config.js rewrites /api/v1/calibration/* → :8001) instead of a
+// CORS-blocked cross-origin call to :8001. SSR keeps the absolute URL.
+const isBrowser = typeof window !== 'undefined'
+const API_BASE_URL = isBrowser ? '' : process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
+
+// Attach the bearer token (browser only) so the analysis service authorizes
+// the request; merge with any caller-supplied headers.
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = isBrowser ? getAccessToken() : ''
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  }
+}
 
 // Enums
 export type CalibrationStatus = 'valid' | 'due_soon' | 'expired'
@@ -106,7 +122,7 @@ class CalibrationAPI {
     if (params?.skip !== undefined) queryParams.append('skip', params.skip.toString())
     if (params?.limit) queryParams.append('limit', params.limit.toString())
 
-    const response = await fetch(`${this.baseUrl}/api/v1/calibration/calibrations?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/calibration/calibrations?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch calibrations: ${response.statusText}`)
     }
@@ -115,7 +131,7 @@ class CalibrationAPI {
 
   // Get specific calibration
   async getCalibration(id: string): Promise<Calibration> {
-    const response = await fetch(`${this.baseUrl}/api/v1/calibration/calibrations/${id}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/calibration/calibrations/${id}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch calibration: ${response.statusText}`)
     }
@@ -126,7 +142,7 @@ class CalibrationAPI {
   async createCalibration(data: CalibrationCreate): Promise<Calibration> {
     const response = await fetch(`${this.baseUrl}/api/v1/calibration/calibrations`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -139,7 +155,7 @@ class CalibrationAPI {
   async updateCalibration(id: string, data: CalibrationUpdate): Promise<Calibration> {
     const response = await fetch(`${this.baseUrl}/api/v1/calibration/calibrations/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -150,7 +166,7 @@ class CalibrationAPI {
 
   // Check equipment calibration status
   async checkEquipmentStatus(equipmentId: string): Promise<CalibrationStatusCheck> {
-    const response = await fetch(`${this.baseUrl}/api/v1/calibration/equipment/${equipmentId}/status`)
+    const response = await fetch(`${this.baseUrl}/api/v1/calibration/equipment/${equipmentId}/status`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to check equipment status: ${response.statusText}`)
     }
@@ -162,7 +178,7 @@ class CalibrationAPI {
     const queryParams = new URLSearchParams()
     if (params?.org_id) queryParams.append('org_id', params.org_id)
 
-    const response = await fetch(`${this.baseUrl}/api/v1/calibration/dashboard?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/calibration/dashboard?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch dashboard: ${response.statusText}`)
     }

@@ -3,7 +3,23 @@
  * Equipment health monitoring, failure prediction, and maintenance tracking
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
+import { getAccessToken } from '@/lib/api-client'
+
+// Browser → proxy-relative base ('') so requests route through the Next dev
+// proxy (next.config.js rewrites /api/v1/predictive-maintenance/* → :8001)
+// instead of a CORS-blocked cross-origin call to :8001. SSR keeps the absolute.
+const isBrowser = typeof window !== 'undefined'
+const API_BASE_URL = isBrowser ? '' : process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
+
+// Attach the bearer token (browser only) so the analysis service authorizes
+// the request; merge with any caller-supplied headers.
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = isBrowser ? getAccessToken() : ''
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  }
+}
 
 // Enums
 export type EquipmentStatus = 'healthy' | 'warning' | 'critical'
@@ -180,7 +196,7 @@ class PredictiveMaintenanceAPI {
     if (params?.sort_by) queryParams.append('sort_by', params.sort_by)
     if (params?.sort_desc !== undefined) queryParams.append('sort_desc', params.sort_desc.toString())
 
-    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/health?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/health?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch health records: ${response.statusText}`)
     }
@@ -189,7 +205,7 @@ class PredictiveMaintenanceAPI {
 
   // Get specific health record
   async getHealthRecord(id: string): Promise<EquipmentHealth> {
-    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/health/${id}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/health/${id}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch health record: ${response.statusText}`)
     }
@@ -200,7 +216,7 @@ class PredictiveMaintenanceAPI {
   async createHealthRecord(data: EquipmentHealthCreate): Promise<EquipmentHealth> {
     const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/health`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -213,7 +229,7 @@ class PredictiveMaintenanceAPI {
   async updateHealthRecord(id: string, data: EquipmentHealthUpdate): Promise<EquipmentHealth> {
     const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/health/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -224,7 +240,7 @@ class PredictiveMaintenanceAPI {
 
   // Get latest health for specific equipment
   async getLatestEquipmentHealth(equipmentId: string): Promise<EquipmentHealth> {
-    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/equipment/${equipmentId}/health`)
+    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/equipment/${equipmentId}/health`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch equipment health: ${response.statusText}`)
     }
@@ -258,7 +274,7 @@ class PredictiveMaintenanceAPI {
     if (params?.sort_by) queryParams.append('sort_by', params.sort_by)
     if (params?.sort_desc !== undefined) queryParams.append('sort_desc', params.sort_desc.toString())
 
-    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/events?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/events?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch maintenance events: ${response.statusText}`)
     }
@@ -269,7 +285,7 @@ class PredictiveMaintenanceAPI {
   async createMaintenanceEvent(data: MaintenanceEventCreate): Promise<MaintenanceEvent> {
     const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/events`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -287,7 +303,7 @@ class PredictiveMaintenanceAPI {
     const queryParams = new URLSearchParams()
     if (params?.org_id) queryParams.append('org_id', params.org_id)
 
-    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/dashboard?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/dashboard?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch dashboard: ${response.statusText}`)
     }
@@ -309,7 +325,7 @@ class PredictiveMaintenanceAPI {
     if (params?.skip !== undefined) queryParams.append('skip', params.skip.toString())
     if (params?.limit) queryParams.append('limit', params.limit.toString())
 
-    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/predictions?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/predictive-maintenance/predictions?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch failure predictions: ${response.statusText}`)
     }
