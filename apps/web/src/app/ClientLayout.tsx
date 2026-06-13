@@ -2,12 +2,19 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Toaster } from 'sonner';
 
 import { createQueryClient } from '@/lib/queryClient';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import ProtectedRoute from '@/components/ProtectedRoute';
 import { initAxe } from '@/lib/a11y';
 import { useTokenRefresh } from '@/hooks/useTokenRefresh';
+
+// The only public route is /login. Everything else requires a session — the
+// app's home (/) just redirects to /dashboard. Listed here so the guard below
+// can let the login page through without a redirect loop.
+const PUBLIC_PATHS = new Set(['/login']);
 
 // Session 7.1: AuthProvider removed. The auth store hydrates from
 // localStorage at module load time (services/web/src/stores/useAuthStore.ts).
@@ -18,6 +25,7 @@ import { useTokenRefresh } from '@/hooks/useTokenRefresh';
 // transient toasts that queryClient + RecipeEditor fire via toast.*.
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
+  const pathname = usePathname();
 
   // Silent session renewal: refresh the 15-min access token before it expires
   // so an active user is never bounced to /login mid-session.
@@ -30,10 +38,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     void initAxe();
   }, []);
 
+  // Gate every authed route at the root so an expired/absent session redirects
+  // to /login instead of rendering pages that fire doomed authed fetches (raw
+  // 401s, e.g. the SPC MES page). This is the single guard for the whole app —
+  // dashboard AND the non-dashboard segments (/samples, /system, /process-
+  // control, /cvd, …). /login is exempt so login itself can render.
+  const isPublic = PUBLIC_PATHS.has(pathname ?? '');
+  const guarded = isPublic ? children : <ProtectedRoute>{children}</ProtectedRoute>;
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        {children}
+        {guarded}
         <Toaster richColors position="top-right" closeButton />
       </QueryClientProvider>
     </ErrorBoundary>
