@@ -117,16 +117,6 @@ jobs:
         run: |
           pytest services/analysis/tests/unit -v --cov --cov-report=xml --cov-report=term
 
-      # LIMS test tree gates here too. It uses the shared in-memory SQLite
-      # fixture (no Postgres needed), so it belongs in the unit matrix rather
-      # than the integration job. Run as a separate process with --no-cov so it
-      # doesn't perturb the analysis coverage floor (it exercises lims/app, not
-      # analysis/app). Covers samples/recipes/sops/eln, reports, custody,
-      # users + signatures. Previously these ran only locally.
-      - name: Run LIMS tests
-        run: |
-          pytest services/lims/tests -v --no-cov
-
       # process_control broker-resilience tests. The full pc tree can't run in
       # CI yet (its SQLAlchemy models use raw UUID columns that don't compile on
       # SQLite), but these two suites are self-contained — they mount routers on
@@ -190,7 +180,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install pytest pytest-asyncio
+          pip install pytest pytest-asyncio pytest-cov
 
       - name: Run database migrations
         env:
@@ -198,13 +188,19 @@ jobs:
         run: |
           alembic upgrade head
 
+      # Real integration suite: the LIMS tests (auth login/refresh, samples,
+      # recipes, sops, eln, reports, custody, users+signatures — 51 tests, full
+      # FastAPI app + DB layer). They belong here, not in the unit matrix.
+      # No continue-on-error: this must gate. The step used to point at
+      # services/analysis/tests/integration — a directory that does not exist —
+      # so it exited 4 and was silently masked, running ZERO tests while
+      # reporting green.
       - name: Run integration tests
         env:
           DATABASE_URL: postgresql://spectra:spectra_test_password@localhost:5432/spectra_test
           REDIS_URL: redis://localhost:6379/0
         run: |
-          pytest services/analysis/tests/integration -v
-        continue-on-error: true
+          pytest services/lims/tests -v --no-cov
 
   # ============================================================================
   # Security Scanning
