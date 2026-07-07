@@ -29,7 +29,11 @@ structlog>=24.1
 
 # Prometheus metrics (Phase 5.2)
 prometheus-client>=0.20
-prometheus-fastapi-instrumentator>=7.0
+# Pinned <7: the 7.x line requires starlette>=0.30, which conflicts with the
+# fastapi==0.104.1 / starlette<0.28 pins (a fresh `pip install` — the Docker
+# build — fails with ResolutionImpossible). 6.1.0 exposes the same Instrumentator
+# API and resolves cleanly with starlette 0.27.
+prometheus-fastapi-instrumentator>=6.1,<7
 
 # Reporting / labels
 jinja2>=3.1
