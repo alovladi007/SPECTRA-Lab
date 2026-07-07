@@ -422,10 +422,16 @@ serve-analysis: ## (Native fallback) Run the Analysis service on http://localhos
 		exit 1; \
 	fi
 	@printf "$(BLUE)Starting analysis service on http://localhost:8001 (Ctrl-C to stop)$(NC)\n"
+	@# analysis uses `from app.X` imports (Dockerfile sets WORKDIR to
+	@# .../services/analysis), same as process_control. Native mode mirrors
+	@# that by putting services/analysis on PYTHONPATH so `app` resolves; the
+	@# repo root (cwd) stays importable for `services.shared.*`. Running
+	@# `services.analysis.app.main:app` with PYTHONPATH=. instead fails with
+	@# ModuleNotFoundError: No module named 'app'.
 	@DATABASE_URL=$(DB_URL_NATIVE) \
 		REDIS_URL=redis://localhost:6379 \
-		PYTHONPATH=. \
-		$(VENV_ANALYSIS)/bin/uvicorn services.analysis.app.main:app \
+		PYTHONPATH=services/analysis \
+		$(VENV_ANALYSIS)/bin/uvicorn app.main:app \
 			--reload --port 8001 --host 0.0.0.0
 
 serve-lims: ## (Native fallback) Run the LIMS service on http://localhost:8002
