@@ -1,20 +1,53 @@
 'use client'
 
 import React, { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Search, Bell, User, Settings, LogOut, HelpCircle, Command } from 'lucide-react'
+import { useAuth } from '@/stores'
+
+interface Notification {
+  id: number
+  title: string
+  message: string
+  time: string
+  unread: boolean
+  type: 'warning' | 'success' | 'info'
+}
+
+// Format a role slug (admin/pi/engineer/technician/viewer) for display.
+function formatRole(role?: string): string {
+  if (!role) return ''
+  if (role === 'pi') return 'Principal Investigator'
+  return role.charAt(0).toUpperCase() + role.slice(1)
+}
+
+// Initials from the user's name, e.g. "Ada Lovelace" → "AL", "admin" → "AD".
+function initials(name?: string): string {
+  if (!name) return '?'
+  const parts = name.trim().split(/\s+/)
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
+  return name.slice(0, 2).toUpperCase()
+}
 
 export function AppHeader() {
+  const router = useRouter()
+  const { user, logout } = useAuth()
   const [showNotifications, setShowNotifications] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
 
-  const notifications = [
-    { id: 1, title: 'SPC Alert', message: 'Sheet resistance out of control limits', time: '2 min ago', unread: true, type: 'warning' },
-    { id: 2, title: 'ML Model Updated', message: 'Thickness VM model v2.1 deployed', time: '15 min ago', unread: true, type: 'success' },
-    { id: 3, title: 'Analysis Complete', message: 'XRD analysis for sample WF-042 completed', time: '1 hour ago', unread: false, type: 'info' },
-    { id: 4, title: 'Drift Detected', message: 'Model drift detected on VM_Etch_Rate', time: '2 hours ago', unread: false, type: 'warning' },
-  ]
-
+  // No notifications backend exists yet, so the feed is honestly empty rather
+  // than showing fabricated alerts. Wire this to a real source when one lands.
+  const notifications: Notification[] = []
   const unreadCount = notifications.filter(n => n.unread).length
+
+  const displayName = user?.name || 'Account'
+  const displayRole = formatRole(user?.role) || 'Signed in'
+  const displayEmail = user?.email || ''
+
+  const handleSignOut = () => {
+    logout()
+    router.push('/login')
+  }
 
   return (
     <header className="bg-white border-b border-gray-200 px-6 py-4">
@@ -70,6 +103,11 @@ export function AppHeader() {
                   <button className="text-xs text-blue-600 hover:text-blue-700">Mark all as read</button>
                 </div>
                 <div className="max-h-96 overflow-y-auto">
+                  {notifications.length === 0 && (
+                    <div className="px-4 py-8 text-center text-sm text-gray-500">
+                      No notifications
+                    </div>
+                  )}
                   {notifications.map((notification) => (
                     <div
                       key={notification.id}
@@ -111,11 +149,11 @@ export function AppHeader() {
               className="flex items-center gap-3 p-2 hover:bg-gray-100 rounded-lg transition-colors"
             >
               <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-                <span className="text-white text-sm font-semibold">JD</span>
+                <span className="text-white text-sm font-semibold">{initials(user?.name)}</span>
               </div>
               <div className="text-left hidden md:block">
-                <p className="text-sm font-medium text-gray-900">John Doe</p>
-                <p className="text-xs text-gray-500">Process Engineer</p>
+                <p className="text-sm font-medium text-gray-900">{displayName}</p>
+                <p className="text-xs text-gray-500">{displayRole}</p>
               </div>
             </button>
 
@@ -123,8 +161,8 @@ export function AppHeader() {
             {showUserMenu && (
               <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
                 <div className="px-4 py-3 border-b border-gray-200">
-                  <p className="text-sm font-medium text-gray-900">John Doe</p>
-                  <p className="text-sm text-gray-500">john.doe@lab.com</p>
+                  <p className="text-sm font-medium text-gray-900">{displayName}</p>
+                  <p className="text-sm text-gray-500">{displayEmail}</p>
                 </div>
                 <div className="py-2">
                   <button className="w-full flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
@@ -141,7 +179,10 @@ export function AppHeader() {
                   </button>
                 </div>
                 <div className="border-t border-gray-200 py-2">
-                  <button className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                  <button
+                    onClick={handleSignOut}
+                    className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                  >
                     <LogOut className="w-4 h-4" />
                     Sign Out
                   </button>
