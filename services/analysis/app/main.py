@@ -31,10 +31,12 @@ from app.api import runs_router, calibrations_router, results_router
 # Import CVD router
 from app.routers.cvd import router as cvd_router
 
-# Import Diffusion router
+# Import Diffusion router (+ un-gated health probe router)
+from app.routers.diffusion import health_router as diffusion_health_router
 from app.routers.diffusion import router as diffusion_router
 
-# Import Oxidation router
+# Import Oxidation router (+ un-gated health probe router)
+from app.routers.oxidation import health_router as oxidation_health_router
 from app.routers.oxidation import router as oxidation_router
 
 # Import SPC router (centralized Statistical Process Control)
@@ -49,7 +51,9 @@ from app.routers.predictive_maintenance import router as predictive_maintenance_
 # Import PVD router (Physical Vapor Deposition)
 from app.modules.pvd.routers import router as pvd_router
 
-# Import CMP router (Chemical Mechanical Planarization)
+# Import CMP router (Chemical Mechanical Planarization). The main router is
+# auth-gated router-wide; the health router stays public for frontend polling.
+from app.modules.cmp.routers import health_router as cmp_health_router
 from app.modules.cmp.routers import router as cmp_router
 
 # Import STDF router (fab production-test-data ingestion)
@@ -202,11 +206,17 @@ app.include_router(structural_router)
 # Register CVD router (already has /api/v1/cvd prefix)
 app.include_router(cvd_router)
 
-# Register Diffusion router (already has /api/v1/diffusion prefix)
+# Register Diffusion router (already has /api/v1/diffusion prefix). The
+# un-gated health router keeps GET /api/v1/diffusion/health public while
+# everything else requires auth.
 app.include_router(diffusion_router)
+app.include_router(diffusion_health_router)
 
-# Register Oxidation router (already has /api/v1/oxidation prefix)
+# Register Oxidation router (already has /api/v1/oxidation prefix). The
+# un-gated health router keeps GET /api/v1/oxidation/health public while
+# everything else requires auth.
 app.include_router(oxidation_router)
+app.include_router(oxidation_health_router)
 
 # Register SPC router (already has /api/v1/spc prefix)
 app.include_router(spc_router, prefix="/api/v1/spc")
@@ -223,8 +233,10 @@ app.include_router(predictive_maintenance_router)
 # Register PVD router (already has /api/pvd prefix)
 app.include_router(pvd_router)
 
-# Register CMP router (already has /api/cmp prefix)
+# Register CMP router (already has /api/cmp prefix). The un-gated health
+# router keeps GET /api/cmp/health public while everything else requires auth.
 app.include_router(cmp_router)
+app.include_router(cmp_health_router)
 
 # Register STDF router (already has /api/v1/stdf prefix)
 app.include_router(stdf_router)

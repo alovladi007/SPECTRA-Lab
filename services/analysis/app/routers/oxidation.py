@@ -19,7 +19,8 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from services.shared.db.deps import get_db, get_current_user
+from services.shared.db.models import User
 from ..tasks.oxidation_tasks import execute_oxidation_run
 from ..models.oxidation import (
     OxidationFurnace,
@@ -49,8 +50,14 @@ from ..schemas.oxidation import (
 
 logger = logging.getLogger(__name__)
 
-# Create router
+# Create router. Every endpoint on it requires an authenticated user
+# (per-endpoint `Depends(get_current_user)`) and derives the organization
+# from the caller's token — never from client-supplied parameters.
 router = APIRouter(prefix="/api/v1/oxidation", tags=["Oxidation Manufacturing"])
+
+# Deliberately UN-gated router for the health probe only (same pattern as
+# app/modules/cmp/routers.py). Registered separately in app/main.py.
+health_router = APIRouter(prefix="/api/v1/oxidation", tags=["Oxidation Manufacturing"])
 
 
 # ============================================================================
@@ -64,10 +71,14 @@ router = APIRouter(prefix="/api/v1/oxidation", tags=["Oxidation Manufacturing"])
 def create_furnace(
     furnace: OxidationFurnaceCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create a new oxidation furnace"""
+    """Create a new oxidation furnace (org derived from the caller's token)"""
     try:
-        db_furnace = OxidationFurnace(**furnace.model_dump())
+        furnace_data = furnace.model_dump()
+        # Never trust a client-supplied org_id — the row belongs to the caller's org.
+        furnace_data["org_id"] = current_user.organization_id
+        db_furnace = OxidationFurnace(**furnace_data)
         db.add(db_furnace)
         db.commit()
         db.refresh(db_furnace)
@@ -83,21 +94,19 @@ def create_furnace(
 
 @router.get("/furnaces", response_model=List[OxidationFurnaceSchema])
 def list_furnaces(
-    org_id: Optional[UUID] = None,
     furnace_type: Optional[str] = None,
     is_active: Optional[bool] = None,
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List oxidation furnaces with filters"""
+    """List oxidation furnaces with filters (scoped to the caller's org)"""
     try:
         query = select(OxidationFurnace)
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(OxidationFurnace.org_id == org_id)
+        # Always scope to the caller's organization (from the token)
+        filters = [OxidationFurnace.org_id == current_user.organization_id]
         if furnace_type:
             filters.append(OxidationFurnace.furnace_type == furnace_type)
         if is_active is not None:
@@ -122,6 +131,7 @@ def list_furnaces(
 def get_furnace(
     furnace_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific furnace by ID"""
     try:
@@ -146,6 +156,7 @@ def update_furnace(
     furnace_id: UUID,
     update_data: OxidationFurnaceUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a furnace"""
     try:
@@ -179,6 +190,7 @@ def update_furnace(
 def get_furnace_status(
     furnace_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get current status of a furnace"""
     try:
@@ -234,8 +246,9 @@ def get_furnace_status(
 def create_recipe(
     recipe: OxidationRecipeCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create a new oxidation recipe"""
+    """Create a new oxidation recipe (org derived from the caller's token)"""
     try:
         # Verify furnace exists
         furnace_query = select(OxidationFurnace).where(OxidationFurnace.id == recipe.furnace_id)
@@ -243,7 +256,10 @@ def create_recipe(
         if not furnace_result.scalar_one_or_none():
             raise HTTPException(status_code=404, detail="Furnace not found")
 
-        db_recipe = OxidationRecipe(**recipe.model_dump())
+        recipe_data = recipe.model_dump()
+        # Never trust a client-supplied org_id — the row belongs to the caller's org.
+        recipe_data["org_id"] = current_user.organization_id
+        db_recipe = OxidationRecipe(**recipe_data)
         db.add(db_recipe)
         db.commit()
         db.refresh(db_recipe)
@@ -261,7 +277,6 @@ def create_recipe(
 
 @router.get("/recipes", response_model=List[OxidationRecipeSchema])
 def list_recipes(
-    org_id: Optional[UUID] = None,
     furnace_id: Optional[UUID] = None,
     oxidation_type: Optional[str] = None,
     application: Optional[str] = None,
@@ -269,15 +284,14 @@ def list_recipes(
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List oxidation recipes with filters"""
+    """List oxidation recipes with filters (scoped to the caller's org)"""
     try:
         query = select(OxidationRecipe).options(joinedload(OxidationRecipe.furnace))
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(OxidationRecipe.org_id == org_id)
+        # Always scope to the caller's organization (from the token)
+        filters = [OxidationRecipe.org_id == current_user.organization_id]
         if furnace_id:
             filters.append(OxidationRecipe.furnace_id == furnace_id)
         if oxidation_type:
@@ -306,6 +320,7 @@ def list_recipes(
 def get_recipe(
     recipe_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific recipe by ID"""
     try:
@@ -334,6 +349,7 @@ def update_recipe(
     recipe_id: UUID,
     update_data: OxidationRecipeUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a recipe"""
     try:
@@ -372,8 +388,9 @@ def update_recipe(
 def create_run(
     run: OxidationRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create a new oxidation run"""
+    """Create a new oxidation run (org derived from the caller's token)"""
     try:
         # Verify recipe exists
         recipe_query = select(OxidationRecipe).where(OxidationRecipe.id == run.recipe_id)
@@ -389,6 +406,8 @@ def create_run(
 
         # Generate run number if not provided
         run_data = run.model_dump()
+        # Never trust a client-supplied org_id — the run belongs to the caller's org.
+        run_data["org_id"] = current_user.organization_id
         if not run_data.get("run_number"):
             run_data["run_number"] = (
                 f"OXI-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
@@ -421,8 +440,9 @@ def create_run(
 def create_batch_runs(
     batch: OxidationBatchRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create multiple runs for a batch of wafers"""
+    """Create multiple runs for a batch of wafers (org derived from the caller's token)"""
     try:
         # Verify recipe and furnace exist
         recipe_query = select(OxidationRecipe).where(OxidationRecipe.id == batch.recipe_id)
@@ -443,7 +463,8 @@ def create_batch_runs(
                 run_number=run_number,
                 recipe_id=batch.recipe_id,
                 furnace_id=batch.furnace_id,
-                org_id=batch.org_id,
+                # Org comes from the token, never from the request body.
+                org_id=current_user.organization_id,
                 lot_id=batch.lot_id,
                 wafer_ids=[wafer_id],
                 wafer_count=1,
@@ -471,7 +492,6 @@ def create_batch_runs(
 
 @router.get("/runs", response_model=List[OxidationRunSchema])
 def list_runs(
-    org_id: Optional[UUID] = None,
     furnace_id: Optional[UUID] = None,
     recipe_id: Optional[UUID] = None,
     status_filter: Optional[str] = Query(None, alias="status"),
@@ -483,17 +503,16 @@ def list_runs(
     sort_by: str = "created_at",
     sort_desc: bool = True,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List oxidation runs with filters and pagination"""
+    """List oxidation runs with filters and pagination (scoped to the caller's org)"""
     try:
         query = select(OxidationRun).options(
             joinedload(OxidationRun.recipe), joinedload(OxidationRun.furnace)
         )
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(OxidationRun.org_id == org_id)
+        # Always scope to the caller's organization (from the token)
+        filters = [OxidationRun.org_id == current_user.organization_id]
         if furnace_id:
             filters.append(OxidationRun.furnace_id == furnace_id)
         if recipe_id:
@@ -530,6 +549,7 @@ def list_runs(
 def get_run(
     run_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific run by ID with relationships"""
     try:
@@ -558,6 +578,7 @@ def update_run(
     run_id: UUID,
     update_data: OxidationRunUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a run"""
     try:
@@ -600,6 +621,7 @@ def update_run(
 def create_result(
     result_data: OxidationResultCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Create an oxidation result"""
     try:
@@ -630,6 +652,7 @@ def create_result(
 def get_results_for_run(
     run_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get all results for a specific run"""
     try:
@@ -648,6 +671,7 @@ def get_results_for_run(
 def get_result(
     result_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific result by ID"""
     try:
@@ -676,6 +700,7 @@ def update_result(
     result_id: UUID,
     update_data: OxidationResultUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a result"""
     try:
@@ -714,15 +739,17 @@ def update_result(
 def get_analytics(
     request: OxidationAnalyticsRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Get analytics for oxidation metrics"""
+    """Get analytics for oxidation metrics (scoped to the caller's org)"""
     try:
         # Build query based on metric
         # This is a simplified version - real implementation would need more complex aggregations
         query = select(OxidationResult).join(OxidationRun)
 
-        # Apply filters
-        filters = [OxidationRun.org_id == request.org_id]
+        # Always scope to the caller's organization (from the token); any
+        # org_id in the request body is ignored.
+        filters = [OxidationRun.org_id == current_user.organization_id]
         if request.furnace_id:
             filters.append(OxidationRun.furnace_id == request.furnace_id)
         if request.recipe_id:
@@ -781,9 +808,9 @@ def get_analytics(
 # ============================================================================
 
 
-@router.get("/health")
+@health_router.get("/health")
 def health_check():
-    """Health check endpoint"""
+    """Health check endpoint (deliberately unauthenticated liveness probe)"""
     return {
         "status": "healthy",
         "service": "oxidation-manufacturing",

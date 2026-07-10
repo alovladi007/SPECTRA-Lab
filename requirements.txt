@@ -11,6 +11,11 @@ scipy>=1.11.0
 # Database
 sqlalchemy>=2.0.0
 psycopg2-binary>=2.9.0
+# Async driver imported at module level by analysis' tasks chain
+# (app/tasks/cvd_tasks.py); without it, importing any analysis router that
+# touches app.tasks fails in the root-reqs-only CI unit env. Kept in sync
+# with services/analysis/requirements.txt.
+asyncpg>=0.29
 alembic>=1.11.0
 
 # Instrument control

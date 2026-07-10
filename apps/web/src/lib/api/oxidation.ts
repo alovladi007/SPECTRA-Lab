@@ -3,12 +3,24 @@
  * Thermal oxidation process management with furnaces, recipes, runs, and results
  */
 
+import { getAccessToken } from '@/lib/api-client'
+
 // In the browser, use a proxy-relative base ('') so requests go through the
 // Next dev proxy (next.config.js rewrites /api/v1/oxidation/* → :8001) instead
 // of hitting :8001 cross-origin, which the browser blocks via CORS. SSR / Node
 // keeps an absolute URL. Mirrors the analysis_proxy pattern in lib/api-client.ts.
 const isBrowser = typeof window !== 'undefined'
 const API_BASE_URL = isBrowser ? '' : process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001'
+
+// Attach the bearer token (browser only) so the analysis service authorizes
+// the request; merge with any caller-supplied headers.
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = isBrowser ? getAccessToken() : ''
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  }
+}
 
 // Enums matching backend
 export type OxidationFurnaceType = 'horizontal_tube' | 'vertical_tube' | 'batch' | 'rapid_thermal'
@@ -267,7 +279,7 @@ class OxidationAPI {
     const queryParams = new URLSearchParams()
     if (params?.org_id) queryParams.append('org_id', params.org_id)
 
-    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/furnaces?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/furnaces?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch furnaces: ${response.statusText}`)
     }
@@ -275,7 +287,7 @@ class OxidationAPI {
   }
 
   async getFurnace(furnaceId: string): Promise<OxidationFurnace> {
-    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/furnaces/${furnaceId}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/furnaces/${furnaceId}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch furnace: ${response.statusText}`)
     }
@@ -285,7 +297,7 @@ class OxidationAPI {
   async createFurnace(data: OxidationFurnaceCreate): Promise<OxidationFurnace> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/furnaces`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -297,7 +309,7 @@ class OxidationAPI {
   async updateFurnace(furnaceId: string, data: OxidationFurnaceUpdate): Promise<OxidationFurnace> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/furnaces/${furnaceId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -312,7 +324,7 @@ class OxidationAPI {
     if (params?.org_id) queryParams.append('org_id', params.org_id)
     if (params?.furnace_id) queryParams.append('furnace_id', params.furnace_id)
 
-    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/recipes?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/recipes?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch recipes: ${response.statusText}`)
     }
@@ -320,7 +332,7 @@ class OxidationAPI {
   }
 
   async getRecipe(recipeId: string): Promise<OxidationRecipe> {
-    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/recipes/${recipeId}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/recipes/${recipeId}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch recipe: ${response.statusText}`)
     }
@@ -330,7 +342,7 @@ class OxidationAPI {
   async createRecipe(data: OxidationRecipeCreate): Promise<OxidationRecipe> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/recipes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -342,7 +354,7 @@ class OxidationAPI {
   async updateRecipe(recipeId: string, data: OxidationRecipeUpdate): Promise<OxidationRecipe> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/recipes/${recipeId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -359,7 +371,7 @@ class OxidationAPI {
     if (params?.status) queryParams.append('status', params.status)
     if (params?.limit) queryParams.append('limit', params.limit.toString())
 
-    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/runs?${queryParams}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/runs?${queryParams}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch runs: ${response.statusText}`)
     }
@@ -367,7 +379,7 @@ class OxidationAPI {
   }
 
   async getRun(runId: string): Promise<OxidationRun> {
-    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/runs/${runId}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/runs/${runId}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch run: ${response.statusText}`)
     }
@@ -377,7 +389,7 @@ class OxidationAPI {
   async createRun(data: OxidationRunCreate): Promise<OxidationRun> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/runs`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -389,7 +401,7 @@ class OxidationAPI {
   async updateRun(runId: string, data: OxidationRunUpdate): Promise<OxidationRun> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/runs/${runId}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -401,7 +413,7 @@ class OxidationAPI {
   async createBatchRuns(data: OxidationBatchRunRequest): Promise<OxidationBatchRunResponse> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/runs/batch`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -412,7 +424,7 @@ class OxidationAPI {
 
   // Result endpoints
   async getRunResults(runId: string): Promise<OxidationResult[]> {
-    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/results/run/${runId}`)
+    const response = await fetch(`${this.baseUrl}/api/v1/oxidation/results/run/${runId}`, { headers: authHeaders() })
     if (!response.ok) {
       throw new Error(`Failed to fetch run results: ${response.statusText}`)
     }
@@ -422,7 +434,7 @@ class OxidationAPI {
   async createResult(data: OxidationResultCreate): Promise<OxidationResult> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/results`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {
@@ -435,7 +447,7 @@ class OxidationAPI {
   async getAnalytics(data: OxidationAnalyticsRequest): Promise<OxidationAnalyticsResponse> {
     const response = await fetch(`${this.baseUrl}/api/v1/oxidation/analytics`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(data),
     })
     if (!response.ok) {

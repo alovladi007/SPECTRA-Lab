@@ -11,11 +11,16 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.v1.fair_routes import router
+from services.shared.db.deps import get_current_user
 
 
 def _client() -> TestClient:
     app = FastAPI()
     app.include_router(router)
+    # The router is auth-gated router-wide (see
+    # test_anonymous_write_lockdown.py for the rejection path); these tests
+    # exercise the export engine itself, so stub the authenticated user.
+    app.dependency_overrides[get_current_user] = lambda: object()
     return TestClient(app)
 
 

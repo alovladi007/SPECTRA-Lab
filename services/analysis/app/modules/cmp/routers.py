@@ -7,12 +7,23 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 import logging
 
-from services.shared.db.deps import get_db
+from services.shared.db.deps import get_current_user, get_db
 from app.modules.cmp import services, schemas
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/cmp", tags=["CMP Analytics"])
+# All CMP analytics endpoints require an authenticated user (same pattern as
+# the sibling PVD router). The dependency lives on the router itself so every
+# current and future route is gated by default.
+router = APIRouter(
+    prefix="/api/cmp",
+    tags=["CMP Analytics"],
+    dependencies=[Depends(get_current_user)],
+)
+
+# Deliberately UN-gated router for the health probe only: the frontend polls
+# /api/cmp/health without credentials. Registered separately in app/main.py.
+health_router = APIRouter(prefix="/api/cmp", tags=["CMP Analytics"])
 
 
 # ============================================================================
@@ -326,7 +337,7 @@ async def create_doe_plan(request: schemas.CMPDoePlanCreate, db: Session = Depen
 # ============================================================================
 
 
-@router.get("/health")
+@health_router.get("/health")
 async def health_check():
-    """Health check"""
+    """Health check (public — polled unauthenticated by the frontend)"""
     return {"status": "healthy", "module": "cmp"}
