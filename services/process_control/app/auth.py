@@ -19,7 +19,28 @@ from pydantic import BaseModel, Field
 # ============================================================================
 
 # JWT configuration
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-in-production")
+# Unified platform JWT secret. The PRIMARY validation path in decode_token()
+# goes through services.shared.auth.jwt (env JWT_SECRET, fail-closed in prod);
+# this local secret only signs/verifies the LEGACY pc token shape. It
+# historically read JWT_SECRET_KEY with a public literal default — meaning a
+# production deploy that forgot the var accepted tokens forged with a string
+# anyone can read in this repo. Now: honor JWT_SECRET_KEY, fall back to the
+# shared JWT_SECRET, and in production refuse unset/placeholder values.
+from services.shared.config import KNOWN_BAD_SECRETS, is_production, require_secret
+
+if is_production():
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or require_secret("JWT_SECRET")
+    if JWT_SECRET_KEY in KNOWN_BAD_SECRETS:
+        raise RuntimeError(
+            "JWT_SECRET_KEY resolves to a known-bad placeholder in production; "
+            "set a real secret (openssl rand -base64 48)."
+        )
+else:
+    JWT_SECRET_KEY = (
+        os.getenv("JWT_SECRET_KEY")
+        or os.getenv("JWT_SECRET")
+        or "dev-secret-key-change-in-production"
+    )
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_HOURS = 24
 

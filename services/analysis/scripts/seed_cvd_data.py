@@ -10,7 +10,15 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 # Add parent directories to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
+# Cache stdlib logging BEFORE putting services/shared on sys.path — shared
+# has a top-level logging.py that would otherwise shadow the stdlib module.
+import logging as _stdlib_logging  # noqa: F401
+
+# services/shared (fixed: the old parent^4/"shared" pointed at a repo layout
+# that no longer exists, so this script could not run at all).
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "shared"))
+# Repo root, so `services.shared.*` (used by app.models.*) also resolves.
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from sqlalchemy import create_engine, text
@@ -31,10 +39,13 @@ DATABASE_URL = os.getenv(
 
 
 def create_tables(engine):
-    """Create all CVD tables"""
-    print("Creating CVD tables...")
-    Base.metadata.create_all(bind=engine)
-    print("✓ Tables created")
+    """Schema is alembic-owned — do NOT create_all here.
+
+    create_all silently materializes tables outside the migration chain and
+    causes model/migration drift. Run `alembic upgrade head` first; this
+    seed only inserts rows into tables the migrations created.
+    """
+    print("Skipping create_all (schema is alembic-owned; run `alembic upgrade head`)")
 
 
 def clean_existing_data(session: Session):
@@ -436,6 +447,12 @@ def seed_spc_series(session: Session, org_id: str, recipe_ids: dict) -> None:
 
 
 def main():
+    # HARD production guard: seeds demo/synthetic process data and must never
+    # run against a production database.
+    import os as _os
+
+    if _os.getenv("ENVIRONMENT", "development").lower() == "production":
+        raise SystemExit("REFUSED: seed script must not run with ENVIRONMENT=production.")
     """Main seeding function"""
     print("=" * 60)
     print("CVD Platform - Database Seeding")
