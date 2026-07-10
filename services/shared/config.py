@@ -36,6 +36,9 @@ from typing import Optional
 KNOWN_BAD_SECRETS = frozenset(
     {
         "dev-secret-change-in-production",
+        # process_control's historical local default (note the extra "key-");
+        # rejected so a prod deploy can never fall back to a public string.
+        "dev-secret-key-change-in-production",
         "spectra123",
         "admin",
         "spectra",

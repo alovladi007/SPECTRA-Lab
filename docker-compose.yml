@@ -1,7 +1,6 @@
 # docker-compose.yml
 # SPECTRA-Lab Platform - Session 17 Development Environment
-
-version: '3.8'
+# (No `version:` key — obsolete in Compose v2 and ignored with a warning.)
 
 services:
   # PostgreSQL Database
@@ -51,8 +50,15 @@ services:
     container_name: spectra-keycloak
     profiles: ["auth"]
     environment:
-      - KEYCLOAK_ADMIN=admin
-      - KEYCLOAK_ADMIN_PASSWORD=admin
+      # Admin credentials are env-driven — the hardcoded admin/admin literal
+      # was a committed weak credential even behind the opt-in profile.
+      # Defaults to EMPTY (not a `:?` hard-require: compose interpolates all
+      # services at config time regardless of profiles, so `:?` would break
+      # `docker compose up` for people not using the auth profile). Keycloak
+      # itself refuses to bootstrap with an empty admin password, so this
+      # still fails closed exactly when the profile is actually used.
+      - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-}
       - KC_HOSTNAME=localhost
       - KC_HOSTNAME_STRICT=false
       - KC_HTTP_ENABLED=true

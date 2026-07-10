@@ -609,6 +609,14 @@ def seed_demo_data(session: Session):
 
 
 if __name__ == "__main__":
+    # HARD production guard: this script creates well-known demo credentials —
+    # including a full ADMIN (admin@demo.lab / admin123). Running it against a
+    # production database would plant a public backdoor.
+    if os.getenv("ENVIRONMENT", "development").lower() == "production":
+        sys.exit(
+            "REFUSED: seed_demo.py creates known demo credentials (incl. an admin) "
+            "and must never run with ENVIRONMENT=production."
+        )
     try:
         session = SessionLocal()
         seed_demo_data(session)

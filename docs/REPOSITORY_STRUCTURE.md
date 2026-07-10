@@ -551,17 +551,17 @@ help: ## Show this help
 
 # Development
 dev-up: ## Start development environment
-	docker-compose -f infra/docker/docker-compose.yml up -d
+	docker compose up -d
 	@echo "Services started. Web: http://localhost:3000"
 
 dev-down: ## Stop development environment
-	docker-compose -f infra/docker/docker-compose.yml down
+	docker compose down
 
 dev-logs: ## Tail logs
-	docker-compose -f infra/docker/docker-compose.yml logs -f
+	docker compose logs -f
 
 dev-reset: ## Reset database and start fresh
-	docker-compose -f infra/docker/docker-compose.yml down -v
+	docker compose down -v
 	make dev-up
 	sleep 5
 	make seed-db
@@ -597,7 +597,7 @@ format: ## Format all code
 
 # Build
 build: ## Build all Docker images
-	docker-compose -f infra/docker/docker-compose.yml build
+	docker compose build
 
 # Deployment (example - customize per environment)
 deploy-staging: ## Deploy to staging
