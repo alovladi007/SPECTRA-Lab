@@ -632,8 +632,9 @@ def update_run(
 def create_telemetry(
     telemetry: CVDTelemetryCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a single telemetry point"""
+    """Create a single telemetry point (requires engineer role or above)"""
     try:
         db_telemetry = CVDTelemetry(**telemetry.model_dump())
         db.add(db_telemetry)
@@ -652,8 +653,9 @@ def create_telemetry(
 def create_telemetry_bulk(
     bulk_data: CVDTelemetryBulkCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Bulk insert telemetry points"""
+    """Bulk insert telemetry points (requires engineer role or above)"""
     try:
         db_telemetry_list = [CVDTelemetry(**point.model_dump()) for point in bulk_data.data_points]
 
@@ -680,6 +682,7 @@ def get_telemetry_for_run(
     skip: int = 0,
     limit: int = 10000,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get telemetry data for a run"""
     try:
@@ -824,8 +827,9 @@ async def websocket_telemetry_stream(
 def create_result(
     result: CVDResultCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a CVD result (metrology data)"""
+    """Create a CVD result (metrology data; requires engineer role or above)"""
     try:
         db_result = CVDResult(**result.model_dump())
         db.add(db_result)
@@ -845,6 +849,7 @@ def create_result(
 def get_results_for_run(
     run_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get all results for a run"""
     try:
@@ -870,8 +875,9 @@ def get_results_for_run(
 def create_spc_series(
     series: CVDSPCSeriesCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create an SPC control chart series"""
+    """Create an SPC control chart series (requires engineer role or above)"""
     try:
         db_series = CVDSPCSeries(**series.model_dump())
         db.add(db_series)
@@ -889,22 +895,19 @@ def create_spc_series(
 
 @router.get("/spc/series", response_model=List[CVDSPCSeriesSchema])
 def list_spc_series(
-    org_id: Optional[UUID] = None,
-    organization_id: Optional[UUID] = None,  # Alias for org_id
     process_mode_id: Optional[UUID] = None,
     metric_name: Optional[str] = None,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List SPC series"""
+    """List SPC series (org-scoped from the caller's token — the former
+    client-supplied org_id/organization_id params returned every org's rows
+    when omitted)."""
     try:
         query = select(CVDSPCSeries)
 
-        # Use organization_id as fallback if org_id not provided
-        effective_org_id = org_id or organization_id
-
-        filters = []
-        if effective_org_id:
-            filters.append(CVDSPCSeries.org_id == effective_org_id)
+        # Org ALWAYS comes from the authenticated token, never the client.
+        filters = [CVDSPCSeries.org_id == current_user.organization_id]
         if process_mode_id:
             filters.append(CVDSPCSeries.process_mode_id == process_mode_id)
         if metric_name:
@@ -927,8 +930,9 @@ def list_spc_series(
 def create_spc_point(
     point: CVDSPCPointCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Add a point to an SPC series"""
+    """Add a point to an SPC series (requires engineer role or above)"""
     try:
         db_point = CVDSPCPoint(**point.model_dump())
         db.add(db_point)
@@ -948,6 +952,7 @@ def get_spc_points(
     series_id: UUID,
     limit: int = 1000,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get points for an SPC series"""
     try:
@@ -977,8 +982,9 @@ def get_spc_points(
 def get_analytics(
     request: CVDAnalyticsRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Get analytics data for specified metric"""
+    """Get analytics data for specified metric (requires engineer role or above)"""
     try:
         # Build query based on metric
         if request.metric == "thickness":

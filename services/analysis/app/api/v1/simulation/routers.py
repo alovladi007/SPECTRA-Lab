@@ -12,12 +12,14 @@ Expected endpoints:
 - GET /simulation/results/{simulation_id} - Get simulation results
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from typing import Dict, List, Optional
 import uuid
 import logging
 from datetime import datetime
 import numpy as np
+
+from services.shared.db.deps import get_current_user
 
 from .schemas import (
     DiffusionRequest,
@@ -57,7 +59,18 @@ except Exception as e:
     logger = logging.getLogger(__name__)
     logger.warning(f"Database not available, using in-memory storage: {e}")
 
-router = APIRouter(prefix="/simulation", tags=["Simulation"])
+# All simulation endpoints require an authenticated user (same pattern as
+# app/modules/cmp/routers.py). Compute-only surface: any authenticated user
+# may run them — no role guard. Mounted under /api/v1 in app/main.py.
+router = APIRouter(
+    prefix="/simulation",
+    tags=["Simulation"],
+    dependencies=[Depends(get_current_user)],
+)
+
+# Deliberately UN-gated router for the health probe only. Registered
+# separately in app/main.py (same /api/v1 mount prefix).
+health_router = APIRouter(prefix="/simulation", tags=["Simulation"])
 
 # In-memory storage (fallback when database unavailable)
 jobs_db: Dict[str, Dict] = {}
@@ -457,7 +470,7 @@ async def list_jobs(limit: int = 50):
 # ============================================================================
 
 
-@router.get("/health")
+@health_router.get("/health")
 async def health_check():
     """Health check for simulation service"""
     db_status = "disconnected"
@@ -489,5 +502,5 @@ async def clear_all_data():
     return {"message": "All simulation data cleared"}
 
 
-# Export router
-__all__ = ["router"]
+# Export routers
+__all__ = ["router", "health_router"]

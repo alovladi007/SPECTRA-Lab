@@ -36,6 +36,7 @@ import {
   ResponsiveContainer,
   Cell
 } from 'recharts'
+import { getAccessToken } from '@/lib/api-client'
 
 // Type definitions
 interface ModelInfo {
@@ -101,7 +102,9 @@ export default function ExplainabilityPage() {
 
   const fetchModels = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/explainability/available-models`)
+      const response = await fetch(`${API_BASE_URL}/explainability/available-models`, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
+      })
       if (response.ok) {
         const data = await response.json()
         setModels(data.models || [])
@@ -122,7 +125,9 @@ export default function ExplainabilityPage() {
 
     const interval = setInterval(async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/explainability/job/${currentJob.job_id}/status`)
+        const response = await fetch(`${API_BASE_URL}/explainability/job/${currentJob.job_id}/status`, {
+          headers: { Authorization: `Bearer ${getAccessToken()}` }
+        })
         if (response.ok) {
           const data = await response.json()
           setCurrentJob(data)
@@ -141,7 +146,9 @@ export default function ExplainabilityPage() {
 
   const fetchResults = async (jobId: string, type: string) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/explainability/job/${jobId}/results`)
+      const response = await fetch(`${API_BASE_URL}/explainability/job/${jobId}/results`, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
+      })
       if (response.ok) {
         const data = await response.json()
         
@@ -169,7 +176,10 @@ export default function ExplainabilityPage() {
     try {
       const response = await fetch(`${API_BASE_URL}/explainability/shap`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           model_id: selectedModel,
           n_samples: 100
@@ -194,7 +204,10 @@ export default function ExplainabilityPage() {
     try {
       const response = await fetch(`${API_BASE_URL}/explainability/lime`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           model_id: selectedModel,
           instance_index: 0,
@@ -220,7 +233,10 @@ export default function ExplainabilityPage() {
     try {
       const response = await fetch(`${API_BASE_URL}/explainability/pdp`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           model_id: selectedModel,
           feature: feature,

@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { PlayCircle, Download, Zap, CheckCircle, Settings, Info, AlertCircle } from 'lucide-react';
+import { getAccessToken } from '@/lib/api-client';
 
 // Shape of the REAL response from POST /api/v1/electrical/bjt/analyze-gummel
 // (and the supplementary /analyze-output call for Early-voltage extraction).
@@ -128,7 +129,10 @@ try {
   const gdata = generateGummelData();
   const gummelResp = await fetch('/api/v1/electrical/bjt/analyze-gummel', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAccessToken()}`
+    },
     body: JSON.stringify({
       transistor_type: transistorType,
       vbe: gdata.map(p => p.vbe),
@@ -161,7 +165,10 @@ try {
   let meanEarly: number | null = null;
   const outputResp = await fetch('/api/v1/electrical/bjt/analyze-output', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAccessToken()}`
+    },
     body: JSON.stringify({
       vce: vceAxis,
       ic: icMatrix,

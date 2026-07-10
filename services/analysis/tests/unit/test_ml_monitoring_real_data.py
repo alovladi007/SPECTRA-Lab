@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.api.v1.ml.monitoring import router as monitoring_router
 from app.api.v1.ml.explainability import router as explainability_router
+from services.shared.db.deps import get_current_user
 
 
 @pytest.fixture()
@@ -27,6 +28,10 @@ def client() -> TestClient:
     app = FastAPI()
     app.include_router(monitoring_router, prefix="/api/v1")
     app.include_router(explainability_router, prefix="/api/v1")
+    # Both routers are auth-gated router-wide (see test_compute_routers_auth.py
+    # for the rejection path); stub the user so these tests exercise the
+    # algorithms themselves.
+    app.dependency_overrides[get_current_user] = lambda: object()
     return TestClient(app)
 
 

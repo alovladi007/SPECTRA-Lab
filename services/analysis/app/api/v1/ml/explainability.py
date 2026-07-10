@@ -3,7 +3,7 @@ Model Explainability API Router
 Provides endpoints for SHAP, LIME, and other interpretability tools
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional
 import logging
@@ -13,12 +13,22 @@ from pathlib import Path
 import joblib
 import numpy as np
 
+from services.shared.db.deps import get_current_user
+
 # Import evaluation modules
 from app.ml.eval.eval import ModelEvaluator
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/explainability", tags=["Explainability"])
+# All explainability endpoints require an authenticated user (same pattern
+# as app/modules/cmp/routers.py). Compute-only surface: any authenticated
+# user may run them — no role guard. The vm-models page reaches
+# /available-models through fetchAPI, which sends the bearer token.
+router = APIRouter(
+    prefix="/explainability",
+    tags=["Explainability"],
+    dependencies=[Depends(get_current_user)],
+)
 
 # In-memory job storage (use Redis/database in production)
 explainability_jobs = {}

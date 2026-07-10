@@ -1,10 +1,11 @@
 """HTTP-level tests for the electrical characterization router.
 
-Strategy: throwaway FastAPI app with only the electrical router
-mounted, no auth overrides needed (the router has no auth gate by
-design — see router docstring). Tests synthesize realistic BJT data
-from a textbook Ebers-Moll model so the analyzers get input shaped
-like real silicon, not random numbers.
+Strategy: throwaway FastAPI app with only the electrical router mounted.
+The router is auth-gated router-wide (see test_compute_routers_auth.py for
+the rejection path); these tests exercise the analyzers themselves, so the
+authenticated user is stubbed. Tests synthesize realistic BJT data from a
+textbook Ebers-Moll model so the analyzers get input shaped like real
+silicon, not random numbers.
 """
 
 from __future__ import annotations
@@ -22,13 +23,24 @@ _ANALYSIS_ROOT = Path(__file__).resolve().parents[2]
 if str(_ANALYSIS_ROOT) not in sys.path:
     sys.path.insert(0, str(_ANALYSIS_ROOT))
 
+# Repo root so `services.shared.*` imports resolve when pytest is invoked
+# from somewhere other than the repository root.
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
 from app.routers.electrical import router as electrical_router  # noqa: E402
+
+from services.shared.db.deps import get_current_user  # noqa: E402
 
 
 @pytest.fixture()
 def client() -> Iterator[TestClient]:
     app = FastAPI()
     app.include_router(electrical_router)
+    # The router is auth-gated router-wide; stub the authenticated user so
+    # these tests exercise the analyzers, not the gate.
+    app.dependency_overrides[get_current_user] = lambda: object()
     with TestClient(app) as c:
         yield c
 

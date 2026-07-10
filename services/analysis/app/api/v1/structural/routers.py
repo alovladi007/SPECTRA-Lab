@@ -2,8 +2,9 @@
 
 Backed by app/methods/structural/xrd_service.py (which wraps the existing
 XRDAnalyzer: scipy peak detection, Bragg's law d-spacing, Scherrer crystallite
-size). Replaces the frontend's mock diffraction patterns. Unauthenticated
-compute endpoint; 400 on bad input.
+size). Replaces the frontend's mock diffraction patterns. Compute endpoints;
+400 on bad input. All analyze routes require an authenticated user (no role
+guard); only the health probe stays public on a separate router.
 """
 
 from __future__ import annotations
@@ -11,15 +12,27 @@ from __future__ import annotations
 import logging
 from typing import List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+
+from services.shared.db.deps import get_current_user
 
 from app.methods.structural.xrd_service import CU_KALPHA_ANGSTROM, analyze_xrd
 from app.methods.structural.profilometry import analyze_roughness
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/structural", tags=["Structural Analysis"])
+# Router-level auth gate (same pattern as app/modules/cmp/routers.py): every
+# current and future analyze route requires a logged-in user by default.
+router = APIRouter(
+    prefix="/api/v1/structural",
+    tags=["Structural Analysis"],
+    dependencies=[Depends(get_current_user)],
+)
+
+# Deliberately UN-gated router for the health probe only. Registered
+# separately in app/main.py.
+health_router = APIRouter(prefix="/api/v1/structural", tags=["Structural Analysis"])
 
 
 class XRDRequest(BaseModel):
@@ -63,7 +76,7 @@ async def roughness_analyze(request: RoughnessRequest):
         raise HTTPException(status_code=400, detail=f"Roughness analysis failed: {exc}")
 
 
-@router.get("/health", summary="Structural analysis module health")
+@health_router.get("/health", summary="Structural analysis module health")
 async def health():
     return {
         "status": "healthy",

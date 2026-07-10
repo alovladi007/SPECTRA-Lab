@@ -275,6 +275,37 @@ class TestElnRouter:
         )
         assert second.status_code == 400
 
+    def test_viewer_cannot_sign_entry(self, lims_client, auth_header, engineer_token, viewer_token):
+        """A VIEWER must never e-sign: signing is engineer/pi/admin only (403)."""
+        create_resp = lims_client.post(
+            "/api/eln/",
+            json={"title": "RBAC probe", "body_markdown": "viewer must not sign this"},
+            headers=auth_header(engineer_token),
+        )
+        assert create_resp.status_code == 201, create_resp.text
+        entry_id = create_resp.json()["id"]
+
+        sign_resp = lims_client.post(
+            f"/api/eln/{entry_id}/sign",
+            json={"method": "password"},
+            headers=auth_header(viewer_token),
+        )
+        assert sign_resp.status_code == 403, sign_resp.text
+
+        # The entry remains unsigned (viewers keep read access).
+        get_resp = lims_client.get(f"/api/eln/{entry_id}", headers=auth_header(viewer_token))
+        assert get_resp.status_code == 200, get_resp.text
+        assert get_resp.json()["signed"] is False
+
+    def test_viewer_cannot_create_entry(self, lims_client, auth_header, viewer_token):
+        """ELN authorship is engineer+ as well — a viewer POST is 403."""
+        resp = lims_client.post(
+            "/api/eln/",
+            json={"title": "nope", "body_markdown": "viewer-authored"},
+            headers=auth_header(viewer_token),
+        )
+        assert resp.status_code == 403, resp.text
+
 
 # ----------------------------------------------------------------------------
 # Cross-cutting: health and auth scaffolding

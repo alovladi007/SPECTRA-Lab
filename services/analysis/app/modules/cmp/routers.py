@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 import logging
 
-from services.shared.db.deps import get_current_user, get_db
+from services.shared.db.deps import get_current_user, get_db, require_engineer_or_above
+from services.shared.db.models import User
 from app.modules.cmp import services, schemas
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,9 @@ health_router = APIRouter(prefix="/api/cmp", tags=["CMP Analytics"])
 
 @router.post("/ingest/run-logs", response_model=schemas.IngestionStatsResponse)
 async def ingest_run_logs(
-    request: schemas.CMPRunLogIngestionRequest, db: Session = Depends(get_db)
+    request: schemas.CMPRunLogIngestionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Ingest CMP run logs from CSV"""
     try:
@@ -46,7 +49,9 @@ async def ingest_run_logs(
 
 @router.post("/ingest/metrology-pre", response_model=schemas.IngestionStatsResponse)
 async def ingest_metrology_pre(
-    request: schemas.CMPMetrologyIngestionRequest, db: Session = Depends(get_db)
+    request: schemas.CMPMetrologyIngestionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Ingest pre-CMP metrology data"""
     try:
@@ -58,7 +63,9 @@ async def ingest_metrology_pre(
 
 @router.post("/ingest/metrology-post", response_model=schemas.IngestionStatsResponse)
 async def ingest_metrology_post(
-    request: schemas.CMPMetrologyIngestionRequest, db: Session = Depends(get_db)
+    request: schemas.CMPMetrologyIngestionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Ingest post-CMP metrology data"""
     try:
@@ -70,7 +77,9 @@ async def ingest_metrology_post(
 
 @router.post("/ingest/consumables", response_model=schemas.IngestionStatsResponse)
 async def ingest_consumables(
-    request: schemas.CMPConsumablesIngestionRequest, db: Session = Depends(get_db)
+    request: schemas.CMPConsumablesIngestionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Ingest consumables data"""
     try:
@@ -81,7 +90,11 @@ async def ingest_consumables(
 
 
 @router.post("/ingest/fdc", response_model=schemas.IngestionStatsResponse)
-async def ingest_fdc(request: schemas.CMPFdcIngestionRequest, db: Session = Depends(get_db)):
+async def ingest_fdc(
+    request: schemas.CMPFdcIngestionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
     """Ingest FDC trace data"""
     try:
         stats = services.ingest_fdc_csv(request.file_path, db)
@@ -140,7 +153,11 @@ async def get_run_anomaly_score(run_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/spc/config", response_model=schemas.CMPSPCConfigResponse)
-async def create_spc_config(config: schemas.CMPSPCConfigCreate, db: Session = Depends(get_db)):
+async def create_spc_config(
+    config: schemas.CMPSPCConfigCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
     """Create or update SPC configuration"""
     try:
         config_params = config.model_dump(
@@ -216,7 +233,9 @@ async def get_spc_chart(
 
 @router.post("/models/preston/train", response_model=schemas.CMPPrestonModelResponse)
 async def train_preston_model(
-    request: schemas.CMPPrestonModelTrainRequest, db: Session = Depends(get_db)
+    request: schemas.CMPPrestonModelTrainRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Train Preston model"""
     try:
@@ -234,7 +253,9 @@ async def train_preston_model(
     "/models/response-surface/train", response_model=schemas.CMPResponseSurfaceModelResponse
 )
 async def train_response_surface(
-    request: schemas.CMPResponseSurfaceTrainRequest, db: Session = Depends(get_db)
+    request: schemas.CMPResponseSurfaceTrainRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Train response surface model"""
     try:
@@ -250,7 +271,9 @@ async def train_response_surface(
 
 @router.post("/models/anomaly/train", response_model=schemas.AnomalyTrainResponse)
 async def train_anomaly_detector(
-    request: schemas.AnomalyTrainRequest, db: Session = Depends(get_db)
+    request: schemas.AnomalyTrainRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Train anomaly detector"""
     try:
@@ -261,7 +284,11 @@ async def train_anomaly_detector(
 
 
 @router.post("/models/mrr/predict", response_model=schemas.MRRPredictionResponse)
-async def predict_mrr(request: schemas.MRRPredictionRequest, db: Session = Depends(get_db)):
+async def predict_mrr(
+    request: schemas.MRRPredictionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
     """Predict MRR from recipe"""
     try:
         result = services.predict_mrr(request.recipe_id, db)
@@ -277,7 +304,9 @@ async def predict_mrr(request: schemas.MRRPredictionRequest, db: Session = Depen
 
 @router.post("/optimize/recipe", response_model=schemas.CMPRecipeOptimizationResponse)
 async def optimize_recipe(
-    request: schemas.CMPRecipeOptimizationRequest, db: Session = Depends(get_db)
+    request: schemas.CMPRecipeOptimizationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Optimize recipe for target"""
     try:
@@ -296,7 +325,9 @@ async def optimize_recipe(
 
 @router.post("/optimize/zone-pressures", response_model=schemas.CMPZoneOptimizationResponse)
 async def optimize_zone_pressures(
-    request: schemas.CMPZoneOptimizationRequest, db: Session = Depends(get_db)
+    request: schemas.CMPZoneOptimizationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Optimize zone pressures"""
     try:
@@ -314,7 +345,11 @@ async def optimize_zone_pressures(
 
 
 @router.post("/doe/plan", response_model=schemas.CMPDoePlanResponse)
-async def create_doe_plan(request: schemas.CMPDoePlanCreate, db: Session = Depends(get_db)):
+async def create_doe_plan(
+    request: schemas.CMPDoePlanCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
     """Create DOE plan"""
     try:
         result = services.create_doe_plan(

@@ -124,7 +124,6 @@ def create_equipment_health(
 
 @router.get("/health", response_model=List[EquipmentHealthSchema])
 def list_equipment_health(
-    org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
     status_filter: Optional[EquipmentStatus] = Query(
         None, alias="status", description="Filter by status"
     ),
@@ -156,10 +155,9 @@ def list_equipment_health(
     try:
         query = select(EquipmentHealth)
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(EquipmentHealth.org_id == org_id)
+        # Apply filters. Org ALWAYS comes from the token, never the client —
+        # the former optional org_id param returned every org's rows when omitted.
+        filters = [EquipmentHealth.org_id == current_user.organization_id]
         if status_filter:
             filters.append(EquipmentHealth.status == status_filter)
         if equipment_type:
@@ -201,6 +199,7 @@ def list_equipment_health(
 def get_equipment_health(
     health_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific equipment health record by ID"""
     try:
@@ -229,8 +228,9 @@ def update_equipment_health(
     health_id: UUID,
     update_data: EquipmentHealthUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Update an equipment health record"""
+    """Update an equipment health record (requires engineer role or above)"""
     try:
         query = select(EquipmentHealth).where(EquipmentHealth.id == health_id)
         result = db.execute(query)
@@ -266,6 +266,7 @@ def update_equipment_health(
 def get_latest_equipment_health(
     equipment_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get the latest health record for a specific equipment
@@ -310,8 +311,9 @@ def get_latest_equipment_health(
 def create_maintenance_event(
     event: MaintenanceEventCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a new maintenance event"""
+    """Create a new maintenance event (requires engineer role or above)"""
     try:
         # Create maintenance event
         db_event = MaintenanceEvent(**event.model_dump())
@@ -333,7 +335,6 @@ def create_maintenance_event(
 
 @router.get("/events", response_model=List[MaintenanceEventSchema])
 def list_maintenance_events(
-    org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
     equipment_id: Optional[UUID] = Query(None, description="Filter by equipment ID"),
     event_type: Optional[MaintenanceEventType] = Query(None, description="Filter by event type"),
     performed_date_from: Optional[datetime] = Query(
@@ -347,6 +348,7 @@ def list_maintenance_events(
     sort_by: str = Query("performed_date", description="Field to sort by"),
     sort_desc: bool = Query(True, description="Sort in descending order"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     List maintenance events with filters and pagination
@@ -361,9 +363,8 @@ def list_maintenance_events(
         query = select(MaintenanceEvent)
 
         # Apply filters
-        filters = []
-        if org_id:
-            filters.append(MaintenanceEvent.org_id == org_id)
+        # Org ALWAYS from the token, never the client.
+        filters = [MaintenanceEvent.org_id == current_user.organization_id]
         if equipment_id:
             filters.append(MaintenanceEvent.equipment_id == equipment_id)
         if event_type:
@@ -400,8 +401,8 @@ def list_maintenance_events(
 
 @router.get("/dashboard", response_model=PredictiveMaintenanceDashboard)
 def get_predictive_maintenance_dashboard(
-    org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get predictive maintenance dashboard with summary statistics
@@ -416,9 +417,10 @@ def get_predictive_maintenance_dashboard(
     """
     try:
         # Base query for equipment health
-        health_query = select(EquipmentHealth)
-        if org_id:
-            health_query = health_query.where(EquipmentHealth.org_id == org_id)
+        # Org ALWAYS from the token, never the client.
+        health_query = select(EquipmentHealth).where(
+            EquipmentHealth.org_id == current_user.organization_id
+        )
 
         # Get all equipment health records
         result = db.execute(health_query)
@@ -454,10 +456,10 @@ def get_predictive_maintenance_dashboard(
         # Get maintenance events from last 30 days
         thirty_days_ago = now - timedelta(days=30)
         events_query = select(MaintenanceEvent).where(
-            MaintenanceEvent.performed_date >= thirty_days_ago
+            MaintenanceEvent.performed_date >= thirty_days_ago,
+            # Org ALWAYS from the token, never the client.
+            MaintenanceEvent.org_id == current_user.organization_id,
         )
-        if org_id:
-            events_query = events_query.where(MaintenanceEvent.org_id == org_id)
 
         result = db.execute(events_query)
         recent_events = result.scalars().all()
@@ -501,12 +503,12 @@ def get_predictive_maintenance_dashboard(
 
 @router.get("/predictions", response_model=List[FailurePrediction])
 def get_failure_predictions(
-    org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
     days_ahead: int = Query(90, ge=1, le=365, description="Number of days to look ahead"),
     min_probability: float = Query(0.0, ge=0.0, le=1.0, description="Minimum failure probability"),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records to return"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get upcoming failure predictions
@@ -528,8 +530,8 @@ def get_failure_predictions(
             )
         )
 
-        if org_id:
-            query = query.where(EquipmentHealth.org_id == org_id)
+        # Org ALWAYS from the token, never the client.
+        query = query.where(EquipmentHealth.org_id == current_user.organization_id)
 
         # Sort by predicted failure date (soonest first)
         query = query.order_by(EquipmentHealth.predicted_failure_date.asc())

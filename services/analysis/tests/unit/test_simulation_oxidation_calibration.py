@@ -13,14 +13,18 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-# The simulation router is pure-compute (no auth/DB), so a bare app is enough.
+# The simulation router is pure-compute but auth-gated router-wide (see
+# test_compute_routers_auth.py for the rejection path); stub the user so
+# these tests exercise the physics.
 from app.api.v1.simulation.routers import router as simulation_router
+from services.shared.db.deps import get_current_user
 
 
 @pytest.fixture()
 def client() -> TestClient:
     app = FastAPI()
     app.include_router(simulation_router, prefix="/api/v1")
+    app.dependency_overrides[get_current_user] = lambda: object()
     return TestClient(app)
 
 

@@ -3,7 +3,7 @@ A/B Testing API Router
 Provides endpoints for model comparison, tournaments, and A/B experiments
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 from typing import List, Optional
 import logging
@@ -12,12 +12,21 @@ from datetime import datetime
 import joblib
 import numpy as np
 
+from services.shared.db.deps import get_current_user
+
 # Import tournament and evaluation modules
 from app.ml.eval.winrate_tournament import WinRateTournament
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/ab-testing", tags=["A/B Testing"])
+# All A/B-testing endpoints require an authenticated user (same pattern as
+# app/modules/cmp/routers.py). Compute-only surface: any authenticated user
+# may run them — no role guard.
+router = APIRouter(
+    prefix="/ab-testing",
+    tags=["A/B Testing"],
+    dependencies=[Depends(get_current_user)],
+)
 
 # In-memory storage
 ab_jobs = {}

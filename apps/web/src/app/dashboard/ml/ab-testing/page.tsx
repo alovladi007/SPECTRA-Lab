@@ -37,6 +37,7 @@ import {
   ResponsiveContainer,
   Cell
 } from 'recharts'
+import { getAccessToken } from '@/lib/api-client'
 
 // Type definitions
 interface Variant {
@@ -109,7 +110,9 @@ export default function ABTestingPage() {
 
   const fetchExperiments = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/ab-testing/experiments`)
+      const response = await fetch(`${API_BASE_URL}/ab-testing/experiments`, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
+      })
       if (response.ok) {
         const data = await response.json()
         setExperiments(data.experiments || [])
@@ -124,7 +127,10 @@ export default function ABTestingPage() {
     try {
       const response = await fetch(`${API_BASE_URL}/ab-testing/experiment`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           name: newExperiment.name,
           description: newExperiment.description,
@@ -154,7 +160,8 @@ export default function ABTestingPage() {
   const startExperiment = async (experimentId: string) => {
     try {
       const response = await fetch(`${API_BASE_URL}/ab-testing/experiment/${experimentId}/start`, {
-        method: 'POST'
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
       })
       if (response.ok) {
         await fetchExperiments()
@@ -167,7 +174,8 @@ export default function ABTestingPage() {
   const stopExperiment = async (experimentId: string) => {
     try {
       const response = await fetch(`${API_BASE_URL}/ab-testing/experiment/${experimentId}/stop`, {
-        method: 'POST'
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
       })
       if (response.ok) {
         await fetchExperiments()
@@ -179,7 +187,9 @@ export default function ABTestingPage() {
 
   const fetchResults = async (experimentId: string) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/ab-testing/experiment/${experimentId}/results`)
+      const response = await fetch(`${API_BASE_URL}/ab-testing/experiment/${experimentId}/results`, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
+      })
       if (response.ok) {
         const data = await response.json()
         setResults(data)
