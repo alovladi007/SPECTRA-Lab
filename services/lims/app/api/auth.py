@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from services.shared.auth.jwt import create_token_pair, decode_token, verify_password
+from services.shared.auth.revocation import revoke_jti
 from services.shared.db.deps import get_current_user, get_db
 from services.shared.db.models import User
 from services.shared.middleware.rate_limit import login_limit
@@ -36,6 +37,12 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+class LogoutRequest(BaseModel):
+    # Optional: the client sends its refresh token so BOTH halves of the
+    # session die at logout, not just the 15-minute access token.
+    refresh_token: Optional[str] = None
 
 
 def _authenticate(db: Session, email: str, password: str) -> Optional[User]:
@@ -138,12 +145,55 @@ async def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive"
         )
 
-    return create_token_pair(
+    pair = create_token_pair(
         user_id=str(user.id),
         org_id=str(user.organization_id),
         role=user.role.value,
         email=user.email,
     )
+    # True rotation: the OLD refresh token is revoked the moment its
+    # replacement is issued. Without this, every superseded refresh token
+    # stayed valid for its full 7-day window — a leaked one could mint
+    # sessions long after the client had rotated past it.
+    revoke_jti(payload.get("jti"), payload.get("exp"))
+    return pair
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    request: Request,
+    body: Optional[LogoutRequest] = None,
+    current_user: User = Depends(get_current_user),
+):
+    """Server-side logout: revoke the caller's tokens by jti.
+
+    Before this endpoint existed, "logout" was purely client-side (localStorage
+    cleared) — the access token stayed valid until exp and the refresh token
+    for up to 7 days. Now both are blacklisted platform-wide (all three
+    services validate through the shared decode path, which checks the jti).
+
+    The access token is taken from the Authorization header (it just
+    authenticated this request); the refresh token arrives in the body if the
+    client has one. Invalid/expired refresh tokens are ignored — logout is
+    idempotent and must not fail because half the session was already dead.
+    """
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        try:
+            payload = decode_token(auth_header[7:])
+            revoke_jti(payload.get("jti"), payload.get("exp"))
+        except JWTError:
+            pass  # already invalid — nothing to revoke
+
+    if body is not None and body.refresh_token:
+        try:
+            payload = decode_token(body.refresh_token)
+            if payload.get("type") == "refresh":
+                revoke_jti(payload.get("jti"), payload.get("exp"))
+        except JWTError:
+            pass
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/me")
