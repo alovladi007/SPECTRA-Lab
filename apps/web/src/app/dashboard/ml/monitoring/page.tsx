@@ -21,6 +21,7 @@ import {
   AlertTriangle, Info, Eye, EyeOff, Filter, Calendar, RefreshCw,
   Activity, BarChart3, Clock, Zap
 } from 'lucide-react';
+import { getAccessToken } from '@/lib/api-client';
 
 // ============================================================================
 // DATE FORMATTING HELPERS (Consistent Server/Client Rendering)
@@ -867,7 +868,10 @@ export default function MLMonitoringDashboard() {
     try {
       const response = await fetch(`${API_BASE_URL}/monitoring/anomaly-detection/detect`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           n_samples: 100,
           contamination: 0.1
@@ -922,7 +926,10 @@ export default function MLMonitoringDashboard() {
     try {
       const response = await fetch(`${API_BASE_URL}/monitoring/drift/detect`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           reference_period_days: 30,
           current_period_days: 7,
@@ -949,7 +956,10 @@ export default function MLMonitoringDashboard() {
     try {
       const response = await fetch(`${API_BASE_URL}/monitoring/forecast/generate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           historical_days: 60,
           forecast_periods: 30,
@@ -988,7 +998,8 @@ export default function MLMonitoringDashboard() {
   const handleResolveAnomaly = async (id: number) => {
     try {
       const response = await fetch(`${API_BASE_URL}/monitoring/anomaly-detection/${id}/resolve`, {
-        method: 'POST'
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
       });
 
       if (response.ok) {

@@ -19,7 +19,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from services.shared.db.deps import get_db, get_current_user
+from services.shared.db.deps import get_db, get_current_user, require_engineer_or_above
 from services.shared.db.models import User
 from ..tasks.oxidation_tasks import execute_oxidation_run
 from ..models.oxidation import (
@@ -71,7 +71,7 @@ health_router = APIRouter(prefix="/api/v1/oxidation", tags=["Oxidation Manufactu
 def create_furnace(
     furnace: OxidationFurnaceCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new oxidation furnace (org derived from the caller's token)"""
     try:
@@ -156,7 +156,7 @@ def update_furnace(
     furnace_id: UUID,
     update_data: OxidationFurnaceUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a furnace"""
     try:
@@ -246,7 +246,7 @@ def get_furnace_status(
 def create_recipe(
     recipe: OxidationRecipeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new oxidation recipe (org derived from the caller's token)"""
     try:
@@ -349,7 +349,7 @@ def update_recipe(
     recipe_id: UUID,
     update_data: OxidationRecipeUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a recipe"""
     try:
@@ -388,7 +388,7 @@ def update_recipe(
 def create_run(
     run: OxidationRunCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new oxidation run (org derived from the caller's token)"""
     try:
@@ -440,7 +440,7 @@ def create_run(
 def create_batch_runs(
     batch: OxidationBatchRunCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create multiple runs for a batch of wafers (org derived from the caller's token)"""
     try:
@@ -578,7 +578,7 @@ def update_run(
     run_id: UUID,
     update_data: OxidationRunUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a run"""
     try:
@@ -621,7 +621,7 @@ def update_run(
 def create_result(
     result_data: OxidationResultCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create an oxidation result"""
     try:
@@ -700,7 +700,7 @@ def update_result(
     result_id: UUID,
     update_data: OxidationResultUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a result"""
     try:
@@ -739,7 +739,7 @@ def update_result(
 def get_analytics(
     request: OxidationAnalyticsRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Get analytics for oxidation metrics (scoped to the caller's org)"""
     try:

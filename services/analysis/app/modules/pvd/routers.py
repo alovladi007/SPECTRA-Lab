@@ -35,7 +35,7 @@ from app.modules.pvd.services import (
     ingest_run_log_csv,
     ingest_measurements_csv,
 )
-from services.shared.db.deps import get_current_user
+from services.shared.db.deps import get_current_user, require_engineer_or_above
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ router = APIRouter(prefix="/api/pvd", tags=["PVD Analytics"])
     "/ingest/run-log",
     response_model=IngestionStatsResponse,
     summary="Ingest PVD run log from CSV",
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_engineer_or_above)],
 )
 async def ingest_run_log(
     file: UploadFile = File(..., description="CSV file with PVD run logs"),
@@ -116,7 +116,7 @@ async def ingest_run_log(
     "/ingest/measurements",
     response_model=IngestionStatsResponse,
     summary="Ingest PVD film measurements from CSV",
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_engineer_or_above)],
 )
 async def ingest_measurements(
     file: UploadFile = File(..., description="CSV file with PVD measurements"),
@@ -382,7 +382,7 @@ async def get_multi_metric_spc_endpoint(
     "/spc/config",
     response_model=SPCConfigResponse,
     summary="Create or update SPC configuration",
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_engineer_or_above)],
 )
 async def create_spc_config(config: SPCConfigCreate, db: Session = Depends(get_db)):
     """
@@ -521,7 +521,7 @@ async def list_spc_configs_endpoint(
 @router.delete(
     "/spc/config/{tool_id}/{chamber_id}/{metric_name}",
     summary="Deactivate SPC configuration",
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_engineer_or_above)],
 )
 async def deactivate_spc_config_endpoint(
     tool_id: int, chamber_id: int, metric_name: str, db: Session = Depends(get_db)
@@ -555,7 +555,7 @@ async def deactivate_spc_config_endpoint(
     "/ml/train",
     response_model=FaultClassifierTrainingResponse,
     summary="Train fault classifier model",
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_engineer_or_above)],
 )
 async def train_fault_classifier_endpoint(
     min_samples: int = Query(30, ge=10, description="Minimum samples required"),

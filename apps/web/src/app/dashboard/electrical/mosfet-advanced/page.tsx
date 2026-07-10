@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { PlayCircle, Download, CheckCircle, AlertCircle, TrendingUp } from 'lucide-react';
+import { getAccessToken } from '@/lib/api-client';
 
 // Shape of the REAL response from POST /api/v1/electrical/mosfet/analyze-transfer.
 // Fields mirror services/analysis/app/methods/electrical/mosfet.py.
@@ -109,7 +110,10 @@ try {
 
   const response = await fetch('/api/v1/electrical/mosfet/analyze-transfer', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAccessToken()}`
+    },
     body: JSON.stringify({
       device_type: deviceType,
       voltage_gate: vgs,

@@ -42,6 +42,7 @@ import {
   Legend,
   ResponsiveContainer
 } from 'recharts'
+import { getAccessToken } from '@/lib/api-client'
 
 // Type definitions
 interface PipelineConfig {
@@ -126,7 +127,9 @@ export default function AutoMLPage() {
 
     const interval = setInterval(async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/automl/job/${currentJob.job_id}/status`)
+        const response = await fetch(`${API_BASE_URL}/automl/job/${currentJob.job_id}/status`, {
+          headers: { Authorization: `Bearer ${getAccessToken()}` }
+        })
         if (response.ok) {
           const data = await response.json()
           setCurrentJob(data)
@@ -145,7 +148,9 @@ export default function AutoMLPage() {
 
   const fetchResults = async (jobId: string) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/automl/job/${jobId}/results`)
+      const response = await fetch(`${API_BASE_URL}/automl/job/${jobId}/results`, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` }
+      })
       if (response.ok) {
         const data = await response.json()
         setResults(data)
@@ -161,7 +166,10 @@ export default function AutoMLPage() {
     try {
       const response = await fetch(`${API_BASE_URL}/automl/run-pipeline`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAccessToken()}`
+        },
         body: JSON.stringify({
           model_selection: pipeline.runModelSelection,
           hyperparameter_tuning: pipeline.runHyperparameterTuning,

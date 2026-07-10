@@ -20,7 +20,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from services.shared.db.deps import get_db, get_current_user
+from services.shared.db.deps import get_db, get_current_user, require_engineer_or_above
 from services.shared.db.models import User
 from ..tasks.diffusion_tasks import execute_diffusion_run
 from ..models.diffusion import (
@@ -150,7 +150,7 @@ async def _authenticate_websocket(websocket: WebSocket, token: Optional[str]) ->
 def create_furnace(
     furnace: DiffusionFurnaceCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new diffusion furnace (org derived from the caller's token)"""
     try:
@@ -235,7 +235,7 @@ def update_furnace(
     furnace_id: UUID,
     update_data: DiffusionFurnaceUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a furnace"""
     try:
@@ -274,7 +274,7 @@ def update_furnace(
 def create_recipe(
     recipe: DiffusionRecipeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new diffusion recipe (org derived from the caller's token)"""
     try:
@@ -377,7 +377,7 @@ def update_recipe(
     recipe_id: UUID,
     update_data: DiffusionRecipeUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a recipe"""
     try:
@@ -416,7 +416,7 @@ def update_recipe(
 def create_run(
     run: DiffusionRunCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new diffusion run (org derived from the caller's token)"""
     try:
@@ -468,7 +468,7 @@ def create_run(
 def create_batch_runs(
     batch: DiffusionBatchRunCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create multiple runs for a batch of wafers (org derived from the caller's token)"""
     try:
@@ -606,7 +606,7 @@ def update_run(
     run_id: UUID,
     update_data: DiffusionRunUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a run"""
     try:
@@ -651,7 +651,7 @@ def update_run(
 def create_telemetry(
     telemetry: DiffusionTelemetryCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a single telemetry data point"""
     try:
@@ -697,7 +697,7 @@ def create_telemetry(
 def create_telemetry_bulk(
     bulk_data: DiffusionTelemetryBulkCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Bulk insert telemetry data points"""
     try:
@@ -796,7 +796,7 @@ async def telemetry_websocket(
 def create_result(
     result_data: DiffusionResultCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a diffusion result"""
     try:
@@ -875,7 +875,7 @@ def update_result(
     result_id: UUID,
     update_data: DiffusionResultUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a result"""
     try:
@@ -916,7 +916,7 @@ def update_result(
 def create_spc_series(
     series: DiffusionSPCSeriesCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new SPC series (org derived from the caller's token)"""
     try:
@@ -1007,7 +1007,7 @@ def update_spc_series(
     series_id: UUID,
     update_data: DiffusionSPCSeriesUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Update an SPC series"""
     try:
@@ -1043,7 +1043,7 @@ def update_spc_series(
 def create_spc_point(
     point: DiffusionSPCPointCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new SPC point"""
     try:
@@ -1105,7 +1105,7 @@ def get_spc_points(
 def get_analytics(
     request: DiffusionAnalyticsRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Get analytics for diffusion metrics (scoped to the caller's org)"""
     try:

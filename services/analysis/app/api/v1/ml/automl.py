@@ -3,13 +3,15 @@ AutoML API Router
 Provides endpoints for automated machine learning pipelines
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional, Any
 import logging
 import uuid
 from datetime import datetime
 import json
+
+from services.shared.db.deps import get_current_user
 
 # Import AutoML modules
 from app.ml.automl.train_automl import AutoMLPipeline
@@ -24,7 +26,14 @@ from app.ml.automl.nas.architecture_search import NeuralArchitectureSearch as NA
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/automl", tags=["AutoML"])
+# All AutoML endpoints require an authenticated user (same pattern as
+# app/modules/cmp/routers.py). Compute-only surface: any authenticated user
+# may run them — no role guard.
+router = APIRouter(
+    prefix="/automl",
+    tags=["AutoML"],
+    dependencies=[Depends(get_current_user)],
+)
 
 # In-memory job storage (use Redis/database in production)
 jobs = {}

@@ -42,8 +42,10 @@ import logging
 from typing import Any, Dict, List, Optional
 
 import numpy as np
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+
+from services.shared.db.deps import get_current_user
 
 from ..methods.electrical.bjt import (
     BJTAnalysisError,
@@ -68,7 +70,15 @@ from ..methods.electrical.ebic import analyze_ebic
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/electrical", tags=["electrical"])
+# All electrical-analysis endpoints require an authenticated user (same
+# pattern as the CMP/PVD routers). Compute-only surface: any authenticated
+# user may run them — no role guard. The dependency lives on the router
+# itself so every current and future route is gated by default.
+router = APIRouter(
+    prefix="/api/v1/electrical",
+    tags=["electrical"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 # ---------------------------------------------------------------------------

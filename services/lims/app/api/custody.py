@@ -11,7 +11,7 @@ from typing import List, Optional
 from pydantic import BaseModel, UUID4
 from datetime import datetime
 
-from services.shared.db.deps import get_db, get_current_user
+from services.shared.db.deps import get_db, get_current_user, require_engineer_or_above
 from services.shared.db.models import CustodyEvent, Sample, User
 
 router = APIRouter(prefix="/api/custody", tags=["custody"])
@@ -72,9 +72,12 @@ def list_custody_events(
 def create_custody_event(
     body: CustodyEventCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
-    """Record a custody transfer for a sample in the caller's org."""
+    """Record a custody transfer for a sample in the caller's org.
+
+    **Permissions**: engineer, pi, admin
+    """
     sample = (
         db.query(Sample)
         .filter(

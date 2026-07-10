@@ -3,7 +3,7 @@ ML Monitoring API Router
 Provides endpoints for anomaly detection, drift monitoring, and time series forecasting
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional, Any
 import logging
@@ -12,9 +12,22 @@ import numpy as np
 from sklearn.ensemble import IsolationForest
 from scipy import stats
 
+from services.shared.db.deps import get_current_user
+
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/monitoring", tags=["ML Monitoring"])
+# All ML-monitoring endpoints require an authenticated user (same pattern as
+# app/modules/cmp/routers.py). Compute-only surface: any authenticated user
+# may run them — no role guard.
+router = APIRouter(
+    prefix="/monitoring",
+    tags=["ML Monitoring"],
+    dependencies=[Depends(get_current_user)],
+)
+
+# Deliberately UN-gated router for the health probe only. Registered
+# separately in app/main.py (same /api/v1 mount prefix).
+health_router = APIRouter(prefix="/monitoring", tags=["ML Monitoring"])
 
 # In-memory storage (use Redis/database in production)
 jobs = {}
@@ -606,7 +619,7 @@ async def list_forecasts(limit: int = 10):
 # ============================================================================
 
 
-@router.get("/health")
+@health_router.get("/health")
 async def health_check():
     """Health check for monitoring service"""
     return {

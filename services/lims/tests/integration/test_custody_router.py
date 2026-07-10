@@ -127,6 +127,23 @@ class TestCustodyCreate:
         )
         assert resp.status_code == 401
 
+    def test_viewer_cannot_create_custody_event(
+        self, lims_client, auth_header, engineer_token, viewer_token
+    ):
+        """A VIEWER is authenticated but must not record custody transfers (403)."""
+        sample = _make_sample(lims_client, auth_header, engineer_token, name="Wafer-RBAC-1")
+        resp = _record(lims_client, auth_header, viewer_token, sample["id"], to_user="Dr. Nope")
+        assert resp.status_code == 403, resp.text
+        # And nothing was recorded.
+        listing = lims_client.get("/api/custody/", headers=auth_header(engineer_token))
+        assert listing.status_code == 200
+        assert listing.json() == []
+
+    def test_viewer_can_still_list(self, lims_client, auth_header, viewer_token):
+        """Reads stay role-free: a viewer can list custody events."""
+        resp = lims_client.get("/api/custody/", headers=auth_header(viewer_token))
+        assert resp.status_code == 200, resp.text
+
 
 class TestCustodySampleFilter:
     def test_sample_id_filter(self, lims_client, auth_header, engineer_token):

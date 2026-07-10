@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Loader2, Cpu, Clock, ListChecks, AlertCircle } from 'lucide-react'
+import { getAccessToken } from '@/lib/api-client'
 
 // Proxy-relative: routes through the Next rewrite (/api/v1/* → backend)
 // instead of hitting the backend directly and tripping CORS.
@@ -76,10 +77,11 @@ export default function TrainingPage() {
       setIsLoading(true)
       setError(null)
       try {
+        const authHeaders = { Authorization: `Bearer ${getAccessToken()}` }
         const [jobsRes, algosRes, presetsRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/automl/jobs`),
-          fetch(`${API_BASE_URL}/automl/algorithms`),
-          fetch(`${API_BASE_URL}/automl/presets`),
+          fetch(`${API_BASE_URL}/automl/jobs`, { headers: authHeaders }),
+          fetch(`${API_BASE_URL}/automl/algorithms`, { headers: authHeaders }),
+          fetch(`${API_BASE_URL}/automl/presets`, { headers: authHeaders }),
         ])
 
         if (!jobsRes.ok) throw new Error(`Failed to load jobs (HTTP ${jobsRes.status})`)

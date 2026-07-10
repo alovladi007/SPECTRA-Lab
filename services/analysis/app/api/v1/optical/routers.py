@@ -2,8 +2,9 @@
 
 Backed by app/methods/optical/spectroscopy.py (Beer-Lambert, scipy peak
 detection, Tauc band-gap). Replaces the frontend's locally-generated mock
-spectra. Unauthenticated compute endpoints (like the ML monitoring surface):
-the caller passes a spectrum, we return the analysis.
+spectra. Compute endpoints: the caller passes a spectrum, we return the
+analysis. All analyze routes require an authenticated user (no role guard);
+only the health probe stays public on a separate router.
 """
 
 from __future__ import annotations
@@ -11,15 +12,27 @@ from __future__ import annotations
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+
+from services.shared.db.deps import get_current_user
 
 from app.methods.optical.spectroscopy import analyze_peak_spectrum, analyze_pl, analyze_uv_vis
 from app.methods.optical.ellipsometry import analyze_ellipsometry
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/optical", tags=["Optical Spectroscopy"])
+# Router-level auth gate (same pattern as app/modules/cmp/routers.py): every
+# current and future analyze route requires a logged-in user by default.
+router = APIRouter(
+    prefix="/api/v1/optical",
+    tags=["Optical Spectroscopy"],
+    dependencies=[Depends(get_current_user)],
+)
+
+# Deliberately UN-gated router for the health probe only. Registered
+# separately in app/main.py.
+health_router = APIRouter(prefix="/api/v1/optical", tags=["Optical Spectroscopy"])
 
 
 class UVVisRequest(BaseModel):
@@ -122,7 +135,7 @@ async def ellipsometry_analyze(req: EllipsometryRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/health", summary="Optical spectroscopy module health")
+@health_router.get("/health", summary="Optical spectroscopy module health")
 async def health():
     return {
         "status": "healthy",

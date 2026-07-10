@@ -21,9 +21,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "shared"))
 # Add repo root to path so `services.shared.*` imports resolve
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
-# Import ML routers
-from app.api.v1 import automl_router, explainability_router, ab_testing_router, monitoring_router
-from app.api.v1.simulation import simulation_router
+# Import ML routers (monitoring's un-gated health probe rides a separate
+# router, mirroring the diffusion/oxidation/cmp split).
+from app.api.v1 import (
+    automl_router,
+    explainability_router,
+    ab_testing_router,
+    monitoring_router,
+    monitoring_health_router,
+)
+from app.api.v1.simulation import simulation_health_router, simulation_router
 
 # Import runs and calibrations routers
 from app.api import runs_router, calibrations_router, results_router
@@ -164,14 +171,20 @@ from services.shared.auth.oidc_routes import oidc_router  # noqa: E402
 
 app.include_router(oidc_router)
 
-# Register ML routers
+# Register ML routers (auth-gated router-wide). The un-gated health router
+# keeps GET /api/v1/monitoring/health public while everything else
+# requires auth.
 app.include_router(automl_router, prefix="/api/v1")
 app.include_router(explainability_router, prefix="/api/v1")
 app.include_router(ab_testing_router, prefix="/api/v1")
 app.include_router(monitoring_router, prefix="/api/v1")
+app.include_router(monitoring_health_router, prefix="/api/v1")
 
-# Register simulation routers
+# Register simulation routers (auth-gated router-wide). The un-gated health
+# router keeps GET /api/v1/simulation/health public while everything else
+# requires auth.
 app.include_router(simulation_router, prefix="/api/v1")
+app.include_router(simulation_health_router, prefix="/api/v1")
 
 # Register runs and calibrations routers
 app.include_router(runs_router)
@@ -193,15 +206,23 @@ from app.methods.chemical.surface_analysis import app as _surface_chem_app
 app.include_router(_bulk_chem_app.router)
 app.include_router(_surface_chem_app.router)
 
-# Optical spectroscopy (UV-Vis-NIR / FTIR / Raman) — real DSP, /api/v1/optical/*
+# Optical spectroscopy (UV-Vis-NIR / FTIR / Raman) — real DSP,
+# /api/v1/optical/*. Auth-gated router-wide; the un-gated health router
+# keeps GET /api/v1/optical/health public.
+from app.api.v1.optical import health_router as optical_health_router
 from app.api.v1.optical import router as optical_router
 
 app.include_router(optical_router)
+app.include_router(optical_health_router)
 
-# Structural analysis (XRD) — Bragg + Scherrer, /api/v1/structural/*
+# Structural analysis (XRD) — Bragg + Scherrer, /api/v1/structural/*.
+# Auth-gated router-wide; the un-gated health router keeps
+# GET /api/v1/structural/health public.
+from app.api.v1.structural import health_router as structural_health_router
 from app.api.v1.structural import router as structural_router
 
 app.include_router(structural_router)
+app.include_router(structural_health_router)
 
 # Register CVD router (already has /api/v1/cvd prefix)
 app.include_router(cvd_router)

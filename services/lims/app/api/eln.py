@@ -161,13 +161,15 @@ def sign_eln_entry(
     entry_id: UUID4,
     sig_in: SignatureRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_engineer_or_above),
 ):
     """Apply an e-signature to an ELN entry.
 
     The signature is recorded against the entry's content hash so the
     signed-entity is verifiable. Production systems will use PKI;
     `method="password"` is the dev/default scheme.
+
+    **Permissions**: engineer, pi, admin (viewers must never e-sign).
 
     **Note**: Once signed, an entry cannot be re-signed.
     """
