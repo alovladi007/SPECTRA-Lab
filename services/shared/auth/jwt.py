@@ -7,11 +7,14 @@ Supports both dev mode (HS256 with shared secret) and production mode (RS256 wit
 
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
+from uuid import uuid4
 from jose import jwt, JWTError, jwk
 import bcrypt
 import os
 import logging
 import httpx
+
+from services.shared.auth.revocation import is_jti_revoked
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +131,8 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     to_encode.update(
         {"exp": expire, "iat": datetime.now(timezone.utc), "iss": JWT_ISSUER, "aud": JWT_AUDIENCE}
     )
+    # Unique token id → enables server-side revocation (logout, rotation).
+    to_encode.setdefault("jti", str(uuid4()))
 
     encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
     return encoded_jwt
@@ -155,6 +160,9 @@ def create_refresh_token(data: dict) -> str:
             "type": "refresh",
         }
     )
+    # Unique token id → the refresh endpoint revokes the OLD refresh token's
+    # jti on rotation, closing the replay window a stateless rotation left open.
+    to_encode.setdefault("jti", str(uuid4()))
 
     encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
     return encoded_jwt
@@ -203,6 +211,11 @@ def decode_dev_token(token: str) -> Dict[str, Any]:
         payload = jwt.decode(
             token, JWT_SECRET, algorithms=[JWT_ALGORITHM], issuer=JWT_ISSUER, audience=JWT_AUDIENCE
         )
+        # Server-side revocation: a structurally valid token whose jti has been
+        # blacklisted (logout / refresh rotation) is rejected platform-wide —
+        # analysis, lims and process_control all validate through this path.
+        if is_jti_revoked(payload.get("jti")):
+            raise JWTError("Token has been revoked")
         return payload
     except JWTError as e:
         logger.error(f"JWT decode error: {e}")

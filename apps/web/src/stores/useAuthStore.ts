@@ -231,6 +231,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
+    // Best-effort SERVER-SIDE revocation before clearing local state: blacklist
+    // this session's access + refresh jtis so the tokens die platform-wide
+    // (before this, "logout" was cosmetic — the access token stayed valid to
+    // exp and the refresh token for up to 7 days). Fire-and-forget: local
+    // logout must never block on the network.
+    const tokens = get().tokens;
+    if (typeof window !== "undefined" && tokens?.access_token) {
+      void fetch("/api/v1/lims/auth/logout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${tokens.access_token}`,
+        },
+        body: JSON.stringify({ refresh_token: tokens.refresh_token ?? null }),
+        keepalive: true, // survives page navigation right after logout
+      }).catch(() => {
+        /* revocation is best-effort; the 15-min exp still bounds exposure */
+      });
+    }
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(STORAGE_KEY_TOKENS);
       window.localStorage.removeItem(STORAGE_KEY_USER);
