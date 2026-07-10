@@ -128,7 +128,9 @@ class DiffusionFurnaceBase(BaseModel):
 class DiffusionFurnaceCreate(DiffusionFurnaceBase):
     """Schema for creating a Diffusion Furnace"""
 
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
 
 
 class DiffusionFurnaceUpdate(BaseModel):
@@ -256,7 +258,9 @@ class DiffusionRecipeCreate(DiffusionRecipeBase):
     """Schema for creating a Diffusion Recipe"""
 
     furnace_id: UUID
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
     created_by_id: UUID
 
 
@@ -334,7 +338,9 @@ class DiffusionRunCreate(DiffusionRunBase):
 
     recipe_id: UUID
     furnace_id: UUID
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
     operator_id: UUID
 
 
@@ -587,7 +593,9 @@ class DiffusionSPCSeriesCreate(DiffusionSPCSeriesBase):
 
     recipe_id: Optional[UUID] = None
     furnace_id: Optional[UUID] = None
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
 
 
 class DiffusionSPCSeriesUpdate(BaseModel):
@@ -688,7 +696,9 @@ class DiffusionAnalyticsRequest(BaseModel):
     )
 
     # Filters
-    org_id: UUID
+    # org_id is ignored server-side: analytics are always scoped to the
+    # caller's token org. Kept optional for backward compatibility.
+    org_id: Optional[UUID] = None
     furnace_id: Optional[UUID] = None
     recipe_id: Optional[UUID] = None
 
@@ -723,7 +733,9 @@ class DiffusionBatchRunCreate(BaseModel):
 
     recipe_id: UUID
     furnace_id: UUID
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
     lot_id: UUID
     wafer_ids: List[str] = Field(..., min_length=1, max_length=100)
     operator_id: UUID

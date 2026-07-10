@@ -108,7 +108,9 @@ class OxidationFurnaceBase(BaseModel):
 class OxidationFurnaceCreate(OxidationFurnaceBase):
     """Schema for creating an Oxidation Furnace"""
 
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
 
 
 class OxidationFurnaceUpdate(BaseModel):
@@ -233,7 +235,9 @@ class OxidationRecipeCreate(OxidationRecipeBase):
     """Schema for creating an Oxidation Recipe"""
 
     furnace_id: UUID
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
     created_by_id: UUID
 
 
@@ -324,7 +328,9 @@ class OxidationRunCreate(OxidationRunBase):
 
     recipe_id: UUID
     furnace_id: UUID
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
     operator_id: UUID
 
 
@@ -669,7 +675,9 @@ class OxidationAnalyticsRequest(BaseModel):
     )
 
     # Filters
-    org_id: UUID
+    # org_id is ignored server-side: analytics are always scoped to the
+    # caller's token org. Kept optional for backward compatibility.
+    org_id: Optional[UUID] = None
     furnace_id: Optional[UUID] = None
     recipe_id: Optional[UUID] = None
 
@@ -704,7 +712,9 @@ class OxidationBatchRunCreate(BaseModel):
 
     recipe_id: UUID
     furnace_id: UUID
-    org_id: UUID
+    # Ignored server-side: the org is always taken from the caller's token.
+    # Kept optional for backward compatibility with older clients.
+    org_id: Optional[UUID] = None
     lot_id: Optional[str] = None
     wafer_ids: List[str] = Field(..., min_length=1, max_length=100)
     operator_id: UUID

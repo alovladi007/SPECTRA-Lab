@@ -3,6 +3,8 @@
  * TypeScript client for Diffusion REST API
  */
 
+import { getAccessToken } from "@/lib/api-client";
+
 // Browser → proxy-relative base ('/api/v1') so requests route through the Next
 // dev proxy (next.config.js rewrites /api/v1/diffusion/* → :8001) instead of a
 // CORS-blocked cross-origin call to :8001. This client's paths omit /api/v1
@@ -208,10 +210,12 @@ class DiffusionAPIClient {
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`;
 
+    const token = isBrowser ? getAccessToken() : "";
     const response = await fetch(url, {
       ...options,
       headers: {
         "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options?.headers,
       },
     });
@@ -411,10 +415,14 @@ class DiffusionAPIClient {
     });
   }
 
-  // WebSocket for real-time telemetry
+  // WebSocket for real-time telemetry. The backend requires a `?token=<jwt>`
+  // query param (same mechanism as the process-control run monitors).
   connectTelemetryStream(runId: string): WebSocket {
     const wsURL = this.baseURL.replace("http", "ws");
-    return new WebSocket(`${wsURL}/diffusion/ws/telemetry/${runId}`);
+    const token = isBrowser ? getAccessToken() : "";
+    return new WebSocket(
+      `${wsURL}/diffusion/ws/telemetry/${runId}${token ? `?token=${token}` : ""}`
+    );
   }
 
   // ========================================================================

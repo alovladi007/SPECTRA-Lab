@@ -1,11 +1,12 @@
 """Safety, Calibration, and Governance API endpoints."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Optional
 from uuid import UUID
 from datetime import datetime, timedelta
 from pydantic import BaseModel
 
+from app.auth import Role, User, get_current_user, require_role
 from app.safety import (
     CalibrationRecord,
     SafetyApproval,
@@ -28,8 +29,16 @@ from app.safety import (
     _sop_gates,
 )
 
-# Create router
-safety_router = APIRouter(prefix="/api/v1/safety", tags=["Safety & Calibration"])
+# Create router. Router-level auth: every safety/calibration/audit endpoint
+# requires a valid token — this surface governs safety approvals, calibration
+# records and the compliance audit trail, and previously accepted anonymous
+# writes (anyone reaching :8003 could approve safety requests). Write/approve
+# endpoints layer role guards on top (see require_role deps below).
+safety_router = APIRouter(
+    prefix="/api/v1/safety",
+    tags=["Safety & Calibration"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 # ============================================================================
@@ -94,8 +103,11 @@ class RTPUncertaintyRequest(BaseModel):
 
 
 @safety_router.post("/calibration/records", response_model=CalibrationRecord)
-async def create_calibration_record(request: CalibrationCreateRequest):
-    """Create a new calibration record."""
+async def create_calibration_record(
+    request: CalibrationCreateRequest,
+    current_user: User = Depends(require_role(Role.ENGINEER)),
+):
+    """Create a new calibration record. Engineer or above."""
     now = datetime.now()
 
     record = CalibrationRecord(
@@ -180,8 +192,11 @@ async def check_calibrations(instrument_ids: List[UUID]):
 
 
 @safety_router.post("/approvals/request", response_model=SafetyApproval)
-async def request_safety_approval(request: ApprovalRequest):
-    """Submit a safety approval request."""
+async def request_safety_approval(
+    request: ApprovalRequest,
+    current_user: User = Depends(require_role(Role.ENGINEER)),
+):
+    """Submit a safety approval request. Engineer or above."""
     approval = SafetyApproval(
         run_id=request.run_id,
         process_type=request.process_type,
@@ -209,8 +224,13 @@ async def request_safety_approval(request: ApprovalRequest):
 
 
 @safety_router.post("/approvals/{approval_id}/approve")
-async def approve_safety_request(approval_id: UUID, decision: ApprovalDecision):
-    """Approve or reject a safety approval request."""
+async def approve_safety_request(
+    approval_id: UUID,
+    decision: ApprovalDecision,
+    current_user: User = Depends(require_role(Role.ADMIN)),
+):
+    """Approve or reject a safety approval request. Admin only — approval
+    authority must outrank the engineers who submit requests."""
     if approval_id not in _safety_approvals:
         raise HTTPException(status_code=404, detail="Approval request not found")
 
@@ -438,9 +458,16 @@ async def get_audit_record(record_id: UUID):
 
 @safety_router.post("/audit/e-sign")
 async def create_e_signature(
-    run_id: UUID, user: str, role: str, signature: str, comments: Optional[str] = None
+    run_id: UUID,
+    user: str,
+    role: str,
+    signature: str,
+    comments: Optional[str] = None,
+    current_user: User = Depends(require_role(Role.ENGINEER)),
 ):
-    """Create an e-signature audit record."""
+    """Create an e-signature audit record. Engineer or above; the caller's
+    authenticated identity gates the write (the `user`/`role` fields are the
+    signer metadata recorded in the audit entry)."""
     record = create_audit_record(
         run_id=run_id,
         event_type="e_signature",

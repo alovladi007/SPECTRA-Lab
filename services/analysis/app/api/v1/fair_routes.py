@@ -2,9 +2,9 @@
 DataCite XML + checksum) from dataset metadata, using the existing
 app/export/fair_export.py engine.
 
-Unauthenticated compute endpoint (like the other analytical surfaces): the caller
-posts dataset descriptors, we return the FAIR-compliant package. Backs the LIMS
-FAIR Export page, which previously fabricated DOIs and a mock export list.
+Authenticated compute endpoint: the caller posts dataset descriptors, we return
+the FAIR-compliant package. Backs the LIMS FAIR Export page, which previously
+fabricated DOIs and a mock export list.
 """
 
 from __future__ import annotations
@@ -13,14 +13,21 @@ import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.export.fair_export import FAIRDataPackage
+from services.shared.db.deps import get_current_user
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/fair", tags=["FAIR Export"])
+# Auth-gated router-wide (no health route lives here, so nothing needs to
+# stay public — same pattern as the PVD/CMP analytics routers).
+router = APIRouter(
+    prefix="/api/v1/fair",
+    tags=["FAIR Export"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class FAIRExportRequest(BaseModel):

@@ -20,7 +20,8 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db
+from services.shared.db.deps import get_db, get_current_user
+from services.shared.db.models import User
 from ..tasks.diffusion_tasks import execute_diffusion_run
 from ..models.diffusion import (
     DiffusionFurnace,
@@ -61,8 +62,14 @@ from ..schemas.diffusion import (
 
 logger = logging.getLogger(__name__)
 
-# Create router
+# Create router. Every endpoint on it requires an authenticated user
+# (per-endpoint `Depends(get_current_user)`) and derives the organization
+# from the caller's token — never from client-supplied parameters.
 router = APIRouter(prefix="/api/v1/diffusion", tags=["Diffusion Manufacturing"])
+
+# Deliberately UN-gated router for the health probe only (same pattern as
+# app/modules/cmp/routers.py). Registered separately in app/main.py.
+health_router = APIRouter(prefix="/api/v1/diffusion", tags=["Diffusion Manufacturing"])
 
 
 # ============================================================================
@@ -104,6 +111,35 @@ manager = ConnectionManager()
 
 
 # ============================================================================
+# WebSocket Authentication
+# ============================================================================
+
+
+async def _authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> Optional[dict]:
+    """Authenticate a WebSocket connection using a JWT passed as `?token=`.
+
+    Mirrors services/process_control/app/routers/websocket.py: the token is
+    validated BEFORE the connection is accepted/registered, and the socket is
+    closed with 1008 (policy violation) when the token is missing or invalid.
+
+    Returns:
+        The decoded token payload on success, None on failure (the
+        connection has already been closed).
+    """
+    if not token:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return None
+
+    try:
+        from services.shared.auth.jwt import decode_token
+
+        return decode_token(token)
+    except Exception:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return None
+
+
+# ============================================================================
 # Furnaces
 # ============================================================================
 
@@ -114,10 +150,14 @@ manager = ConnectionManager()
 def create_furnace(
     furnace: DiffusionFurnaceCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create a new diffusion furnace"""
+    """Create a new diffusion furnace (org derived from the caller's token)"""
     try:
-        db_furnace = DiffusionFurnace(**furnace.model_dump())
+        furnace_data = furnace.model_dump()
+        # Never trust a client-supplied org_id — the row belongs to the caller's org.
+        furnace_data["org_id"] = current_user.organization_id
+        db_furnace = DiffusionFurnace(**furnace_data)
         db.add(db_furnace)
         db.commit()
         db.refresh(db_furnace)
@@ -133,21 +173,19 @@ def create_furnace(
 
 @router.get("/furnaces", response_model=List[DiffusionFurnaceSchema])
 def list_furnaces(
-    org_id: Optional[UUID] = None,
     furnace_type: Optional[str] = None,
     is_active: Optional[bool] = None,
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List diffusion furnaces with filters"""
+    """List diffusion furnaces with filters (scoped to the caller's org)"""
     try:
         query = select(DiffusionFurnace)
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(DiffusionFurnace.org_id == org_id)
+        # Always scope to the caller's organization (from the token)
+        filters = [DiffusionFurnace.org_id == current_user.organization_id]
         if furnace_type:
             filters.append(DiffusionFurnace.furnace_type == furnace_type)
         if is_active is not None:
@@ -172,6 +210,7 @@ def list_furnaces(
 def get_furnace(
     furnace_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific furnace by ID"""
     try:
@@ -196,6 +235,7 @@ def update_furnace(
     furnace_id: UUID,
     update_data: DiffusionFurnaceUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a furnace"""
     try:
@@ -234,8 +274,9 @@ def update_furnace(
 def create_recipe(
     recipe: DiffusionRecipeCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create a new diffusion recipe"""
+    """Create a new diffusion recipe (org derived from the caller's token)"""
     try:
         # Verify furnace exists
         furnace_query = select(DiffusionFurnace).where(DiffusionFurnace.id == recipe.furnace_id)
@@ -243,7 +284,10 @@ def create_recipe(
         if not furnace_result.scalar_one_or_none():
             raise HTTPException(status_code=404, detail="Furnace not found")
 
-        db_recipe = DiffusionRecipe(**recipe.model_dump())
+        recipe_data = recipe.model_dump()
+        # Never trust a client-supplied org_id — the row belongs to the caller's org.
+        recipe_data["org_id"] = current_user.organization_id
+        db_recipe = DiffusionRecipe(**recipe_data)
         db.add(db_recipe)
         db.commit()
         db.refresh(db_recipe)
@@ -261,7 +305,6 @@ def create_recipe(
 
 @router.get("/recipes", response_model=List[DiffusionRecipeSchema])
 def list_recipes(
-    org_id: Optional[UUID] = None,
     furnace_id: Optional[UUID] = None,
     dopant: Optional[str] = None,
     diffusion_type: Optional[str] = None,
@@ -269,15 +312,14 @@ def list_recipes(
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List diffusion recipes with filters"""
+    """List diffusion recipes with filters (scoped to the caller's org)"""
     try:
         query = select(DiffusionRecipe).options(joinedload(DiffusionRecipe.furnace))
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(DiffusionRecipe.org_id == org_id)
+        # Always scope to the caller's organization (from the token)
+        filters = [DiffusionRecipe.org_id == current_user.organization_id]
         if furnace_id:
             filters.append(DiffusionRecipe.furnace_id == furnace_id)
         if dopant:
@@ -306,6 +348,7 @@ def list_recipes(
 def get_recipe(
     recipe_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific recipe by ID"""
     try:
@@ -334,6 +377,7 @@ def update_recipe(
     recipe_id: UUID,
     update_data: DiffusionRecipeUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a recipe"""
     try:
@@ -372,8 +416,9 @@ def update_recipe(
 def create_run(
     run: DiffusionRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create a new diffusion run"""
+    """Create a new diffusion run (org derived from the caller's token)"""
     try:
         # Verify recipe exists
         recipe_query = select(DiffusionRecipe).where(DiffusionRecipe.id == run.recipe_id)
@@ -389,6 +434,8 @@ def create_run(
 
         # Generate run number if not provided
         run_data = run.model_dump()
+        # Never trust a client-supplied org_id — the run belongs to the caller's org.
+        run_data["org_id"] = current_user.organization_id
         if not run_data.get("run_number"):
             run_data["run_number"] = (
                 f"DIFF-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
@@ -421,8 +468,9 @@ def create_run(
 def create_batch_runs(
     batch: DiffusionBatchRunCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create multiple runs for a batch of wafers"""
+    """Create multiple runs for a batch of wafers (org derived from the caller's token)"""
     try:
         # Verify recipe and furnace exist
         recipe_query = select(DiffusionRecipe).where(DiffusionRecipe.id == batch.recipe_id)
@@ -443,7 +491,8 @@ def create_batch_runs(
                 run_number=run_number,
                 recipe_id=batch.recipe_id,
                 furnace_id=batch.furnace_id,
-                org_id=batch.org_id,
+                # Org comes from the token, never from the request body.
+                org_id=current_user.organization_id,
                 lot_id=batch.lot_id,
                 wafer_ids=[wafer_id],
                 wafer_count=1,
@@ -471,7 +520,6 @@ def create_batch_runs(
 
 @router.get("/runs", response_model=List[DiffusionRunSchema])
 def list_runs(
-    org_id: Optional[UUID] = None,
     furnace_id: Optional[UUID] = None,
     recipe_id: Optional[UUID] = None,
     status_filter: Optional[str] = Query(None, alias="status"),
@@ -483,17 +531,16 @@ def list_runs(
     sort_by: str = "created_at",
     sort_desc: bool = True,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List diffusion runs with filters"""
+    """List diffusion runs with filters (scoped to the caller's org)"""
     try:
         query = select(DiffusionRun).options(
             joinedload(DiffusionRun.recipe), joinedload(DiffusionRun.furnace)
         )
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(DiffusionRun.org_id == org_id)
+        # Always scope to the caller's organization (from the token)
+        filters = [DiffusionRun.org_id == current_user.organization_id]
         if furnace_id:
             filters.append(DiffusionRun.furnace_id == furnace_id)
         if recipe_id:
@@ -530,6 +577,7 @@ def list_runs(
 def get_run(
     run_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific run by ID"""
     try:
@@ -558,6 +606,7 @@ def update_run(
     run_id: UUID,
     update_data: DiffusionRunUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a run"""
     try:
@@ -602,6 +651,7 @@ def update_run(
 def create_telemetry(
     telemetry: DiffusionTelemetryCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Create a single telemetry data point"""
     try:
@@ -647,6 +697,7 @@ def create_telemetry(
 def create_telemetry_bulk(
     bulk_data: DiffusionTelemetryBulkCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Bulk insert telemetry data points"""
     try:
@@ -686,6 +737,7 @@ def get_telemetry_for_run(
     skip: int = 0,
     limit: int = 1000,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get telemetry data for a specific run"""
     try:
@@ -713,8 +765,16 @@ def get_telemetry_for_run(
 async def telemetry_websocket(
     websocket: WebSocket,
     run_id: str,
+    token: Optional[str] = Query(None),
 ):
-    """WebSocket endpoint for real-time telemetry streaming"""
+    """WebSocket endpoint for real-time telemetry streaming.
+
+    Requires a valid JWT passed as a `token` query parameter; the
+    connection is closed with 1008 before registration otherwise.
+    """
+    if await _authenticate_websocket(websocket, token) is None:
+        return
+
     await manager.connect(run_id, websocket)
     try:
         while True:
@@ -736,6 +796,7 @@ async def telemetry_websocket(
 def create_result(
     result_data: DiffusionResultCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Create a diffusion result"""
     try:
@@ -766,6 +827,7 @@ def create_result(
 def get_results_for_run(
     run_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get results for a specific run"""
     try:
@@ -784,6 +846,7 @@ def get_results_for_run(
 def get_result(
     result_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific result by ID"""
     try:
@@ -812,6 +875,7 @@ def update_result(
     result_id: UUID,
     update_data: DiffusionResultUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update a result"""
     try:
@@ -852,10 +916,14 @@ def update_result(
 def create_spc_series(
     series: DiffusionSPCSeriesCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Create a new SPC series"""
+    """Create a new SPC series (org derived from the caller's token)"""
     try:
-        db_series = DiffusionSPCSeries(**series.model_dump())
+        series_data = series.model_dump()
+        # Never trust a client-supplied org_id — the row belongs to the caller's org.
+        series_data["org_id"] = current_user.organization_id
+        db_series = DiffusionSPCSeries(**series_data)
         db.add(db_series)
         db.commit()
         db.refresh(db_series)
@@ -871,7 +939,6 @@ def create_spc_series(
 
 @router.get("/spc/series", response_model=List[DiffusionSPCSeriesSchema])
 def list_spc_series(
-    org_id: Optional[UUID] = None,
     recipe_id: Optional[UUID] = None,
     furnace_id: Optional[UUID] = None,
     parameter: Optional[str] = None,
@@ -879,15 +946,14 @@ def list_spc_series(
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """List SPC series with filters"""
+    """List SPC series with filters (scoped to the caller's org)"""
     try:
         query = select(DiffusionSPCSeries)
 
-        # Apply filters
-        filters = []
-        if org_id:
-            filters.append(DiffusionSPCSeries.org_id == org_id)
+        # Always scope to the caller's organization (from the token)
+        filters = [DiffusionSPCSeries.org_id == current_user.organization_id]
         if recipe_id:
             filters.append(DiffusionSPCSeries.recipe_id == recipe_id)
         if furnace_id:
@@ -916,6 +982,7 @@ def list_spc_series(
 def get_spc_series(
     series_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get a specific SPC series by ID"""
     try:
@@ -940,6 +1007,7 @@ def update_spc_series(
     series_id: UUID,
     update_data: DiffusionSPCSeriesUpdate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Update an SPC series"""
     try:
@@ -975,6 +1043,7 @@ def update_spc_series(
 def create_spc_point(
     point: DiffusionSPCPointCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Create a new SPC point"""
     try:
@@ -1006,6 +1075,7 @@ def get_spc_points(
     series_id: UUID,
     limit: int = 100,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get SPC points for a series"""
     try:
@@ -1035,15 +1105,17 @@ def get_spc_points(
 def get_analytics(
     request: DiffusionAnalyticsRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Get analytics for diffusion metrics"""
+    """Get analytics for diffusion metrics (scoped to the caller's org)"""
     try:
         # Build query based on metric
         # This is a simplified version - real implementation would need more complex aggregations
         query = select(DiffusionResult).join(DiffusionRun)
 
-        # Apply filters
-        filters = [DiffusionRun.org_id == request.org_id]
+        # Always scope to the caller's organization (from the token); any
+        # org_id in the request body is ignored.
+        filters = [DiffusionRun.org_id == current_user.organization_id]
         if request.furnace_id:
             filters.append(DiffusionRun.furnace_id == request.furnace_id)
         if request.recipe_id:
@@ -1100,9 +1172,9 @@ def get_analytics(
 # ============================================================================
 
 
-@router.get("/health")
+@health_router.get("/health")
 def health_check():
-    """Health check endpoint"""
+    """Health check endpoint (deliberately unauthenticated liveness probe)"""
     return {
         "status": "healthy",
         "service": "diffusion-manufacturing",
@@ -1114,6 +1186,7 @@ def health_check():
 def get_furnace_status(
     furnace_id: UUID,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Get current status of a furnace"""
     try:

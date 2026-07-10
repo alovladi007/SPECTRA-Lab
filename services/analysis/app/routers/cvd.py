@@ -702,8 +702,32 @@ def get_telemetry_for_run(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+async def _authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> Optional[dict]:
+    """Authenticate a WebSocket connection using a JWT passed as `?token=`.
+
+    Mirrors services/process_control/app/routers/websocket.py: the token is
+    validated BEFORE the connection is accepted, and the socket is closed
+    with 1008 (policy violation) when the token is missing or invalid.
+
+    Returns:
+        The decoded token payload on success, None on failure (the
+        connection has already been closed).
+    """
+    if not token:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return None
+
+    try:
+        from services.shared.auth.jwt import decode_token
+
+        return decode_token(token)
+    except Exception:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return None
+
+
 def _load_run_recipe(run_id: UUID) -> Optional["CVDRecipe"]:
-    """Look up a run's recipe for the (unauthenticated) telemetry websocket.
+    """Look up a run's recipe for the telemetry websocket.
 
     The stream isn't user-scoped, so the lookup runs in admin tenancy. Returns
     None — and the caller falls back to the default sim recipe — on any error.
@@ -730,8 +754,16 @@ def _load_run_recipe(run_id: UUID) -> Optional["CVDRecipe"]:
 async def websocket_telemetry_stream(
     websocket: WebSocket,
     run_id: UUID,
+    token: Optional[str] = Query(None),
 ):
-    """WebSocket endpoint for real-time telemetry streaming from HIL simulator"""
+    """WebSocket endpoint for real-time telemetry streaming from HIL simulator.
+
+    Requires a valid JWT passed as a `token` query parameter; the
+    connection is closed with 1008 before being accepted otherwise.
+    """
+    if await _authenticate_websocket(websocket, token) is None:
+        return
+
     await websocket.accept()
 
     logger.info(f"WebSocket connection established for run {run_id}")

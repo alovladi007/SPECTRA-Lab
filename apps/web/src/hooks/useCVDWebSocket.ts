@@ -12,6 +12,8 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 
+import { getAccessToken } from "@/lib/api-client";
+
 export type CVDEventType =
   | "run_started"
   | "progress_update"
@@ -69,10 +71,21 @@ export function useCVDWebSocket({
       return; // Already connected
     }
 
+    // The backend WS endpoint requires a `?token=<jwt>` query param (same
+    // mechanism as the process-control run monitors). Without a token the
+    // server would reject the socket anyway, so don't connect at all and
+    // surface the hook's error state instead.
+    const token = getAccessToken();
+    if (!token) {
+      console.error("[CVD WebSocket] No access token available; not connecting");
+      setConnectionState("error");
+      return;
+    }
+
     setConnectionState("connecting");
 
     try {
-      const ws = new WebSocket(`${baseUrl}/ws/cvd/runs/${runId}`);
+      const ws = new WebSocket(`${baseUrl}/ws/cvd/runs/${runId}?token=${token}`);
 
       ws.onopen = () => {
         console.log(`[CVD WebSocket] Connected to run: ${runId}`);
