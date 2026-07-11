@@ -225,9 +225,15 @@ class CVDRecipe(Base):
     target_stress_mpa = Column(
         Float, nullable=True, comment="Target film stress in MPa (tensile>0, compressive<0)"
     )
-    target_stress_type = Column(SQLEnum(StressType), nullable=True, comment="Expected stress type")
+    target_stress_type = Column(
+        SQLEnum(StressType, name="stress_type_enum", create_type=False),
+        nullable=True,
+        comment="Expected stress type",
+    )
     target_adhesion_class = Column(
-        SQLEnum(AdhesionClass), nullable=True, comment="Target adhesion class"
+        SQLEnum(AdhesionClass, name="adhesion_class_enum", create_type=False),
+        nullable=True,
+        comment="Target adhesion class",
     )
     target_adhesion_score = Column(Float, nullable=True, comment="Target adhesion score (0-100)")
 
@@ -462,7 +468,10 @@ class CVDResult(Base):
     stress_mpa_min = Column(Float, nullable=True, comment="Minimum stress value")
     stress_mpa_max = Column(Float, nullable=True, comment="Maximum stress value")
     stress_type = Column(
-        SQLEnum(StressType), nullable=True, comment="Stress classification", index=True
+        SQLEnum(StressType, name="stress_type_enum", create_type=False),
+        nullable=True,
+        comment="Stress classification",
+        index=True,
     )
     stress_measurement_method = Column(
         String(100), nullable=True, comment="Method: wafer_curvature_Stoney, XRD, nanoindentation"
@@ -479,7 +488,10 @@ class CVDResult(Base):
     # =========================================================================
     adhesion_score = Column(Float, nullable=True, comment="Adhesion score (0-100)")
     adhesion_class = Column(
-        SQLEnum(AdhesionClass), nullable=True, comment="Adhesion classification", index=True
+        SQLEnum(AdhesionClass, name="adhesion_class_enum", create_type=False),
+        nullable=True,
+        comment="Adhesion classification",
+        index=True,
     )
     adhesion_test_method = Column(
         String(100),

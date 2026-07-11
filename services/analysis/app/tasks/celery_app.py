@@ -27,7 +27,6 @@ celery_app.conf.update(
     # run a dedicated worker per queue if isolation is required (the
     # build plan recommends three workers in prod, one in dev).
     task_routes={
-        "app.tasks.cvd_orchestration.*": {"queue": "cvd_runs"},
         "app.tasks.cvd_tasks.*": {"queue": "cvd_runs"},
         "app.tasks.diffusion_tasks.*": {"queue": "diffusion_runs"},
         "app.tasks.oxidation_tasks.*": {"queue": "oxidation_runs"},
@@ -87,7 +86,6 @@ celery_app.conf.update(
 # silently produce orphan jobs that nobody consumes.
 celery_app.autodiscover_tasks(
     [
-        "app.tasks.cvd_orchestration",
         "app.tasks.cvd_tasks",
         "app.tasks.diffusion_tasks",
         "app.tasks.oxidation_tasks",

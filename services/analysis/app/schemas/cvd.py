@@ -114,7 +114,8 @@ class CVDProcessModeBase(BaseModel):
 class CVDProcessModeCreate(CVDProcessModeBase):
     """Schema for creating a CVD Process Mode"""
 
-    org_id: UUID
+    # Ignored server-side — org comes from the token (backward-compat field).
+    org_id: Optional[UUID] = None
 
 
 class CVDProcessModeUpdate(BaseModel):
@@ -312,7 +313,9 @@ class CVDRunCreate(CVDRunBase):
     cvd_recipe_id: UUID
     process_mode_id: UUID
     instrument_id: UUID
-    org_id: UUID
+    # Ignored server-side — the org ALWAYS comes from the caller's token
+    # (kept optional for backward compat with clients that still send it).
+    org_id: Optional[UUID] = None
 
 
 class CVDRunUpdate(BaseModel):
@@ -778,7 +781,8 @@ class CVDBatchRunCreate(BaseModel):
     cvd_recipe_id: UUID
     process_mode_id: UUID
     instrument_id: UUID
-    org_id: UUID
+    # Ignored server-side — org comes from the token (backward-compat field).
+    org_id: Optional[UUID] = None
     lot_id: str
     wafer_ids: List[str] = Field(
         ..., min_length=1, max_length=25, description="List of wafer IDs (max 25)"
