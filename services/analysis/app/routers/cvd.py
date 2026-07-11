@@ -5,7 +5,7 @@ REST API endpoints for all CVD operations
 
 from datetime import datetime
 from typing import List, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, WebSocket, WebSocketDisconnect
 from sqlalchemy import and_, or_, select
@@ -83,6 +83,28 @@ router = APIRouter(prefix="/api/v1/cvd", tags=["CVD Platform"])
 # - get_org_session: Automatic organization-level data filtering
 
 
+# CVDRunCreate (schema) and CVDRun (ORM) have drifted: the schema carries
+# fields like lot_id/wafer_ids/notes that the model has no columns for, so a
+# naive **model_dump() spread raises "invalid keyword argument" -> 500 on
+# every run creation. Constrain the spread to real columns and preserve any
+# unmapped-but-meaningful fields inside custom_metadata (JSONB) so client
+# data is never silently dropped. Full schema/model reconciliation is Phase 2.
+_CVD_RUN_COLUMNS = {c.key for c in CVDRun.__table__.columns}
+
+
+def _cvd_run_payload(run: CVDRunCreate) -> dict:
+    data = run.model_dump(exclude={"org_id"}, exclude_none=True)
+    payload = {k: v for k, v in data.items() if k in _CVD_RUN_COLUMNS}
+    extras = {k: v for k, v in data.items() if k not in _CVD_RUN_COLUMNS}
+    if extras:
+        payload["custom_metadata"] = {**(payload.get("custom_metadata") or {}), **extras}
+    # run_number is NOT NULL on the model but optional in the schema —
+    # generate a human-readable identifier when the client doesn't send one.
+    if not payload.get("run_number"):
+        payload["run_number"] = f"CVD-{datetime.utcnow():%Y%m%d}-{uuid4().hex[:8].upper()}"
+    return payload
+
+
 # ============================================================================
 # Process Modes
 # ============================================================================
@@ -99,8 +121,11 @@ def create_process_mode(
     """Create a new CVD process mode (requires engineer role or above)"""
     try:
         # Create process mode with user's organization
+        # exclude the client-supplied org_id (token org is authoritative;
+        # spreading it alongside the explicit kwarg was a duplicate-kwarg
+        # TypeError -> 500 on EVERY create).
         db_process_mode = CVDProcessMode(
-            **process_mode.model_dump(), org_id=current_user.organization_id
+            **process_mode.model_dump(exclude={"org_id"}), org_id=current_user.organization_id
         )
         db.add(db_process_mode)
         db.commit()
@@ -411,8 +436,14 @@ def create_run(
             raise HTTPException(status_code=404, detail="Recipe not found or access denied")
 
         # Create run with user's organization
+        # column-safe payload (see _cvd_run_payload) with token org; the
+        # authenticated caller is the operator unless one was supplied.
+        payload = _cvd_run_payload(run)
+        payload.setdefault("operator_id", current_user.id)
         db_run = CVDRun(
-            **run.model_dump(), org_id=current_user.organization_id, status=RunStatus.QUEUED
+            **payload,
+            org_id=current_user.organization_id,
+            status=RunStatus.QUEUED,
         )
         db.add(db_run)
         db.commit()
@@ -446,18 +477,20 @@ def create_batch_runs(
         task_ids = []
 
         for wafer_id in batch.wafer_ids:
+            # (Fixed in Phase 1.1: this used recipe_id/tool_id/organization_id —
+            # none of which are CVDRunCreate fields — so EVERY batch call died
+            # on pydantic validation before reaching the DB.)
             run_data = CVDRunCreate(
-                recipe_id=batch.cvd_recipe_id,
+                cvd_recipe_id=batch.cvd_recipe_id,
                 process_mode_id=batch.process_mode_id,
-                tool_id=batch.instrument_id,
-                organization_id=current_user.organization_id,  # Use user's org
+                instrument_id=batch.instrument_id,
                 lot_id=batch.lot_id,
                 wafer_ids=[wafer_id],
-                operator_id=current_user.id,  # Use current user as operator
+                operator_id=current_user.id,
             )
 
             db_run = CVDRun(
-                **run_data.model_dump(),
+                **_cvd_run_payload(run_data),
                 org_id=current_user.organization_id,
                 status=RunStatus.QUEUED,
             )
@@ -771,8 +804,10 @@ async def websocket_telemetry_stream(
 
     logger.info(f"WebSocket connection established for run {run_id}")
 
-    # Create simulator instance
-    simulator = HILCVDSimulator(tool_id="HIL-CVD-SIMULATOR-001", name="HIL CVD Simulator")
+    # Create simulator instance. (Fixed in Phase 1.1: this used to pass a
+    # nonexistent name= kwarg — HILCVDSimulator takes vendor/model — so every
+    # accepted telemetry connection crashed with a TypeError right after auth.)
+    simulator = HILCVDSimulator(tool_id="HIL-CVD-SIMULATOR-001", model="HIL CVD Simulator")
 
     try:
         # Start the simulator with the run's ACTUAL recipe (loaded from the

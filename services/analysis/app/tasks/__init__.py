@@ -46,13 +46,13 @@ except Exception:  # pragma: no cover — defensive on dev imports
 # with the celery_app on worker startup. Order doesn't matter as long
 # as celery_app is imported first (above).
 #
-# `cvd_orchestration` and `monitoring` are intentionally left to the
-# autodiscover_tasks list rather than being force-imported here:
-# cvd_orchestration has a pre-existing stale import (HILCVDSimulator's
-# SimulationParameters was renamed/removed) that's outside 2.4's scope,
-# and a hard import here would crash worker startup. The celery
-# autodiscover mechanism is more forgiving — it logs the failure and
-# moves on. Tracked for a follow-up sweep.
+# `monitoring` is intentionally left to the autodiscover_tasks list rather
+# than force-imported here (its tasks are registered by dotted name).
+# `cvd_orchestration` was DELETED in Phase 1.1: it was written against a
+# long-gone HILCVDSimulator API (nonexistent SimulationParameters import),
+# never imported successfully, and its tasks never registered on any worker
+# — dead capability masquerading as orchestration. The real CVD execution
+# path is cvd_tasks.execute_cvd_run.
 from . import cvd_tasks  # noqa: F401
 from . import diffusion_tasks  # noqa: F401
 from . import oxidation_tasks  # noqa: F401

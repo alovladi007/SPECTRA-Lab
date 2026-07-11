@@ -13,7 +13,7 @@ from celery import Celery, Task, chain
 from celery.schedules import crontab
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import selectinload, sessionmaker
 
 from ..models.cvd import (
     CVDRun,
@@ -23,6 +23,7 @@ from ..models.cvd import (
     CVDSPCPoint,
     CVDSPCSeries,
     CVDControlAction,
+    EnergyMode,
 )
 from ..schemas.cvd import RunStatus
 from ..tools.base import CVDToolManager
@@ -89,28 +90,51 @@ logger = logging.getLogger(__name__)
 # Initialize VM model registry
 vm_registry = VMModelRegistry()
 
-# Initialize Celery app
-app = Celery(
-    "cvd_platform",
-    broker="redis://localhost:6379/0",
-    backend="redis://localhost:6379/1",
-)
+# SHARED Celery app — the same instance the worker runs (`celery -A app.tasks`).
+# This module historically created a SECOND Celery("cvd_platform") with a
+# HARDCODED redis://localhost:6379 broker: every @app.task below registered on
+# that rogue app, so routers/cvd.py's execute_cvd_run.delay() published to a
+# broker no worker consumed — CVD runs 500'd or sat QUEUED forever. Binding to
+# the shared app (env-driven broker, queue routing in celery_app.py) restores
+# the whole CVD execution pipeline. (Phase 1.1 of the production plan.)
+from .celery_app import app  # noqa: E402
 
-app.conf.update(
-    task_serializer="json",
-    accept_content=["json"],
-    result_serializer="json",
-    timezone="UTC",
-    enable_utc=True,
-    task_track_started=True,
-    task_time_limit=7200,  # 2 hours max
-    worker_prefetch_multiplier=1,
-)
 
-# Database setup for async tasks
-DATABASE_URL = "postgresql+asyncpg://user:password@localhost:5432/cvd_platform"
-async_engine = create_async_engine(DATABASE_URL, echo=False, future=True)
-AsyncSessionLocal = sessionmaker(async_engine, class_=AsyncSession, expire_on_commit=False)
+# Async DB engine for these tasks — env-driven, pointing at the SAME database
+# as the rest of the platform. This too was hardcoded (to a nonexistent
+# postgresql+asyncpg://user:password@localhost:5432/cvd_platform). The sync
+# DATABASE_URL's driver is swapped for asyncpg; create_async_engine does not
+# connect until first use, so import stays cheap and CI-safe.
+def _async_database_url() -> str:
+    url = os.getenv("DATABASE_URL", "postgresql+psycopg://spectra:spectra@localhost:5435/spectra")
+    if "+asyncpg" in url:
+        return url
+    if "+psycopg" in url:
+        return url.replace("+psycopg", "+asyncpg")
+    return url.replace("postgresql://", "postgresql+asyncpg://")
+
+
+_async_sessionmaker = None
+async_engine = None
+
+
+def AsyncSessionLocal() -> AsyncSession:
+    """Lazily-built async session factory (call-compatible with the old
+    module-level sessionmaker: ``async with AsyncSessionLocal() as db``).
+
+    Laziness matters: unit tests import this module with DATABASE_URL set to
+    sqlite (no async driver), and CI imports it with no database at all —
+    building the engine at import time would crash both. The engine is only
+    constructed inside a worker actually executing a task.
+    """
+    global _async_sessionmaker, async_engine
+    if _async_sessionmaker is None:
+        async_engine = create_async_engine(_async_database_url(), echo=False, future=True)
+        _async_sessionmaker = sessionmaker(
+            async_engine, class_=AsyncSession, expire_on_commit=False
+        )
+    return _async_sessionmaker()
+
 
 # Global tool manager
 tool_manager = CVDToolManager()
@@ -173,57 +197,83 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
             if not run:
                 raise ValueError(f"Run {run_id} not found")
 
-            # Get recipe
-            recipe_query = select(CVDRecipe).where(CVDRecipe.id == run.recipe_id)
+            # Get recipe. (Phase 1.1: this body was written against a long-
+            # gone model API — recipe_id/tool_id/wafer_ids attrs, INITIALIZING/
+            # COMPLETED/ERROR enum members, run_id/timestamp telemetry columns.
+            # None of it had ever executed because the rogue Celery app meant
+            # no worker ran these tasks; every stale name below is now mapped
+            # to the real ORM.)
+            # Eager-load process_mode: this runs on an AsyncSession, where a
+            # later `recipe.process_mode` attribute access would trigger a
+            # lazy SELECT outside the async greenlet and raise MissingGreenlet.
+            recipe_query = (
+                select(CVDRecipe)
+                .where(CVDRecipe.id == run.cvd_recipe_id)
+                .options(selectinload(CVDRecipe.process_mode))
+            )
             recipe_result = await db.execute(recipe_query)
             recipe = recipe_result.scalar_one_or_none()
 
             if not recipe:
-                raise ValueError(f"Recipe {run.recipe_id} not found")
+                raise ValueError(f"Recipe {run.cvd_recipe_id} not found")
 
             # Update run status
-            run.status = RunStatus.INITIALIZING
+            run.status = RunStatus.RUNNING
             run.start_time = datetime.utcnow()
             await db.commit()
 
+            # Resolve process mode + deposited film up front so both the
+            # simulator construction AND the result row (film_material is NOT
+            # NULL) can rely on them, whether or not the tool is cached.
+            # The deposited film is named by CVDRecipe.film_target
+            # (film_material is a legacy/optional alias); fall back to an
+            # energy-mode default only when neither is set. EnergyMode values
+            # are lowercase — compare against the enum member, not an
+            # uppercased string (that mismatch aborted every thermal/plasma run).
+            process_mode = recipe.process_mode
+            energy_mode = process_mode.energy_mode
+            film_material = (
+                recipe.film_target
+                or recipe.film_material
+                or {EnergyMode.THERMAL: "Si", EnergyMode.PLASMA: "SiO2"}.get(energy_mode)
+            )
+            if not film_material:
+                raise ValueError(
+                    f"Recipe {recipe.id} has no film_target/film_material and no "
+                    f"default for energy_mode={energy_mode}; aborting run."
+                )
+
             # Get or create tool simulator
-            tool = tool_manager.get_tool(run.tool_id)
+            tool = tool_manager.get_tool(run.instrument_id)
 
             if not tool:
-                # Create simulator based on process mode. The film
-                # material comes from the recipe (CVDRecipe.film_material).
-                # Defaults are kept only as a fallback for legacy recipes
-                # authored before film_material was a column; new recipes
-                # require it.
-                process_mode = recipe.process_mode
-                film_material = recipe.film_material or (
-                    "Si"
-                    if process_mode.energy_mode.value == "THERMAL"
-                    else "SiO2" if process_mode.energy_mode.value == "PLASMA" else None
-                )
-                if not film_material:
-                    raise ValueError(
-                        f"Recipe {recipe.id} has no film_material and no default for "
-                        f"energy_mode={process_mode.energy_mode}; aborting run."
-                    )
 
-                if process_mode.energy_mode.value == "THERMAL":
+                if energy_mode == EnergyMode.THERMAL:
                     tool = LPCVDThermalSimulator(
-                        tool_id=run.tool_id,
-                        tool_name=f"LPCVD-Sim-{run.tool_id}",
+                        tool_id=run.instrument_id,
+                        tool_name=f"LPCVD-Sim-{run.instrument_id}",
                         material=film_material,
                     )
-                elif process_mode.energy_mode.value == "PLASMA":
+                elif energy_mode == EnergyMode.PLASMA:
                     tool = PECVDPlasmaSimulator(
-                        tool_id=run.tool_id,
-                        tool_name=f"PECVD-Sim-{run.tool_id}",
+                        tool_id=run.instrument_id,
+                        tool_name=f"PECVD-Sim-{run.instrument_id}",
                         material=film_material,
                     )
                 else:
-                    raise ValueError(f"Unsupported energy mode: {process_mode.energy_mode}")
+                    raise ValueError(f"Unsupported energy mode: {energy_mode}")
 
                 tool_manager.register_tool(tool)
                 await tool.initialize_hardware()
+
+            # Bring the tool online. initialize_hardware() sets up the sim's
+            # physical variables but leaves _state at OFFLINE; execute_recipe
+            # requires IDLE/STABILIZING (OFFLINE -> "Cannot execute recipe in
+            # state OFFLINE"). The state machine allows OFFLINE -> IDLE directly.
+            from ..tools.base import ToolState  # local import: avoid cycle
+
+            if tool.state not in (ToolState.IDLE, ToolState.STABILIZING):
+                await tool.set_state(ToolState.IDLE)
 
             # Reset film thickness for new run
             if hasattr(tool, "reset_film_thickness"):
@@ -235,25 +285,42 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
                 "name": recipe.name,
                 "temperature_profile": recipe.temperature_profile,
                 "gas_flows": recipe.gas_flows,
-                "pressure_profile": recipe.pressure_profile,
+                # The simulators validate pressure in Pa and read
+                # pressure_profile["process_pressure_pa"]; that lives in the
+                # pressure_setpoints column (pressure_profile_torr is a
+                # separate, often-empty Torr view). Prefer setpoints, fall back
+                # to an empty dict so validate_recipe reports a clean error
+                # instead of AttributeError on None.
+                "pressure_profile": recipe.pressure_setpoints or {},
                 "plasma_settings": recipe.plasma_settings,
                 "recipe_steps": recipe.recipe_steps,
-                "process_time_s": recipe.process_time_s,
             }
 
             # Telemetry callback
             telemetry_buffer = []
 
             async def telemetry_callback(telemetry_point):
-                """Callback to save telemetry to database"""
+                """Persist a simulator TelemetryPoint onto the real columns."""
+                pressures = telemetry_point.pressures or {}
+                chamber_pa = pressures.get("chamber") or next(iter(pressures.values()), None)
                 telemetry_data = CVDTelemetry(
-                    run_id=run_id,
-                    timestamp=telemetry_point.timestamp,
-                    temperatures=telemetry_point.temperatures,
-                    pressures=telemetry_point.pressures,
-                    gas_flows=telemetry_point.gas_flows,
-                    plasma_parameters=telemetry_point.plasma_parameters,
-                    rotation_speed_rpm=telemetry_point.rotation_speed_rpm,
+                    cvd_run_id=run_id,
+                    org_id=run.org_id,
+                    ts=telemetry_point.timestamp,
+                    temperature_zones_c=telemetry_point.temperatures,
+                    # simulator reports Pa; the column is Torr.
+                    chamber_pressure_torr=(chamber_pa / 133.322 if chamber_pa else None),
+                    gas_flows_sccm=telemetry_point.gas_flows,
+                    rf_power_w=(telemetry_point.plasma_parameters or {}).get("rf_power_w"),
+                    other_signals={
+                        k: v
+                        for k, v in {
+                            "pressures_pa": pressures,
+                            "plasma_parameters": telemetry_point.plasma_parameters,
+                            "rotation_speed_rpm": telemetry_point.rotation_speed_rpm,
+                        }.items()
+                        if v
+                    },
                 )
 
                 telemetry_buffer.append(telemetry_data)
@@ -275,40 +342,61 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
 
             # Update run status
             if success:
-                run.status = RunStatus.COMPLETED
+                run.status = RunStatus.SUCCEEDED
                 run.end_time = datetime.utcnow()
-                run.duration_s = (run.end_time - run.start_time).total_seconds()
+                run.duration_seconds = (run.end_time - run.start_time).total_seconds()
 
-                # Get final results from simulator
+                # Final film metrics from the simulator -> one result row per
+                # run (CVDResult has no per-wafer column; wafer breakdown, when
+                # it exists, arrives via metrology ingestion).
+                final_thickness = None
                 if hasattr(tool, "get_film_thickness"):
                     final_thickness = tool.get_film_thickness()
                     final_uniformity = tool.get_uniformity()
-
-                    # Save results for each wafer
-                    for wafer_id in run.wafer_ids:
-                        result = CVDResult(
-                            run_id=run_id,
-                            wafer_id=wafer_id,
-                            thickness_nm=final_thickness,
-                            uniformity_pct=final_uniformity,
-                            measurement_timestamp=datetime.utcnow(),
+                    db.add(
+                        CVDResult(
+                            cvd_run_id=run_id,
+                            org_id=run.org_id,
+                            # film_material is NOT NULL on cvd_results; use the
+                            # resolved deposition material (film_target is the
+                            # populated recipe column, film_material a fallback).
+                            film_material=film_material,
+                            thickness_mean_nm=final_thickness,
+                            thickness_uniformity_pct=final_uniformity,
                         )
-                        db.add(result)
+                    )
 
                 logger.info(
-                    f"Run {run_id} completed successfully. Thickness: {final_thickness:.2f} nm"
+                    "Run %s completed successfully.%s",
+                    run_id,
+                    f" Thickness: {final_thickness:.2f} nm" if final_thickness else "",
                 )
 
             else:
-                run.status = RunStatus.ERROR
+                run.status = RunStatus.FAILED
                 run.end_time = datetime.utcnow()
                 logger.error(f"Run {run_id} failed")
 
             await db.commit()
 
-            # Trigger post-processing tasks
-            if success:
-                # Chain tasks: VM prediction -> SPC update -> R2R control
+            # Post-processing chain (VM prediction -> SPC -> R2R control).
+            #
+            # These three tasks were authored against an OLDER CVD ORM and were
+            # NEVER executed (the rogue Celery app in this module meant no worker
+            # ever consumed them). They reference columns/shapes that no longer
+            # exist — CVDTelemetry.temperatures (now temperature_zones_c),
+            # CVDResult.vm_predicted_thickness_nm (now the vm_predictions JSONB),
+            # CVDRecipe.process_time_s (now derived from recipe_steps) — so
+            # firing them would spawn three guaranteed-failing tasks after every
+            # otherwise-successful run.
+            #
+            # Reconciling VM/SPC/R2R against the real schema is its own unit of
+            # work (tracked as a follow-up); until then we do NOT auto-fire code
+            # paths we can't stand behind. Run EXECUTION — the Phase 1.1 goal —
+            # is complete and independent of this chain: the run is already
+            # committed SUCCEEDED above, with real telemetry + a result row.
+            # Enable the chain explicitly once reconciled: CVD_ENABLE_POSTPROC=1.
+            if success and os.getenv("CVD_ENABLE_POSTPROC", "0") == "1":
                 chain(
                     predict_virtual_metrology.s(str(run_id)),
                     update_spc_charts.s(str(run_id)),
@@ -318,7 +406,7 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
             return {
                 "run_id": str(run_id),
                 "status": run.status.value,
-                "duration_s": run.duration_s,
+                "duration_s": run.duration_seconds,
                 "success": success,
             }
 
@@ -327,7 +415,7 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
 
             # Update run to error state
             if run:
-                run.status = RunStatus.ERROR
+                run.status = RunStatus.FAILED
                 run.end_time = datetime.utcnow()
                 await db.commit()
 
@@ -1024,64 +1112,16 @@ def export_run_data(self, run_id: str, export_format: str = "pdf"):
 # ============================================================================
 
 
-@app.task(base=CVDTask)
-def cleanup_old_telemetry():
-    """Periodic task to clean up old telemetry data"""
-    logger.info("Running telemetry cleanup task")
-
-    # TODO: Implement cleanup
-    # - Delete telemetry older than retention period
-    # - Archive to cold storage if needed
-
-    return {"status": "pending_implementation"}
-
-
-@app.task(base=CVDTask)
-def recalculate_spc_limits():
-    """Periodic task to recalculate SPC control limits"""
-    logger.info("Recalculating SPC control limits")
-
-    # TODO: Implement SPC limit recalculation
-    # - For each active SPC series
-    # - Get last N points
-    # - Recalculate UCL, LCL based on data
-    # - Update series
-
-    return {"status": "pending_implementation"}
-
-
-@app.task(base=CVDTask)
-def retrain_vm_models():
-    """Periodic task to retrain VM models"""
-    logger.info("Retraining VM models")
-
-    # TODO: Implement model retraining
-    # - Collect recent training data
-    # - Train/update ML models
-    # - Validate performance
-    # - Deploy if improved
-
-    return {"status": "pending_implementation"}
-
-
-# ============================================================================
-# Celery Beat Schedule (Periodic Tasks)
-# ============================================================================
-
-app.conf.beat_schedule = {
-    "cleanup-old-telemetry": {
-        "task": "cvd_tasks.cleanup_old_telemetry",
-        "schedule": crontab(hour=2, minute=0),  # Daily at 2 AM
-    },
-    "recalculate-spc-limits": {
-        "task": "cvd_tasks.recalculate_spc_limits",
-        "schedule": crontab(hour=1, minute=0, day_of_week=0),  # Weekly on Sunday at 1 AM
-    },
-    "retrain-vm-models": {
-        "task": "cvd_tasks.retrain_vm_models",
-        "schedule": crontab(hour=3, minute=0, day_of_week=0),  # Weekly on Sunday at 3 AM
-    },
-}
+# NOTE (Phase 1.1): three "pending_implementation" stub tasks and a FULL
+# `app.conf.beat_schedule = {...}` reassignment used to live here. On the
+# rogue local Celery app they were merely dead; bound to the SHARED app the
+# reassignment would have CLOBBERED the real beat schedule defined in
+# celery_app.py (monitor-running-cvd-runs, cleanup-old-tasks, the nightly
+# retention sweep). The stubs were scheduled-but-unimplemented fabrication —
+# removed rather than kept as false capability. Real telemetry retention
+# already exists in app/tasks/retention.py (nightly sweep); SPC-limit
+# recalculation and VM retraining are tracked as product work in
+# docs/PRODUCTION_COMPLETION_PROMPT.md Phase 6.
 
 
 # ============================================================================
