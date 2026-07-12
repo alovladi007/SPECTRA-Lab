@@ -11,6 +11,7 @@ Executes ion implantation runs asynchronously with:
 
 import os
 import json
+import dataclasses
 import time
 from typing import Dict, Any, List
 from datetime import datetime
@@ -442,23 +443,33 @@ def execute_ion_run(
                     IonParameter.ANALYZER_FIELD_V: field,
                 }
 
-                alerts = spc_monitor.process_sample(spc_data, timestamp=datetime.utcnow())
+                # (Phase 1.2: process_sample() never existed on the SPC
+                # monitors — the real API is update(), and SPCAlert carries
+                # parameter_name (str) + an epoch-float timestamp.)
+                alerts = spc_monitor.update(spc_data, timestamp=time.time())
                 if alerts:
                     for alert in alerts:
-                        log(f"SPC ALERT: {alert.parameter.value} - {alert.message}")
+                        log(f"SPC ALERT: {alert.parameter_name} - {alert.message}")
                         spc_alerts.append(
                             {
-                                "parameter": alert.parameter.value,
+                                "parameter": alert.parameter_name,
                                 "message": alert.message,
                                 "severity": alert.severity.value,
-                                "timestamp": alert.timestamp.isoformat(),
+                                "timestamp": datetime.utcfromtimestamp(alert.timestamp).isoformat(),
                             }
                         )
 
-            # Beam drift FDC
-            fdc_alert = beam_fdc.check_drift(beam_current, t)
-            if fdc_alert:
-                log(f"FDC ALERT: {fdc_alert['message']}")
+            # Beam drift FDC. (Phase 1.2: this called a nonexistent
+            # check_drift(current, t) — the detector's real API is
+            # update(x_mm, y_mm, t) over beam POSITION; feed it the physics
+            # model's jittered position, which is what it detects drift on.)
+            jitter_x, jitter_y = hil_sim.physics.simulate_beam_jitter(hil_sim._beam_steering, dt)
+            detection = beam_fdc.update(jitter_x, jitter_y, t)
+            if detection.is_drift_detected:
+                log(
+                    f"FDC ALERT: beam drift {detection.drift_magnitude_mm:.2f} mm "
+                    f"-> {detection.recommended_action}"
+                )
 
             # Update progress (20% to 80% during run)
             progress = 20.0 + (step / num_steps) * 60.0
@@ -484,13 +495,22 @@ def execute_ion_run(
         if dose_error_pct > 3.0:
             log(f"WARNING: Dose error {dose_error_pct:.2f}% exceeds 3% tolerance")
 
-        # R2R recommendation for next run
-        r2r_recommendation = r2r_controller.recommend_adjustment(
-            target_dose=dose_atoms_cm2,
-            measured_dose=current_dose,
+        # R2R recommendation for next run. (Phase 1.2: called a nonexistent
+        # recommend_adjustment(); the controller's real API is update(...) to
+        # fold this wafer's measurements into the EWMA state, then
+        # get_recommendations() for the adjustment factors.)
+        r2r_controller.update(
+            measured_dose_cm2=current_dose,
+            target_dose_cm2=dose_atoms_cm2,
+            measured_uniformity_pct=float(np.mean(telemetry_history["dose_uniformity_pct"])),
+            measured_tilt_deg=tilt_deg,
+            measured_twist_deg=twist_deg,
         )
+        r2r_recommendation = r2r_controller.get_recommendations()
         log(
-            f"R2R: Recommended beam current adjustment: {r2r_recommendation.dose_adjustment_pct:+.2f}%"
+            "R2R: dose adjustment factor "
+            f"{r2r_recommendation['dose_adjustment_factor']:.4f} "
+            f"({r2r_recommendation['dose_trend']})"
         )
 
         # =====================================================================
@@ -507,22 +527,28 @@ def execute_ion_run(
         log("Running Virtual Metrology predictions")
         update_progress(90.0, "Running VM predictions")
 
+        # (Phase 1.2: constructed with field names IonVMFeatures never had —
+        # the dataclass uses ion_species/energy_keV/dose_cm2/..., and the
+        # prediction result exposes predicted_* names. Pressures: telemetry
+        # is Torr, features want mTorr.)
+        avg_pressure_mtorr = float(np.mean(telemetry_history["chamber_pressure_torr"]) * 1000.0)
         vm_features = IonVMFeatures(
-            species=species,
-            energy_kev=energy_kev,
-            dose_atoms_cm2=current_dose,
-            tilt_deg=tilt_deg,
-            twist_deg=twist_deg,
-            beam_current_ma=beam_current_ma,
-            chamber_pressure_torr=np.mean(telemetry_history["chamber_pressure_torr"]),
-            wafer_temp_c=np.mean(telemetry_history["wafer_temp_c"]),
+            ion_species=species,
+            energy_keV=energy_kev,
+            dose_cm2=current_dose,
+            tilt_angle_deg=tilt_deg,
+            twist_angle_deg=twist_deg,
+            beam_current_mA=beam_current_ma,
+            dose_uniformity_pct=float(np.mean(telemetry_history["dose_uniformity_pct"])),
+            avg_source_pressure_mtorr=avg_pressure_mtorr,
+            avg_process_pressure_mtorr=avg_pressure_mtorr,
         )
 
         vm_prediction = vm_model.predict(vm_features)
         log(
-            f"VM Prediction: Rs={vm_prediction.sheet_resistance_ohm_sq:.1f} Ω/sq, "
-            f"Xj={vm_prediction.junction_depth_um:.3f} μm, "
-            f"Activation={vm_prediction.activation_pct:.1f}%"
+            f"VM Prediction: Rs={vm_prediction.predicted_sheet_resistance_ohm_per_sq:.1f} Ω/sq, "
+            f"Xj={vm_prediction.predicted_junction_depth_nm / 1000.0:.3f} μm, "
+            f"Activation={vm_prediction.predicted_activation_fraction * 100.0:.1f}%"
         )
 
         # =====================================================================
@@ -554,11 +580,11 @@ def execute_ion_run(
             run_id,
             "vm_prediction",
             {
-                "sheet_resistance_ohm_sq": vm_prediction.sheet_resistance_ohm_sq,
-                "junction_depth_um": vm_prediction.junction_depth_um,
-                "activation_pct": vm_prediction.activation_pct,
-                "confidence_score": vm_prediction.confidence_score,
-                "features": vm_features.dict(),
+                "sheet_resistance_ohm_sq": vm_prediction.predicted_sheet_resistance_ohm_per_sq,
+                "junction_depth_um": vm_prediction.predicted_junction_depth_nm / 1000.0,
+                "activation_pct": vm_prediction.predicted_activation_fraction * 100.0,
+                "confidence_score": vm_prediction.prediction_confidence,
+                "features": dataclasses.asdict(vm_features),
             },
         )
         artifacts.append(vm_artifact)
@@ -584,9 +610,9 @@ def execute_ion_run(
             metadata={
                 "final_dose_atoms_cm2": current_dose,
                 "dose_error_pct": dose_error_pct,
-                "vm_prediction": vm_prediction.dict(),
+                "vm_prediction": dataclasses.asdict(vm_prediction),
                 "spc_alerts_count": len(spc_alerts),
-                "r2r_adjustment_pct": r2r_recommendation.dose_adjustment_pct,
+                "r2r_adjustment_pct": (r2r_recommendation["dose_adjustment_factor"] - 1.0) * 100.0,
             },
         )
 
@@ -595,7 +621,7 @@ def execute_ion_run(
             "status": "completed",
             "final_dose_atoms_cm2": current_dose,
             "dose_error_pct": dose_error_pct,
-            "vm_prediction": vm_prediction.dict(),
+            "vm_prediction": dataclasses.asdict(vm_prediction),
             "spc_alerts": spc_alerts,
             "artifacts": artifacts,
             "logs_uri": logs_uri,

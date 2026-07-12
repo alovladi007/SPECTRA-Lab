@@ -129,6 +129,7 @@ jobs:
           pytest services/process_control/tests/unit/test_jobs_cancel_resilience.py \
                  services/process_control/tests/unit/test_ion_rtp_submit_resilience.py \
                  services/process_control/tests/unit/test_safety_endpoints_auth.py \
+                 services/process_control/tests/unit/test_jobstore_db.py \
                  -v --no-cov
 
       # Codecov upload removed: this repo has no CODECOV_TOKEN, and codecov's

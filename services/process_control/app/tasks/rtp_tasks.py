@@ -11,6 +11,7 @@ Executes RTP runs asynchronously with:
 """
 
 import os
+import dataclasses
 import json
 import time
 from typing import Dict, Any, List
@@ -332,9 +333,11 @@ def execute_rtp_run(
             # PID controller with tuning from recipe or defaults
             from app.controllers.rtp import PIDGains
 
-            kp = recipe.get("pid_kp", 5.0)
-            ki = recipe.get("pid_ki", 0.5)
-            kd = recipe.get("pid_kd", 1.0)
+            # The router serializes Optional fields as explicit None, so
+            # .get(key, default) never falls back — treat None as unset.
+            kp = recipe.get("pid_kp") if recipe.get("pid_kp") is not None else 5.0
+            ki = recipe.get("pid_ki") if recipe.get("pid_ki") is not None else 0.5
+            kd = recipe.get("pid_kd") if recipe.get("pid_kd") is not None else 1.0
 
             gains = PIDGains(Kp=kp, Ki=ki, Kd=kd)
             controller = PIDController(gains=gains)
@@ -394,6 +397,7 @@ def execute_rtp_run(
 
         spc_alerts = []
         max_overshoot = 0.0
+        lamp_power_pct = 0.0  # last applied lamp power (MPC needs it as state)
         cumulative_thermal_budget = 0.0
 
         # Get initial temperature
@@ -435,8 +439,10 @@ def execute_rtp_run(
             # Compute control action
             error = setpoint - measured_temp
 
+            # (Phase 1.2: both branches called a nonexistent .compute() —
+            # the controllers' real method is update().)
             if controller_type == "pid":
-                control_output = controller.compute(
+                control_output = controller.update(
                     setpoint=setpoint,
                     measured=measured_temp,
                     dt=dt,
@@ -444,9 +450,16 @@ def execute_rtp_run(
             elif controller_type == "mpc":
                 # For MPC, provide future setpoints
                 future_setpoints = [target_temp] * 10  # Simplified
-                control_output = controller.compute(
-                    measured_temp=measured_temp,
-                    setpoint_trajectory=future_setpoints,
+                control_output = float(
+                    np.mean(
+                        controller.update(
+                            current_temp=measured_temp,
+                            current_lamp_power=np.full(4, lamp_power_pct),
+                            setpoint=setpoint,
+                            future_setpoints=future_setpoints,
+                            dt=dt,
+                        )
+                    )
                 )
 
             # Apply control to simulator (lamp power %)
@@ -467,12 +480,11 @@ def execute_rtp_run(
                 overshoot = measured_temp - setpoint
                 max_overshoot = max(max_overshoot, overshoot)
 
-            # Update thermal budget
-            thermal_budget_step = thermal_calc.calculate_segment_budget(
-                temperature_c=measured_temp,
-                duration_s=dt,
-            )
-            cumulative_thermal_budget += thermal_budget_step
+            # Update thermal budget. (Phase 1.2: called a nonexistent
+            # calculate_segment_budget(); the calculator's real API is
+            # add_sample() per step + get_budget() at the end.)
+            thermal_calc.add_sample(temperature_C=measured_temp, dt=dt)
+            cumulative_thermal_budget = thermal_calc.get_budget().integrated_budget
 
             # Store telemetry
             telemetry_history["time_s"].append(current_time)
@@ -487,21 +499,24 @@ def execute_rtp_run(
             # Run SPC checks every 1 second
             if int(current_time * 10) % 10 == 0 and current_time > 0:
                 spc_data = {
-                    RTPParameter.RAMP_ERROR_C: ramp_error,
+                    RTPParameter.RAMP_TRACKING_ERROR_C: ramp_error,
                     RTPParameter.LAMP_POWER_PCT: lamp_power_pct,
                     RTPParameter.CHAMBER_PRESSURE_TORR: telemetry["chamber_pressure_torr"],
                 }
 
-                alerts = spc_monitor.process_sample(spc_data, timestamp=datetime.utcnow())
+                # (Phase 1.2: process_sample() never existed on the SPC
+                # monitors — the real API is update(), and SPCAlert carries
+                # parameter_name (str) + an epoch-float timestamp.)
+                alerts = spc_monitor.update(spc_data, timestamp=time.time())
                 if alerts:
                     for alert in alerts:
-                        log(f"SPC ALERT: {alert.parameter.value} - {alert.message}")
+                        log(f"SPC ALERT: {alert.parameter_name} - {alert.message}")
                         spc_alerts.append(
                             {
-                                "parameter": alert.parameter.value,
+                                "parameter": alert.parameter_name,
                                 "message": alert.message,
                                 "severity": alert.severity.value,
-                                "timestamp": alert.timestamp.isoformat(),
+                                "timestamp": datetime.utcfromtimestamp(alert.timestamp).isoformat(),
                             }
                         )
 
@@ -553,28 +568,40 @@ def execute_rtp_run(
         update_progress(85.0, "Running VM predictions")
 
         # Get ion implant context (if available from job metadata)
-        ion_context = recipe.get("ion_implant_context", {})
+        # `or {}`: the router serializes the Optional field as explicit None,
+        # so .get's default never applies (same class as the pid_kp fix above).
+        ion_context = recipe.get("ion_implant_context") or {}
 
+        # (Phase 1.2: constructed with field names RTPVMFeatures never had;
+        # remapped onto the real dataclass. Gas: dominant ambient wins; flows
+        # arrive in slm, the features take sccm.)
+        peak_measured = float(max(telemetry_history["measured_temp_c"]))
         vm_features = RTPVMFeatures(
-            peak_temp_c=max(telemetry_history["measured_temp_c"]),
-            hold_time_s=segments[-1]["duration_s"],
-            ramp_up_rate_c_s=recipe.get("ramp_rate_c_s", 50.0),
-            ramp_down_rate_c_s=20.0,  # Typical cooling rate
-            n2_flow_slm=n2_flow,
-            o2_flow_slm=o2_flow,
-            chamber_pressure_torr=np.mean(telemetry_history["chamber_pressure_torr"]),
-            thermal_budget=cumulative_thermal_budget,
-            # Ion implant context
-            species=ion_context.get("species", "P"),
-            implant_energy_kev=ion_context.get("energy_kev", 40.0),
-            implant_dose_atoms_cm2=ion_context.get("dose_atoms_cm2", 1e15),
+            peak_temp_C=float(target_final_temp),
+            total_dwell_time_s=float(segments[-1]["duration_s"]),
+            ramp_rate_up_C_per_s=float(recipe.get("ramp_rate_c_s", 50.0)),
+            ramp_rate_down_C_per_s=20.0,  # Typical cooling rate
+            num_segments=len(segments),
+            gas_type="O2" if o2_flow > n2_flow else "N2",
+            gas_flow_sccm=float((n2_flow + o2_flow) * 1000.0),
+            chamber_pressure_torr=float(np.mean(telemetry_history["chamber_pressure_torr"])),
+            ion_species=ion_context.get("species", "P"),
+            initial_energy_keV=ion_context.get("energy_kev", 40.0),
+            initial_dose_cm2=ion_context.get("dose_atoms_cm2", 1e15),
+            actual_peak_temp_C=peak_measured,
+            actual_dwell_time_s=float(segments[-1]["duration_s"]),
+            avg_tracking_error_C=float(np.mean(telemetry_history["ramp_error_c"])),
+            max_overshoot_C=float(max_overshoot),
+            thermal_budget=float(cumulative_thermal_budget),
+            lamp_power_avg_pct=float(np.mean(telemetry_history["lamp_power_pct"])),
         )
 
         vm_prediction = vm_model.predict(vm_features)
+        _oxide_nm = vm_prediction.predicted_oxide_thickness_nm or 0.0
         log(
-            f"VM Prediction: Activation={vm_prediction.activation_pct:.1f}%, "
-            f"Diffusion={vm_prediction.diffusion_depth_um:.3f} μm, "
-            f"Oxide={vm_prediction.oxide_thickness_nm:.1f} nm"
+            f"VM Prediction: Activation={vm_prediction.predicted_activation_fraction * 100:.1f}%, "
+            f"Diffusion={vm_prediction.predicted_diffusion_depth_nm / 1000.0:.3f} μm, "
+            f"Oxide={_oxide_nm:.1f} nm"
         )
 
         # =====================================================================
@@ -626,13 +653,12 @@ def execute_rtp_run(
             run_id,
             "vm_prediction",
             {
-                "activation_pct": vm_prediction.activation_pct,
-                "diffusion_depth_um": vm_prediction.diffusion_depth_um,
-                "sheet_resistance_ohm_sq": vm_prediction.sheet_resistance_ohm_sq,
-                "junction_depth_um": vm_prediction.junction_depth_um,
-                "oxide_thickness_nm": vm_prediction.oxide_thickness_nm,
-                "confidence_score": vm_prediction.confidence_score,
-                "features": vm_features.dict(),
+                "activation_pct": vm_prediction.predicted_activation_fraction * 100.0,
+                "diffusion_depth_um": vm_prediction.predicted_diffusion_depth_nm / 1000.0,
+                "sheet_resistance_change_pct": vm_prediction.predicted_sheet_resistance_change_pct,
+                "oxide_thickness_nm": vm_prediction.predicted_oxide_thickness_nm,
+                "confidence_score": vm_prediction.prediction_confidence,
+                "features": dataclasses.asdict(vm_features),
             },
         )
         artifacts.append(vm_artifact)
@@ -648,11 +674,18 @@ def execute_rtp_run(
         log("Generating R2R recommendations")
         update_progress(95.0, "R2R recommendations")
 
-        r2r_recommendation = r2r_controller.recommend_adjustment(
-            setpoint_temp=target_final_temp,
-            measured_temp=final_temp,
+        # (Phase 1.2: recommend_adjustment() never existed — fold this run's
+        # observations into the EWMA state, then read the adjustments dict.)
+        r2r_controller.update(
+            lamp_powers_used=np.full(4, float(np.mean(telemetry_history["lamp_power_pct"]))),
+            overshoot_observed=float(max_overshoot),
         )
-        log(f"R2R: Temperature adjustment: {r2r_recommendation.temperature_adjustment_c:+.2f}°C")
+        r2r_recommendation = r2r_controller.get_adjustments()
+        log(
+            "R2R: emissivity adj "
+            f"{r2r_recommendation.get('emissivity_adjustment', 1.0):.4f}, "
+            f"gain trim {r2r_recommendation.get('gain_adjustment', 1.0):.4f}"
+        )
 
         # =====================================================================
         # Step 9: Complete Job (100%)
@@ -673,9 +706,9 @@ def execute_rtp_run(
                 "max_overshoot_c": max_overshoot,
                 "avg_ramp_error_c": avg_ramp_error,
                 "thermal_budget": cumulative_thermal_budget,
-                "vm_prediction": vm_prediction.dict(),
+                "vm_prediction": dataclasses.asdict(vm_prediction),
                 "spc_alerts_count": len(spc_alerts),
-                "r2r_adjustment_c": r2r_recommendation.temperature_adjustment_c,
+                "r2r_adjustments": r2r_recommendation,
             },
         )
 
@@ -687,7 +720,7 @@ def execute_rtp_run(
             "max_overshoot_c": max_overshoot,
             "avg_ramp_error_c": avg_ramp_error,
             "thermal_budget": cumulative_thermal_budget,
-            "vm_prediction": vm_prediction.dict(),
+            "vm_prediction": dataclasses.asdict(vm_prediction),
             "spc_alerts": spc_alerts,
             "artifacts": artifacts,
             "logs_uri": logs_uri,
