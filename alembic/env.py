@@ -112,7 +112,10 @@ def _compare_type(context, inspected_column, metadata_column, inspected_type, me
     if isinstance(metadata_type, satypes.TypeDecorator):
         try:
             impl = metadata_type.load_dialect_impl(context.dialect)
-            return not isinstance(inspected_type, type(impl))
+            # Compare compiled DDL, not Python classes: reflection returns
+            # generic types (sa.UUID) where the impl is dialect-specific
+            # (postgresql.UUID) — same DDL, different class.
+            return impl.compile(context.dialect) != inspected_type.compile(context.dialect)
         except Exception:  # noqa: BLE001 — fall back to default comparison
             return None
     return None
