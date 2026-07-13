@@ -15,7 +15,6 @@ import numpy as np
 from services.shared.db.deps import get_current_user
 
 # Import tournament and evaluation modules
-from app.ml.eval.winrate_tournament import WinRateTournament
 
 logger = logging.getLogger(__name__)
 
@@ -127,17 +126,11 @@ def run_tournament(job_id: str, config: TournamentConfig):
         X_test = test_data.drop(columns=[config.target_column])
         y_test = test_data[config.target_column]
 
-        # Run tournament
-        tournament = WinRateTournament(
-            models=models,
-            X_test=X_test,
-            y_test=y_test,
-            metrics=config.metrics,
-            tournament_type=config.tournament_type,
-            output_dir=config.output_dir,
-        )
-
-        results = tournament.run()
+        # Run the tournament: pairwise metric comparison over the test set.
+        # (Phase 1.3: a vestigial WinRateTournament(models=…).run() call sat
+        # here — a stub whose constructor took no args, so every tournament
+        # request died on TypeError. The real pairwise computation below was
+        # already complete and never needed it.)
 
         # Calculate win rates
         win_rates = {}

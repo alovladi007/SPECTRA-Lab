@@ -527,21 +527,19 @@ async def get_model_metrics(model_id: str):
 @router.get("/safety-audit/{model_id}")
 async def get_safety_audit(model_id: str):
     """
-    Get safety audit results for a model
+    Get safety audit results for a model.
 
-    Placeholder for safety checks and adversarial testing results.
+    Not implemented yet — honest 501 rather than a 200 that looks like a
+    result (convention #3: no fabrication).
     """
-    # This would use the SafetyChecker class
-    return {
-        "model_id": model_id,
-        "message": "Safety audit not yet implemented",
-        "planned_checks": [
-            "Adversarial robustness",
-            "Fairness metrics",
-            "Output safety validation",
-            "Distribution shift detection",
-        ],
-    }
+    raise HTTPException(
+        status_code=501,
+        detail=(
+            f"Safety audit is not implemented (requested model {model_id}). "
+            "Planned checks: adversarial robustness, fairness metrics, "
+            "output safety validation, distribution-shift detection."
+        ),
+    )
 
 
 @router.get("/methods")

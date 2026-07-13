@@ -5,7 +5,7 @@ Automatically evaluates and selects the best ML algorithm for your data
 
 import numpy as np
 import json
-from typing import Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 from dataclasses import dataclass
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import Ridge, Lasso, ElasticNet
@@ -52,12 +52,15 @@ class AutoModelSelector:
         cv_folds: int = 5,
         time_budget_seconds: int = 300,
         prioritize_speed: bool = False,
+        algorithms: Optional[List[str]] = None,
     ):
         self.task_type = task_type
         self.metric = metric
         self.cv_folds = cv_folds
         self.time_budget_seconds = time_budget_seconds
         self.prioritize_speed = prioritize_speed
+        # Optional whitelist restricting the sweep to named candidates.
+        self.algorithms = list(algorithms) if algorithms else None
 
         self.candidates = []
         self.best_model = None
@@ -97,7 +100,12 @@ class AutoModelSelector:
                 ),
             }
         else:
-            raise NotImplementedError(f"Task type {self.task_type} not yet supported")
+            # ValueError (not NotImplementedError) so API callers surface it
+            # as a clear user-facing job failure, not an unhandled 500.
+            raise ValueError(
+                f"task_type {self.task_type!r} is not supported — "
+                "only 'regression' is implemented."
+            )
 
     def fit(
         self,
@@ -124,6 +132,13 @@ class AutoModelSelector:
         logger.info(f"Training data shape: {X_train.shape}, Target shape: {y_train.shape}")
 
         models = self._get_candidate_models()
+        if self.algorithms:
+            unknown = set(self.algorithms) - set(models)
+            if unknown:
+                raise ValueError(
+                    f"unknown algorithms {sorted(unknown)}; available: {sorted(models)}"
+                )
+            models = {k: v for k, v in models.items() if k in self.algorithms}
         self.candidates = []
 
         for model_name, model in models.items():
