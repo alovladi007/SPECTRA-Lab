@@ -13,6 +13,7 @@ from app.drivers.ion_implant_driver import (
     SourceParameters,
     BeamParameters,
     ScanParameters,
+    ScanPattern,
     WaferParameters,
     DoseParameters,
 )
@@ -485,6 +486,59 @@ class IonImplantHILDriver(IonImplantDriver):
             self._last_update_time = datetime.now()
             return jittered_pos
         return self._beam_steering
+
+    # Instantaneous readings ------------------------------------------------
+    # (Phase 1.2: execute_ion_run always called these two methods, but they
+    # never existed — the task had never actually run before a worker
+    # consumed the ion queue, so the gap was invisible.)
+
+    def get_telemetry(self) -> Dict[str, float]:
+        """One instantaneous set of chamber readings (sync; the execute
+        task polls this once per simulated step).
+
+        Values are physically plausible for a production implanter:
+        high-vacuum base pressure ~2e-6 Torr with pump noise, wafer near
+        ambient plus beam heating while scanning, and the actual (noisy)
+        beam current the source is delivering.
+        """
+        beam_ma = self._actual_beam_current_mA
+        if not beam_ma and self._beam_params is not None:
+            beam_ma = getattr(self._beam_params, "current_mA", 0.0)
+        return {
+            "beam_current_ma": float(beam_ma * (1 + np.random.normal(0, 0.01))),
+            "chamber_pressure_torr": float(2.0e-6 * (1 + abs(np.random.normal(0, 0.03)))),
+            "wafer_temp_c": float(
+                22.0 + (3.0 if self._is_scanning else 0.0) + np.random.normal(0, 0.4)
+            ),
+        }
+
+    def get_dose_profile_2d(self, grid_points: int = 50) -> Dict[str, object]:
+        """2D relative-dose map across the wafer, from the physics model's
+        scan-uniformity simulation. JSON-native (lists) so it can be stored
+        directly as a run artifact. Uses the configured scan parameters, or
+        a representative raster scan when none were pushed to the driver.
+        """
+        scan = self._scan_params or ScanParameters(
+            pattern=ScanPattern.RASTER,
+            x_amplitude_mm=self.wafer_diameter_mm / 2,
+            y_amplitude_mm=self.wafer_diameter_mm / 2,
+            x_frequency_Hz=100.0,
+            y_frequency_Hz=1.0,
+            scan_speed_mm_s=50.0,
+        )
+        X, Y, dose_map = self.physics.simulate_scan_uniformity_map(
+            self.wafer_diameter_mm, scan, grid_points=grid_points
+        )
+        self._uniformity_map = (X, Y, dose_map)
+        mean_dose = float(np.mean(dose_map)) or 1.0
+        return {
+            "x_mm": X[0].tolist(),
+            "y_mm": Y[:, 0].tolist(),
+            "relative_dose": dose_map.tolist(),
+            "uniformity_1sigma_pct": float(np.std(dose_map) / mean_dose * 100.0),
+            "grid_points": grid_points,
+            "wafer_diameter_mm": self.wafer_diameter_mm,
+        }
 
     # Scanning
     async def set_scan_pattern(self, params: ScanParameters) -> bool:

@@ -374,6 +374,31 @@ class RTPHILDriver(RTPDriver):
 
         self._last_sim_update = now
 
+    # Sync helpers for the execute task ------------------------------------
+    # (Phase 1.2: execute_rtp_run always called get_telemetry()/
+    # set_lamp_power(pct)/step(dt) — none of which existed on the driver.
+    # These delegate to the thermal plant so the control loop drives the
+    # same physics as the async device API.)
+
+    def get_telemetry(self) -> Dict[str, float]:
+        """One instantaneous set of chamber readings for the control loop."""
+        zones = getattr(self.thermal_plant, "zones", [])
+        lamp_mean = float(np.mean([z.lamp_power_pct for z in zones])) if zones else 0.0
+        return {
+            "wafer_temp_c": float(self.thermal_plant.pyrometer_temp_C),
+            "thermocouple_temp_c": float(self.thermal_plant.thermocouple_temp_C),
+            "chamber_pressure_torr": float(self._chamber_pressure_torr),
+            "lamp_power_pct": lamp_mean,
+        }
+
+    def set_lamp_power(self, power_pct: float) -> None:
+        """Apply one scalar lamp power (%) uniformly across all zones."""
+        self.thermal_plant.set_lamp_power([float(power_pct)] * self.num_zones)
+
+    def step(self, dt: float) -> None:
+        """Advance the thermal simulation by dt seconds."""
+        self.thermal_plant.update(float(dt))
+
     # Temperature control
     async def set_target_temperature(
         self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None

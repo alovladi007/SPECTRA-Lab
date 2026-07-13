@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List, Optional
+from uuid import UUID
 
 from sqlalchemy import event, insert
 from sqlalchemy import inspect as sa_inspect
@@ -49,6 +50,20 @@ from .config import EXCLUDED_TABLES
 from .context import get_audit_context
 
 logger = logging.getLogger(__name__)
+
+
+def _uuid_or_none(value: Any) -> Optional[UUID]:
+    """AuditLog.resource_id is a UUID column, but not every audited table
+    has a UUID primary key (pc_jobs uses Celery-task-style string ids).
+    A non-UUID id must NOT poison the audit insert — that would roll back
+    the business transaction it piggybacks on. The full id is always
+    preserved in details.snapshot/diff regardless."""
+    if value is None:
+        return None
+    try:
+        return UUID(str(value))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 def _serialize(value: Any) -> Any:
@@ -111,14 +126,27 @@ def _build_row(obj: Any, action: str, ctx: Any) -> Optional[Dict[str, Any]]:
     else:
         details = {"snapshot": _snapshot_all_columns(obj)}
 
+    # audit_logs.organization_id is NOT NULL. Inside a request the audit
+    # context provides it; outside one (Celery workers, background writers
+    # like the pc JobStore) derive it from the mutated row itself — the org
+    # the row belongs to IS the org the mutation happened in. If neither
+    # source has one, skip the audit row rather than poisoning the business
+    # transaction with a guaranteed constraint violation.
+    org_id = (ctx.organization_id if ctx else None) or _uuid_or_none(
+        getattr(obj, "organization_id", None) or getattr(obj, "org_id", None)
+    )
+    if org_id is None:
+        logger.debug("audit: skipping %s on org-less table %s (no request ctx)", action, table)
+        return None
+
     return {
         "action": f"{action}:{table}",
         "resource_type": table,
-        "resource_id": getattr(obj, "id", None),
+        "resource_id": _uuid_or_none(getattr(obj, "id", None)),
         "details": details,
-        # Context fields — all NULL outside a request.
+        # Context fields — NULL outside a request (org derived above).
         "user_id": ctx.user_id if ctx else None,
-        "organization_id": ctx.organization_id if ctx else None,
+        "organization_id": org_id,
         "method": ctx.method if ctx else None,
         "path": ctx.path if ctx else None,
         "ip_address": ctx.ip_address if ctx else None,
