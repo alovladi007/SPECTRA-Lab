@@ -25,29 +25,52 @@ _p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "
 if _p not in sys.path:
     sys.path.insert(0, _p)
 
-import app.models.cvd  # noqa: F401, E402  (analysis: cvd_*)
-import app.models.diffusion  # noqa: F401, E402  (diffusion_*)
-import app.models.oxidation  # noqa: F401, E402  (oxidation_*)
-import app.modules.cmp.models  # noqa: F401, E402  (cmp_*)
-import app.modules.pvd.models  # noqa: F401, E402  (pvd_*)
-import app.simulation.models  # noqa: F401, E402  (simulation island, 0017)
+# Plain `upgrade head` never touches target_metadata, and the CI migration
+# job intentionally installs a minimal dependency set (no pydantic/numpy),
+# so each model-module import is best-effort. Environments that RELY on the
+# complete metadata (autogenerate, the schema-parity test) set
+# ALEMBIC_STRICT_METADATA=1 to turn any import failure into a hard error.
+_import_failures = []
 
-# process_control shares the "app" package name with analysis — import its
-# modules under an isolated sys.path so both register on the shared Base.
+
+def _try_import(modname: str) -> None:
+    try:
+        __import__(modname)
+    except Exception as exc:  # noqa: BLE001 — recorded, optionally fatal below
+        _import_failures.append(f"{modname}: {exc}")
+
+
 import importlib.util as _ilu
 
 
 def _load_pc(module: str, rel: str) -> None:
     base = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "services/process_control"
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "services/process_control",
     )
-    spec = _ilu.spec_from_file_location(module, os.path.join(base, rel))
-    mod = _ilu.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    try:
+        spec = _ilu.spec_from_file_location(module, os.path.join(base, rel))
+        mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception as exc:  # noqa: BLE001
+        _import_failures.append(f"{module}: {exc}")
 
 
+_try_import("app.models.cvd")  # analysis: cvd_*
+_try_import("app.models.diffusion")  # diffusion_*
+_try_import("app.models.oxidation")  # oxidation_*
+_try_import("app.modules.cmp.models")  # cmp_*
+_try_import("app.modules.pvd.models")  # pvd_*
+_try_import("app.simulation.models")  # simulation island (0017)
+# process_control shares the "app" package name with analysis — spec-load.
 _load_pc("_pc_equipment_models", "app/models/equipment.py")
 _load_pc("_pc_job_models", "app/models/job.py")
+
+if _import_failures:
+    _msg = "alembic env: model modules not importable: " + "; ".join(_import_failures)
+    if os.getenv("ALEMBIC_STRICT_METADATA") == "1":
+        raise RuntimeError(_msg)
+    print(f"WARNING: {_msg} — target_metadata is PARTIAL (fine for upgrade)")
 
 # Alembic Config object
 config = context.config
