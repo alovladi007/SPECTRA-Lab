@@ -108,6 +108,55 @@ async def ingest_fdc(
 # ============================================================================
 
 
+@router.get("/runs", response_model=schemas.CMPRunListResponse)
+async def list_runs(
+    tool_id: int | None = Query(None),
+    status: str | None = Query(None),
+    lot_id: str | None = Query(None),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List CMP runs, newest first (Phase 1.4 — this endpoint simply did not
+    exist, which is why the CMP MES page could only show a status panel)."""
+    from app.modules.cmp.models import CMPRun
+
+    query = db.query(CMPRun)
+    if tool_id is not None:
+        query = query.filter(CMPRun.tool_id == tool_id)
+    if status:
+        query = query.filter(CMPRun.status == status)
+    if lot_id:
+        query = query.filter(CMPRun.lot_id == lot_id)
+    total = query.count()
+    rows = query.order_by(CMPRun.start_time.desc()).offset(offset).limit(limit).all()
+    return schemas.CMPRunListResponse(
+        runs=[
+            schemas.CMPRunListItem(
+                id=r.id,
+                lot_id=r.lot_id,
+                tool_id=r.tool_id,
+                platen_id=r.platen_id,
+                head_id=r.head_id,
+                recipe_id=r.recipe_id,
+                product_name=r.product_name,
+                device_layer=r.device_layer,
+                wafer_count=r.wafer_count,
+                status=r.status.value if hasattr(r.status, "value") else str(r.status),
+                start_time=r.start_time,
+                end_time=r.end_time,
+                mean_removal_nm=r.mean_removal_nm,
+                std_removal_nm=r.std_removal_nm,
+            )
+            for r in rows
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
 @router.get("/runs/{run_id}/summary", response_model=schemas.RunSummaryResponse)
 async def get_run_summary(run_id: int, db: Session = Depends(get_db)):
     """Get comprehensive run summary"""
@@ -191,6 +240,58 @@ async def create_spc_config(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/spc/configs", response_model=list[schemas.CMPSPCConfigResponse])
+async def list_spc_configs(
+    include_inactive: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List SPC configurations (Phase 1.4 parity endpoint)."""
+    from app.modules.cmp.models import CMPSPCConfig
+
+    query = db.query(CMPSPCConfig)
+    if not include_inactive:
+        query = query.filter(CMPSPCConfig.is_active.is_(True))
+    rows = query.order_by(CMPSPCConfig.id).all()
+    return [
+        schemas.CMPSPCConfigResponse(
+            id=c.id,
+            tool_id=c.tool_id,
+            platen_id=c.platen_id,
+            metric_name=c.metric_name,
+            layer_type=c.layer_type.value if hasattr(c.layer_type, "value") else str(c.layer_type),
+            target_value=c.target_value,
+            ucl=c.ucl,
+            lcl=c.lcl,
+            warning_high=c.warning_high,
+            warning_low=c.warning_low,
+            window_size=c.window_size,
+            ruleset=c.ruleset,
+            is_active=c.is_active,
+            created_at=c.created_at,
+            updated_at=c.updated_at,
+        )
+        for c in rows
+    ]
+
+
+@router.delete("/spc/config/{config_id}", status_code=204)
+async def delete_spc_config(
+    config_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_engineer_or_above),
+):
+    """Deactivate an SPC configuration (soft delete — history stays intact
+    for audit; charts stop enforcing it immediately). Engineer+ only."""
+    from app.modules.cmp.models import CMPSPCConfig
+
+    config = db.query(CMPSPCConfig).filter(CMPSPCConfig.id == config_id).first()
+    if not config:
+        raise HTTPException(status_code=404, detail="SPC config not found")
+    config.is_active = False
+    db.commit()
 
 
 @router.get(

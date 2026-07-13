@@ -28,9 +28,13 @@ from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, UUID4
 from datetime import datetime
 import hashlib
+import json
+import logging
 
 from services.shared.db.deps import get_db, get_current_user, require_engineer_or_above
 from services.shared.db.models import ELNEntry, User, Signature
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/eln", tags=["eln"])
 
@@ -188,17 +192,49 @@ def sign_eln_entry(
     if entry.signed:
         raise HTTPException(status_code=400, detail="Entry already signed")
 
-    # Hash the body for tamper-detection. Stored implicitly via
-    # signature_blob_uri payload in production; we keep the hash on
-    # the signature row's blob URI placeholder until we wire MinIO.
+    # Part 11 evidence: hash the body for tamper-detection AND persist the
+    # exact signed content as a blob. With object storage configured the
+    # blob (entry body + signer + timestamp) goes to MinIO/S3 and the row
+    # stores its real URI; without it we fall back to the bare sha256:
+    # marker (dev), never a fake URI.
     content_hash = hashlib.sha256(entry.body_markdown.encode()).hexdigest()
+    blob_uri = sig_in.signature_blob_uri
+    if not blob_uri:
+        blob_uri = f"sha256:{content_hash}"
+        try:
+            from services.shared.storage import get_object_store
+            from services.shared.storage import is_enabled as object_store_enabled
+
+            if object_store_enabled():
+                signed_payload = json.dumps(
+                    {
+                        "entry_id": str(entry_id),
+                        "organization_id": str(current_user.organization_id),
+                        "signer_id": str(current_user.id),
+                        "method": sig_in.method,
+                        "content_sha256": content_hash,
+                        "body_markdown": entry.body_markdown,
+                        "signed_at": datetime.utcnow().isoformat(),
+                    },
+                    indent=2,
+                ).encode()
+                store = get_object_store()
+                store.ensure_bucket()
+                key = (
+                    f"eln-signatures/{current_user.organization_id}/"
+                    f"{entry_id}/{content_hash[:16]}.json"
+                )
+                store.upload_bytes(signed_payload, key, content_type="application/json")
+                blob_uri = f"s3://{store.bucket}/{key}"
+        except Exception as exc:  # noqa: BLE001 — evidence upload is best-effort
+            logger.warning("ELN signature blob upload failed (%s); storing hash only", exc)
 
     signature = Signature(
         organization_id=current_user.organization_id,
         entry_id=entry_id,
         signer_id=current_user.id,
         method=sig_in.method,
-        signature_blob_uri=sig_in.signature_blob_uri or f"sha256:{content_hash}",
+        signature_blob_uri=blob_uri,
     )
     db.add(signature)
 
