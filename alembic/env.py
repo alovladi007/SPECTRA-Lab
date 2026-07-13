@@ -62,9 +62,13 @@ _try_import("app.models.oxidation")  # oxidation_*
 _try_import("app.modules.cmp.models")  # cmp_*
 _try_import("app.modules.pvd.models")  # pvd_*
 _try_import("app.simulation.models")  # simulation island (0017)
+_try_import("app.models.stdf")  # stdf_imports, stdf_parametric_summaries
+_try_import("app.models.predictive_maintenance")  # equipment_health, maintenance_events
+_try_import("app.models.calibration")  # equipment_calibrations
 # process_control shares the "app" package name with analysis — spec-load.
 _load_pc("_pc_equipment_models", "app/models/equipment.py")
 _load_pc("_pc_job_models", "app/models/job.py")
+_load_pc("_pc_iv_sweep_models", "app/models/iv_sweep.py")
 
 if _import_failures:
     _msg = "alembic env: model modules not importable: " + "; ".join(_import_failures)
@@ -94,6 +98,26 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def _compare_type(context, inspected_column, metadata_column, inspected_type, metadata_type):
+    """Type comparator that understands our cross-dialect TypeDecorators.
+
+    services/shared/db/types.py wraps native PG types (UUIDCompat -> UUID,
+    ArrayCompat -> ARRAY, JSONBCompat -> JSONB) so SQLite tests work. Alembic's
+    default comparison sees decorator != native and emits an alter_column for
+    EVERY such column (150+ spurious ops). Compare the decorator's dialect
+    impl instead; fall back to alembic's default (None) otherwise.
+    """
+    from sqlalchemy import types as satypes
+
+    if isinstance(metadata_type, satypes.TypeDecorator):
+        try:
+            impl = metadata_type.load_dialect_impl(context.dialect)
+            return not isinstance(inspected_type, type(impl))
+        except Exception:  # noqa: BLE001 — fall back to default comparison
+            return None
+    return None
+
+
 def run_migrations_offline() -> None:
     """
     Run migrations in 'offline' mode.
@@ -112,8 +136,8 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        compare_type=True,
-        compare_server_default=True,
+        compare_type=_compare_type,
+        compare_server_default=False,
     )
 
     with context.begin_transaction():
@@ -137,8 +161,8 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            compare_type=True,
-            compare_server_default=True,
+            compare_type=_compare_type,
+            compare_server_default=False,
             # Enable version table tracking
             version_table="alembic_version",
         )
