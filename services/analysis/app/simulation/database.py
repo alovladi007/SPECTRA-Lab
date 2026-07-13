@@ -3,9 +3,7 @@ Database Connection and Session Management for Diffusion Module
 Provides connection pooling, session management, and helper functions for database operations
 """
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
-from sqlalchemy.pool import NullPool
+from sqlalchemy.orm import Session
 import os
 from contextlib import contextmanager
 from typing import Dict, Optional, List
@@ -13,43 +11,29 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Database connection URL from environment
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5434/diffusion")
+# Phase 2.1: this module used to build its OWN engine pointed at a DEFAULT
+# URL of postgresql://postgres:postgres@localhost:5434/diffusion — a database
+# that does not exist in this platform — with NullPool and echo=True. Every
+# write bypassed the audit listener and, in practice, simply failed. All
+# sessions now come from the shared audited factory (services.shared.db.base)
+# against the real platform DATABASE_URL. Store calls run in admin-tenancy
+# mode (module-level helpers execute outside request scope; organization_id
+# is set explicitly on every row by the callers).
 
-# Create engine with connection pooling
-# Use NullPool for development to avoid connection issues
-# In production, use default pool or QueuePool
-engine = create_engine(
-    DATABASE_URL,
-    poolclass=NullPool,  # For development - no connection pooling
-    echo=True if os.getenv("ENVIRONMENT") == "development" else False,
-    pool_pre_ping=True,  # Verify connections before using
-    connect_args={"connect_timeout": 10, "options": "-c timezone=utc"},
-)
-
-# Session factory
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+from services.shared.db.base import SessionLocal
+from services.shared.tenancy import with_admin_tenancy
 
 
 @contextmanager
 def get_db() -> Session:
-    """
-    Database session context manager
-
-    Usage:
-        with get_db() as db:
-            result = db.query(SimulationAudit).all()
-
-    Yields:
-        Session: SQLAlchemy database session
-    """
+    """One helper call = one audited transaction on the shared engine."""
     db = SessionLocal()
     try:
-        yield db
-        db.commit()
-    except Exception as e:
+        with with_admin_tenancy(db):
+            yield db
+            db.commit()
+    except Exception:
         db.rollback()
-        logger.error(f"Database error: {e}")
         raise
     finally:
         db.close()
@@ -74,6 +58,26 @@ def save_simulation(simulation_data: dict) -> str:
         })
     """
     from .models import SimulationAudit
+
+    def _json_safe(v):
+        # psycopg's JSONB adapter rejects datetime/UUID; callers pass raw
+        # request/response dicts, so coerce recursively at the boundary.
+        import datetime as _dt
+        import uuid as _uuid
+
+        if isinstance(v, dict):
+            return {k: _json_safe(x) for k, x in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [_json_safe(x) for x in v]
+        if isinstance(v, (_dt.datetime, _dt.date)):
+            return v.isoformat()
+        if isinstance(v, _uuid.UUID):
+            return str(v)
+        return v
+
+    for _k in ("parameters", "results", "custom_metadata"):
+        if _k in simulation_data and simulation_data[_k] is not None:
+            simulation_data[_k] = _json_safe(simulation_data[_k])
 
     with get_db() as db:
         sim = SimulationAudit(**simulation_data)

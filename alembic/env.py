@@ -15,6 +15,63 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from services.shared.db.base import Base
 from services.shared.db.models import *  # noqa: F401, F403
 
+# Phase 2.1: autogenerate was blind to every table not defined in
+# services/shared/db/models.py (~55 of them). Import EVERY module that maps
+# tables onto the shared Base so target_metadata is the whole platform.
+# Only the analysis root goes on sys.path for the plain `app.*` imports —
+# process_control ALSO ships an `app` package (loaded below via spec loader)
+# and must not shadow analysis' package resolution.
+_p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "services/analysis")
+if _p not in sys.path:
+    sys.path.insert(0, _p)
+
+# Plain `upgrade head` never touches target_metadata, and the CI migration
+# job intentionally installs a minimal dependency set (no pydantic/numpy),
+# so each model-module import is best-effort. Environments that RELY on the
+# complete metadata (autogenerate, the schema-parity test) set
+# ALEMBIC_STRICT_METADATA=1 to turn any import failure into a hard error.
+_import_failures = []
+
+
+def _try_import(modname: str) -> None:
+    try:
+        __import__(modname)
+    except Exception as exc:  # noqa: BLE001 — recorded, optionally fatal below
+        _import_failures.append(f"{modname}: {exc}")
+
+
+import importlib.util as _ilu
+
+
+def _load_pc(module: str, rel: str) -> None:
+    base = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "services/process_control",
+    )
+    try:
+        spec = _ilu.spec_from_file_location(module, os.path.join(base, rel))
+        mod = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception as exc:  # noqa: BLE001
+        _import_failures.append(f"{module}: {exc}")
+
+
+_try_import("app.models.cvd")  # analysis: cvd_*
+_try_import("app.models.diffusion")  # diffusion_*
+_try_import("app.models.oxidation")  # oxidation_*
+_try_import("app.modules.cmp.models")  # cmp_*
+_try_import("app.modules.pvd.models")  # pvd_*
+_try_import("app.simulation.models")  # simulation island (0017)
+# process_control shares the "app" package name with analysis — spec-load.
+_load_pc("_pc_equipment_models", "app/models/equipment.py")
+_load_pc("_pc_job_models", "app/models/job.py")
+
+if _import_failures:
+    _msg = "alembic env: model modules not importable: " + "; ".join(_import_failures)
+    if os.getenv("ALEMBIC_STRICT_METADATA") == "1":
+        raise RuntimeError(_msg)
+    print(f"WARNING: {_msg} — target_metadata is PARTIAL (fine for upgrade)")
+
 # Alembic Config object
 config = context.config
 
@@ -40,12 +97,12 @@ target_metadata = Base.metadata
 def run_migrations_offline() -> None:
     """
     Run migrations in 'offline' mode.
-    
+
     This configures the context with just a URL
     and not an Engine, though an Engine is acceptable
     here as well. By skipping the Engine creation
     we don't even need a DBAPI to be available.
-    
+
     Calls to context.execute() here emit the given string to the
     script output.
     """
@@ -56,7 +113,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
-        compare_server_default=True
+        compare_server_default=True,
     )
 
     with context.begin_transaction():
@@ -66,7 +123,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     """
     Run migrations in 'online' mode.
-    
+
     In this scenario we need to create an Engine
     and associate a connection with the context.
     """
@@ -83,7 +140,7 @@ def run_migrations_online() -> None:
             compare_type=True,
             compare_server_default=True,
             # Enable version table tracking
-            version_table="alembic_version"
+            version_table="alembic_version",
         )
 
         with context.begin_transaction():
