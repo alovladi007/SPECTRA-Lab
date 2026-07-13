@@ -9,7 +9,10 @@ from typing import Dict, List, Optional, Any
 import logging
 import uuid
 from datetime import datetime
+from pathlib import Path
 import json
+
+import numpy as np
 
 from services.shared.db.deps import get_current_user
 
@@ -293,24 +296,40 @@ def run_model_selection(job_id: str, config: ModelSelectionConfig):
 
         logger.info(f"Starting model selection job {job_id}")
 
-        selector = AutoModelSelector(
-            data_path=config.data_path,
-            target_column=config.target_column,
-            algorithms=config.algorithms,
-            cv_folds=config.cv_folds,
-            output_dir=config.output_dir,
-        )
+        # (Phase 1.3: this called AutoModelSelector(data_path=…) +
+        # .select_best_model() — neither exists. The real API is
+        # AutoModelSelector(task_type=…, cv_folds=…) + .fit(X, y); data
+        # loading/splitting is the caller's job, mirroring train_automl.py.)
+        import pandas as pd
+        from sklearn.model_selection import train_test_split
 
-        results = selector.select_best_model()
+        df = pd.read_csv(config.data_path)
+        if config.target_column not in df.columns:
+            raise ValueError(f"target column {config.target_column!r} not in dataset")
+        y = df[config.target_column].to_numpy()
+        X = df.drop(columns=[config.target_column]).select_dtypes(include=[np.number]).to_numpy()
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 
+        selector = AutoModelSelector(cv_folds=config.cv_folds, algorithms=config.algorithms)
+        results = selector.fit(X_train, y_train, X_test, y_test)
+
+        # Persist the winning model alongside the results.
+        output_dir = Path(config.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        model_path = output_dir / f"best_model_{job_id}.pkl"
+        selector.save(str(model_path))
+
+        candidates = results.get("all_candidates", [])
         jobs[job_id]["status"] = "completed"
         jobs[job_id]["completed_at"] = datetime.now().isoformat()
         jobs[job_id]["progress"] = 100
         jobs[job_id]["results"] = {
-            "best_algorithm": results.get("best_algorithm"),
-            "best_score": float(results.get("best_score", 0)),
-            "all_scores": results.get("all_scores", {}),
-            "rankings": results.get("rankings", []),
+            "best_algorithm": results.get("best_model"),
+            "best_score": float(results.get("best_score") or 0.0),
+            "all_scores": {c["name"]: c["cv_score"] for c in candidates},
+            "rankings": [c["name"] for c in candidates],
+            "recommendation": results.get("recommendation"),
+            "model_path": str(model_path),
         }
 
         logger.info(f"Model selection job {job_id} completed")
