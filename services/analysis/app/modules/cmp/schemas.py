@@ -548,3 +548,34 @@ class HealthResponse(BaseModel):
     timestamp: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Run listing (Phase 1.4 — parity with the other MES modules)
+# ---------------------------------------------------------------------------
+
+
+class CMPRunListItem(BaseModel):
+    """Compact run row for the MES runs table."""
+
+    id: int
+    lot_id: str
+    tool_id: int
+    platen_id: int
+    head_id: int
+    recipe_id: Optional[int] = None
+    product_name: Optional[str] = None
+    device_layer: Optional[str] = None
+    wafer_count: int
+    status: str
+    start_time: datetime
+    end_time: Optional[datetime] = None
+    mean_removal_nm: Optional[float] = None
+    std_removal_nm: Optional[float] = None
+
+
+class CMPRunListResponse(BaseModel):
+    runs: List[CMPRunListItem]
+    total: int
+    limit: int
+    offset: int

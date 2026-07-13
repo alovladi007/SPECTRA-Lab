@@ -66,6 +66,91 @@ function useCmpHealth(): CMPHealthState {
   return { health, loading, error }
 }
 
+/** Run row from GET /api/cmp/runs (Phase 1.4 — the endpoint now exists). */
+interface CMPRunRow {
+  id: number
+  lot_id: string
+  tool_id: number
+  status: string
+  wafer_count: number
+  device_layer?: string | null
+  start_time: string
+  mean_removal_nm?: number | null
+}
+
+function CMPRunsPanel() {
+  const [runs, setRuns] = useState<CMPRunRow[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/cmp/runs?limit=50', {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Request failed (${res.status})`)
+        const data = await res.json()
+        if (!cancelled) setRuns(data.runs ?? [])
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load runs')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (error)
+    return <p className="text-sm text-red-600 dark:text-red-400">Could not load runs: {error}</p>
+  if (runs === null)
+    return <p className="text-sm text-gray-600 dark:text-gray-400">Loading runs…</p>
+  if (runs.length === 0)
+    return (
+      <div className="space-y-3">
+        <CMPStatusPanel />
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          No CMP runs ingested yet — runs appear here once ingested via the CMP ingestion API.
+        </p>
+      </div>
+    )
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-left text-gray-600 dark:text-gray-400">
+            <th className="py-2 pr-4">Run</th>
+            <th className="py-2 pr-4">Lot</th>
+            <th className="py-2 pr-4">Tool</th>
+            <th className="py-2 pr-4">Layer</th>
+            <th className="py-2 pr-4">Wafers</th>
+            <th className="py-2 pr-4">Mean removal (nm)</th>
+            <th className="py-2 pr-4">Started</th>
+            <th className="py-2">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((r) => (
+            <tr key={r.id} className="border-b last:border-0">
+              <td className="py-2 pr-4 font-mono">#{r.id}</td>
+              <td className="py-2 pr-4">{r.lot_id}</td>
+              <td className="py-2 pr-4">{r.tool_id}</td>
+              <td className="py-2 pr-4">{r.device_layer ?? '—'}</td>
+              <td className="py-2 pr-4">{r.wafer_count}</td>
+              <td className="py-2 pr-4">
+                {r.mean_removal_nm != null ? r.mean_removal_nm.toFixed(1) : '—'}
+              </td>
+              <td className="py-2 pr-4">{new Date(r.start_time).toLocaleString()}</td>
+              <td className="py-2">
+                <Badge variant="secondary">{r.status}</Badge>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function CMPStatusPanel() {
   const { health, loading, error } = useCmpHealth()
 
@@ -268,7 +353,7 @@ export default function CMPManufacturingPage() {
                 <CardTitle>Polishing Runs</CardTitle>
               </CardHeader>
               <CardContent>
-                <CMPStatusPanel />
+                <CMPRunsPanel />
               </CardContent>
             </Card>
           </TabsContent>

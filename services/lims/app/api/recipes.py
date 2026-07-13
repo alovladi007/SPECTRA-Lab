@@ -295,7 +295,11 @@ def request_approval(
     approval = RecipeApproval(
         organization_id=current_user.organization_id,
         recipe_id=recipe_id,
-        approver_id=current_user.id,  # placeholder; PI replaces this when they act
+        # approver_id is NOT NULL by schema; while state==PENDING it holds
+        # the REQUESTER and must not be read as an approver. Both /approve
+        # and /reject overwrite it with the acting PI/admin (verified in
+        # Phase 1.4) — a PENDING approval has no approver yet, by definition.
+        approver_id=current_user.id,
         state=ApprovalState.PENDING,
     )
     db.add(approval)
