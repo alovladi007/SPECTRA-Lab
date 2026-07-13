@@ -88,6 +88,8 @@ def save_simulation_result(
     parameters: dict,
     results: dict,
     execution_time_ms: int = None,
+    organization_id: str = None,
+    user: object = None,
 ):
     """
     Save simulation result to database (if available) or in-memory storage
@@ -111,6 +113,9 @@ def save_simulation_result(
                     "execution_time_ms": execution_time_ms,
                     "module_version": "1.12.0",
                     "created_at": datetime.utcnow(),
+                    "organization_id": organization_id,
+                    "user_id": str(getattr(user, "id", "")) or None,
+                    "user_email": getattr(user, "email", None),
                 }
             )
             logger.debug(f"Simulation {simulation_id} saved to database")
@@ -140,7 +145,9 @@ def get_simulation_result(simulation_id: str) -> Optional[dict]:
 
 
 @router.post("/diffusion", response_model=DiffusionResponse)
-async def run_diffusion_simulation(request: DiffusionRequest):
+async def run_diffusion_simulation(
+    request: DiffusionRequest, current_user=Depends(get_current_user)
+):
     """
     Run a diffusion simulation using ERFC analytical solutions
 
@@ -224,6 +231,8 @@ async def run_diffusion_simulation(request: DiffusionRequest):
             parameters=request.dict(),
             results=response.dict(),
             execution_time_ms=execution_time_ms,
+            organization_id=str(getattr(current_user, "organization_id", "")) or None,
+            user=current_user,
         )
 
         logger.info(
@@ -252,7 +261,9 @@ async def get_diffusion_result(simulation_id: str):
 
 
 @router.post("/oxidation", response_model=OxidationResponse)
-async def run_oxidation_simulation(request: OxidationRequest):
+async def run_oxidation_simulation(
+    request: OxidationRequest, current_user=Depends(get_current_user)
+):
     """Run a thermal-oxidation simulation using the real Deal-Grove model.
 
     Solves x_ox² + A·x_ox = B·(t + τ) via app.simulation.oxidation.deal_grove,
@@ -310,6 +321,8 @@ async def run_oxidation_simulation(request: OxidationRequest):
             parameters=request.dict(),
             results=response.dict(),
             execution_time_ms=execution_time_ms,
+            organization_id=str(getattr(current_user, "organization_id", "")) or None,
+            user=current_user,
         )
 
         logger.info(f"Oxidation simulation {simulation_id} completed in {execution_time_ms}ms")

@@ -1,15 +1,29 @@
-"""
-SQLAlchemy Database Models for Diffusion Module
-Provides ORM models for simulation audit trails, batch jobs, KPIs, and maintenance
+"""Simulation persistence models (audit trail, batch jobs, KPIs, SPC, maintenance).
+
+Phase 2.1: this file used to define its own ``declarative_base()`` island —
+and was in fact UNIMPORTABLE since inception: two tables declared a column
+literally named ``metadata``, which SQLAlchemy's Declarative API reserves, so
+``from .models import …`` raised InvalidRequestError. Because the import was
+lazy (inside save_simulation) and the router swallowed exceptions, every
+simulation "persist" silently failed and the API served in-memory fallbacks.
+
+Now: canonical shared Base (audited sessions, one metadata), cross-dialect
+column types (UUIDCompat / JSON-with-JSONB-variant instead of PG-only
+ARRAY/JSONB so SQLite test fixtures work), ``custom_metadata`` instead of the
+reserved name, and ``organization_id`` on every table (tenant_isolation RLS
+in migration 0017).
 """
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ARRAY
-from sqlalchemy.dialects.postgresql import UUID, JSONB
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.sql import func
 import uuid
 
-Base = declarative_base()
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.sql import func
+
+from services.shared.db.base import Base
+from services.shared.db.types import UUIDCompat
+
+_JSON_TYPE = JSON().with_variant(JSONB(), "postgresql")
 
 
 class SimulationAudit(Base):
@@ -18,7 +32,8 @@ class SimulationAudit(Base):
     __tablename__ = "simulation_audit"
 
     id = Column(Integer, primary_key=True)
-    simulation_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
+    organization_id = Column(UUIDCompat(), nullable=True, index=True)
+    simulation_id = Column(UUIDCompat(), unique=True, default=uuid.uuid4)
     run_id = Column(String(100))
     recipe_id = Column(String(100))
     simulation_type = Column(String(50), nullable=False)
@@ -29,8 +44,8 @@ class SimulationAudit(Base):
     user_id = Column(String(100))
     user_email = Column(String(255))
 
-    parameters = Column(JSONB, nullable=False)
-    results = Column(JSONB)
+    parameters = Column(_JSON_TYPE, nullable=False)
+    results = Column(_JSON_TYPE)
 
     status = Column(String(20), default="pending")
     execution_time_ms = Column(Integer)
@@ -38,9 +53,8 @@ class SimulationAudit(Base):
 
     error_message = Column(Text)
     error_traceback = Column(Text)
-
-    metadata = Column(JSONB)
-    tags = Column(ARRAY(Text))
+    custom_metadata = Column(_JSON_TYPE)
+    tags = Column(_JSON_TYPE)
 
     git_commit = Column(String(40))
     module_version = Column(String(20))
@@ -55,7 +69,8 @@ class BatchJob(Base):
     __tablename__ = "batch_jobs"
 
     id = Column(Integer, primary_key=True)
-    job_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
+    organization_id = Column(UUIDCompat(), nullable=True, index=True)
+    job_id = Column(UUIDCompat(), unique=True, default=uuid.uuid4)
     job_name = Column(String(255))
 
     simulation_type = Column(String(50), nullable=False)
@@ -70,8 +85,8 @@ class BatchJob(Base):
     completed_at = Column(DateTime(timezone=True))
 
     user_id = Column(String(100))
-    config = Column(JSONB)
-    results_summary = Column(JSONB)
+    config = Column(_JSON_TYPE)
+    results_summary = Column(_JSON_TYPE)
     error_message = Column(Text)
 
     def __repr__(self):
@@ -84,8 +99,9 @@ class KPIMeasurement(Base):
     __tablename__ = "kpi_measurements"
 
     id = Column(Integer, primary_key=True)
-    measurement_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
-    simulation_id = Column(UUID(as_uuid=True))
+    organization_id = Column(UUIDCompat(), nullable=True, index=True)
+    measurement_id = Column(UUIDCompat(), unique=True, default=uuid.uuid4)
+    simulation_id = Column(UUIDCompat())
 
     measured_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -106,8 +122,7 @@ class KPIMeasurement(Base):
     recipe_id = Column(String(100))
     wafer_id = Column(String(100))
     lot_id = Column(String(100))
-
-    metadata = Column(JSONB)
+    custom_metadata = Column(_JSON_TYPE)
 
     def __repr__(self):
         return f"<KPIMeasurement(kpi={self.kpi_name}, value={self.kpi_value}, within_control={self.within_control})>"
@@ -119,7 +134,8 @@ class SPCViolation(Base):
     __tablename__ = "spc_violations"
 
     id = Column(Integer, primary_key=True)
-    violation_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
+    organization_id = Column(UUIDCompat(), nullable=True, index=True)
+    violation_id = Column(UUIDCompat(), unique=True, default=uuid.uuid4)
 
     detected_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -128,14 +144,14 @@ class SPCViolation(Base):
     severity = Column(String(20))
 
     z_score = Column(Float)
-    window_indices = Column(ARRAY(Integer))
+    window_indices = Column(_JSON_TYPE)
 
     kpi_name = Column(String(100))
     tool_id = Column(String(100))
     recipe_id = Column(String(100))
 
-    suggested_causes = Column(ARRAY(Text))
-    recommended_actions = Column(ARRAY(Text))
+    suggested_causes = Column(_JSON_TYPE)
+    recommended_actions = Column(_JSON_TYPE)
 
     acknowledged = Column(Boolean, default=False)
     acknowledged_by = Column(String(100))
@@ -156,7 +172,8 @@ class MaintenanceRecommendation(Base):
     __tablename__ = "maintenance_recommendations"
 
     id = Column(Integer, primary_key=True)
-    recommendation_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
+    organization_id = Column(UUIDCompat(), nullable=True, index=True)
+    recommendation_id = Column(UUIDCompat(), unique=True, default=uuid.uuid4)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -172,7 +189,7 @@ class MaintenanceRecommendation(Base):
     tool_health_score = Column(Float)
     failure_probability = Column(Float)
 
-    supporting_data = Column(JSONB)
+    supporting_data = Column(_JSON_TYPE)
 
     status = Column(String(20), default="open")
     scheduled_date = Column(DateTime(timezone=True))
@@ -191,15 +208,16 @@ class CalibrationResult(Base):
     __tablename__ = "calibration_results"
 
     id = Column(Integer, primary_key=True)
-    calibration_id = Column(UUID(as_uuid=True), unique=True, default=uuid.uuid4)
+    organization_id = Column(UUIDCompat(), nullable=True, index=True)
+    calibration_id = Column(UUIDCompat(), unique=True, default=uuid.uuid4)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     method = Column(String(50), nullable=False)
     dopant = Column(String(50), nullable=False)
 
-    optimized_params = Column(JSONB, nullable=False)
-    parameter_uncertainties = Column(JSONB)
+    optimized_params = Column(_JSON_TYPE, nullable=False)
+    parameter_uncertainties = Column(_JSON_TYPE)
 
     initial_error = Column(Float)
     final_error = Column(Float)
@@ -207,10 +225,10 @@ class CalibrationResult(Base):
     iterations = Column(Integer)
     convergence_status = Column(String(50))
 
-    experimental_data = Column(JSONB)
-    fitted_data = Column(JSONB)
+    experimental_data = Column(_JSON_TYPE)
+    fitted_data = Column(_JSON_TYPE)
 
-    residuals = Column(ARRAY(Float))
+    residuals = Column(_JSON_TYPE)
     r_squared = Column(Float)
 
     user_id = Column(String(100))
