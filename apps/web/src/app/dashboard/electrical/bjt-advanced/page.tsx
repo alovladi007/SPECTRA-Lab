@@ -407,7 +407,7 @@ BJT Characterization
             <div className="text-center">
               <Zap className="h-20 w-20 mx-auto mb-4 opacity-30" />
               <p className="text-lg font-medium">No measurement data yet</p>
-              <p className="text-sm mt-2">Configure transistor and click "Start Measurement"</p>
+              <p className="text-sm mt-2">Configure transistor and click &ldquo;Start Measurement&rdquo;</p>
             </div>
           </div>
         ) : (

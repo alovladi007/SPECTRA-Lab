@@ -277,6 +277,15 @@ export default function STDFImportPage() {
             onDragLeave={() => setIsDragging(false)}
             onDrop={onDrop}
             onClick={() => inputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                inputRef.current?.click();
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label="Upload STDF file"
             className={`
               border-2 border-dashed rounded-lg p-10 text-center cursor-pointer transition-colors
               ${isDragging ? 'border-blue-500 bg-blue-500/5' : 'border-gray-700 hover:border-gray-600'}

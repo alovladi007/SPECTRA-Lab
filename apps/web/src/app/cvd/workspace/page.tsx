@@ -676,7 +676,7 @@ export default function CVDWorkspacePage() {
                     <Beaker className="h-4 w-4" />
                     <AlertTitle>No Recipes Found</AlertTitle>
                     <AlertDescription>
-                      No recipes found for this process mode. Click "Create Recipe" to get started.
+                      No recipes found for this process mode. Click &ldquo;Create Recipe&rdquo; to get started.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -765,7 +765,7 @@ export default function CVDWorkspacePage() {
                   <Play className="h-4 w-4" />
                   <AlertTitle>No Active Runs</AlertTitle>
                   <AlertDescription>
-                    No CVD runs are currently processing. Click "Launch Run" to start a new
+                    No CVD runs are currently processing. Click &ldquo;Launch Run&rdquo; to start a new
                     process.
                   </AlertDescription>
                 </Alert>
@@ -823,7 +823,7 @@ export default function CVDWorkspacePage() {
               <Zap className="h-4 w-4" />
               <AlertTitle>No Active Runs to Monitor</AlertTitle>
               <AlertDescription>
-                Start a CVD run from the "Active Runs" tab to view real-time telemetry data here.
+                Start a CVD run from the &ldquo;Active Runs&rdquo; tab to view real-time telemetry data here.
               </AlertDescription>
             </Alert>
           )}
