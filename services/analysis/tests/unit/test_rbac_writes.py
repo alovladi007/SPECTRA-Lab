@@ -111,6 +111,9 @@ def _build_client(user: User) -> TestClient:
     for deps_module in (shared_deps, legacy_deps):
         app.dependency_overrides[deps_module.get_current_user] = lambda: user
         app.dependency_overrides[deps_module.get_db] = _stub_db
+        # Phase 2.2: routers moved onto get_tenant_db (RLS GUC sessions);
+        # stub it identically or handlers open a REAL engine in CI.
+        app.dependency_overrides[deps_module.get_tenant_db] = _stub_db
     # 500s from handlers hitting the stubbed DB must come back as responses,
     # not blow up the test process — engineers assert on the status code.
     return TestClient(app, raise_server_exceptions=False)

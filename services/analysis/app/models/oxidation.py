@@ -93,7 +93,10 @@ class OxidationFurnace(Base):
     __tablename__ = "oxidation_furnaces"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    # Phase 2.2b: DB column renamed to organization_id (RLS/OrgSession
+    # convention, migration 0020); the Python attribute stays org_id so
+    # the ~250 existing references keep working.
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
     furnace_type = Column(
@@ -148,7 +151,7 @@ class OxidationRecipe(Base):
     __tablename__ = "oxidation_recipes"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     furnace_id = Column(
         UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False
     )
@@ -203,7 +206,7 @@ class OxidationRun(Base):
     __tablename__ = "oxidation_runs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     furnace_id = Column(
         UUID(as_uuid=True), ForeignKey("oxidation_furnaces.id", ondelete="RESTRICT"), nullable=False
     )
@@ -271,7 +274,7 @@ class OxidationResult(Base):
     run_id = Column(
         UUID(as_uuid=True), ForeignKey("oxidation_runs.id", ondelete="CASCADE"), nullable=False
     )
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     wafer_id = Column(String(100), nullable=False)
     measurement_type = Column(String(50), nullable=False)  # ELLIPSOMETRY, REFLECTOMETRY, CV

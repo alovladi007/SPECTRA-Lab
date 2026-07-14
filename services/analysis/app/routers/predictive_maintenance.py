@@ -18,7 +18,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.deps import get_tenant_db, get_db, get_current_user, require_engineer_or_above
 from db.models import User
 from ..models.predictive_maintenance import (
     EquipmentHealth,
@@ -96,7 +96,7 @@ def update_equipment_status(equipment_health: EquipmentHealth, db: Optional[Sess
 @router.post("/health", response_model=EquipmentHealthSchema, status_code=status.HTTP_201_CREATED)
 def create_equipment_health(
     health_record: EquipmentHealthCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new equipment health record"""
@@ -139,7 +139,7 @@ def list_equipment_health(
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records to return"),
     sort_by: str = Query("health_score", description="Field to sort by"),
     sort_desc: bool = Query(True, description="Sort in descending order"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -198,7 +198,7 @@ def list_equipment_health(
 @router.get("/health/{health_id}", response_model=EquipmentHealthSchema)
 def get_equipment_health(
     health_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific equipment health record by ID"""
@@ -227,7 +227,7 @@ def get_equipment_health(
 def update_equipment_health(
     health_id: UUID,
     update_data: EquipmentHealthUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update an equipment health record (requires engineer role or above)"""
@@ -265,7 +265,7 @@ def update_equipment_health(
 @router.get("/equipment/{equipment_id}/health", response_model=EquipmentHealthSchema)
 def get_latest_equipment_health(
     equipment_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -310,7 +310,7 @@ def get_latest_equipment_health(
 @router.post("/events", response_model=MaintenanceEventSchema, status_code=status.HTTP_201_CREATED)
 def create_maintenance_event(
     event: MaintenanceEventCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new maintenance event (requires engineer role or above)"""
@@ -347,7 +347,7 @@ def list_maintenance_events(
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records to return"),
     sort_by: str = Query("performed_date", description="Field to sort by"),
     sort_desc: bool = Query(True, description="Sort in descending order"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -401,7 +401,7 @@ def list_maintenance_events(
 
 @router.get("/dashboard", response_model=PredictiveMaintenanceDashboard)
 def get_predictive_maintenance_dashboard(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -507,7 +507,7 @@ def get_failure_predictions(
     min_probability: float = Query(0.0, ge=0.0, le=1.0, description="Minimum failure probability"),
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records to return"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """

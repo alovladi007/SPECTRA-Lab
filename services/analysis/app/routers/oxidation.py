@@ -19,7 +19,12 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from services.shared.db.deps import get_db, get_current_user, require_engineer_or_above
+from services.shared.db.deps import (
+    get_tenant_db,
+    get_db,
+    get_current_user,
+    require_engineer_or_above,
+)
 from services.shared.db.models import User
 from ..tasks.oxidation_tasks import execute_oxidation_run
 from ..models.oxidation import (
@@ -70,7 +75,7 @@ health_router = APIRouter(prefix="/api/v1/oxidation", tags=["Oxidation Manufactu
 )
 def create_furnace(
     furnace: OxidationFurnaceCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new oxidation furnace (org derived from the caller's token)"""
@@ -98,7 +103,7 @@ def list_furnaces(
     is_active: Optional[bool] = None,
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List oxidation furnaces with filters (scoped to the caller's org)"""
@@ -130,7 +135,7 @@ def list_furnaces(
 @router.get("/furnaces/{furnace_id}", response_model=OxidationFurnaceSchema)
 def get_furnace(
     furnace_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific furnace by ID"""
@@ -155,7 +160,7 @@ def get_furnace(
 def update_furnace(
     furnace_id: UUID,
     update_data: OxidationFurnaceUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a furnace"""
@@ -189,7 +194,7 @@ def update_furnace(
 @router.get("/furnaces/{furnace_id}/status")
 def get_furnace_status(
     furnace_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get current status of a furnace"""
@@ -245,7 +250,7 @@ def get_furnace_status(
 @router.post("/recipes", response_model=OxidationRecipeSchema, status_code=status.HTTP_201_CREATED)
 def create_recipe(
     recipe: OxidationRecipeCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new oxidation recipe (org derived from the caller's token)"""
@@ -283,7 +288,7 @@ def list_recipes(
     status_filter: Optional[str] = Query(None, alias="status"),
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List oxidation recipes with filters (scoped to the caller's org)"""
@@ -319,7 +324,7 @@ def list_recipes(
 @router.get("/recipes/{recipe_id}", response_model=OxidationRecipeSchema)
 def get_recipe(
     recipe_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific recipe by ID"""
@@ -348,7 +353,7 @@ def get_recipe(
 def update_recipe(
     recipe_id: UUID,
     update_data: OxidationRecipeUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a recipe"""
@@ -387,7 +392,7 @@ def update_recipe(
 @router.post("/runs", response_model=OxidationRunSchema, status_code=status.HTTP_201_CREATED)
 def create_run(
     run: OxidationRunCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new oxidation run (org derived from the caller's token)"""
@@ -439,7 +444,7 @@ def create_run(
 )
 def create_batch_runs(
     batch: OxidationBatchRunCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create multiple runs for a batch of wafers (org derived from the caller's token)"""
@@ -502,7 +507,7 @@ def list_runs(
     limit: int = 100,
     sort_by: str = "created_at",
     sort_desc: bool = True,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List oxidation runs with filters and pagination (scoped to the caller's org)"""
@@ -548,7 +553,7 @@ def list_runs(
 @router.get("/runs/{run_id}", response_model=OxidationRunSchema)
 def get_run(
     run_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific run by ID with relationships"""
@@ -577,7 +582,7 @@ def get_run(
 def update_run(
     run_id: UUID,
     update_data: OxidationRunUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a run"""
@@ -620,7 +625,7 @@ def update_run(
 @router.post("/results", response_model=OxidationResultSchema, status_code=status.HTTP_201_CREATED)
 def create_result(
     result_data: OxidationResultCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create an oxidation result"""
@@ -651,7 +656,7 @@ def create_result(
 @router.get("/results/run/{run_id}", response_model=List[OxidationResultSchema])
 def get_results_for_run(
     run_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get all results for a specific run"""
@@ -670,7 +675,7 @@ def get_results_for_run(
 @router.get("/results/{result_id}", response_model=OxidationResultSchema)
 def get_result(
     result_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific result by ID"""
@@ -699,7 +704,7 @@ def get_result(
 def update_result(
     result_id: UUID,
     update_data: OxidationResultUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a result"""
@@ -738,7 +743,7 @@ def update_result(
 @router.post("/analytics", response_model=OxidationAnalyticsResponse)
 def get_analytics(
     request: OxidationAnalyticsRequest,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Get analytics for oxidation metrics (scoped to the caller's org)"""

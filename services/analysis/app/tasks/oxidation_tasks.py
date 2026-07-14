@@ -90,7 +90,7 @@ def execute_oxidation_run(self, run_id: str):
 
     try:
         from sqlalchemy.orm import Session
-        from services.shared.db.base import SessionLocal
+        from .worker_db import WorkerSessionLocal as SessionLocal
 
         db: Session = SessionLocal()
 
@@ -201,7 +201,7 @@ def process_oxidation_results(self, run_id: str):
     logger.info(f"Processing oxidation results for run: {run_id}")
 
     from sqlalchemy.orm import Session
-    from services.shared.db.base import SessionLocal
+    from .worker_db import WorkerSessionLocal as SessionLocal
 
     db: Session = SessionLocal()
     try:

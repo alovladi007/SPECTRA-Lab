@@ -118,7 +118,10 @@ class DiffusionFurnace(Base):
     __tablename__ = "diffusion_furnaces"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    # Phase 2.2b: DB column renamed to organization_id (RLS/OrgSession
+    # convention, migration 0020); the Python attribute stays org_id so
+    # the ~250 existing references keep working.
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
     furnace_type = Column(
@@ -173,7 +176,7 @@ class DiffusionRecipe(Base):
     __tablename__ = "diffusion_recipes"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
     version = Column(Integer, nullable=False, default=1)
@@ -257,7 +260,7 @@ class DiffusionRun(Base):
     __tablename__ = "diffusion_runs"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     run_number = Column(String(100), nullable=False, unique=True)
 
     # Relationships
@@ -348,7 +351,7 @@ class DiffusionTelemetry(Base):
     __tablename__ = "diffusion_telemetry"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     run_id = Column(
         UUID(as_uuid=True),
         ForeignKey("diffusion_runs.id", ondelete="CASCADE"),
@@ -405,7 +408,7 @@ class DiffusionResult(Base):
     __tablename__ = "diffusion_results"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     run_id = Column(
         UUID(as_uuid=True),
         ForeignKey("diffusion_runs.id", ondelete="CASCADE"),
@@ -467,7 +470,7 @@ class DiffusionSPCSeries(Base):
     __tablename__ = "diffusion_spc_series"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
     parameter = Column(String(100), nullable=False)
@@ -516,7 +519,7 @@ class DiffusionSPCPoint(Base):
     __tablename__ = "diffusion_spc_points"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     series_id = Column(
         UUID(as_uuid=True),
         ForeignKey("diffusion_spc_series.id", ondelete="CASCADE"),

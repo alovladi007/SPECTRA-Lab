@@ -18,7 +18,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user, require_engineer_or_above
+from db.deps import get_tenant_db, get_db, get_current_user, require_engineer_or_above
 from db.models import User
 from ..models.calibration import EquipmentCalibration, CalibrationStatus
 from ..schemas.calibration import (
@@ -53,7 +53,7 @@ def update_calibration_status(calibration: EquipmentCalibration):
 @router.post("/calibrations", response_model=CalibrationSchema, status_code=status.HTTP_201_CREATED)
 def create_calibration(
     calibration: CalibrationCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new calibration record"""
@@ -91,7 +91,7 @@ def list_calibrations(
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records to return"),
     sort_by: str = Query("next_calibration_date", description="Field to sort by"),
     sort_desc: bool = Query(False, description="Sort in descending order"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -148,7 +148,7 @@ def list_calibrations(
 @router.get("/calibrations/{calibration_id}", response_model=CalibrationSchema)
 def get_calibration(
     calibration_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """Get a specific calibration record by ID"""
     try:
@@ -176,7 +176,7 @@ def get_calibration(
 def update_calibration(
     calibration_id: UUID,
     update_data: CalibrationUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """Update a calibration record"""
     try:
@@ -218,7 +218,7 @@ def update_calibration(
 @router.get("/equipment/{equipment_id}/status", response_model=CalibrationStatusCheck)
 def get_equipment_calibration_status(
     equipment_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Check calibration status for a specific equipment
@@ -277,7 +277,7 @@ def get_equipment_calibration_status(
 @router.get("/dashboard", response_model=CalibrationDashboard)
 def get_calibration_dashboard(
     org_id: Optional[UUID] = Query(None, description="Filter by organization ID"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Get calibration dashboard with summary statistics

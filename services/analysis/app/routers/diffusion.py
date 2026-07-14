@@ -20,7 +20,12 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from services.shared.db.deps import get_db, get_current_user, require_engineer_or_above
+from services.shared.db.deps import (
+    get_tenant_db,
+    get_db,
+    get_current_user,
+    require_engineer_or_above,
+)
 from services.shared.db.models import User
 from ..tasks.diffusion_tasks import execute_diffusion_run
 from ..models.diffusion import (
@@ -149,7 +154,7 @@ async def _authenticate_websocket(websocket: WebSocket, token: Optional[str]) ->
 )
 def create_furnace(
     furnace: DiffusionFurnaceCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new diffusion furnace (org derived from the caller's token)"""
@@ -177,7 +182,7 @@ def list_furnaces(
     is_active: Optional[bool] = None,
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List diffusion furnaces with filters (scoped to the caller's org)"""
@@ -209,7 +214,7 @@ def list_furnaces(
 @router.get("/furnaces/{furnace_id}", response_model=DiffusionFurnaceSchema)
 def get_furnace(
     furnace_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific furnace by ID"""
@@ -234,7 +239,7 @@ def get_furnace(
 def update_furnace(
     furnace_id: UUID,
     update_data: DiffusionFurnaceUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a furnace"""
@@ -273,7 +278,7 @@ def update_furnace(
 @router.post("/recipes", response_model=DiffusionRecipeSchema, status_code=status.HTTP_201_CREATED)
 def create_recipe(
     recipe: DiffusionRecipeCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new diffusion recipe (org derived from the caller's token)"""
@@ -311,7 +316,7 @@ def list_recipes(
     status_filter: Optional[str] = Query(None, alias="status"),
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List diffusion recipes with filters (scoped to the caller's org)"""
@@ -347,7 +352,7 @@ def list_recipes(
 @router.get("/recipes/{recipe_id}", response_model=DiffusionRecipeSchema)
 def get_recipe(
     recipe_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific recipe by ID"""
@@ -376,7 +381,7 @@ def get_recipe(
 def update_recipe(
     recipe_id: UUID,
     update_data: DiffusionRecipeUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a recipe"""
@@ -415,7 +420,7 @@ def update_recipe(
 @router.post("/runs", response_model=DiffusionRunSchema, status_code=status.HTTP_201_CREATED)
 def create_run(
     run: DiffusionRunCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new diffusion run (org derived from the caller's token)"""
@@ -467,7 +472,7 @@ def create_run(
 )
 def create_batch_runs(
     batch: DiffusionBatchRunCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create multiple runs for a batch of wafers (org derived from the caller's token)"""
@@ -530,7 +535,7 @@ def list_runs(
     limit: int = 100,
     sort_by: str = "created_at",
     sort_desc: bool = True,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List diffusion runs with filters (scoped to the caller's org)"""
@@ -576,7 +581,7 @@ def list_runs(
 @router.get("/runs/{run_id}", response_model=DiffusionRunSchema)
 def get_run(
     run_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific run by ID"""
@@ -605,7 +610,7 @@ def get_run(
 def update_run(
     run_id: UUID,
     update_data: DiffusionRunUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a run"""
@@ -650,7 +655,7 @@ def update_run(
 )
 def create_telemetry(
     telemetry: DiffusionTelemetryCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a single telemetry data point"""
@@ -696,7 +701,7 @@ def create_telemetry(
 @router.post("/telemetry/bulk", status_code=status.HTTP_201_CREATED)
 def create_telemetry_bulk(
     bulk_data: DiffusionTelemetryBulkCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Bulk insert telemetry data points"""
@@ -736,7 +741,7 @@ def get_telemetry_for_run(
     end_time: Optional[datetime] = None,
     skip: int = 0,
     limit: int = 1000,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get telemetry data for a specific run"""
@@ -795,7 +800,7 @@ async def telemetry_websocket(
 @router.post("/results", response_model=DiffusionResultSchema, status_code=status.HTTP_201_CREATED)
 def create_result(
     result_data: DiffusionResultCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a diffusion result"""
@@ -826,7 +831,7 @@ def create_result(
 @router.get("/results/run/{run_id}", response_model=List[DiffusionResultSchema])
 def get_results_for_run(
     run_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get results for a specific run"""
@@ -845,7 +850,7 @@ def get_results_for_run(
 @router.get("/results/{result_id}", response_model=DiffusionResultSchema)
 def get_result(
     result_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific result by ID"""
@@ -874,7 +879,7 @@ def get_result(
 def update_result(
     result_id: UUID,
     update_data: DiffusionResultUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update a result"""
@@ -915,7 +920,7 @@ def update_result(
 )
 def create_spc_series(
     series: DiffusionSPCSeriesCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new SPC series (org derived from the caller's token)"""
@@ -945,7 +950,7 @@ def list_spc_series(
     is_active: Optional[bool] = None,
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List SPC series with filters (scoped to the caller's org)"""
@@ -981,7 +986,7 @@ def list_spc_series(
 @router.get("/spc/series/{series_id}", response_model=DiffusionSPCSeriesSchema)
 def get_spc_series(
     series_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get a specific SPC series by ID"""
@@ -1006,7 +1011,7 @@ def get_spc_series(
 def update_spc_series(
     series_id: UUID,
     update_data: DiffusionSPCSeriesUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Update an SPC series"""
@@ -1042,7 +1047,7 @@ def update_spc_series(
 )
 def create_spc_point(
     point: DiffusionSPCPointCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new SPC point"""
@@ -1074,7 +1079,7 @@ def create_spc_point(
 def get_spc_points(
     series_id: UUID,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get SPC points for a series"""
@@ -1104,7 +1109,7 @@ def get_spc_points(
 @router.post("/analytics", response_model=DiffusionAnalyticsResponse)
 def get_analytics(
     request: DiffusionAnalyticsRequest,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Get analytics for diffusion metrics (scoped to the caller's org)"""
@@ -1185,7 +1190,7 @@ def health_check():
 @router.get("/furnaces/{furnace_id}/status")
 def get_furnace_status(
     furnace_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get current status of a furnace"""
