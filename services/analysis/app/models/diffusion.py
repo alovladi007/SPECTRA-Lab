@@ -281,7 +281,9 @@ class DiffusionRun(Base):
     # create_all/autogenerate. values_callable alone fixes the runtime bind (the
     # column's actual DB type still accepts the lowercase values).
     status = Column(
-        SQLEnum(RunStatus, values_callable=_enum_values),
+        # name= pins the established pg type; unpinned, SQLAlchemy derives
+        # "runstatus" and autogenerate emits a bogus type change (2.1e).
+        SQLEnum(RunStatus, name="run_status_enum", values_callable=_enum_values),
         nullable=False,
         default=RunStatus.QUEUED,
     )

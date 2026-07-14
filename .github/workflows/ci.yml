@@ -190,6 +190,17 @@ jobs:
         run: |
           alembic upgrade head
 
+      # Schema-parity accept (Phase 2.1e): after the full migration chain on a
+      # FRESH database, autogenerate must find NOTHING to do — the migrations
+      # and Base.metadata are the same schema. `alembic check` exits non-zero
+      # if any drift exists. This job installs full requirements, so env.py's
+      # model-module imports (all 82 tables) succeed here.
+      - name: Schema parity (alembic check)
+        env:
+          DATABASE_URL: postgresql://spectra:spectra_test_password@localhost:5432/spectra_test
+        run: |
+          alembic check
+
       # Real integration suite: the LIMS tests (auth login/refresh, samples,
       # recipes, sops, eln, reports, custody, users+signatures — 51 tests, full
       # FastAPI app + DB layer). They belong here, not in the unit matrix.

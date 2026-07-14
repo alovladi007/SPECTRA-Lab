@@ -17,6 +17,7 @@ Includes:
 """
 
 from sqlalchemy import (
+    text,
     Column,
     String,
     Integer,
@@ -1154,6 +1155,20 @@ class AuditLog(Base, UUIDMixin, TimestampMixin):
     """Audit trail for API requests and user actions"""
 
     __tablename__ = "audit_logs"
+    # Query-path indexes from migration 0005 — declared here so
+    # autogenerate knows they are intentional (Phase 2.1e).
+    __table_args__ = (
+        Index("ix_audit_logs_org_timestamp", "organization_id", "timestamp"),
+        Index("ix_audit_logs_user_timestamp", "user_id", "timestamp"),
+        Index("ix_audit_logs_resource", "resource_type", "resource_id"),
+        Index("ix_audit_logs_status_timestamp", "status_code", "timestamp"),
+        Index(
+            "ix_audit_logs_errors",
+            "status_code",
+            "timestamp",
+            postgresql_where=text("status_code >= 400"),
+        ),
+    )
 
     organization_id = Column(
         UUID(as_uuid=True),
