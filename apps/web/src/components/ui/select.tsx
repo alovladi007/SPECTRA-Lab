@@ -4,12 +4,15 @@ import React from 'react'
 
 interface SelectProps {
   value?: string
+  defaultValue?: string
   onValueChange?: (value: string) => void
   disabled?: boolean
   children: React.ReactNode
+  className?: string
+  name?: string
 }
 
-interface SelectItemProps {
+interface SelectItemProps extends React.HTMLAttributes<HTMLDivElement> {
   value: string
   children: React.ReactNode
 }
@@ -21,12 +24,26 @@ const SelectContext = React.createContext<{
   setOpen: (open: boolean) => void
 } | null>(null)
 
-export const Select = ({ value, onValueChange, disabled, children }: SelectProps) => {
+export const Select = ({
+  value,
+  defaultValue,
+  onValueChange,
+  disabled,
+  children,
+  className = '',
+}: SelectProps) => {
   const [open, setOpen] = React.useState(false)
+  // Uncontrolled usage (defaultValue without value) tracks its own state.
+  const [internal, setInternal] = React.useState(defaultValue)
+  const effective = value !== undefined ? value : internal
+  const handleChange = (v: string) => {
+    if (value === undefined) setInternal(v)
+    onValueChange?.(v)
+  }
 
   return (
-    <SelectContext.Provider value={{ value, onValueChange, open, setOpen }}>
-      <div className="relative">
+    <SelectContext.Provider value={{ value: effective, onValueChange: handleChange, open, setOpen }}>
+      <div className={`relative ${className}`}>
         {React.Children.map(children, (child) => {
           if (React.isValidElement(child) && child.type === SelectTrigger) {
             return React.cloneElement(child, { disabled } as any)
@@ -38,7 +55,11 @@ export const Select = ({ value, onValueChange, disabled, children }: SelectProps
   )
 }
 
-export const SelectTrigger = ({ children, disabled }: { children?: React.ReactNode; disabled?: boolean }) => {
+interface SelectTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  children?: React.ReactNode
+}
+
+export const SelectTrigger = ({ children, disabled, className = '', ...props }: SelectTriggerProps) => {
   const context = React.useContext(SelectContext)
 
   return (
@@ -46,7 +67,8 @@ export const SelectTrigger = ({ children, disabled }: { children?: React.ReactNo
       type="button"
       onClick={() => context?.setOpen(!context.open)}
       disabled={disabled}
-      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between"
+      className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between ${className}`}
+      {...props}
     >
       {children}
       <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -85,7 +107,7 @@ export const SelectContent = ({ children }: { children: React.ReactNode }) => {
   )
 }
 
-export const SelectItem = ({ value, children }: SelectItemProps) => {
+export const SelectItem = ({ value, children, className = '', ...props }: SelectItemProps) => {
   const context = React.useContext(SelectContext)
   const isSelected = context?.value === value
 
@@ -108,7 +130,8 @@ export const SelectItem = ({ value, children }: SelectItemProps) => {
       }}
       className={`px-3 py-2 cursor-pointer hover:bg-gray-100 focus:outline-none focus:bg-gray-100 ${
         isSelected ? 'bg-blue-50 !text-blue-600 font-semibold' : '!text-gray-900 dark:!text-gray-100'
-      }`}
+      } ${className}`}
+      {...props}
     >
       {children}
     </div>

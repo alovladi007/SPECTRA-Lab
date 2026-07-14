@@ -37,7 +37,12 @@ export const TabsList = ({ children, className = '' }: { children: React.ReactNo
   )
 }
 
-export const TabsTrigger = ({ value, children }: { value: string; children: React.ReactNode }) => {
+interface TabsTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  value: string
+  children: React.ReactNode
+}
+
+export const TabsTrigger = ({ value, children, className = '', ...props }: TabsTriggerProps) => {
   const context = React.useContext(TabsContext)
   const isActive = context?.value === value
 
@@ -53,17 +58,27 @@ export const TabsTrigger = ({ value, children }: { value: string; children: Reac
         isActive
           ? 'bg-white text-gray-900 shadow-md font-semibold'
           : 'text-gray-500 bg-transparent hover:text-gray-700 hover:bg-gray-50/50'
-      }`}
+      } ${className}`}
+      {...props}
     >
       {children}
     </button>
   )
 }
 
-export const TabsContent = ({ value, children }: { value: string; children: React.ReactNode }) => {
+interface TabsContentProps extends React.HTMLAttributes<HTMLDivElement> {
+  value: string
+  children: React.ReactNode
+}
+
+export const TabsContent = ({ value, children, className = '', ...props }: TabsContentProps) => {
   const context = React.useContext(TabsContext)
 
   if (context?.value !== value) return null
 
-  return <div>{children}</div>
+  return (
+    <div className={className} {...props}>
+      {children}
+    </div>
+  )
 }
