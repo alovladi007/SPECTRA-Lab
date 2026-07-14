@@ -57,7 +57,12 @@ def upgrade() -> None:
     )
     op.drop_constraint(op.f("attachments_organization_id_fkey"), "attachments", type_="foreignkey")
     op.create_foreign_key(
-        None, "attachments", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "attachments_organization_id_fkey",
+        "attachments",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.alter_column("audit_logs", "organization_id", existing_type=sa.UUID(), nullable=True)
     # Backfill NULL timestamps before tightening to NOT NULL.
@@ -440,7 +445,12 @@ def upgrade() -> None:
     op.create_index(op.f("ix_eln_entries_signed"), "eln_entries", ["signed"], unique=False)
     op.drop_constraint(op.f("eln_entries_organization_id_fkey"), "eln_entries", type_="foreignkey")
     op.create_foreign_key(
-        None, "eln_entries", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "eln_entries_organization_id_fkey",
+        "eln_entries",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_index(op.f("ix_equipment_org_name"), table_name="equipment")
     op.drop_index(
@@ -484,7 +494,12 @@ def upgrade() -> None:
         op.f("feature_sets_organization_id_fkey"), "feature_sets", type_="foreignkey"
     )
     op.create_foreign_key(
-        None, "feature_sets", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "feature_sets_organization_id_fkey",
+        "feature_sets",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.alter_column(
         "implant_dose_profiles",
@@ -557,7 +572,12 @@ def upgrade() -> None:
     )
     op.drop_constraint(op.f("instruments_organization_id_fkey"), "instruments", type_="foreignkey")
     op.create_foreign_key(
-        None, "instruments", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "instruments_organization_id_fkey",
+        "instruments",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_index(op.f("ix_iv_sweeps_instrument_started"), table_name="iv_sweeps")
     op.drop_index(op.f("ix_iv_sweeps_org_user_started"), table_name="iv_sweeps")
@@ -568,7 +588,12 @@ def upgrade() -> None:
     )
     op.drop_constraint(op.f("materials_organization_id_fkey"), "materials", type_="foreignkey")
     op.create_foreign_key(
-        None, "materials", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "materials_organization_id_fkey",
+        "materials",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_index(op.f("ix_ml_models_org"), table_name="ml_models")
     op.create_index(
@@ -576,7 +601,12 @@ def upgrade() -> None:
     )
     op.drop_constraint(op.f("ml_models_organization_id_fkey"), "ml_models", type_="foreignkey")
     op.create_foreign_key(
-        None, "ml_models", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "ml_models_organization_id_fkey",
+        "ml_models",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_constraint(op.f("organizations_slug_key"), "organizations", type_="unique")
     op.create_index(op.f("ix_organizations_name"), "organizations", ["name"], unique=True)
@@ -637,7 +667,12 @@ def upgrade() -> None:
     op.create_index(op.f("ix_recipes_status"), "recipes", ["status"], unique=False)
     op.drop_constraint(op.f("recipes_organization_id_fkey"), "recipes", type_="foreignkey")
     op.create_foreign_key(
-        None, "recipes", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "recipes_organization_id_fkey",
+        "recipes",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.alter_column(
         "results",
@@ -706,7 +741,12 @@ def upgrade() -> None:
     op.create_index(op.f("ix_runs_wafer_id"), "runs", ["wafer_id"], unique=False)
     op.drop_constraint(op.f("runs_organization_id_fkey"), "runs", type_="foreignkey")
     op.create_foreign_key(
-        None, "runs", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "runs_organization_id_fkey",
+        "runs",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_index(op.f("ix_samples_org_barcode"), table_name="samples")
     op.drop_index(op.f("ix_samples_org_name"), table_name="samples")
@@ -720,21 +760,36 @@ def upgrade() -> None:
     )
     op.drop_constraint(op.f("samples_organization_id_fkey"), "samples", type_="foreignkey")
     op.create_foreign_key(
-        None, "samples", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "samples_organization_id_fkey",
+        "samples",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_index(op.f("ix_signatures_signer"), table_name="signatures")
     op.create_index(op.f("ix_signatures_entry_id"), "signatures", ["entry_id"], unique=False)
     op.create_index(op.f("ix_signatures_signer_id"), "signatures", ["signer_id"], unique=False)
     op.drop_constraint(op.f("fk_signatures_entry_id_eln_entries"), "signatures", type_="foreignkey")
     op.create_foreign_key(
-        None, "signatures", "eln_entries", ["entry_id"], ["id"], ondelete="CASCADE"
+        "fk_signatures_entry_id_eln_entries",
+        "signatures",
+        "eln_entries",
+        ["entry_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_index(op.f("ix_sops_org"), table_name="sops")
     op.create_index("idx_sops_org_number", "sops", ["organization_id", "number"], unique=True)
     op.create_index(op.f("ix_sops_organization_id"), "sops", ["organization_id"], unique=False)
     op.drop_constraint(op.f("sops_organization_id_fkey"), "sops", type_="foreignkey")
     op.create_foreign_key(
-        None, "sops", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "sops_organization_id_fkey",
+        "sops",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.alter_column("spc_alerts", "point_id", existing_type=sa.UUID(), nullable=False)
     op.alter_column(
@@ -794,7 +849,12 @@ def upgrade() -> None:
     )
     op.drop_constraint(op.f("spc_series_organization_id_fkey"), "spc_series", type_="foreignkey")
     op.create_foreign_key(
-        None, "spc_series", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "spc_series_organization_id_fkey",
+        "spc_series",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.drop_index(op.f("ix_stdf_imports_org_created"), table_name="stdf_imports")
     op.drop_index(op.f("ix_stdf_psum_import_id"), table_name="stdf_parametric_summaries")
@@ -821,7 +881,12 @@ def upgrade() -> None:
     op.create_index(op.f("ix_users_role"), "users", ["role"], unique=False)
     op.drop_constraint(op.f("users_organization_id_fkey"), "users", type_="foreignkey")
     op.create_foreign_key(
-        None, "users", "organizations", ["organization_id"], ["id"], ondelete="CASCADE"
+        "users_organization_id_fkey",
+        "users",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="CASCADE",
     )
     op.alter_column(
         "vm_feature_sets",
@@ -949,7 +1014,7 @@ def downgrade() -> None:
         nullable=True,
         existing_server_default=sa.text("true"),
     )
-    op.drop_constraint(None, "users", type_="foreignkey")
+    op.drop_constraint("users_organization_id_fkey", "users", type_="foreignkey")
     op.create_foreign_key(
         op.f("users_organization_id_fkey"), "users", "organizations", ["organization_id"], ["id"]
     )
@@ -990,7 +1055,7 @@ def downgrade() -> None:
         ["organization_id", sa.literal_column("created_at DESC")],
         unique=False,
     )
-    op.drop_constraint(None, "spc_series", type_="foreignkey")
+    op.drop_constraint("spc_series_organization_id_fkey", "spc_series", type_="foreignkey")
     op.create_foreign_key(
         op.f("spc_series_organization_id_fkey"),
         "spc_series",
@@ -1059,14 +1124,14 @@ def downgrade() -> None:
         existing_server_default=sa.text("'violation'::character varying"),
     )
     op.alter_column("spc_alerts", "point_id", existing_type=sa.UUID(), nullable=True)
-    op.drop_constraint(None, "sops", type_="foreignkey")
+    op.drop_constraint("sops_organization_id_fkey", "sops", type_="foreignkey")
     op.create_foreign_key(
         op.f("sops_organization_id_fkey"), "sops", "organizations", ["organization_id"], ["id"]
     )
     op.drop_index(op.f("ix_sops_organization_id"), table_name="sops")
     op.drop_index("idx_sops_org_number", table_name="sops")
     op.create_index(op.f("ix_sops_org"), "sops", ["organization_id"], unique=False)
-    op.drop_constraint(None, "signatures", type_="foreignkey")
+    op.drop_constraint("fk_signatures_entry_id_eln_entries", "signatures", type_="foreignkey")
     op.create_foreign_key(
         op.f("fk_signatures_entry_id_eln_entries"),
         "signatures",
@@ -1077,7 +1142,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_signatures_signer_id"), table_name="signatures")
     op.drop_index(op.f("ix_signatures_entry_id"), table_name="signatures")
     op.create_index(op.f("ix_signatures_signer"), "signatures", ["signer_id"], unique=False)
-    op.drop_constraint(None, "samples", type_="foreignkey")
+    op.drop_constraint("samples_organization_id_fkey", "samples", type_="foreignkey")
     op.create_foreign_key(
         op.f("samples_organization_id_fkey"),
         "samples",
@@ -1095,7 +1160,7 @@ def downgrade() -> None:
     op.create_index(
         op.f("ix_samples_org_barcode"), "samples", ["organization_id", "barcode"], unique=False
     )
-    op.drop_constraint(None, "runs", type_="foreignkey")
+    op.drop_constraint("runs_organization_id_fkey", "runs", type_="foreignkey")
     op.create_foreign_key(
         op.f("runs_organization_id_fkey"), "runs", "organizations", ["organization_id"], ["id"]
     )
@@ -1158,7 +1223,7 @@ def downgrade() -> None:
         type_=sa.VARCHAR(length=100),
         existing_nullable=False,
     )
-    op.drop_constraint(None, "recipes", type_="foreignkey")
+    op.drop_constraint("recipes_organization_id_fkey", "recipes", type_="foreignkey")
     op.create_foreign_key(
         op.f("recipes_organization_id_fkey"),
         "recipes",
@@ -1235,7 +1300,7 @@ def downgrade() -> None:
     )
     op.drop_index(op.f("ix_organizations_name"), table_name="organizations")
     op.create_unique_constraint(op.f("organizations_slug_key"), "organizations", ["slug"])
-    op.drop_constraint(None, "ml_models", type_="foreignkey")
+    op.drop_constraint("ml_models_organization_id_fkey", "ml_models", type_="foreignkey")
     op.create_foreign_key(
         op.f("ml_models_organization_id_fkey"),
         "ml_models",
@@ -1245,7 +1310,7 @@ def downgrade() -> None:
     )
     op.drop_index(op.f("ix_ml_models_organization_id"), table_name="ml_models")
     op.create_index(op.f("ix_ml_models_org"), "ml_models", ["organization_id"], unique=False)
-    op.drop_constraint(None, "materials", type_="foreignkey")
+    op.drop_constraint("materials_organization_id_fkey", "materials", type_="foreignkey")
     op.create_foreign_key(
         op.f("materials_organization_id_fkey"),
         "materials",
@@ -1270,7 +1335,7 @@ def downgrade() -> None:
         ["instrument_id", sa.literal_column("started_at DESC")],
         unique=False,
     )
-    op.drop_constraint(None, "instruments", type_="foreignkey")
+    op.drop_constraint("instruments_organization_id_fkey", "instruments", type_="foreignkey")
     op.create_foreign_key(
         op.f("instruments_organization_id_fkey"),
         "instruments",
@@ -1332,7 +1397,7 @@ def downgrade() -> None:
         nullable=True,
         existing_server_default=sa.text("now()"),
     )
-    op.drop_constraint(None, "feature_sets", type_="foreignkey")
+    op.drop_constraint("feature_sets_organization_id_fkey", "feature_sets", type_="foreignkey")
     op.create_foreign_key(
         op.f("feature_sets_organization_id_fkey"),
         "feature_sets",
@@ -1383,7 +1448,7 @@ def downgrade() -> None:
     op.create_index(
         op.f("ix_equipment_org_name"), "equipment", ["organization_id", "name"], unique=True
     )
-    op.drop_constraint(None, "eln_entries", type_="foreignkey")
+    op.drop_constraint("eln_entries_organization_id_fkey", "eln_entries", type_="foreignkey")
     op.create_foreign_key(
         op.f("eln_entries_organization_id_fkey"),
         "eln_entries",
@@ -1832,7 +1897,7 @@ def downgrade() -> None:
         existing_server_default=sa.text("now()"),
     )
     op.alter_column("audit_logs", "organization_id", existing_type=sa.UUID(), nullable=False)
-    op.drop_constraint(None, "attachments", type_="foreignkey")
+    op.drop_constraint("attachments_organization_id_fkey", "attachments", type_="foreignkey")
     op.create_foreign_key(
         op.f("attachments_organization_id_fkey"),
         "attachments",
