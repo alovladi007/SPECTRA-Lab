@@ -11,6 +11,7 @@ NOTE: For CVD tool drivers and HIL simulators, see:
 """
 
 from sqlalchemy import (
+    Index,
     Column,
     String,
     Float,
@@ -139,6 +140,7 @@ class CVDProcessMode(Base):
     """
 
     __tablename__ = "cvd_process_modes"
+    __table_args__ = (Index("ix_cvd_process_modes_org", "org_id"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -147,7 +149,12 @@ class CVDProcessMode(Base):
     # pressure_mode's DB enum stores UPPERCASE values that match the member
     # NAMES (APCVD="APCVD"), so it needs no values_callable. The other three
     # store lowercase values that differ from the member names.
-    pressure_mode = Column(SQLEnum(PressureMode), nullable=False)
+    pressure_mode = Column(
+        # name= pins the ESTABLISHED pg type (pressure_mode_enum); without it
+        # SQLAlchemy derives "pressuremode" and autogenerate diffs forever.
+        SQLEnum(PressureMode, name="pressure_mode_enum", values_callable=_enum_values),
+        nullable=False,
+    )
     energy_mode = Column(
         SQLEnum(EnergyMode, name="energy_mode_enum", values_callable=_enum_values),
         nullable=False,
@@ -202,6 +209,10 @@ class CVDRecipe(Base):
     """
 
     __tablename__ = "cvd_recipes"
+    __table_args__ = (
+        Index("ix_cvd_recipes_org", "org_id"),
+        Index("ix_cvd_recipes_process_mode", "process_mode_id"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -283,6 +294,11 @@ class CVDRun(Base):
     """
 
     __tablename__ = "cvd_runs"
+    __table_args__ = (
+        Index("ix_cvd_runs_org", "org_id"),
+        Index("ix_cvd_runs_recipe", "cvd_recipe_id"),
+        Index("ix_cvd_runs_status", "status"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -368,6 +384,7 @@ class CVDTelemetry(Base):
     """
 
     __tablename__ = "cvd_telemetry"
+    __table_args__ = (Index("ix_cvd_telemetry_run_ts", "cvd_run_id", "ts"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -430,6 +447,7 @@ class CVDResult(Base):
     """
 
     __tablename__ = "cvd_results"
+    __table_args__ = (Index("ix_cvd_results_org", "org_id"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -569,6 +587,7 @@ class CVDSPCSeries(Base):
     """SPC chart series for CVD parameters"""
 
     __tablename__ = "cvd_spc_series"
+    __table_args__ = (Index("ix_cvd_spc_series_org", "org_id"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -610,6 +629,10 @@ class CVDSPCPoint(Base):
     """Individual SPC data point"""
 
     __tablename__ = "cvd_spc_points"
+    __table_args__ = (
+        Index("ix_cvd_spc_points_series", "series_id"),
+        Index("ix_cvd_spc_points_ts", "ts"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -638,6 +661,12 @@ class CVDControlAction(Base):
     """Run-to-Run (R2R) control action records"""
 
     __tablename__ = "cvd_control_actions"
+    __table_args__ = (
+        Index("ix_cvd_control_actions_applied", "applied"),
+        Index("ix_cvd_control_actions_org", "org_id"),
+        Index("ix_cvd_control_actions_recipe", "cvd_recipe_id"),
+        Index("ix_cvd_control_actions_run", "run_id"),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
