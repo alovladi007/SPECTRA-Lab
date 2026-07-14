@@ -322,6 +322,34 @@ class OrgSession:
         return self._session.delete(instance)
 
 
+def get_tenant_db(
+    current_user: User = Depends(get_current_user),
+) -> Generator[Session, None, None]:
+    """Yield a session whose transaction carries the caller's org GUC.
+
+    Postgres RLS (tenant_isolation policies) then enforces isolation for
+    every query in the request — reads return only the caller's org rows
+    and writes must match it (WITH CHECK) — with no per-query filtering
+    code. Use for module routers whose tables are RLS-protected
+    (pvd_*/cmp_* as of migration 0019).
+
+    On SQLite (unit tests) the GUC is a no-op; isolation there is not
+    enforced — RLS behavior is exercised in the PG integration tests.
+    """
+    from services.shared.tenancy.session import set_session_tenant
+
+    db = SessionLocal()
+    try:
+        set_session_tenant(db, str(current_user.organization_id))
+        yield db
+    except Exception as e:
+        logger.error(f"Database error: {e}")
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def get_org_session(
     current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> OrgSession:

@@ -22,6 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from services.shared.db.models import Base
+from services.shared.db.types import UUIDCompat
 
 
 class TimestampMixin:
@@ -147,6 +148,11 @@ class CMPTool(Base, TimestampMixin):
     """CMP polishing tool"""
 
     __tablename__ = "cmp_tools"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     name = Column(String(100), unique=True, nullable=False, index=True)
@@ -171,6 +177,11 @@ class CMPPlaten(Base, TimestampMixin):
     """CMP platen/table"""
 
     __tablename__ = "cmp_platens"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     tool_id = Column(Integer, ForeignKey("cmp_tools.id"), nullable=False, index=True)
@@ -193,6 +204,11 @@ class CMPHead(Base, TimestampMixin):
     """CMP polishing head/carrier"""
 
     __tablename__ = "cmp_heads"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     tool_id = Column(Integer, ForeignKey("cmp_tools.id"), nullable=False, index=True)
@@ -214,6 +230,11 @@ class CMPHeadZone(Base, TimestampMixin):
     """Pressure zone within a CMP head"""
 
     __tablename__ = "cmp_head_zones"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     head_id = Column(Integer, ForeignKey("cmp_heads.id"), nullable=False, index=True)
@@ -239,6 +260,11 @@ class CMPSlurry(Base, TimestampMixin):
     """CMP slurry/chemical"""
 
     __tablename__ = "cmp_slurries"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     name = Column(String(100), unique=True, nullable=False, index=True)
@@ -264,6 +290,11 @@ class CMPPad(Base, TimestampMixin):
     """CMP polishing pad"""
 
     __tablename__ = "cmp_pads"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     name = Column(String(100), unique=True, nullable=False, index=True)
@@ -297,6 +328,11 @@ class CMPConditioner(Base, TimestampMixin):
     """CMP pad conditioner"""
 
     __tablename__ = "cmp_conditioners"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     name = Column(String(100), unique=True, nullable=False, index=True)
@@ -322,6 +358,11 @@ class CMPConsumableUsage(Base, TimestampMixin):
     """Track consumable usage per run"""
 
     __tablename__ = "cmp_consumable_usage"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     run_id = Column(Integer, ForeignKey("cmp_runs.id"), nullable=False, index=True)
@@ -350,6 +391,11 @@ class CMPRecipe(Base, TimestampMixin):
     """CMP process recipe"""
 
     __tablename__ = "cmp_recipes"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     tool_id = Column(Integer, ForeignKey("cmp_tools.id"), nullable=False, index=True)
@@ -390,6 +436,11 @@ class CMPRecipeZoneParam(Base, TimestampMixin):
     """Zone-specific parameters within a recipe"""
 
     __tablename__ = "cmp_recipe_zone_params"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     recipe_id = Column(Integer, ForeignKey("cmp_recipes.id"), nullable=False, index=True)
@@ -417,6 +468,11 @@ class CMPRun(Base, TimestampMixin):
     """CMP process run"""
 
     __tablename__ = "cmp_runs"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     tool_id = Column(Integer, ForeignKey("cmp_tools.id"), nullable=False, index=True)
@@ -478,6 +534,11 @@ class CMPRunWafer(Base, TimestampMixin):
     """Per-wafer results for a CMP run"""
 
     __tablename__ = "cmp_run_wafers"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     run_id = Column(Integer, ForeignKey("cmp_runs.id"), nullable=False, index=True)
@@ -515,6 +576,11 @@ class CMPRunSiteMeasurement(Base, TimestampMixin):
     """Per-site metrology measurements"""
 
     __tablename__ = "cmp_run_site_measurements"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     run_wafer_id = Column(Integer, ForeignKey("cmp_run_wafers.id"), nullable=False, index=True)
@@ -553,6 +619,11 @@ class CMPFdcTrace(Base, TimestampMixin):
     """In-situ FDC (Fault Detection & Classification) traces"""
 
     __tablename__ = "cmp_fdc_traces"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     run_id = Column(Integer, ForeignKey("cmp_runs.id"), nullable=False, index=True)
@@ -587,6 +658,11 @@ class CMPDoePlan(Base, TimestampMixin):
     """Design of Experiments plan"""
 
     __tablename__ = "cmp_doe_plans"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     name = Column(String(200), nullable=False, unique=True, index=True)
@@ -610,6 +686,11 @@ class CMPDoeRun(Base, TimestampMixin):
     """Individual run within a DOE plan"""
 
     __tablename__ = "cmp_doe_runs"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     doe_plan_id = Column(Integer, ForeignKey("cmp_doe_plans.id"), nullable=False, index=True)
@@ -649,6 +730,11 @@ class CMPPrestonModel(Base, TimestampMixin):
     """Fitted Preston equation model: MRR = k * P * V"""
 
     __tablename__ = "cmp_preston_models"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     tool_id = Column(Integer, ForeignKey("cmp_tools.id"), nullable=False, index=True)
@@ -686,6 +772,11 @@ class CMPResponseSurfaceModel(Base, TimestampMixin):
     """Response surface model from DOE"""
 
     __tablename__ = "cmp_response_surface_models"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     doe_plan_id = Column(Integer, ForeignKey("cmp_doe_plans.id"), nullable=False, index=True)
@@ -728,6 +819,11 @@ class CMPSPCConfig(Base, TimestampMixin):
     """Statistical Process Control configuration"""
 
     __tablename__ = "cmp_spc_configs"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True)
     tool_id = Column(Integer, ForeignKey("cmp_tools.id"), nullable=False, index=True)

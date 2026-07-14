@@ -201,6 +201,17 @@ jobs:
         run: |
           alembic check
 
+      # Phase 2.2a accept: tenant isolation is enforced BY POSTGRES for the
+      # pvd_*/cmp_* families. Runs as the NOBYPASSRLS app role (created by
+      # migration 0019) — RLS is invisible to superusers, so testing with the
+      # admin role would prove nothing.
+      - name: Tenant isolation (RLS denial tests)
+        env:
+          DATABASE_URL: postgresql://spectra:spectra_test_password@localhost:5432/spectra_test
+          APP_DATABASE_URL: postgresql+psycopg://spectra_app:spectra_app@localhost:5432/spectra_test
+        run: |
+          python -m pytest services/analysis/tests/integration/test_tenant_isolation.py -q --no-cov
+
       # Real integration suite: the LIMS tests (auth login/refresh, samples,
       # recipes, sops, eln, reports, custody, users+signatures — 51 tests, full
       # FastAPI app + DB layer). They belong here, not in the unit matrix.

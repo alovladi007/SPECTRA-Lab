@@ -10,7 +10,7 @@ import tempfile
 import os
 import logging
 
-from services.shared.db.deps import get_db
+from services.shared.db.deps import get_tenant_db, get_db
 from app.modules.pvd.schemas import (
     RunAnalyticsResponse,
     RunListItem,
@@ -55,7 +55,7 @@ router = APIRouter(prefix="/api/pvd", tags=["PVD Analytics"])
 )
 async def ingest_run_log(
     file: UploadFile = File(..., description="CSV file with PVD run logs"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Ingest PVD run logs from CSV file upload.
@@ -120,7 +120,7 @@ async def ingest_run_log(
 )
 async def ingest_measurements(
     file: UploadFile = File(..., description="CSV file with PVD measurements"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Ingest PVD film measurements from CSV file upload.
@@ -200,7 +200,7 @@ async def get_run_analytics_endpoint(
     include_adhesion: bool = Query(True, description="Include adhesion summary"),
     include_deposition_rate: bool = Query(True, description="Include deposition rate"),
     include_fault_likelihood: bool = Query(True, description="Include fault prediction"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Get comprehensive analytics for a specific PVD run.
@@ -249,7 +249,7 @@ async def list_runs(
     chamber_id: Optional[int] = Query(None, description="Filter by chamber ID"),
     recipe_id: Optional[int] = Query(None, description="Filter by recipe ID"),
     limit: int = Query(50, ge=1, le=500, description="Maximum number of runs to return"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     List recent PVD runs with optional filtering.
@@ -296,7 +296,7 @@ async def get_spc_chart(
     metric_name: str,
     window_size: int = Query(50, ge=10, le=200, description="Number of recent runs"),
     use_stored_config: bool = Query(True, description="Use stored SPC config if available"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Get SPC control chart for a specific tool/chamber/metric combination.
@@ -346,7 +346,7 @@ async def get_multi_metric_spc_endpoint(
     chamber_id: int,
     metrics: List[str] = Query(..., description="List of metric names"),
     window_size: int = Query(50, ge=10, le=200),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Get SPC charts for multiple metrics at once.
@@ -384,7 +384,7 @@ async def get_multi_metric_spc_endpoint(
     summary="Create or update SPC configuration",
     dependencies=[Depends(require_engineer_or_above)],
 )
-async def create_spc_config(config: SPCConfigCreate, db: Session = Depends(get_db)):
+async def create_spc_config(config: SPCConfigCreate, db: Session = Depends(get_tenant_db)):
     """
     Create or update SPC configuration for a tool/chamber/metric.
 
@@ -460,7 +460,7 @@ async def create_spc_config(config: SPCConfigCreate, db: Session = Depends(get_d
     dependencies=[Depends(get_current_user)],
 )
 async def get_spc_config_endpoint(
-    tool_id: int, chamber_id: int, metric_name: str, db: Session = Depends(get_db)
+    tool_id: int, chamber_id: int, metric_name: str, db: Session = Depends(get_tenant_db)
 ):
     """
     Get SPC configuration for a specific tool/chamber/metric.
@@ -493,7 +493,7 @@ async def list_spc_configs_endpoint(
     chamber_id: Optional[int] = Query(None),
     metric_name: Optional[str] = Query(None),
     active_only: bool = Query(True),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     List SPC configurations with optional filtering.
@@ -524,7 +524,7 @@ async def list_spc_configs_endpoint(
     dependencies=[Depends(require_engineer_or_above)],
 )
 async def deactivate_spc_config_endpoint(
-    tool_id: int, chamber_id: int, metric_name: str, db: Session = Depends(get_db)
+    tool_id: int, chamber_id: int, metric_name: str, db: Session = Depends(get_tenant_db)
 ):
     """
     Deactivate (soft delete) an SPC configuration.
@@ -559,7 +559,7 @@ async def deactivate_spc_config_endpoint(
 )
 async def train_fault_classifier_endpoint(
     min_samples: int = Query(30, ge=10, description="Minimum samples required"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """
     Train ML fault classifier on all available PVD run data.
@@ -594,7 +594,7 @@ async def train_fault_classifier_endpoint(
     summary="Predict fault likelihood for a run",
     dependencies=[Depends(get_current_user)],
 )
-async def predict_fault_endpoint(run_id: int, db: Session = Depends(get_db)):
+async def predict_fault_endpoint(run_id: int, db: Session = Depends(get_tenant_db)):
     """
     Predict fault likelihood for a specific PVD run using trained ML model.
 
@@ -625,7 +625,7 @@ async def predict_fault_endpoint(run_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/health", summary="PVD module health check")
-async def health_check(db: Session = Depends(get_db)):
+async def health_check(db: Session = Depends(get_tenant_db)):
     """
     Health check endpoint for PVD module.
 
