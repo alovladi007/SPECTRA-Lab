@@ -1,21 +1,29 @@
 import React from 'react'
 
-interface CheckboxProps {
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-  className?: string
+interface CheckboxProps
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'checked' | 'onChange'> {
+  checked?: boolean
+  onCheckedChange?: (checked: boolean) => void
 }
 
-export const Checkbox = ({ checked, onCheckedChange, className = '' }: CheckboxProps) => {
+export const Checkbox = ({
+  checked = false,
+  onCheckedChange,
+  className = '',
+  disabled,
+  ...props
+}: CheckboxProps) => {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
-      onClick={() => onCheckedChange(!checked)}
-      className={`h-4 w-4 rounded border border-gray-300 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
+      disabled={disabled}
+      onClick={() => onCheckedChange?.(!checked)}
+      className={`h-4 w-4 rounded border border-gray-300 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${
         checked ? 'bg-blue-600 border-blue-600' : 'bg-white'
       } ${className}`}
+      {...props}
     >
       {checked && (
         <svg
