@@ -391,7 +391,7 @@ export default function DiffusionManufacturingPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-gray-600">
-                Today's Wafers
+                Today&apos;s Wafers
               </CardTitle>
             </CardHeader>
             <CardContent>

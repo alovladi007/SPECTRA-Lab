@@ -1085,7 +1085,7 @@ export const ReportGenerator: React.FC<{
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="letter">Letter (8.5" × 11")</SelectItem>
+              <SelectItem value="letter">Letter (8.5&quot; × 11&quot;)</SelectItem>
               <SelectItem value="A4">A4 (210mm × 297mm)</SelectItem>
             </SelectContent>
           </Select>
