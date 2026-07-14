@@ -34,6 +34,7 @@ from app.modules.cmp.routers import router as cmp_router  # noqa: E402
 from services.shared.db.deps import (  # noqa: E402
     get_current_user,
     get_db,
+    get_tenant_db,
     require_engineer_or_above,
 )
 from services.shared.db.models import Base  # noqa: E402
@@ -61,7 +62,10 @@ def client() -> Iterator[TestClient]:
         finally:
             db.close()
 
+    # cmp routers moved to get_tenant_db in Phase 2.2a (RLS GUC sessions);
+    # override BOTH deps onto the sqlite fixture engine.
     app.dependency_overrides[get_db] = _db
+    app.dependency_overrides[get_tenant_db] = _db
     app.dependency_overrides[get_current_user] = lambda: object()
     app.dependency_overrides[require_engineer_or_above] = lambda: object()
     with TestClient(app) as c:

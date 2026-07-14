@@ -19,6 +19,7 @@ from sqlalchemy.orm import relationship
 import enum
 
 from services.shared.db.models import Base
+from services.shared.db.types import UUIDCompat
 
 
 class TimestampMixin:
@@ -83,6 +84,11 @@ class PVDTool(Base, TimestampMixin):
     """PVD Tool (e.g., Applied Materials Endura)"""
 
     __tablename__ = "pvd_tools"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), unique=True, nullable=False, index=True)
@@ -104,6 +110,11 @@ class PVDChamber(Base, TimestampMixin):
     """PVD Processing Chamber within a tool"""
 
     __tablename__ = "pvd_chambers"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     tool_id = Column(Integer, ForeignKey("pvd_tools.id"), nullable=False, index=True)
@@ -128,6 +139,11 @@ class PVDTarget(Base, TimestampMixin):
     """Sputter Target or Evaporation Source"""
 
     __tablename__ = "pvd_targets"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     chamber_id = Column(Integer, ForeignKey("pvd_chambers.id"), nullable=False, index=True)
@@ -149,6 +165,11 @@ class PVDRecipe(Base, TimestampMixin):
     """PVD Process Recipe"""
 
     __tablename__ = "pvd_recipes"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     chamber_id = Column(Integer, ForeignKey("pvd_chambers.id"), nullable=False, index=True)
@@ -183,6 +204,11 @@ class PVDRun(Base, TimestampMixin):
     """PVD Process Run"""
 
     __tablename__ = "pvd_runs"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     tool_id = Column(Integer, ForeignKey("pvd_tools.id"), nullable=False, index=True)
@@ -221,6 +247,11 @@ class PVDRunStep(Base, TimestampMixin):
     """Individual step within a PVD run"""
 
     __tablename__ = "pvd_run_steps"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     run_id = Column(Integer, ForeignKey("pvd_runs.id"), nullable=False, index=True)
@@ -253,6 +284,11 @@ class PVDFilmMeasurement(Base, TimestampMixin):
     """Post-deposition film measurements"""
 
     __tablename__ = "pvd_film_measurements"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     run_id = Column(Integer, ForeignKey("pvd_runs.id"), nullable=False, index=True)
@@ -288,6 +324,11 @@ class PVDSPCConfig(Base, TimestampMixin):
     """SPC configuration for PVD metrics"""
 
     __tablename__ = "pvd_spc_configs"
+    # Tenant scoping (Phase 2.2a, migration 0019): stamped by the column
+    # DEFAULT from the session GUC under get_tenant_db; RLS enforces
+    # isolation. Nullable so legacy/SQLite paths keep working — NULL rows
+    # are visible only to admin-tenancy sessions.
+    organization_id = Column(UUIDCompat(), index=True, nullable=True)
 
     id = Column(Integer, primary_key=True, index=True)
     tool_id = Column(Integer, ForeignKey("pvd_tools.id"), nullable=False, index=True)
