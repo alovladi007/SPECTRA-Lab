@@ -100,6 +100,34 @@ def two_orgs(pg):
                 {"n": f"CMP-{key}-{org[:8]}", "o": org},
             ).scalar()
             rows.append((r1, r2))
+            # Phase 2.2b families (org column renamed to organization_id +
+            # RLS in migration 0020) — one representative table per family.
+            s.execute(
+                text(
+                    "INSERT INTO cvd_process_modes (id, name, pressure_mode, energy_mode, "
+                    "reactor_type, chemistry_type, organization_id) VALUES (gen_random_uuid(), "
+                    ":n, 'APCVD', 'thermal', 'cold_wall', 'MOCVD', :o)"
+                ),
+                {"n": f"CVDPM-{key}-{org[:8]}", "o": org},
+            )
+            s.execute(
+                text(
+                    "INSERT INTO diffusion_furnaces (id, name, furnace_type, "
+                    "num_temperature_zones, max_wafer_capacity, max_temperature_c, "
+                    "supported_dopants, supported_sources, supported_ambients, is_active, "
+                    "organization_id) VALUES (gen_random_uuid(), :n, 'horizontal', 3, 25, "
+                    "1200, '[]', '[]', '[]', true, :o)"
+                ),
+                {"n": f"DIFF-{key}-{org[:8]}", "o": org},
+            )
+            s.execute(
+                text(
+                    "INSERT INTO oxidation_furnaces (id, name, furnace_type, "
+                    "max_temperature_c, max_wafer_capacity, organization_id) "
+                    "VALUES (gen_random_uuid(), :n, 'horizontal_tube', 1200, 25, :o)"
+                ),
+                {"n": f"OXI-{key}-{org[:8]}", "o": org},
+            )
         s.commit()
         yield ids
     finally:
@@ -107,6 +135,9 @@ def two_orgs(pg):
         for key, org in ids.items():
             s.execute(text("DELETE FROM pvd_tools WHERE organization_id = :o"), {"o": org})
             s.execute(text("DELETE FROM cmp_tools WHERE organization_id = :o"), {"o": org})
+            s.execute(text("DELETE FROM cvd_process_modes WHERE organization_id = :o"), {"o": org})
+            s.execute(text("DELETE FROM diffusion_furnaces WHERE organization_id = :o"), {"o": org})
+            s.execute(text("DELETE FROM oxidation_furnaces WHERE organization_id = :o"), {"o": org})
             s.execute(text("DELETE FROM organizations WHERE id = :o"), {"o": org})
         s.commit()
         s.close()
@@ -176,3 +207,28 @@ class TestCMPIsolation:
         finally:
             s.rollback()
             s.close()
+
+
+class TestRenamedFamiliesIsolation:
+    """cvd/diffusion/oxidation — org column renamed + RLS in migration 0020."""
+
+    @pytest.mark.parametrize(
+        "table,prefix",
+        [
+            ("cvd_process_modes", "CVDPM"),
+            ("diffusion_furnaces", "DIFF"),
+            ("oxidation_furnaces", "OXI"),
+        ],
+    )
+    def test_org_a_cannot_read_org_b(self, pg, two_orgs, table, prefix):
+        sa_ = _tenant_session(pg, two_orgs["a"])
+        try:
+            names = [
+                r[0]
+                for r in sa_.execute(text(f"SELECT name FROM {table} WHERE name LIKE '{prefix}-%'"))
+            ]
+            assert any(two_orgs["a"][:8] in n for n in names), f"{table}: own rows missing"
+            assert not any(two_orgs["b"][:8] in n for n in names), f"{table}: org B rows LEAKED"
+        finally:
+            sa_.rollback()
+            sa_.close()

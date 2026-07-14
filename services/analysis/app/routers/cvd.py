@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
 from db.deps import (
+    get_tenant_db,
     get_db,
     get_current_user,
     require_engineer_or_above,
@@ -115,7 +116,7 @@ def _cvd_run_payload(run: CVDRunCreate) -> dict:
 )
 def create_process_mode(
     process_mode: CVDProcessModeCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new CVD process mode (requires engineer role or above)"""
@@ -146,7 +147,7 @@ def list_process_modes(
     energy_mode: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List CVD process modes with filters (filtered by user's organization)"""
@@ -179,7 +180,7 @@ def list_process_modes(
 @router.get("/process-modes/{process_mode_id}", response_model=CVDProcessModeSchema)
 def get_process_mode(
     process_mode_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(get_current_user),
 ):
     """Get a specific process mode by ID. Multi-tenancy guard (4.3): filtered on org."""
@@ -208,7 +209,7 @@ def get_process_mode(
 def update_process_mode(
     process_mode_id: UUID,
     update_data: CVDProcessModeUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(require_engineer_or_above),
 ):
     """Update a process mode. Multi-tenancy guard (4.3): filtered on org; engineer+ only."""
@@ -250,7 +251,7 @@ def update_process_mode(
 @router.post("/recipes", response_model=CVDRecipeSchema, status_code=status.HTTP_201_CREATED)
 def create_recipe(
     recipe: CVDRecipeCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(require_engineer_or_above),
 ):
     """Create a new CVD recipe. Multi-tenancy guard (4.3): org_id from token."""
@@ -292,7 +293,7 @@ def list_recipes(
     is_active: Optional[bool] = None,
     skip: int = 0,
     limit: int = 100,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(get_current_user),
 ):
     """List CVD recipes (auto-scoped to user's organization, 4.3)."""
@@ -344,7 +345,7 @@ def list_recipes(
 @router.get("/recipes/{recipe_id}", response_model=CVDRecipeSchema)
 def get_recipe(
     recipe_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(get_current_user),
 ):
     """Get a specific recipe by ID (org-scoped, 4.3)."""
@@ -376,7 +377,7 @@ def get_recipe(
 def update_recipe(
     recipe_id: UUID,
     update_data: CVDRecipeUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(require_engineer_or_above),
 ):
     """Update a recipe (org-scoped, engineer+ only, 4.3)."""
@@ -421,7 +422,7 @@ def update_recipe(
 @router.post("/runs", response_model=CVDRunSchema, status_code=status.HTTP_201_CREATED)
 def create_run(
     run: CVDRunCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a new CVD run and enqueue for background execution (requires engineer role or above)"""
@@ -468,7 +469,7 @@ def create_run(
 @router.post("/runs/batch", response_model=CVDBatchRunResponse, status_code=status.HTTP_201_CREATED)
 def create_batch_runs(
     batch: CVDBatchRunCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create multiple runs for a batch of wafers and enqueue for execution (requires engineer role or above)"""
@@ -525,7 +526,7 @@ def create_batch_runs(
 @router.get("/runs", response_model=List[CVDRunSchema])
 def list_runs(
     query_params: CVDRunQuery = Depends(),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(get_current_user),
 ):
     """List CVD runs with filters (auto-scoped to user's org, 4.3)."""
@@ -581,7 +582,7 @@ def list_runs(
 @router.get("/runs/{run_id}", response_model=CVDRunSchema)
 def get_run(
     run_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(get_current_user),
 ):
     """Get a specific run by ID (org-scoped, 4.3)."""
@@ -616,7 +617,7 @@ def get_run(
 def update_run(
     run_id: UUID,
     update_data: CVDRunUpdate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user=Depends(require_engineer_or_above),
 ):
     """Update a run (org-scoped, engineer+ only, 4.3)."""
@@ -664,7 +665,7 @@ def update_run(
 @router.post("/telemetry", response_model=CVDTelemetrySchema, status_code=status.HTTP_201_CREATED)
 def create_telemetry(
     telemetry: CVDTelemetryCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a single telemetry point (requires engineer role or above)"""
@@ -685,7 +686,7 @@ def create_telemetry(
 @router.post("/telemetry/bulk", status_code=status.HTTP_201_CREATED)
 def create_telemetry_bulk(
     bulk_data: CVDTelemetryBulkCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Bulk insert telemetry points (requires engineer role or above)"""
@@ -714,7 +715,7 @@ def get_telemetry_for_run(
     end_time: Optional[datetime] = None,
     skip: int = 0,
     limit: int = 10000,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get telemetry data for a run"""
@@ -861,7 +862,7 @@ async def websocket_telemetry_stream(
 @router.post("/results", response_model=CVDResultSchema, status_code=status.HTTP_201_CREATED)
 def create_result(
     result: CVDResultCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create a CVD result (metrology data; requires engineer role or above)"""
@@ -883,7 +884,7 @@ def create_result(
 @router.get("/results/run/{run_id}", response_model=List[CVDResultSchema])
 def get_results_for_run(
     run_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get all results for a run"""
@@ -909,7 +910,7 @@ def get_results_for_run(
 @router.post("/spc/series", response_model=CVDSPCSeriesSchema, status_code=status.HTTP_201_CREATED)
 def create_spc_series(
     series: CVDSPCSeriesCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Create an SPC control chart series (requires engineer role or above)"""
@@ -932,7 +933,7 @@ def create_spc_series(
 def list_spc_series(
     process_mode_id: Optional[UUID] = None,
     metric_name: Optional[str] = None,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """List SPC series (org-scoped from the caller's token — the former
@@ -964,7 +965,7 @@ def list_spc_series(
 @router.post("/spc/points", response_model=CVDSPCPointSchema, status_code=status.HTTP_201_CREATED)
 def create_spc_point(
     point: CVDSPCPointCreate,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Add a point to an SPC series (requires engineer role or above)"""
@@ -986,7 +987,7 @@ def create_spc_point(
 def get_spc_points(
     series_id: UUID,
     limit: int = 1000,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get points for an SPC series"""
@@ -1016,7 +1017,7 @@ def get_spc_points(
 @router.post("/analytics", response_model=CVDAnalyticsResponse)
 def get_analytics(
     request: CVDAnalyticsRequest,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
     """Get analytics data for specified metric (requires engineer role or above)"""
@@ -1128,7 +1129,7 @@ _TOOL_STATE_FROM_RUN = {
 @router.get("/tools/{tool_id}/status")
 def get_tool_status(
     tool_id: UUID,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Current state of a CVD tool, derived from its runs in the DB.

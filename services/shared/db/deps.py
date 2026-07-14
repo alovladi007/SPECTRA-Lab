@@ -336,17 +336,34 @@ def get_tenant_db(
     On SQLite (unit tests) the GUC is a no-op; isolation there is not
     enforced — RLS behavior is exercised in the PG integration tests.
     """
-    from services.shared.tenancy.session import set_session_tenant
+    from uuid import UUID as _UUID
 
+    from sqlalchemy import text as _text
+
+    from services.shared.tenancy.session import TENANT_GUC
+
+    org = str(current_user.organization_id)
+    _UUID(org)  # sanitize — the SET below interpolates it
     db = SessionLocal()
     try:
-        set_session_tenant(db, str(current_user.organization_id))
+        # Plain SET (NOT SET LOCAL): handlers commit mid-request and then
+        # read back (db.refresh after INSERT is everywhere) — a transaction-
+        # scoped GUC would reset at the first commit and RLS would hide the
+        # row the handler just wrote. The GUC is cleared in finally before
+        # the connection returns to the pool.
+        db.execute(_text(f"SET {TENANT_GUC} = '{org}'"))
         yield db
     except Exception as e:
         logger.error(f"Database error: {e}")
         db.rollback()
         raise
     finally:
+        try:
+            db.rollback()
+            db.execute(_text(f"SET {TENANT_GUC} = ''"))
+            db.commit()
+        except Exception:  # noqa: BLE001 — pool reset must not mask errors
+            pass
         db.close()
 
 

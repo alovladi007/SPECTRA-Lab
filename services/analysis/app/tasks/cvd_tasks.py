@@ -130,6 +130,17 @@ def AsyncSessionLocal() -> AsyncSession:
     global _async_sessionmaker, async_engine
     if _async_sessionmaker is None:
         async_engine = create_async_engine(_async_database_url(), echo=False, future=True)
+
+        # Worker = server-controlled, cross-org execution context: opt out of
+        # RLS via the admin GUC at CONNECT time (survives per-task commits).
+        from sqlalchemy import event as _sa_event
+
+        @_sa_event.listens_for(async_engine.sync_engine, "connect")
+        def _set_admin_tenancy(dbapi_conn, _record):
+            cursor = dbapi_conn.cursor()
+            cursor.execute("SET spectra.current_org_id = 'admin'")
+            cursor.close()
+
         _async_sessionmaker = sessionmaker(
             async_engine, class_=AsyncSession, expire_on_commit=False
         )

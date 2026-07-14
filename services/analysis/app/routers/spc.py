@@ -20,7 +20,7 @@ from pathlib import Path
 # Add services/shared to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
-from db.deps import get_db, get_current_user
+from db.deps import get_tenant_db, get_db, get_current_user
 from db.models import User
 
 # Import SPC models from different processes
@@ -331,7 +331,7 @@ async def get_all_spc_series(
     parameter: Optional[str] = Query(None, description="Filter by parameter name"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -423,7 +423,7 @@ async def get_spc_points(
     skip: int = Query(0, ge=0),
     start_date: Optional[datetime] = Query(None, description="Filter points after this date"),
     end_date: Optional[datetime] = Query(None, description="Filter points before this date"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -574,7 +574,7 @@ async def get_spc_violations(
     process_type: Optional[str] = Query(None, description="Filter by process type"),
     min_violations: int = Query(1, ge=1, description="Minimum number of violations to include"),
     limit: int = Query(100, ge=1, le=1000),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -722,7 +722,7 @@ async def get_spc_violations(
 
 @router.get("/dashboard", response_model=SPCDashboardResponse)
 async def get_spc_dashboard(
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -882,7 +882,7 @@ async def health_check():
 async def get_available_parameters(
     org_id: UUID = Query(..., description="Organization ID"),
     process_type: Optional[str] = Query(None, description="Filter by process type"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """

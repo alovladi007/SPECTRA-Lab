@@ -140,10 +140,13 @@ class CVDProcessMode(Base):
     """
 
     __tablename__ = "cvd_process_modes"
-    __table_args__ = (Index("ix_cvd_process_modes_org", "org_id"),)
+    __table_args__ = (Index("ix_cvd_process_modes_org", "organization_id"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    # Phase 2.2b: DB column renamed to organization_id (RLS/OrgSession
+    # convention, migration 0020); the Python attribute stays org_id so
+    # the ~250 existing references keep working.
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
     # pressure_mode's DB enum stores UPPERCASE values that match the member
@@ -210,12 +213,12 @@ class CVDRecipe(Base):
 
     __tablename__ = "cvd_recipes"
     __table_args__ = (
-        Index("ix_cvd_recipes_org", "org_id"),
+        Index("ix_cvd_recipes_org", "organization_id"),
         Index("ix_cvd_recipes_process_mode", "process_mode_id"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
     version = Column(Integer, nullable=False, default=1)
@@ -295,13 +298,13 @@ class CVDRun(Base):
 
     __tablename__ = "cvd_runs"
     __table_args__ = (
-        Index("ix_cvd_runs_org", "org_id"),
+        Index("ix_cvd_runs_org", "organization_id"),
         Index("ix_cvd_runs_recipe", "cvd_recipe_id"),
         Index("ix_cvd_runs_status", "status"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     run_number = Column(String(100), nullable=False, unique=True)
 
     # Relationships
@@ -387,7 +390,7 @@ class CVDTelemetry(Base):
     __table_args__ = (Index("ix_cvd_telemetry_run_ts", "cvd_run_id", "ts"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     cvd_run_id = Column(
         UUID(as_uuid=True),
         ForeignKey("cvd_runs.id", ondelete="CASCADE"),
@@ -447,10 +450,10 @@ class CVDResult(Base):
     """
 
     __tablename__ = "cvd_results"
-    __table_args__ = (Index("ix_cvd_results_org", "org_id"),)
+    __table_args__ = (Index("ix_cvd_results_org", "organization_id"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     cvd_run_id = Column(
         UUID(as_uuid=True),
         ForeignKey("cvd_runs.id", ondelete="CASCADE"),
@@ -587,10 +590,10 @@ class CVDSPCSeries(Base):
     """SPC chart series for CVD parameters"""
 
     __tablename__ = "cvd_spc_series"
-    __table_args__ = (Index("ix_cvd_spc_series_org", "org_id"),)
+    __table_args__ = (Index("ix_cvd_spc_series_org", "organization_id"),)
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     name = Column(String(255), nullable=False)
     parameter = Column(String(100), nullable=False)
@@ -635,7 +638,7 @@ class CVDSPCPoint(Base):
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     series_id = Column(
         UUID(as_uuid=True), ForeignKey("cvd_spc_series.id", ondelete="CASCADE"), nullable=False
     )
@@ -663,13 +666,13 @@ class CVDControlAction(Base):
     __tablename__ = "cvd_control_actions"
     __table_args__ = (
         Index("ix_cvd_control_actions_applied", "applied"),
-        Index("ix_cvd_control_actions_org", "org_id"),
+        Index("ix_cvd_control_actions_org", "organization_id"),
         Index("ix_cvd_control_actions_recipe", "cvd_recipe_id"),
         Index("ix_cvd_control_actions_run", "run_id"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
     run_id = Column(
         UUID(as_uuid=True),
         ForeignKey("cvd_runs.id", ondelete="CASCADE"),

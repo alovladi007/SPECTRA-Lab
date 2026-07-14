@@ -466,6 +466,10 @@ def main():
 
     # Create session
     session = Session(engine)
+    # RLS opt-out for bootstrap (see Phase 2.2 — app role is NOBYPASSRLS).
+    from sqlalchemy import text as _text
+
+    session.execute(_text("SET spectra.current_org_id = 'admin'"))
 
     try:
         # Clean existing data

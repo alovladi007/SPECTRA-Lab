@@ -52,7 +52,10 @@ class EquipmentHealth(Base):
     __tablename__ = "equipment_health"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    # Phase 2.2b: DB column renamed to organization_id (RLS/OrgSession
+    # convention, migration 0020); the Python attribute stays org_id so
+    # the ~250 existing references keep working.
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     # Equipment information
     equipment_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -100,8 +103,8 @@ class EquipmentHealth(Base):
 
     # Indexes for common queries
     __table_args__ = (
-        Index("ix_equipment_health_org_equipment", "org_id", "equipment_id"),
-        Index("ix_equipment_health_org_status", "org_id", "status"),
+        Index("ix_equipment_health_org_equipment", "organization_id", "equipment_id"),
+        Index("ix_equipment_health_org_status", "organization_id", "status"),
         Index("ix_equipment_health_predicted_failure", "predicted_failure_date"),
     )
 
@@ -157,7 +160,7 @@ class MaintenanceEvent(Base):
     __tablename__ = "maintenance_events"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
 
     # Equipment information
     equipment_id = Column(UUID(as_uuid=True), nullable=False, index=True)
@@ -194,8 +197,8 @@ class MaintenanceEvent(Base):
 
     # Indexes for common queries
     __table_args__ = (
-        Index("ix_maintenance_events_org_equipment", "org_id", "equipment_id"),
-        Index("ix_maintenance_events_org_type", "org_id", "event_type"),
+        Index("ix_maintenance_events_org_equipment", "organization_id", "equipment_id"),
+        Index("ix_maintenance_events_org_type", "organization_id", "event_type"),
         Index("ix_maintenance_events_performed_date", "performed_date"),
     )
 

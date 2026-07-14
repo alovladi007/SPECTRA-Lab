@@ -619,6 +619,12 @@ if __name__ == "__main__":
         )
     try:
         session = SessionLocal()
+        # Seeds are server-controlled bootstrap: opt this connection out of
+        # RLS (plain SET survives the script's commits). Required now that
+        # DATABASE_URL uses the NOBYPASSRLS app role (Phase 2.2).
+        from sqlalchemy import text as _text
+
+        session.execute(_text("SET spectra.current_org_id = 'admin'"))
         seed_demo_data(session)
         session.close()
         print("🎉 Seeding complete!")
