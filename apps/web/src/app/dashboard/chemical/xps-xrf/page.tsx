@@ -139,7 +139,7 @@ interface AcquisitionParams {
 }
 
 // Main XPS/XRF Interface Component
-export const ChemicalAnalysisInterface: React.FC = () => {
+const ChemicalAnalysisInterface: React.FC = () => {
   const [technique, setTechnique] = useState<'XPS' | 'XRF'>('XPS');
   const [isAcquiring, setIsAcquiring] = useState(false);
   const [currentFile, setCurrentFile] = useState<string>('');

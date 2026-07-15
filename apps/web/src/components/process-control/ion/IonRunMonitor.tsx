@@ -85,6 +85,8 @@ interface IonRunMonitorProps {
   runId: string
   apiEndpoint?: string
   wsEndpoint?: string
+  /** Invoked when the monitored run reaches a terminal state. */
+  onComplete?: () => void
 }
 
 export const IonRunMonitor: React.FC<IonRunMonitorProps> = ({

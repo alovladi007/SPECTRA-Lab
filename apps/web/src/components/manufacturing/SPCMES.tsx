@@ -172,16 +172,16 @@ export const SPCMES: React.FC = () => {
                 {series.map((s) => (
                   <div key={s.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent">
                     <div className="flex-1">
-                      <h4 className="font-medium">{s.metric}</h4>
-                      <p className="text-sm text-muted-foreground">{s.process} • {s.chart} Chart</p>
+                      <h4 className="font-medium">{s.parameter}</h4>
+                      <p className="text-sm text-muted-foreground">{s.process_type} • {s.chart_type} Chart</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="text-right">
-                        <p className="text-sm font-medium">{s.violations} violations</p>
+                        <p className="text-sm font-medium">{s.violation_count} violations</p>
                         <p className="text-xs text-muted-foreground">Last 100 points</p>
                       </div>
-                      <Badge variant={s.status === 'IN_CONTROL' ? 'default' : 'destructive'}>
-                        {s.status}
+                      <Badge variant={s.control_status === 'IN_CONTROL' ? 'default' : 'destructive'}>
+                        {s.control_status}
                       </Badge>
                     </div>
                   </div>

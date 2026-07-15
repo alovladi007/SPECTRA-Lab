@@ -84,6 +84,7 @@ export interface CVDRun {
   start_time?: string;
   end_time?: string;
   duration_seconds?: number;
+  job_progress?: number;
   created_at: string;
   updated_at: string;
   recipe?: CVDRecipe;
@@ -500,3 +501,17 @@ export const cvdApi = new CVDAPIClient();
 
 // Export class for custom instances
 export { CVDAPIClient };
+
+// Aggregate stats consumed by the CVD MES dashboard card.
+export interface CVDDashboard {
+  active_process_modes: number;
+  total_recipes: number;
+  total_runs: number;
+  baseline_recipes: number;
+  golden_recipes: number;
+  queued_runs: number;
+  running_runs: number;
+  completed_runs: number;
+  failed_runs: number;
+  completion_rate: number;
+}

@@ -57,7 +57,7 @@ const UVVisNIRInterface = () => {
   });
   
   // Processing parameters
-  const [processingParams, setProcessingParams] = useState({
+  const [processingParams, setProcessingParams] = useState<any>({
     baselineMethod: 'als',
     smoothing: true,
     smoothWindow: 11,
@@ -72,7 +72,7 @@ const UVVisNIRInterface = () => {
   const [opticalConstants, setOpticalConstants] = useState<any>(null);
   
   // File upload handler
-  const handleFileUpload = (event) => {
+  const handleFileUpload = (event: any) => {
     const file = event.target.files[0];
     if (file) {
       setSelectedFile(file);
@@ -82,7 +82,7 @@ const UVVisNIRInterface = () => {
   };
   
   // Parse spectrum file (CSV/TXT)
-  const parseSpectrumFile = async (file) => {
+  const parseSpectrumFile = async (file: any) => {
     const text = await file.text();
     const lines = text.split('\n');
     const data: any[] = [];
@@ -111,7 +111,7 @@ const UVVisNIRInterface = () => {
       await new Promise(resolve => setTimeout(resolve, 1500));
       
       // Generate processed data (simulation)
-      const processed = spectrumData.map(point => ({
+      const processed = spectrumData.map((point: any) => ({
         ...point,
         absorbance: -Math.log10(Math.max(point.intensity / 100, 0.001)),
         corrected: -Math.log10(Math.max(point.intensity / 100, 0.001)) - 0.1
@@ -130,9 +130,9 @@ const UVVisNIRInterface = () => {
   };
   
   // Calculate band gap from Tauc plot
-  const calculateBandGap = (data) => {
+  const calculateBandGap = (data: any) => {
     // Convert wavelength to energy (eV)
-    const taucData = data.map(point => {
+    const taucData = data.map((point: any) => {
       const energy = 1240 / point.wavelength; // hc/λ in eV
       const alpha = point.corrected * 1e4; // Absorption coefficient
       
@@ -1009,7 +1009,7 @@ const FTIRInterface = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {peaks.map((peak, idx) => (
+                      {peaks.map((peak: any, idx: number) => (
                         <TableRow key={idx}>
                           <TableCell className="font-medium">
                             {peak.position}
@@ -1085,7 +1085,7 @@ const FTIRInterface = () => {
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        {group.peaks.map((peak) => (
+                        {group.peaks.map((peak: any) => (
                           <Badge key={peak} variant="secondary">
                             {peak} cm⁻¹
                           </Badge>

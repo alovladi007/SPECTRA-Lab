@@ -30,8 +30,7 @@ import {
   Clock,
   FileText,
   Calendar,
-  ExternalLink
-} from 'lucide-react'
+  ExternalLink, XCircle } from 'lucide-react'
 
 interface CalibrationInfo {
   equipment_id: string

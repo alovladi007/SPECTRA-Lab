@@ -222,7 +222,7 @@ export default function CVDOverviewPage() {
                 </BarChart>
               </ResponsiveContainer>
               <div className="flex justify-around mt-4 text-xs text-muted-foreground">
-                {thicknessData.map(tool => (
+                {thicknessData.map((tool: any) => (
                   <div key={tool.tool} className="text-center">
                     <div className="font-medium text-foreground">{tool.tool}</div>
                     <div>{tool.runs} runs</div>
@@ -246,7 +246,7 @@ export default function CVDOverviewPage() {
                   <YAxis label={{ value: "Count", angle: -90, position: "insideLeft" }} />
                   <RechartsTooltip />
                   <Bar dataKey="count" name="Runs">
-                    {stressDistribution.map((entry, index) => (
+                    {stressDistribution.map((entry: any, index: any) => (
                       <Cell key={`cell-${index}`} fill={stressColors[entry.severity as keyof typeof stressColors]} />
                     ))}
                   </Bar>
@@ -349,7 +349,7 @@ export default function CVDOverviewPage() {
               <CardDescription>Last 30 days</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {adhesionByTool.map(tool => {
+              {adhesionByTool.map((tool: any) => {
                 const total = tool.excellent + tool.good + tool.fair + tool.poor;
                 return (
                   <div key={tool.tool} className="space-y-2">
