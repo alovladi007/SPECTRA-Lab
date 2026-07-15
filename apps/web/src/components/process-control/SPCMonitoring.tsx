@@ -124,18 +124,22 @@ export const SPCMonitoring: React.FC = () => {
     );
 
     // Check for violations
+    // Capture limits once — TS can't narrow optional members across the
+    // filter closures, and a series without limits should count nothing.
+    const cl = currentSeries?.control_limits;
+    const spec = currentSeries?.spec_limits;
     const violations = {
-      beyond3Sigma: values.filter(v => 
-        v > currentSeries?.control_limits.UCL || v < currentSeries?.control_limits.LCL
-      ).length,
-      beyond2Sigma: values.filter(v => {
-        const ucl2 = currentSeries?.control_limits.CL + 2 * std;
-        const lcl2 = currentSeries?.control_limits.CL - 2 * std;
-        return v > ucl2 || v < lcl2;
-      }).length,
-      outOfSpec: currentSeries?.spec_limits ? values.filter(v =>
-        v > currentSeries.spec_limits.USL || v < currentSeries.spec_limits.LSL
-      ).length : 0,
+      beyond3Sigma:
+        cl?.UCL !== undefined && cl?.LCL !== undefined
+          ? values.filter(v => v > cl.UCL! || v < cl.LCL!).length
+          : 0,
+      beyond2Sigma:
+        cl?.CL !== undefined
+          ? values.filter(v => v > cl.CL! + 2 * std || v < cl.CL! - 2 * std).length
+          : 0,
+      outOfSpec: spec
+        ? values.filter(v => v > spec.USL || v < spec.LSL).length
+        : 0,
     };
 
     return { mean, std, violations, count: values.length };
@@ -231,7 +235,7 @@ export const SPCMonitoring: React.FC = () => {
                         strokeDasharray="5 5"
                       />
                       <ReferenceLine
-                        y={currentSeries.control_limits.CL}
+                        y={(currentSeries.control_limits.CL ?? 0)}
                         label="CL"
                         stroke="green"
                         strokeDasharray="5 5"
@@ -412,7 +416,7 @@ export const SPCMonitoring: React.FC = () => {
                         <p className="text-sm text-muted-foreground">Normality</p>
                         <p className="text-lg font-bold">
                           {/* Simplified normality check */}
-                          {Math.abs(stats.mean - currentSeries?.control_limits.CL) < stats.std * 0.5 
+                          {Math.abs(stats.mean - (currentSeries?.control_limits.CL ?? stats.mean)) < stats.std * 0.5 
                             ? 'Normal' : 'Check Required'}
                         </p>
                       </div>

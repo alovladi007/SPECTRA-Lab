@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/dialog";
 
 // API client
-import { cvdApi } from "@/lib/api/cvd";
+import { cvdApi, type CVDRun, type CVDRecipe, type CVDProcessMode } from "@/lib/api/cvd";
 
 // CVD Components
 import TelemetryDashboard from "@/components/cvd/TelemetryDashboard";
@@ -66,50 +66,6 @@ import { AlertBanner, AlertList } from "@/components/cvd/metrics/AlertBanner";
 import { RealTimeMonitor, RealTimeIndicator } from "@/components/cvd/RealTimeMonitor";
 
 // Types
-interface CVDProcessMode {
-  id: string;
-  organization_id: string;
-  pressure_mode: string;
-  energy_mode: string;
-  reactor_type: string;
-  chemistry_type: string;
-  variant?: string;
-  description?: string;
-  is_active: boolean;
-  created_at: string;
-}
-
-interface CVDRecipe {
-  id: string;
-  name: string;
-  description?: string;
-  process_mode_id: string;
-  temperature_profile: any;
-  gas_flows: any;
-  pressure_profile: any;
-  plasma_settings?: any;
-  recipe_steps: any[];
-  process_time_s: number;
-  target_thickness_nm?: number;
-  is_baseline: boolean;
-  is_golden: boolean;
-  is_active: boolean;
-  run_count: number;
-  created_at: string;
-}
-
-interface CVDRun {
-  id: string;
-  recipe_id: string;
-  status: string;
-  lot_id?: string;
-  wafer_ids: string[];
-  start_time?: string;
-  end_time?: string;
-  duration_s?: number;
-  created_at: string;
-}
-
 export default function CVDWorkspacePage() {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
@@ -338,7 +294,7 @@ export default function CVDWorkspacePage() {
                       <TableCell>{run.lot_id || "-"}</TableCell>
                       <TableCell>{run.wafer_ids.length}</TableCell>
                       <TableCell>
-                        {run.duration_s ? `${Math.round(run.duration_s / 60)}m` : "-"}
+                        {run.duration_seconds ? `${Math.round(run.duration_seconds / 60)}m` : "-"}
                       </TableCell>
                       <TableCell className="text-xs">
                         {new Date(run.created_at).toLocaleString()}
@@ -579,8 +535,14 @@ export default function CVDWorkspacePage() {
             </Alert>
           ) : isCreateRecipeOpen || editingRecipe ? (
             <RecipeEditor
-              processMode={processModes?.find((pm: CVDProcessMode) => pm.id === selectedProcessMode)}
-              initialRecipe={editingRecipe || undefined}
+              processModeId={selectedProcessMode ?? ""}
+              hasPlasma={
+                processModes?.find((pm: CVDProcessMode) => pm.id === selectedProcessMode)
+                  ?.energy_mode === "plasma"
+              }
+              // CVDRecipe (API shape) and the editor's RecipeData draft share
+              // the JSON profile fields; the editor normalizes defensively.
+              initialRecipe={editingRecipe ? (editingRecipe as unknown as any) : undefined}
               onSave={handleRecipeSave}
               onCancel={() => {
                 setIsCreateRecipeOpen(false);
@@ -746,13 +708,13 @@ export default function CVDWorkspacePage() {
                           <div>
                             <span className="text-muted-foreground">Duration:</span>
                             <span className="ml-2 font-medium">
-                              {run.duration_s ? `${Math.round(run.duration_s / 60)}m` : "-"}
+                              {run.duration_seconds ? `${Math.round(run.duration_seconds / 60)}m` : "-"}
                             </span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">Recipe:</span>
                             <span className="ml-2 font-medium">
-                              {run.recipe_id.slice(0, 8)}
+                              {run.cvd_recipe_id.slice(0, 8)}
                             </span>
                           </div>
                         </div>
@@ -862,7 +824,8 @@ export default function CVDWorkspacePage() {
             </DialogDescription>
           </DialogHeader>
           <RunConfigurationWizard
-            onComplete={() => setIsLaunchRunOpen(false)}
+            organizationId={organizationId}
+            onRunCreated={() => setIsLaunchRunOpen(false)}
             onCancel={() => setIsLaunchRunOpen(false)}
           />
         </DialogContent>

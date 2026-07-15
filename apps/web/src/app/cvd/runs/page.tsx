@@ -269,7 +269,7 @@ export default function CVDRunsPage() {
                     <TableCell>
                       {run.status === "running" ? (
                         <div className="space-y-1">
-                          <Progress value={run.progress} className="w-20" />
+                          <Progress value={run.progress ?? 0} className="w-20" />
                           <div className="text-xs text-muted-foreground">{run.progress}%</div>
                         </div>
                       ) : (

@@ -251,7 +251,7 @@ export const MOSFETCharacterization = () => {
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="vgs" label={{ value: 'Vgs (V)', position: 'insideBottom', offset: -5 }} />
                       <YAxis label={{ value: 'Ids (A)', angle: -90, position: 'insideLeft' }} />
-                      <Tooltip formatter={(value) => value.toExponential(2)} />
+                      <Tooltip formatter={(value) => Number(value).toExponential(2)} />
                       <Line type="monotone" dataKey="ids" stroke="#2563eb" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
@@ -581,7 +581,7 @@ export const CVProfiling = () => {
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="voltage" label={{ value: 'Voltage (V)', position: 'insideBottom', offset: -5 }} />
                       <YAxis label={{ value: '1/C² (F⁻²)', angle: -90, position: 'insideLeft' }} />
-                      <Tooltip formatter={(value) => value.toExponential(2)} />
+                      <Tooltip formatter={(value) => Number(value).toExponential(2)} />
                       <Line type="monotone" dataKey="invC2" stroke="#9333ea" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
@@ -597,7 +597,7 @@ export const CVProfiling = () => {
                         domain={[1e15, 1e18]}
                         label={{ value: 'N (cm⁻³)', angle: -90, position: 'insideLeft' }} 
                       />
-                      <Tooltip formatter={(value) => value.toExponential(2)} />
+                      <Tooltip formatter={(value) => Number(value).toExponential(2)} />
                       <Line type="monotone" dataKey="concentration" stroke="#9333ea" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
@@ -643,7 +643,7 @@ export const CVProfiling = () => {
                       <div className="p-4 bg-red-50 rounded-lg">
                         <div className="text-sm text-gray-600">Dit</div>
                         <div className="text-2xl font-bold text-red-600">
-                          {results.dit.value.toExponential(1)} {results.dit.unit}
+                          {Number(results.dit.value).toExponential(1)} {results.dit.unit}
                         </div>
                       </div>
                     </>
@@ -658,7 +658,7 @@ export const CVProfiling = () => {
                       <div className="p-4 bg-blue-50 rounded-lg">
                         <div className="text-sm text-gray-600">Doping</div>
                         <div className="text-2xl font-bold text-blue-600">
-                          {results.dopingConcentration.value.toExponential(1)} {results.dopingConcentration.unit}
+                          {Number(results.dopingConcentration.value).toExponential(1)} {results.dopingConcentration.unit}
                         </div>
                       </div>
                       <div className="p-4 bg-green-50 rounded-lg">

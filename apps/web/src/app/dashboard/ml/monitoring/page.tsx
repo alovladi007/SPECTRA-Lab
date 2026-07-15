@@ -94,7 +94,7 @@ interface AnomalyMonitorProps {
   onInvestigate: (id: number) => void;
 }
 
-export const AnomalyMonitor: React.FC<AnomalyMonitorProps> = ({
+const AnomalyMonitor: React.FC<AnomalyMonitorProps> = ({
   anomalies,
   onResolve,
   onInvestigate
@@ -390,7 +390,7 @@ interface DriftMonitoringProps {
   onRefresh: () => Promise<void>;
 }
 
-export const DriftMonitoring: React.FC<DriftMonitoringProps> = ({
+const DriftMonitoring: React.FC<DriftMonitoringProps> = ({
   reports,
   onRefresh
 }) => {
@@ -644,7 +644,7 @@ interface TimeSeriesForecastProps {
   onReforecast: () => Promise<void>;
 }
 
-export const TimeSeriesForecast: React.FC<TimeSeriesForecastProps> = ({
+const TimeSeriesForecast: React.FC<TimeSeriesForecastProps> = ({
   historicalData,
   forecast,
   onReforecast

@@ -103,7 +103,7 @@ interface LoadingEffect {
 // SIMS Analysis Component
 // ============================================================================
 
-export const SIMSAnalysisInterface: React.FC = () => {
+const SIMSAnalysisInterface: React.FC = () => {
   const [profile, setProfile] = useState<SIMSProfile | null>(null);
   const [interfaces, setInterfaces] = useState<SIMSInterface[]>([]);
   const [loading, setLoading] = useState(false);
@@ -337,7 +337,7 @@ export const SIMSAnalysisInterface: React.FC = () => {
 // RBS Analysis Component
 // ============================================================================
 
-export const RBSAnalysisInterface: React.FC = () => {
+const RBSAnalysisInterface: React.FC = () => {
   const [spectrum, setSpectrum] = useState<RBSSpectrum | null>(null);
   const [fittedSpectrum, setFittedSpectrum] = useState<number[] | null>(null);
   const [layers, setLayers] = useState<RBSLayer[]>([
@@ -590,7 +590,7 @@ export const RBSAnalysisInterface: React.FC = () => {
 // NAA Analysis Component
 // ============================================================================
 
-export const NAAAnalysisInterface: React.FC = () => {
+const NAAAnalysisInterface: React.FC = () => {
   const [sampleCurve, setSampleCurve] = useState<NAADecayCurve | null>(null);
   const [standardCurve, setStandardCurve] = useState<NAADecayCurve | null>(null);
   const [results, setResults] = useState<any>(null);
@@ -742,7 +742,7 @@ export const NAAAnalysisInterface: React.FC = () => {
 // Chemical Etch Analysis Component
 // ============================================================================
 
-export const ChemicalEtchInterface: React.FC = () => {
+const ChemicalEtchInterface: React.FC = () => {
   const [profile, setProfile] = useState<EtchProfile | null>(null);
   const [loading, setLoading] = useState<LoadingEffect | null>(null);
   const [uniformity, setUniformity] = useState<any>(null);
@@ -945,7 +945,7 @@ export const ChemicalEtchInterface: React.FC = () => {
 // Main Session 12 Interface
 // ============================================================================
 
-export const Session12ChemicalBulkInterface: React.FC = () => {
+const Session12ChemicalBulkInterface: React.FC = () => {
   return (
     <div className="container mx-auto py-6">
       <div className="mb-6">

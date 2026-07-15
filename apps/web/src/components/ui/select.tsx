@@ -78,12 +78,16 @@ export const SelectTrigger = ({ children, disabled, className = '', ...props }: 
   )
 }
 
-export const SelectValue = () => {
+export const SelectValue = ({ placeholder, className = '' }: { placeholder?: string; className?: string } = {}) => {
   const context = React.useContext(SelectContext)
-  return <span className="text-gray-900 dark:text-gray-100">{context?.value || 'Select...'}</span>
+  return (
+    <span className={`text-gray-900 dark:text-gray-100 ${className}`}>
+      {context?.value || placeholder || 'Select...'}
+    </span>
+  )
 }
 
-export const SelectContent = ({ children }: { children: React.ReactNode }) => {
+export const SelectContent = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => {
   const context = React.useContext(SelectContext)
 
   if (!context?.open) return null
@@ -99,7 +103,7 @@ export const SelectContent = ({ children }: { children: React.ReactNode }) => {
       />
       <div
         role="listbox"
-        className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-auto"
+        className={`absolute z-50 w-full mt-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-auto ${className}`}
       >
         {children}
       </div>

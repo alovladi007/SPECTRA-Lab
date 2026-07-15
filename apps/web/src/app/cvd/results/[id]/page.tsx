@@ -79,7 +79,7 @@ export default function ResultsDeepDivePage() {
     completed_at: "2025-11-14T11:35:00",
 
     // Wafer map data (9-point measurement)
-    wafer_measurements: generateWaferPoints.ninePoint(150).map((p, i) => ({
+    wafer_measurements: generateWaferPoints.ninePoint(150).map((p: any, i: number) => ({
       ...p,
       value: 100 + (Math.random() - 0.5) * 4, // Thickness variation
     })),
@@ -125,7 +125,7 @@ export default function ResultsDeepDivePage() {
     vm_residuals: Array.from({ length: 50 }, (_, i) => ({
       predicted: 100 + (Math.random() - 0.5) * 8,
       actual: 100 + (Math.random() - 0.5) * 8,
-    })).map(p => ({
+    })).map((p: any) => ({
       ...p,
       residual: p.actual - p.predicted,
     })),
@@ -266,7 +266,7 @@ export default function ResultsDeepDivePage() {
 
             {/* Stress Map (generate from thickness with correlation) */}
             <WaferMap
-              points={mockResults.wafer_measurements.map(p => ({
+              points={mockResults.wafer_measurements.map((p: any) => ({
                 ...p,
                 value: -192 + (p.value - 100) * -5, // Stress correlation
               }))}
@@ -304,7 +304,7 @@ export default function ResultsDeepDivePage() {
                         <TableCell className="text-xs font-mono">
                           ({point.x.toFixed(0)}, {point.y.toFixed(0)})
                         </TableCell>
-                        <TableCell>{point.value.toFixed(2)} nm</TableCell>
+                        <TableCell>{Number(point.value).toFixed(2)} nm</TableCell>
                         <TableCell className={deviation > 0 ? "text-green-600" : "text-blue-600"}>
                           {deviation > 0 ? "+" : ""}{deviation.toFixed(2)} nm
                         </TableCell>

@@ -20,8 +20,10 @@ const Tooltip = ({ children }: TooltipProps) => {
 
 const TooltipTrigger = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ children, ...props }, ref) => (
+  React.HTMLAttributes<HTMLDivElement> & { asChild?: boolean }
+>(({ children, asChild, ...props }, ref) => (
+  // asChild accepted for shadcn API compatibility; the wrapper div is
+  // already transparent for tooltip positioning purposes here.
   <div ref={ref} {...props}>
     {children}
   </div>

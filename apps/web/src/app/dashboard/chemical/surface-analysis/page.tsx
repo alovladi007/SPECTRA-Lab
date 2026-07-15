@@ -34,7 +34,7 @@ import { Layers, Zap, Play, Settings, CheckCircle2 } from 'lucide-react';
 // XPS Analysis Component
 // ============================================================================
 
-export const XPSAnalysisInterface: React.FC = () => {
+const XPSAnalysisInterface: React.FC = () => {
   const [spectrum, setSpectrum] = useState<any>(null);
   const [peaks, setPeaks] = useState<any[]>([]);
   const [composition, setComposition] = useState<Record<string, number>>({});
@@ -222,7 +222,7 @@ export const XPSAnalysisInterface: React.FC = () => {
 // XRF Analysis Component
 // ============================================================================
 
-export const XRFAnalysisInterface: React.FC = () => {
+const XRFAnalysisInterface: React.FC = () => {
   const [spectrum, setSpectrum] = useState<any>(null);
   const [identifiedPeaks, setIdentifiedPeaks] = useState<any[]>([]);
   const [composition, setComposition] = useState<Record<string, number>>({});
@@ -398,7 +398,7 @@ export const XRFAnalysisInterface: React.FC = () => {
 // Main Session 11 Interface
 // ============================================================================
 
-export const Session11SurfaceAnalysisInterface: React.FC = () => {
+const Session11SurfaceAnalysisInterface: React.FC = () => {
   return (
     <div className="container mx-auto py-6">
       <div className="mb-6">

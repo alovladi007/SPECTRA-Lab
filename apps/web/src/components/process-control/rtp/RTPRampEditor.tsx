@@ -908,12 +908,12 @@ export const RTPRampEditor: React.FC<RTPRampEditorProps> = ({
                 <Label>Controller Type</Label>
                 <Select
                   value={recipe.controller.type}
-                  onValueChange={(value: 'PID' | 'MPC') =>
+                  onValueChange={(value) =>
                     setRecipe(prev => ({
                       ...prev,
                       controller: {
                         ...prev.controller,
-                        type: value,
+                        type: value as 'PID' | 'MPC',
                         pid_gains: value === 'PID' ? (prev.controller.pid_gains || DEFAULT_CONTROLLER.pid_gains!) : undefined,
                         mpc_horizon: value === 'MPC' ? 10 : undefined
                       }

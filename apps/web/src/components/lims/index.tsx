@@ -824,7 +824,7 @@ export const SOPViewer: React.FC<{
 
     // Check if all required items are completed
     const requiredItems = sop.checklist_items.filter((item: any) => item.required);
-    const allComplete = requiredItems.every((item: any) => newState[item.id]);
+    const allComplete = requiredItems.every((item: any) => (newState as Record<string, any>)[item.id]);
     
     if (onChecklistComplete) {
       onChecklistComplete(allComplete);

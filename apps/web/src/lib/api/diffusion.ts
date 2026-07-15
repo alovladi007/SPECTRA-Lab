@@ -275,6 +275,33 @@ class DiffusionAPIClient {
   // Recipes
   // ========================================================================
 
+  /** Aggregate dashboard stats. The backend has no /diffusion/dashboard
+   *  endpoint yet (Phase 6 product work) — this derives REAL numbers from
+   *  the furnace/recipe/run lists rather than fabricating anything. */
+  async getDashboard(params?: { org_id?: string }): Promise<DiffusionDashboard> {
+    const [furnaces, recipes, runs] = await Promise.all([
+      this.getFurnaces(params as FurnaceQuery),
+      this.getRecipes({ ...(params as RecipeQuery), limit: 500 }),
+      this.getRuns({ ...(params as RunQuery), limit: 500 }),
+    ]);
+    const byStatus = (st: string) => runs.filter((r) => String(r.status).toLowerCase() === st).length;
+    const completed = byStatus("succeeded") + byStatus("completed");
+    const failed = byStatus("failed");
+    const terminal = completed + failed;
+    return {
+      active_furnaces: furnaces.filter((f) => f.is_active !== false).length,
+      total_recipes: recipes.length,
+      approved_recipes: recipes.filter((r) => String(r.status).toLowerCase() === "approved").length,
+      draft_recipes: recipes.filter((r) => String(r.status).toLowerCase() === "draft").length,
+      total_runs: runs.length,
+      queued_runs: byStatus("queued"),
+      running_runs: byStatus("running"),
+      completed_runs: completed,
+      failed_runs: failed,
+      completion_rate: terminal ? Math.round((completed / terminal) * 100) : 0,
+    };
+  }
+
   async getRecipes(params?: RecipeQuery): Promise<DiffusionRecipe[]> {
     const queryString = new URLSearchParams(
       params as Record<string, string>
@@ -526,3 +553,17 @@ export const diffusionApi = new DiffusionAPIClient();
 
 // Export class for custom instances
 export { DiffusionAPIClient };
+
+// Aggregate stats consumed by the Diffusion MES dashboard card.
+export interface DiffusionDashboard {
+  active_furnaces: number;
+  total_recipes: number;
+  approved_recipes: number;
+  draft_recipes: number;
+  total_runs: number;
+  queued_runs: number;
+  running_runs: number;
+  completed_runs: number;
+  failed_runs: number;
+  completion_rate: number;
+}

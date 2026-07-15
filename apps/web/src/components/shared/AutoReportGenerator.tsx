@@ -538,8 +538,8 @@ export const AutoReportGenerator: React.FC<AutoReportGeneratorProps> = ({
             <Label>Format</Label>
             <Select
               value={config.format}
-              onValueChange={(value: 'pdf' | 'html') =>
-                setConfig(prev => ({ ...prev, format: value }))
+              onValueChange={(value) =>
+                setConfig(prev => ({ ...prev, format: value as 'pdf' | 'html' }))
               }
             >
               <SelectTrigger>

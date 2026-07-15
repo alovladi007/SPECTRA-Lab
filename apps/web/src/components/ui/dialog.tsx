@@ -48,12 +48,26 @@ const Dialog = ({ children, open, onOpenChange }: DialogProps) => {
 
 const DialogTrigger = React.forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement>
->(({ children, ...props }, ref) => (
-  <button ref={ref} {...props}>
-    {children}
-  </button>
-))
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }
+>(({ children, asChild, ...props }, ref) => {
+  // shadcn-compatible asChild: render the single child element directly,
+  // merging the trigger's props (onClick opens the dialog).
+  if (asChild && React.isValidElement(children)) {
+    const child = children as React.ReactElement<any>
+    return React.cloneElement(child, {
+      ...props,
+      onClick: (e: React.MouseEvent) => {
+        child.props.onClick?.(e)
+        ;(props as any).onClick?.(e)
+      },
+    })
+  }
+  return (
+    <button ref={ref} {...props}>
+      {children}
+    </button>
+  )
+})
 DialogTrigger.displayName = "DialogTrigger"
 
 interface DialogContentProps extends React.HTMLAttributes<HTMLDivElement> {

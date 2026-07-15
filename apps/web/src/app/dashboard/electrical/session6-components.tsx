@@ -568,8 +568,8 @@ export const EBICMapping = () => {
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
   const [results, setResults] = useState<any>(null);
-  const canvasRef = useRef(null);
-  const overlayCanvasRef = useRef(null);
+  const canvasRef = useRef<any>(null);
+  const overlayCanvasRef = useRef<any>(null);
   
   const [config, setConfig] = useState({
     scanArea: '100x100',
@@ -943,7 +943,7 @@ export const EBICMapping = () => {
                     style={{ mixBlendMode: 'multiply', opacity: 0.5 }}
                   />
                 )}
-                {results && viewMode !== 'sem' && results.defects.map(defect => (
+                {results && viewMode !== 'sem' && results.defects.map((defect: any) => (
                   <div
                     key={defect.id}
                     role="button"
@@ -1070,7 +1070,7 @@ export const EBICMapping = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {results.defects.map(defect => (
+                    {results.defects.map((defect: any) => (
                       <div
                         key={defect.id}
                         role="button"
@@ -1562,7 +1562,7 @@ export const PCDMeasurement = () => {
                           scale="log"
                           label={{ value: 'Photoconductance (S)', angle: -90, position: 'insideLeft' }}
                         />
-                        <Tooltip formatter={(value) => value.toExponential(2)} />
+                        <Tooltip formatter={(value) => Number(value).toExponential(2)} />
                         <Line 
                           type="monotone" 
                           dataKey="photoconductance" 
@@ -1613,7 +1613,7 @@ export const PCDMeasurement = () => {
                       domain={[10, 1000]}
                       label={{ value: 'Lifetime (µs)', angle: -90, position: 'insideLeft' }}
                     />
-                    <Tooltip formatter={(value) => `${value.toFixed(1)} µs`} />
+                    <Tooltip formatter={(value) => `${Number(value).toFixed(1)} µs`} />
                     <Legend />
                     <Line 
                       type="monotone" 

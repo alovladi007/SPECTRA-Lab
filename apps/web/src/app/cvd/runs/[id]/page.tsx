@@ -63,9 +63,10 @@ export default function RunDetailPage() {
       if (!response.ok) throw new Error("Failed to fetch run details");
       return response.json();
     },
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // Refresh every 2s if running, otherwise don't refetch
-      return data?.status === "running" ? 2000 : false;
+      // (react-query v5: the callback receives the Query object).
+      return (query.state.data as any)?.status === "running" ? 2000 : false;
     },
   });
 
@@ -77,7 +78,7 @@ export default function RunDetailPage() {
       if (!response.ok) throw new Error("Failed to fetch telemetry");
       return response.json();
     },
-    refetchInterval: (data, query) => {
+    refetchInterval: () => {
       return run?.status === "running" ? 2000 : false;
     },
     enabled: !!run,
@@ -180,7 +181,7 @@ export default function RunDetailPage() {
   };
 
   // Mock telemetry data
-  const mockTelemetry = telemetry || {
+  const mockTelemetry: any = telemetry || {
     thickness: Array.from({ length: 20 }, (_, i) => ({
       time: i * 6,
       value: (i + 1) * 5,

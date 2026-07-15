@@ -1,7 +1,7 @@
 import React from 'react'
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'default' | 'outline' | 'destructive' | 'ghost' | 'secondary'
+  variant?: 'default' | 'outline' | 'destructive' | 'ghost' | 'secondary' | 'link'
   size?: 'default' | 'sm' | 'lg' | 'icon'
   /** Render the (single) child element instead of a <button>, merging
    *  button styling into it — the shadcn/Radix `asChild` pattern. Callers
@@ -22,7 +22,8 @@ export const Button = ({
     outline: 'border border-gray-300 text-gray-700 hover:bg-gray-50',
     destructive: 'bg-red-600 text-white hover:bg-red-700',
     ghost: 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800',
-    secondary: 'bg-gray-200 text-gray-900 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600'
+    secondary: 'bg-gray-200 text-gray-900 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600',
+    link: 'text-blue-600 underline-offset-4 hover:underline dark:text-blue-400'
   }
 
   const sizeClasses = {

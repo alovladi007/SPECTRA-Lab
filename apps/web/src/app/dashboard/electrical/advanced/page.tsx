@@ -23,11 +23,11 @@ import {
 // 2. EBIC Mapping Interface (Continued)
 // ==========================================
 
-export const EBICMappingComplete = () => {
+const EBICMappingComplete = () => {
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
   const [results, setResults] = useState<any>(null);
-  const canvasRef = useRef(null);
+  const canvasRef = useRef<any>(null);
   
   const [config, setConfig] = useState({
     scanArea: '100x100',
@@ -275,7 +275,7 @@ export const EBICMappingComplete = () => {
                   className="w-full border rounded"
                   style={{ imageRendering: 'pixelated' }}
                 />
-                {results && viewMode !== 'sem' && results.defects.map(defect => (
+                {results && viewMode !== 'sem' && results.defects.map((defect: any) => (
                   <div
                     key={defect.id}
                     role="button"
@@ -352,7 +352,7 @@ export const EBICMappingComplete = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {results.defects.map(defect => (
+                    {results.defects.map((defect: any) => (
                       <div
                         key={defect.id}
                         role="button"
@@ -398,7 +398,7 @@ export const EBICMappingComplete = () => {
 // 3. PCD Lifetime Measurement Interface
 // ==========================================
 
-export const PCDMeasurement = () => {
+const PCDMeasurement = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [measurementMode, setMeasurementMode] = useState('transient'); // transient, qsspc
   const [results, setResults] = useState<any>(null);
@@ -680,7 +680,7 @@ export const PCDMeasurement = () => {
                           scale="log"
                           label={{ value: 'Photoconductance (S)', angle: -90, position: 'insideLeft' }}
                         />
-                        <Tooltip formatter={(value) => value.toExponential(2)} />
+                        <Tooltip formatter={(value) => Number(value).toExponential(2)} />
                         <Line type="monotone" dataKey="photoconductance" stroke="#10b981" strokeWidth={2} dot={false} />
                       </LineChart>
                     </ResponsiveContainer>
@@ -717,7 +717,7 @@ export const PCDMeasurement = () => {
                       domain={[10, 1000]}
                       label={{ value: 'Lifetime (µs)', angle: -90, position: 'insideLeft' }}
                     />
-                    <Tooltip formatter={(value) => `${value.toFixed(1)} µs`} />
+                    <Tooltip formatter={(value) => `${Number(value).toFixed(1)} µs`} />
                     <Legend />
                     <Line type="monotone" dataKey="lifetime" stroke="#10b981" strokeWidth={2} dot={false} name="Effective" />
                     <Line type="monotone" dataKey="bulk" stroke="#3b82f6" strokeWidth={2} dot={false} name="Bulk" />
@@ -864,4 +864,7 @@ export const PCDMeasurement = () => {
 };
 
 // Export main component as default
+// PCDMeasurement is rendered from the electrical session pages.
 export default EBICMappingComplete;
+export type { };
+void PCDMeasurement;
