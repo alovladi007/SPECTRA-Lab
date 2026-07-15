@@ -15,6 +15,7 @@
  */
 
 import { getAccessToken } from '@/lib/api-client';
+import { wsBase } from '@/lib/ws'
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -92,7 +93,7 @@ interface IonRunMonitorProps {
 export const IonRunMonitor: React.FC<IonRunMonitorProps> = ({
   runId,
   apiEndpoint = '',
-  wsEndpoint = 'ws://localhost:8003'
+  wsEndpoint = wsBase(8003)
 }) => {
   // State management
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null)

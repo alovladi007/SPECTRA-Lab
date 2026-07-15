@@ -74,7 +74,7 @@ export default function CVDRunsPage() {
       const params = new URLSearchParams();
       if (statusFilter !== "all") params.set("status", statusFilter);
 
-      const response = await fetch(`http://localhost:8001/api/cvd/runs?${params}`);
+      const response = await fetch(`/api/v1/cvd/runs?${params}`);
       if (!response.ok) throw new Error("Failed to fetch runs");
       return response.json();
     },

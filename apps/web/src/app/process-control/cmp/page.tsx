@@ -253,7 +253,7 @@ export default function CMPProcessControlPage() {
                   </div>
                   <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
                     <span className="text-sm font-medium">Endpoint</span>
-                    <code className="text-xs">http://localhost:8001/api/v1/cmp/</code>
+                    <code className="text-xs">/api/v1/cmp/</code>
                   </div>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
                     CMP module is ready for data integration. Configure polishers and start runs to see live data.

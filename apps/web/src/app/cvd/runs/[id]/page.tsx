@@ -59,7 +59,7 @@ export default function RunDetailPage() {
   const { data: run, isLoading } = useQuery({
     queryKey: ["cvd-run", runId],
     queryFn: async () => {
-      const response = await fetch(`http://localhost:8001/api/cvd/runs/${runId}`);
+      const response = await fetch(`/api/v1/cvd/runs/${runId}`);
       if (!response.ok) throw new Error("Failed to fetch run details");
       return response.json();
     },
@@ -74,7 +74,7 @@ export default function RunDetailPage() {
   const { data: telemetry } = useQuery({
     queryKey: ["cvd-telemetry", runId],
     queryFn: async () => {
-      const response = await fetch(`http://localhost:8001/api/cvd/runs/${runId}/telemetry`);
+      const response = await fetch(`/api/v1/cvd/runs/${runId}/telemetry`);
       if (!response.ok) throw new Error("Failed to fetch telemetry");
       return response.json();
     },
@@ -88,7 +88,7 @@ export default function RunDetailPage() {
   const { data: alerts } = useQuery({
     queryKey: ["cvd-run-alerts", runId],
     queryFn: async () => {
-      const response = await fetch(`http://localhost:8001/api/cvd/runs/${runId}/alerts`);
+      const response = await fetch(`/api/v1/cvd/runs/${runId}/alerts`);
       if (!response.ok) throw new Error("Failed to fetch alerts");
       return response.json();
     },
@@ -102,7 +102,7 @@ export default function RunDetailPage() {
   const { data: waferPoints } = useQuery<WaferPoint[]>({
     queryKey: ["cvd-run-wafer-map", runId],
     queryFn: async () => {
-      const response = await fetch(`http://localhost:8001/api/cvd/runs/${runId}/wafer-map`);
+      const response = await fetch(`/api/v1/cvd/runs/${runId}/wafer-map`);
       if (response.status === 404) return []; // endpoint not yet implemented or no data
       if (!response.ok) throw new Error("Failed to fetch wafer map");
       return response.json();

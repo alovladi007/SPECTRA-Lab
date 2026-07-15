@@ -56,7 +56,7 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
   equipmentIds,
   showExpanded = false,
   onCalibrationClick,
-  apiEndpoint = 'http://localhost:8002'
+  apiEndpoint = ''
 }) => {
   const [calibrations, setCalibrations] = useState<CalibrationInfo[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -68,8 +68,8 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
   const fetchCalibrations = async () => {
     try {
       const url = equipmentIds && equipmentIds.length > 0
-        ? `${apiEndpoint}/api/calibrations?equipment_ids=${equipmentIds.join(',')}`
-        : `${apiEndpoint}/api/calibrations`
+        ? `${apiEndpoint}/api/v1/calibrations?equipment_ids=${equipmentIds.join(',')}`
+        : `${apiEndpoint}/api/v1/calibrations`
 
       const response = await fetch(url, {
         headers: {

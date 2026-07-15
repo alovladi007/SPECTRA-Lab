@@ -75,7 +75,7 @@ export default function CVDRecipesPage() {
   const { data: recipes, isLoading } = useQuery({
     queryKey: ["cvd-recipes"],
     queryFn: async () => {
-      const response = await fetch("http://localhost:8001/api/cvd/recipes");
+      const response = await fetch("/api/v1/cvd/recipes");
       if (!response.ok) throw new Error("Failed to fetch recipes");
       return response.json();
     },
@@ -84,7 +84,7 @@ export default function CVDRecipesPage() {
   // Delete recipe mutation
   const deleteMutation = useMutation({
     mutationFn: async (recipeId: string) => {
-      const response = await fetch(`http://localhost:8001/api/cvd/recipes/${recipeId}`, {
+      const response = await fetch(`/api/v1/cvd/recipes/${recipeId}`, {
         method: "DELETE",
       });
       if (!response.ok) throw new Error("Failed to delete recipe");

@@ -80,7 +80,7 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
   onLotSelect,
   multiSelect = false,
   filterProcessType,
-  apiEndpoint = 'http://localhost:8002'
+  apiEndpoint = ''
 }) => {
   const [searchQuery, setSearchQuery] = useState('')
   const [lots, setLots] = useState<Lot[]>([])
@@ -102,7 +102,7 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
 
   const fetchLots = async () => {
     try {
-      const response = await fetch(`${apiEndpoint}/api/lots`, {
+      const response = await fetch(`${apiEndpoint}/api/v1/lims/lots`, {
         headers: {
           'Authorization': `Bearer ${getAccessToken()}`,
         },
@@ -123,7 +123,7 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
 
   const fetchRecentWafers = async () => {
     try {
-      const response = await fetch(`${apiEndpoint}/api/wafers/recent`, {
+      const response = await fetch(`${apiEndpoint}/api/v1/lims/wafers/recent`, {
         headers: {
           'Authorization': `Bearer ${getAccessToken()}`,
         },

@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { wsBase } from "@/lib/ws";
 
 import { getAccessToken } from "@/lib/api-client";
 
@@ -56,7 +57,7 @@ export function useCVDWebSocket({
   onError,
   autoReconnect = true,
   reconnectDelay = 3000,
-  baseUrl = "ws://localhost:8001",
+  baseUrl = wsBase(8001),
 }: CVDWebSocketOptions) {
   const [connectionState, setConnectionState] = useState<ConnectionState>("disconnected");
   const [lastEvent, setLastEvent] = useState<CVDEvent | null>(null);

@@ -13,7 +13,7 @@
 const isBrowser = typeof window !== 'undefined'
 
 const API_BASE_URLS = {
-  analysis: process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001',
+  analysis: isBrowser ? '' : process.env.NEXT_PUBLIC_ANALYSIS_API_URL || 'http://localhost:8001',
   // Same browser-relative pattern as process_control: in the browser, use an
   // empty base so LIMS calls go through the Next rewrite
   // (/api/v1/lims/* → :8002/api/*) instead of hitting :8002 directly and

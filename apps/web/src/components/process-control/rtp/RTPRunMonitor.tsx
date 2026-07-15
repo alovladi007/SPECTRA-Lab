@@ -16,6 +16,7 @@
  */
 
 import { getAccessToken } from '@/lib/api-client';
+import { wsBase } from '@/lib/ws'
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -109,7 +110,7 @@ interface RTPRunMonitorProps {
 export const RTPRunMonitor: React.FC<RTPRunMonitorProps> = ({
   runId,
   apiEndpoint = '',
-  wsEndpoint = 'ws://localhost:8003',
+  wsEndpoint = wsBase(8003),
   onComplete
 }) => {
   const [jobStatus, setJobStatus] = useState<JobStatus>({
