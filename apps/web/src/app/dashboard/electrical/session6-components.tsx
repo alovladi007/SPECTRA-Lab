@@ -19,7 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import { 
   LineChart, Line, ScatterChart, Scatter, XAxis, YAxis, 
   CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
-  ReferenceLine, Area, AreaChart, Heatmap, BarChart, Bar
+  ReferenceLine, Area, AreaChart, BarChart, Bar
 } from 'recharts';
 import { 
   Play, Square, Download, Settings, TrendingUp, Thermometer, Zap, 
@@ -35,8 +35,8 @@ import {
 export const DLTSMeasurement = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
-  const [results, setResults] = useState(null);
-  const [selectedTrap, setSelectedTrap] = useState(null);
+  const [results, setResults] = useState<any>(null);
+  const [selectedTrap, setSelectedTrap] = useState<any>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   
   // Configuration states
@@ -56,9 +56,9 @@ export const DLTSMeasurement = () => {
   });
 
   // Data states
-  const [dltsSpectrum, setDltsSpectrum] = useState([]);
-  const [arrheniusData, setArrheniusData] = useState([]);
-  const [trapSummary, setTrapSummary] = useState([]);
+  const [dltsSpectrum, setDltsSpectrum] = useState<any[]>([]);
+  const [arrheniusData, setArrheniusData] = useState<any[]>([]);
+  const [trapSummary, setTrapSummary] = useState<any[]>([]);
 
   // Temperature controller status
   const [tempStatus, setTempStatus] = useState({
@@ -105,8 +105,8 @@ export const DLTSMeasurement = () => {
 
   const generateDLTSResults = () => {
     // Generate DLTS spectrum with multiple traps
-    const spectrum = [];
-    const temps = [];
+    const spectrum: any[] = [];
+    const temps: any[] = [];
     
     for (let T = 77; T <= 400; T += 2) {
       temps.push(T);
@@ -140,7 +140,7 @@ export const DLTSMeasurement = () => {
     setDltsSpectrum(spectrum);
     
     // Generate Arrhenius plot data
-    const arrhenius = [];
+    const arrhenius: any[] = [];
     const rateWindows = [20, 50, 100, 200, 500];
     
     traps.forEach(trap => {
@@ -567,7 +567,7 @@ export const DLTSMeasurement = () => {
 export const EBICMapping = () => {
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<any>(null);
   const canvasRef = useRef(null);
   const overlayCanvasRef = useRef(null);
   
@@ -583,8 +583,8 @@ export const EBICMapping = () => {
   });
 
   const [viewMode, setViewMode] = useState('ebic');
-  const [selectedDefect, setSelectedDefect] = useState(null);
-  const [lineProfile, setLineProfile] = useState([]);
+  const [selectedDefect, setSelectedDefect] = useState<any>(null);
+  const [lineProfile, setLineProfile] = useState<any[]>([]);
   const [showColorBar, setShowColorBar] = useState(true);
   const [contrastMode, setContrastMode] = useState('auto');
 
@@ -619,7 +619,7 @@ export const EBICMapping = () => {
     
     // Simulate junction position
     const junctionX = width / 2;
-    const defects = [];
+    const defects: any[] = [];
     
     // Generate random defects
     for (let i = 0; i < 5; i++) {
@@ -679,7 +679,7 @@ export const EBICMapping = () => {
     ctx.putImageData(imageData, 0, 0);
     
     // Generate line profile
-    const profile = [];
+    const profile: any[] = [];
     for (let i = 0; i < 100; i++) {
       const distance = i * parseFloat(config.scanArea.split('x')[0]) / 100;
       const current = 100 * Math.exp(-distance / 45) + (Math.random() - 0.5) * 5;
@@ -1133,7 +1133,7 @@ export const EBICMapping = () => {
 export const PCDMeasurement = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [measurementMode, setMeasurementMode] = useState('transient'); // transient, qsspc
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<any>(null);
   const [calibrationStatus, setCalibrationStatus] = useState('ready');
   
   const [config, setConfig] = useState({
@@ -1150,9 +1150,9 @@ export const PCDMeasurement = () => {
     measurementPoints: '100'
   });
 
-  const [decayData, setDecayData] = useState([]);
-  const [injectionData, setInjectionData] = useState([]);
-  const [qsspcData, setQsspcData] = useState([]);
+  const [decayData, setDecayData] = useState<any[]>([]);
+  const [injectionData, setInjectionData] = useState<any[]>([]);
+  const [qsspcData, setQsspcData] = useState<any[]>([]);
 
   const handleStartMeasurement = async () => {
     setIsRunning(true);
@@ -1172,8 +1172,8 @@ export const PCDMeasurement = () => {
   const generateTransientData = () => {
     // Generate photoconductance decay
     const tau = 100e-6; // 100 µs lifetime
-    const data = [];
-    const lifetimeData = [];
+    const data: any[] = [];
+    const lifetimeData: any[] = [];
     
     for (let i = 0; i < 100; i++) {
       const t = Math.pow(10, -6 + i * 4 / 100); // Log scale from 1µs to 10ms
@@ -1192,7 +1192,7 @@ export const PCDMeasurement = () => {
     setDecayData(data);
     
     // Generate injection-dependent lifetime
-    const injData = [];
+    const injData: any[] = [];
     for (let i = 0; i < 50; i++) {
       const injection = Math.pow(10, 13 + i * 4 / 50);
       const tauEff = 100 / (1 + injection / 1e16); // Simplified SRH
@@ -1222,7 +1222,7 @@ export const PCDMeasurement = () => {
 
   const generateQSSPCData = () => {
     // Generate quasi-steady-state data
-    const data = [];
+    const data: any[] = [];
     
     for (let i = 0; i < 100; i++) {
       const photonFlux = Math.pow(10, 12 + i * 6 / 100);
@@ -1240,7 +1240,7 @@ export const PCDMeasurement = () => {
     setQsspcData(data);
     
     // Generate injection-dependent lifetime
-    const injData = [];
+    const injData: any[] = [];
     for (let i = 0; i < 50; i++) {
       const injection = Math.pow(10, 13 + i * 4 / 50);
       const tauEff = 100 / (1 + injection / 1e16 + injection * injection / 1e32); // Include Auger

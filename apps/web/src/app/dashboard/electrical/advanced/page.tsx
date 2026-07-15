@@ -26,7 +26,7 @@ import {
 export const EBICMappingComplete = () => {
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<any>(null);
   const canvasRef = useRef(null);
   
   const [config, setConfig] = useState({
@@ -40,8 +40,8 @@ export const EBICMappingComplete = () => {
   });
 
   const [viewMode, setViewMode] = useState('ebic');
-  const [selectedDefect, setSelectedDefect] = useState(null);
-  const [lineProfile, setLineProfile] = useState([]);
+  const [selectedDefect, setSelectedDefect] = useState<any>(null);
+  const [lineProfile, setLineProfile] = useState<any[]>([]);
 
   const handleStartScan = async () => {
     setIsScanning(true);
@@ -113,7 +113,7 @@ export const EBICMappingComplete = () => {
     ctx.putImageData(imageData, 0, 0);
     
     // Generate line profile
-    const profile = [];
+    const profile: any[] = [];
     for (let i = 0; i < 100; i++) {
       const distance = i * 0.5;
       const current = 100 * Math.exp(-distance / 45);
@@ -401,7 +401,7 @@ export const EBICMappingComplete = () => {
 export const PCDMeasurement = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [measurementMode, setMeasurementMode] = useState('transient'); // transient, qsspc
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<any>(null);
   
   const [config, setConfig] = useState({
     mode: 'transient',
@@ -414,8 +414,8 @@ export const PCDMeasurement = () => {
     surfaceCondition: 'passivated'
   });
 
-  const [decayData, setDecayData] = useState([]);
-  const [injectionData, setInjectionData] = useState([]);
+  const [decayData, setDecayData] = useState<any[]>([]);
+  const [injectionData, setInjectionData] = useState<any[]>([]);
 
   const handleStartMeasurement = async () => {
     setIsRunning(true);
@@ -433,7 +433,7 @@ export const PCDMeasurement = () => {
   const generateTransientData = () => {
     // Generate photoconductance decay
     const tau = 100e-6; // 100 µs lifetime
-    const data = [];
+    const data: any[] = [];
     
     for (let i = 0; i < 200; i++) {
       const time = i * 5e-6; // 5 µs steps
@@ -469,7 +469,7 @@ export const PCDMeasurement = () => {
 
   const generateQSSPCData = () => {
     // Generate injection-dependent lifetime
-    const data = [];
+    const data: any[] = [];
     
     for (let i = 0; i < 50; i++) {
       const injection = Math.pow(10, 13 + i * 0.08); // Log scale from 1e13 to 1e17

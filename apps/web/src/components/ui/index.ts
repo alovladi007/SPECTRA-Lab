@@ -1,0 +1,22 @@
+// Barrel for the UI primitives. src/components/lims/index.tsx (and any
+// future consumer) imports from '@/components/ui' — this module did not
+// exist, which was both a tsc TS2307 and a real unresolved import.
+export * from './alert'
+export * from './badge'
+export * from './button'
+export * from './card'
+export * from './checkbox'
+export * from './dialog'
+export * from './input'
+export * from './label'
+export * from './progress'
+export * from './scroll-area'
+export * from './select'
+export * from './separator'
+export * from './Skeleton'
+export * from './slider'
+export * from './switch'
+export * from './table'
+export * from './tabs'
+export * from './textarea'
+export * from './tooltip'

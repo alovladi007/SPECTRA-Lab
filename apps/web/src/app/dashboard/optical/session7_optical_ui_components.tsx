@@ -38,12 +38,12 @@ import {
 
 const UVVisNIRInterface = () => {
   // State management
-  const [spectrumData, setSpectrumData] = useState(null);
-  const [processedData, setProcessedData] = useState(null);
-  const [taucPlot, setTaucPlot] = useState(null);
+  const [spectrumData, setSpectrumData] = useState<any>(null);
+  const [processedData, setProcessedData] = useState<any>(null);
+  const [taucPlot, setTaucPlot] = useState<any>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [activeTab, setActiveTab] = useState('measurement');
-  const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedFile, setSelectedFile] = useState<any>(null);
   
   // Measurement parameters
   const [measurementParams, setMeasurementParams] = useState({
@@ -68,8 +68,8 @@ const UVVisNIRInterface = () => {
   });
   
   // Band gap results
-  const [bandGapResults, setBandGapResults] = useState(null);
-  const [opticalConstants, setOpticalConstants] = useState(null);
+  const [bandGapResults, setBandGapResults] = useState<any>(null);
+  const [opticalConstants, setOpticalConstants] = useState<any>(null);
   
   // File upload handler
   const handleFileUpload = (event) => {
@@ -85,7 +85,7 @@ const UVVisNIRInterface = () => {
   const parseSpectrumFile = async (file) => {
     const text = await file.text();
     const lines = text.split('\n');
-    const data = [];
+    const data: any[] = [];
     
     for (const line of lines) {
       const parts = line.split(/[,\t\s]+/);
@@ -766,10 +766,10 @@ const UVVisNIRInterface = () => {
 
 const FTIRInterface = () => {
   // State management
-  const [spectrumData, setSpectrumData] = useState(null);
-  const [processedData, setProcessedData] = useState(null);
-  const [peaks, setPeaks] = useState([]);
-  const [functionalGroups, setFunctionalGroups] = useState([]);
+  const [spectrumData, setSpectrumData] = useState<any>(null);
+  const [processedData, setProcessedData] = useState<any>(null);
+  const [peaks, setPeaks] = useState<any[]>([]);
+  const [functionalGroups, setFunctionalGroups] = useState<any[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [activeTab, setActiveTab] = useState('measurement');
   
