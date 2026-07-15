@@ -39,7 +39,10 @@ from sqlalchemy import (
     Integer,
     String,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+# Cross-dialect shims (Phase 4.1): PG UUID/JSONB natively, String(36)/
+# JSON on SQLite so test fixtures can create the full shared metadata.
+from services.shared.db.types import JSONBCompat as JSONB, UUIDCompat as UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 

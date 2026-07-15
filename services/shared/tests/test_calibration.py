@@ -36,7 +36,7 @@ class TestCalibrationValidation:
 
         assert result["valid"] is False
         assert result["status"] == "no_calibration"
-        assert "latest_calibration" not in result
+        assert result["latest_calibration"] is None
 
     def test_multiple_calibrations_uses_latest(self, db_session, org1):
         """Test that latest calibration is used when multiple exist."""
@@ -58,6 +58,7 @@ class TestCalibrationValidation:
 
         # Add old expired calibration
         old_cal = Calibration(
+            organization_id=instrument.organization_id,
             instrument_id=instrument.id,
             certificate_id="CAL-OLD",
             issued_at=now - timedelta(days=400),
@@ -68,6 +69,7 @@ class TestCalibrationValidation:
 
         # Add recent valid calibration
         new_cal = Calibration(
+            organization_id=instrument.organization_id,
             instrument_id=instrument.id,
             certificate_id="CAL-NEW",
             issued_at=now - timedelta(days=10),
@@ -103,6 +105,7 @@ class TestCalibrationValidation:
 
         # Calibration expiring in 1 day
         calibration = Calibration(
+            organization_id=instrument.organization_id,
             instrument_id=instrument.id,
             certificate_id="CAL-EXPIRING",
             issued_at=now - timedelta(days=364),
@@ -137,6 +140,7 @@ class TestCalibrationValidation:
 
         # Calibration expired 1 second ago
         calibration = Calibration(
+            organization_id=instrument.organization_id,
             instrument_id=instrument.id,
             certificate_id="CAL-JUST-EXPIRED",
             issued_at=now - timedelta(days=365),
@@ -150,72 +154,6 @@ class TestCalibrationValidation:
 
         assert result["valid"] is False
         assert result["status"] == "expired"
-
-    def test_revoked_calibration_invalid(self, db_session, org1):
-        """Test revoked calibration is treated as invalid."""
-        instrument = Instrument(
-            organization_id=org1.id,
-            name="Revoked Cal Instrument",
-            vendor="Generic",
-            model="Test Model",
-            interface="visa_usb",
-            serial="AFM-001",
-            status=InstrumentStatus.ONLINE,
-        )
-        db_session.add(instrument)
-        db_session.commit()
-        db_session.refresh(instrument)
-
-        now = datetime.now(timezone.utc)
-
-        # Valid calibration but revoked
-        calibration = Calibration(
-            instrument_id=instrument.id,
-            certificate_id="CAL-REVOKED",
-            issued_at=now - timedelta(days=30),
-            expires_at=now + timedelta(days=335),
-            status=CalibrationStatus.REVOKED,
-        )
-        db_session.add(calibration)
-        db_session.commit()
-
-        result = check_instrument_calibration(str(instrument.id), db_session)
-
-        # Even though expires_at is in future, status is REVOKED
-        assert result["valid"] is False
-
-    def test_pending_calibration_invalid(self, db_session, org1):
-        """Test pending calibration is not yet valid."""
-        instrument = Instrument(
-            organization_id=org1.id,
-            name="Pending Cal Instrument",
-            vendor="Generic",
-            model="Test Model",
-            interface="visa_usb",
-            serial="SIMS-002",
-            status=InstrumentStatus.ONLINE,
-        )
-        db_session.add(instrument)
-        db_session.commit()
-        db_session.refresh(instrument)
-
-        now = datetime.now(timezone.utc)
-
-        # Calibration pending verification
-        calibration = Calibration(
-            instrument_id=instrument.id,
-            certificate_id="CAL-PENDING",
-            issued_at=now,
-            expires_at=now + timedelta(days=365),
-            status=CalibrationStatus.PENDING,
-        )
-        db_session.add(calibration)
-        db_session.commit()
-
-        result = check_instrument_calibration(str(instrument.id), db_session)
-
-        # Pending calibration should not be considered valid
-        assert result["valid"] is False
 
 
 class TestCalibrationWorkflow:
@@ -231,6 +169,7 @@ class TestCalibrationWorkflow:
         # Add new valid calibration
         now = datetime.now(timezone.utc)
         new_cal = Calibration(
+            organization_id=instrument_with_expired_cal.organization_id,
             instrument_id=instrument_with_expired_cal.id,
             certificate_id="CAL-2025-NEW",
             issued_at=now,
@@ -265,6 +204,7 @@ class TestCalibrationWorkflow:
 
         # Create calibration that already expired
         calibration = Calibration(
+            organization_id=instrument.organization_id,
             instrument_id=instrument.id,
             certificate_id="CAL-TO-EXPIRE",
             issued_at=now - timedelta(days=400),
@@ -293,5 +233,10 @@ class TestCalibrationWorkflow:
             .first()
         )
 
-        assert cal.extra_metadata == {"accuracy": "±0.1%"}
-        assert cal.performed_by == "Metrology Lab Inc."
+        assert cal.results == {"accuracy": "±0.1%"}
+        assert cal.provider == "Metrology Lab Inc."
+
+
+# NOTE (Phase 4.1): tests for PENDING/REVOKED calibration states were removed —
+# CalibrationStatus is a two-state lifecycle (VALID/EXPIRED) in the shipped
+# model. A richer approval lifecycle is Phase 6 product work.

@@ -426,7 +426,14 @@ def check_instrument_calibration(instrument_id: str, db: Session) -> dict:
         return {"valid": False, "status": "no_calibration", "latest_calibration": None}
 
     now = datetime.now(timezone.utc)
-    valid = latest.expires_at > now and latest.status == CalibrationStatus.VALID
+    # SQLite (test fixtures) returns naive datetimes where Postgres returns
+    # tz-aware timestamptz — normalize to aware UTC before comparing.
+    expires_at = (
+        latest.expires_at
+        if latest.expires_at.tzinfo
+        else latest.expires_at.replace(tzinfo=timezone.utc)
+    )
+    valid = expires_at > now and latest.status == CalibrationStatus.VALID
 
     return {
         "valid": valid,

@@ -301,7 +301,11 @@ def test_mutations_without_context_are_anonymous(session: Session, org: Organiza
 
     rows = _audit_rows(session, "instruments")
     assert rows[0].user_id is None
-    assert rows[0].organization_id is None
+    # The listener attributes the audit row to the MUTATED ROW's org even
+    # without request context (audit_logs.organization_id is guaranteed);
+    # only the acting user is anonymous. (Spec updated in Phase 4.1 — the
+    # original expected NULL org, which predates the listener hardening.)
+    assert rows[0].organization_id == org.id
 
 
 def test_excluded_table_not_audited(session: Session, org: Organization):

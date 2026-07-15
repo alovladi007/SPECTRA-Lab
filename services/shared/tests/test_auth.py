@@ -202,7 +202,7 @@ class TestAuthIntegration:
         user = User(
             organization_id=org1.id,
             email="newengineer@acme.com",
-            full_name="New Engineer",
+            name="New Engineer",
             role=UserRole.ENGINEER,
             password_hash=hash_password(password),
             is_active=True,
@@ -257,7 +257,7 @@ class TestAuthIntegration:
         user = User(
             organization_id=org1.id,
             email="oidc@acme.com",
-            full_name="OIDC User",
+            name="OIDC User",
             role=UserRole.VIEWER,
             password_hash=None,  # OIDC users don't have passwords
             is_active=True,

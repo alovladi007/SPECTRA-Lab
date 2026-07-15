@@ -117,20 +117,28 @@ jobs:
         run: |
           pytest services/analysis/tests/unit -v --cov --cov-report=xml --cov-report=term
 
-      # process_control broker-resilience tests. The full pc tree can't run in
-      # CI yet (its SQLAlchemy models use raw UUID columns that don't compile on
-      # SQLite), but these two suites are self-contained — they mount routers on
-      # a throwaway app over the in-memory JobStore and touch NO database. Their
-      # only pc-specific transitive dep is kombu (pulled by celery, in root
-      # reqs). Run as a separate --no-cov process so the broker-outage
-      # regressions (submit/cancel must survive a dead broker; #103/#106) gate.
-      - name: Run process_control resilience tests
+      # Phase 4.1: the FULL pc unit tree runs now that its models use the
+      # cross-dialect type shims (the raw postgresql.UUID imports were the
+      # only thing keeping all 437 tests dormant). Five files with known
+      # physics/controller spec-vs-implementation disagreements are excluded
+      # and tracked for Phase 4.4:
+      #   test_ion_controllers.py (23), test_ion_range.py (12),
+      #   test_rtp_thermal.py (5), test_rtp_controllers.py (2),
+      #   (equipment_manager's async-flaky handler-exit test is skip-marked in-file)
+      - name: Run process_control unit tests
+        working-directory: services/process_control
         run: |
-          pytest services/process_control/tests/unit/test_jobs_cancel_resilience.py \
-                 services/process_control/tests/unit/test_ion_rtp_submit_resilience.py \
-                 services/process_control/tests/unit/test_safety_endpoints_auth.py \
-                 services/process_control/tests/unit/test_jobstore_db.py \
-                 -v --no-cov
+          pytest tests/unit --no-cov -q \
+                 --ignore=tests/unit/test_ion_controllers.py \
+                 --ignore=tests/unit/test_ion_range.py \
+                 --ignore=tests/unit/test_rtp_thermal.py \
+                 --ignore=tests/unit/test_rtp_controllers.py
+
+      # Phase 4.1: the shared library's own suite (guards/tenancy/audit/auth/
+      # calibration — the platform's security seams) ran NOWHERE before.
+      - name: Run shared library tests
+        run: |
+          pytest services/shared/tests --no-cov -q
 
       # Codecov upload removed: this repo has no CODECOV_TOKEN, and codecov's
       # tokenless upload is now rejected ("Token required - not valid tokenless
@@ -225,6 +233,15 @@ jobs:
           REDIS_URL: redis://localhost:6379/0
         run: |
           pytest services/lims/tests -v --no-cov
+
+      # Phase 4.1: pc integration suite (19 tests — jobs API + WS flows).
+      - name: Run process_control integration tests
+        working-directory: services/process_control
+        env:
+          DATABASE_URL: postgresql://spectra:spectra_test_password@localhost:5432/spectra_test
+          REDIS_URL: redis://localhost:6379/0
+        run: |
+          pytest tests/integration --no-cov -q
 
   # ============================================================================
   # Security Scanning

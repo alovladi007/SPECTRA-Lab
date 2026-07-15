@@ -4,7 +4,10 @@ Track calibration records, schedules, and compliance status
 """
 
 from sqlalchemy import Column, String, Integer, Text, DateTime, Index, Enum as SQLEnum
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+
+# Cross-dialect shims (Phase 4.1): PG UUID/JSONB natively, String(36)/
+# JSON on SQLite so test fixtures can create the full shared metadata.
+from services.shared.db.types import JSONBCompat as JSONB, UUIDCompat as UUID
 from sqlalchemy.sql import func
 from sqlalchemy.ext.hybrid import hybrid_property
 from enum import Enum
