@@ -21,7 +21,7 @@ export const MOSFETCharacterization = () => {
   const [deviceType, setDeviceType] = useState('n-mos');
   const [measurementType, setMeasurementType] = useState('transfer');
   const [isRunning, setIsRunning] = useState(false);
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<any>(null);
   
   const [config, setConfig] = useState({
     width: '10',
@@ -34,8 +34,8 @@ export const MOSFETCharacterization = () => {
     temperature: '300'
   });
 
-  const [transferData, setTransferData] = useState([]);
-  const [outputData, setOutputData] = useState([]);
+  const [transferData, setTransferData] = useState<any[]>([]);
+  const [outputData, setOutputData] = useState<any[]>([]);
 
   const handleRunMeasurement = async () => {
     setIsRunning(true);
@@ -43,7 +43,7 @@ export const MOSFETCharacterization = () => {
     // Simulate measurement and data generation
     setTimeout(() => {
       // Generate transfer curve data
-      const data = [];
+      const data: any[] = [];
       const vgsStart = parseFloat(config.vgsStart);
       const vgsStop = parseFloat(config.vgsStop);
       const vgsStep = parseFloat(config.vgsStep);
@@ -333,7 +333,7 @@ export const CVProfiling = () => {
   const [deviceType, setDeviceType] = useState('mos');
   const [substrateType, setSubstrateType] = useState('n-type');
   const [isRunning, setIsRunning] = useState(false);
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<any>(null);
 
   const [config, setConfig] = useState({
     frequency: '1e6',
@@ -344,17 +344,17 @@ export const CVProfiling = () => {
     temperature: '300'
   });
 
-  const [cvData, setCvData] = useState([]);
-  const [mottSchottkyData, setMottSchottkyData] = useState([]);
-  const [dopingProfileData, setDopingProfileData] = useState([]);
+  const [cvData, setCvData] = useState<any[]>([]);
+  const [mottSchottkyData, setMottSchottkyData] = useState<any[]>([]);
+  const [dopingProfileData, setDopingProfileData] = useState<any[]>([]);
 
   const handleRunMeasurement = async () => {
     setIsRunning(true);
 
     setTimeout(() => {
       // Generate C-V data
-      const cv = [];
-      const ms = [];
+      const cv: any[] = [];
+      const ms: any[] = [];
       const vStart = parseFloat(config.vStart);
       const vStop = parseFloat(config.vStop);
       const vStep = parseFloat(config.vStep);
@@ -387,7 +387,7 @@ export const CVProfiling = () => {
       setMottSchottkyData(ms);
       
       // Generate doping profile
-      const doping = [];
+      const doping: any[] = [];
       for (let depth = 0; depth < 2; depth += 0.05) {
         doping.push({
           depth: depth,
@@ -699,17 +699,17 @@ export const BJTCharacterization = () => {
   const [transistorType, setTransistorType] = useState('npn');
   const [measurementType, setMeasurementType] = useState('gummel');
   const [isRunning, setIsRunning] = useState(false);
-  const [results, setResults] = useState(null);
+  const [results, setResults] = useState<any>(null);
 
-  const [gummelData, setGummelData] = useState([]);
-  const [outputData, setOutputData] = useState([]);
+  const [gummelData, setGummelData] = useState<any[]>([]);
+  const [outputData, setOutputData] = useState<any[]>([]);
 
   const handleRunMeasurement = async () => {
     setIsRunning(true);
 
     setTimeout(() => {
       // Generate Gummel plot data
-      const gummel = [];
+      const gummel: any[] = [];
       for (let vbe = 0; vbe <= 0.8; vbe += 0.01) {
         const ic = 1e-3 * Math.exp(vbe / 0.026);
         const ib = ic / 100; // Beta = 100
@@ -725,7 +725,7 @@ export const BJTCharacterization = () => {
       setGummelData(gummel);
 
       // Generate output characteristics
-      const output = [];
+      const output: any[] = [];
       const ibValues = [10e-6, 20e-6, 30e-6, 40e-6];
       
       for (let ibIndex = 0; ibIndex < ibValues.length; ibIndex++) {
