@@ -116,7 +116,7 @@ export const FAIRExportButton: React.FC<FAIRExportButtonProps> = ({
   datasetType,
   defaultTitle,
   onExport,
-  apiEndpoint = 'http://localhost:8002'
+  apiEndpoint = ''
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
@@ -194,7 +194,7 @@ export const FAIRExportButton: React.FC<FAIRExportButtonProps> = ({
     }
 
     try {
-      const response = await fetch(`${apiEndpoint}/api/export/fair`, {
+      const response = await fetch(`${apiEndpoint}/api/v1/fair/export`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

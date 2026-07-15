@@ -56,7 +56,7 @@ export default function ResultsDeepDivePage() {
   const { data: results, isLoading } = useQuery({
     queryKey: ["cvd-results", resultId],
     queryFn: async () => {
-      const response = await fetch(`http://localhost:8001/api/cvd/results/${resultId}`);
+      const response = await fetch(`/api/v1/cvd/results/${resultId}`);
       if (!response.ok) throw new Error("Failed to fetch results");
       return response.json();
     },

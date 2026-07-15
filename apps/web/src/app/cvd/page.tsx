@@ -41,7 +41,7 @@ export default function CVDOverviewPage() {
   const { data: overview, isLoading } = useQuery({
     queryKey: ["cvd-overview"],
     queryFn: async () => {
-      const response = await fetch("http://localhost:8001/api/cvd/overview");
+      const response = await fetch("/api/v1/cvd/overview");
       if (!response.ok) throw new Error("Failed to fetch overview");
       return response.json();
     },
@@ -52,7 +52,7 @@ export default function CVDOverviewPage() {
   const { data: alerts } = useQuery({
     queryKey: ["cvd-alerts"],
     queryFn: async () => {
-      const response = await fetch("http://localhost:8001/api/cvd/alerts?limit=10");
+      const response = await fetch("/api/v1/cvd/alerts?limit=10");
       if (!response.ok) throw new Error("Failed to fetch alerts");
       return response.json();
     },

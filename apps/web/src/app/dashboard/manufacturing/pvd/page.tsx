@@ -215,7 +215,7 @@ function PVDSystemStatus() {
       ) : null}
       <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
         <p className="text-sm text-blue-800 dark:text-blue-300">
-          <strong>API Endpoint:</strong> <code>http://localhost:8001/api/pvd/</code>
+          <strong>API Endpoint:</strong> <code>/api/pvd/</code>
         </p>
       </div>
     </>

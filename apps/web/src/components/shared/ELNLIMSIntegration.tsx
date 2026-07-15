@@ -103,13 +103,13 @@ const availablePlatforms: ELNPlatform[] = [
   {
     id: 'labware',
     name: 'LabWare LIMS',
-    endpoint: 'http://localhost:8002',
+    endpoint: '/api/v1/lims',
     supported_features: ['samples', 'custody', 'qc', 'coa']
   },
   {
     id: 'local',
     name: 'SPECTRA Lab (Local)',
-    endpoint: 'http://localhost:8002',
+    endpoint: '/api/v1/lims',
     supported_features: ['entries', 'custody', 'recipes', 'signatures', 'samples']
   }
 ]
