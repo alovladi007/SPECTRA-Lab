@@ -573,13 +573,21 @@ class HsmsServer:
         if self._server is None:
             return
         self._server.close()
-        await self._server.wait_closed()
+        # Close live connections BEFORE awaiting wait_closed(): since
+        # Python 3.12 (gh-79033) wait_closed also waits for the per-
+        # connection handler coroutines to finish — and those only end
+        # when their connection closes. The old order (wait first,
+        # close after) deadlocked server shutdown on 3.12+ whenever any
+        # client was still connected. Caught by
+        # test_server_stop_closes_all_connections the day the dormant
+        # pc suite was woken (Phase 4.1).
         if self._connections:
             await asyncio.gather(
                 *(conn.close() for conn in list(self._connections)),
                 return_exceptions=True,
             )
         self._connections.clear()
+        await self._server.wait_closed()
         self._server = None
 
     async def _on_accept(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
