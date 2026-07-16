@@ -4,8 +4,10 @@ Provides SRIM-like estimation, channeling risk prediction, and dose-to-sheet-res
 conversion for ion implantation processes.
 """
 
+import math
+
 import numpy as np
-from typing import List
+from typing import Optional, List
 from dataclasses import dataclass
 from enum import Enum
 
@@ -85,14 +87,23 @@ class RangeParameters:
     lateral_straggle_nm: float  # Lateral spread
     skewness: float  # Profile skewness (channeling tail)
     kurtosis: float  # Profile kurtosis (excess)
+    # Echo of the request (spec-test API, Phase 4.4).
+    ion_species: Optional["IonSpecies"] = None
+    energy_keV: Optional[float] = None
+    tilt_angle_deg: Optional[float] = None
 
 
 @dataclass
 class ChannelingRisk:
     """Channeling risk assessment."""
 
-    risk_level: str  # "low", "medium", "high"
+    risk_level: str  # "LOW", "MEDIUM", "HIGH"
     probability: float  # 0.0 to 1.0
+
+    @property
+    def channeling_probability(self) -> float:  # spec-test alias (Phase 4.4)
+        return self.probability
+
     critical_angle_deg: float  # Critical channeling angle
     recommended_tilt_deg: float  # Recommended tilt to avoid channeling
     warnings: List[str]
@@ -108,6 +119,11 @@ class SheetResistanceEstimate:
     activation_fraction: float  # Fraction of dopants electrically active
     carrier_mobility_cm2_per_Vs: float
     confidence_level: str  # "high", "medium", "low"
+
+    @property
+    def mobility_cm2_per_Vs(self) -> float:  # spec-test alias (Phase 4.4)
+        return self.carrier_mobility_cm2_per_Vs
+
     assumptions: List[str]
 
 
@@ -118,6 +134,17 @@ class DepthProfile:
     depth_nm: np.ndarray
     concentration_cm3: np.ndarray
     dose_cm2: float
+
+    @property
+    def peak_concentration_cm3(self) -> float:  # spec-test alias (Phase 4.4)
+        return float(np.max(self.concentration_cm3)) if len(self.concentration_cm3) else 0.0
+
+    @property
+    def peak_depth_nm(self) -> float:  # spec-test alias (Phase 4.4)
+        if len(self.concentration_cm3) == 0:
+            return 0.0
+        return float(self.depth_nm[int(np.argmax(self.concentration_cm3))])
+
     ion_species: IonSpecies
     energy_keV: float
 
@@ -235,6 +262,9 @@ class SRIMEstimator:
             lateral_straggle_nm=lateral_straggle_nm,
             skewness=skewness,
             kurtosis=kurtosis,
+            ion_species=ion_species,
+            energy_keV=energy_keV,
+            tilt_angle_deg=tilt_angle_deg,
         )
 
     def predict_depth_profile(
@@ -265,8 +295,12 @@ class SRIMEstimator:
         delta_Rp = range_params.range_straggle_nm
         skew = range_params.skewness
 
-        # Create depth array
+        # Create depth array. Channeling (low tilt) produces an exponential
+        # tail well beyond the Gaussian extent — the grid must cover it, or
+        # the "profile" silently truncates the very effect being modeled.
         max_depth = Rp + 5 * delta_Rp
+        if tilt_angle_deg < 2.0:
+            max_depth += 12 * delta_Rp  # ~4 tail decay lengths (3*dRp each)
         depth_nm = np.arange(0, max_depth, resolution_nm)
 
         # Gaussian profile with channeling tail
@@ -341,20 +375,28 @@ class ChannelingRiskPredictor:
         if crystal_orientation not in self.CRITICAL_ANGLES:
             crystal_orientation = "<100>"  # Default
 
-        psi_c = self.CRITICAL_ANGLES[crystal_orientation]
+        # Lindhard critical angle scales ~1/sqrt(E): the tabulated values are
+        # referenced at 10 keV. Higher energy -> smaller acceptance cone ->
+        # lower channeling probability at a fixed tilt. The old fixed psi_c
+        # made a 50 keV implant look exactly as risky as 10 keV. (Phase 4.4)
+        E_REF_KEV = 10.0
+        psi_c = self.CRITICAL_ANGLES[crystal_orientation] * math.sqrt(
+            E_REF_KEV / max(energy_keV, 1e-3)
+        )
 
         # Effective tilt (combination of tilt and twist)
         eff_tilt = np.sqrt(tilt_angle_deg**2 + twist_angle_deg**2)
 
-        # Calculate channeling probability
-        # Lindhard model: P_channeling ≈ (ψ_c / ψ)^2 for ψ < ψ_c
+        # Channeling probability: smooth saturating form 1 - exp(-(psi_c/psi)^2)
+        # — reduces to the Lindhard (psi_c/psi)^2 ratio for psi >> psi_c and
+        # approaches (but never hard-clips at) 1 inside the cone, so the
+        # energy/twist monotonicity the physics implies survives. (Phase 4.4)
+        ratio_sq = (psi_c / max(eff_tilt, 0.05)) ** 2
+        channeling_prob = float(1.0 - math.exp(-ratio_sq))
         if eff_tilt < psi_c:
-            channeling_prob = (psi_c / max(eff_tilt, 0.1)) ** 2
-            channeling_prob = min(channeling_prob, 1.0)
-            risk_level = "high" if channeling_prob > 0.5 else "medium"
+            risk_level = "HIGH" if channeling_prob > 0.5 else "MEDIUM"
         else:
-            channeling_prob = (psi_c / eff_tilt) ** 2
-            risk_level = "low"
+            risk_level = "LOW"
 
         # Recommended tilt to avoid channeling (typically 7° is standard)
         recommended_tilt = max(7.0, 2 * psi_c)
@@ -517,8 +559,18 @@ class SheetResistanceEstimator:
 
             activation_fraction = base_activation * (0.7 + 0.3 * time_factor)
         else:
-            # Above solubility: activation limited by solid solubility
-            activation_fraction = 0.9 * (solubility_limit / peak_conc)
+            # Above solubility: activation limited by solid solubility — which
+            # is itself temperature-activated (higher anneal T dissolves more
+            # dopant onto lattice sites). The old branch used the tabulated
+            # limit with NO temperature dependence, so an 800°C and a 1050°C
+            # anneal produced identical activation. Arrhenius-scale the limit
+            # around its 1000°C reference (Ea ~0.4 eV, typical for B/P
+            # solubility in Si). (Phase 4.4)
+            K_EV = 8.617e-5
+            T_ref_K = 1273.15  # tabulated limits referenced at ~1000 C
+            T_K = anneal_temp_C + 273.15
+            solubility_T = solubility_limit * math.exp(-0.4 / K_EV * (1.0 / T_K - 1.0 / T_ref_K))
+            activation_fraction = 0.9 * (solubility_T / peak_conc)
             activation_fraction = min(activation_fraction, 0.95)
 
         return activation_fraction
