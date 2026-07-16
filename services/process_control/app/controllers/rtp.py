@@ -51,6 +51,11 @@ class PIDState:
     integral: float = 0.0
     previous_error: float = 0.0
     previous_setpoint: float = 0.0
+    # False until the first update() has seeded previous_error/_setpoint —
+    # derivative and feed-forward are undefined on the first sample and
+    # computing them against the zero-initialized state produced a large
+    # spurious output kick at controller start (Phase 4.4).
+    initialized: bool = False
     saturated: bool = False
 
     # History for analysis
@@ -228,17 +233,18 @@ class PIDController:
 
         I = self.gains.Ki * self.state.integral
 
-        # Derivative term (on error)
-        if dt > 0:
+        # Derivative term (on error). No derivative on the FIRST sample:
+        # previous_error is arbitrary initialization, not a measurement.
+        if dt > 0 and self.state.initialized:
             derivative = (error - self.state.previous_error) / dt
         else:
             derivative = 0.0
 
         D = self.gains.Kd * derivative
 
-        # Feed-forward (derivative of setpoint)
+        # Feed-forward (derivative of setpoint) — same first-sample rule.
         FF = 0.0
-        if self.gains.enable_feedforward and dt > 0:
+        if self.gains.enable_feedforward and dt > 0 and self.state.initialized:
             setpoint_derivative = (setpoint - self.state.previous_setpoint) / dt
             FF = self.gains.feedforward_gain * setpoint_derivative
 
@@ -254,6 +260,7 @@ class PIDController:
         # Update state
         self.state.previous_error = error
         self.state.previous_setpoint = setpoint
+        self.state.initialized = True
 
         # Record history
         self.state.error_history.append(error)

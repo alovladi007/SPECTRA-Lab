@@ -249,6 +249,24 @@ class RTPThermalPlant:
         Returns:
             Updated ThermalState
         """
+        # Numerical stability (Phase 4.4): the radiative T^4 loss makes this
+        # system STIFF — explicit Euler at dt=1 s oscillates then explodes to
+        # NaN within a few steps of lamp turn-off. Sub-step internally at a
+        # stable resolution; callers keep their coarse dt.
+        MAX_STABLE_DT = 0.05
+        if dt > MAX_STABLE_DT:
+            n_sub = int(np.ceil(dt / MAX_STABLE_DT))
+            sub_dt = dt / n_sub
+            for _ in range(n_sub):
+                self.update(
+                    sub_dt,
+                    lamp_powers_pct,
+                    ambient_temp_C=ambient_temp_C,
+                    gas_flow_sccm=gas_flow_sccm,
+                    chamber_pressure_Pa=chamber_pressure_Pa,
+                )
+            return self.state
+
         if ambient_temp_C is not None:
             self.ambient_temp_C = ambient_temp_C
         if chamber_pressure_Pa is not None:
