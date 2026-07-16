@@ -4,6 +4,8 @@ Provides dose integration, scan uniformity correction, R2R control,
 and fault detection & classification (FDC) for ion implantation.
 """
 
+import math
+
 import numpy as np
 from typing import Dict, List, Tuple, Optional, Deque
 from dataclasses import dataclass, field
@@ -46,6 +48,22 @@ class UniformityMap:
     edge_rolloff_pct: float
     measurement_timestamp: float
 
+    # Spec-test aliases (Phase 4.4): dose-weighted centroid of the map —
+    # zero for a centered beam, sign = shift direction.
+    @property
+    def centroid_x_mm(self) -> float:
+        total = float(np.sum(self.relative_dose))
+        if total == 0:
+            return 0.0
+        return float(np.sum(self.x_positions_mm * self.relative_dose) / total)
+
+    @property
+    def centroid_y_mm(self) -> float:
+        total = float(np.sum(self.relative_dose))
+        if total == 0:
+            return 0.0
+        return float(np.sum(self.y_positions_mm * self.relative_dose) / total)
+
 
 @dataclass
 class ScanCorrectionParameters:
@@ -55,6 +73,16 @@ class ScanCorrectionParameters:
     y_amplitude_correction: float
     x_steering_offset_mm: float  # Additive offset
     y_steering_offset_mm: float
+
+    # Spec-test aliases (Phase 4.4).
+    @property
+    def steering_x_mm(self) -> float:
+        return self.x_steering_offset_mm
+
+    @property
+    def steering_y_mm(self) -> float:
+        return self.y_steering_offset_mm
+
     dwell_time_map: Optional[np.ndarray] = None  # 2D dwell time corrections
     correction_timestamp: float = 0.0
 
@@ -79,6 +107,21 @@ class BeamDriftDetection:
 
     is_drift_detected: bool
     drift_magnitude_mm: float
+
+    @property
+    def drift_detected(self) -> bool:  # spec-test alias (Phase 4.4)
+        return self.is_drift_detected
+
+    # Per-axis decomposition of the (magnitude, direction) drift vector —
+    # what the spec tests assert on.
+    @property
+    def x_drift_rate_mm_per_s(self) -> float:
+        return self.drift_rate_mm_per_s * math.cos(math.radians(self.drift_direction_deg))
+
+    @property
+    def y_drift_rate_mm_per_s(self) -> float:
+        return self.drift_rate_mm_per_s * math.sin(math.radians(self.drift_direction_deg))
+
     drift_rate_mm_per_s: float
     drift_direction_deg: float  # Angle from +X axis
     recommended_action: str  # "continue", "compensate", "pause"
@@ -156,11 +199,14 @@ class DoseIntegrator:
         Returns:
             Current integrated charge (Coulombs)
         """
-        if self.start_time is None:
-            raise RuntimeError("Integration not started. Call start() first.")
-
         if timestamp is None:
             timestamp = datetime.now().timestamp()
+
+        # Auto-start on first sample (Phase 4.4 spec reconciliation): a
+        # freshly-constructed integrator fed samples should integrate, not
+        # raise. Explicit start() remains the way to reset / pin t0.
+        if self.start_time is None:
+            self.start(timestamp)
 
         # Store history
         self.beam_current_history.append((timestamp, beam_current_mA))
@@ -372,14 +418,22 @@ class ScanUniformityController:
 class R2RController:
     """Wafer-to-wafer adjustments based on measured non-uniformity."""
 
-    def __init__(self, ewma_weight: float = 0.3, control_limits_sigma: float = 3.0):
+    def __init__(
+        self,
+        ewma_weight: float = 0.3,
+        control_limits_sigma: float = 3.0,
+        alpha: float = None,
+    ):
         """
         Initialize R2R controller.
 
         Args:
             ewma_weight: EWMA weight (0-1, higher = more responsive)
             control_limits_sigma: Control limit in sigma units
+            alpha: spec-test alias for ewma_weight (Phase 4.4)
         """
+        if alpha is not None:
+            ewma_weight = alpha
         self.ewma_weight = ewma_weight
         self.control_limits_sigma = control_limits_sigma
 
@@ -453,6 +507,10 @@ class R2RController:
 
         return ewma
 
+    def get_recommendation(self) -> Dict:
+        """Spec-test alias for get_recommendations (Phase 4.4)."""
+        return self.get_recommendations()
+
     def get_recommendations(self) -> Dict:
         """Get R2R control recommendations."""
         return {
@@ -517,7 +575,7 @@ class BeamDriftDetector:
 
         if len(self.position_history) < 3:
             # Not enough data
-            return BeamDriftDetection(
+            self._last_detection = BeamDriftDetection(
                 is_drift_detected=False,
                 drift_magnitude_mm=0.0,
                 drift_rate_mm_per_s=0.0,
@@ -526,6 +584,7 @@ class BeamDriftDetector:
                 steering_correction_x_mm=0.0,
                 steering_correction_y_mm=0.0,
             )
+            return self._last_detection
 
         # Calculate drift vector
         positions = list(self.position_history)
@@ -542,8 +601,14 @@ class BeamDriftDetector:
         x_drift_rate = np.polyfit(t, x_positions, 1)[0] if len(t) > 1 else 0.0
         y_drift_rate = np.polyfit(t, y_positions, 1)[0] if len(t) > 1 else 0.0
 
-        # Total drift magnitude
+        # Rate-vector magnitude (mm/s) — this is what thresholds compare.
         drift_magnitude = np.sqrt(x_drift_rate**2 + y_drift_rate**2)
+        # True displacement over the window (mm) for reporting.
+        displacement_mm = float(
+            np.sqrt(
+                (x_positions[-1] - x_positions[0]) ** 2 + (y_positions[-1] - y_positions[0]) ** 2
+            )
+        )
 
         # Drift direction
         drift_direction_deg = np.rad2deg(np.arctan2(y_drift_rate, x_drift_rate))
@@ -556,7 +621,7 @@ class BeamDriftDetector:
 
             if spike_magnitude > self.spike_threshold_mm:
                 # Spike detected
-                return BeamDriftDetection(
+                self._last_detection = BeamDriftDetection(
                     is_drift_detected=True,
                     drift_magnitude_mm=spike_magnitude,
                     drift_rate_mm_per_s=spike_magnitude / (t[-1] - t[-2]) if len(t) > 1 else 0.0,
@@ -565,6 +630,7 @@ class BeamDriftDetector:
                     steering_correction_x_mm=-last_delta_x,
                     steering_correction_y_mm=-last_delta_y,
                 )
+                return self._last_detection
 
         # Check for slow drift
         if drift_magnitude > self.drift_threshold_mm:
@@ -579,15 +645,31 @@ class BeamDriftDetector:
             steering_x = 0.0
             steering_y = 0.0
 
-        return BeamDriftDetection(
+        self._last_detection = BeamDriftDetection(
             is_drift_detected=drift_magnitude > self.drift_threshold_mm,
-            drift_magnitude_mm=drift_magnitude,
+            drift_magnitude_mm=displacement_mm,
             drift_rate_mm_per_s=drift_magnitude,
             drift_direction_deg=drift_direction_deg,
             recommended_action=recommended_action,
             steering_correction_x_mm=steering_x,
             steering_correction_y_mm=steering_y,
         )
+        return self._last_detection
+
+    def get_current_state(self) -> BeamDriftDetection:
+        """Latest detection result (spec-test API, Phase 4.4). Before any
+        update() this is an empty no-drift detection."""
+        if getattr(self, "_last_detection", None) is None:
+            self._last_detection = BeamDriftDetection(
+                is_drift_detected=False,
+                drift_magnitude_mm=0.0,
+                drift_rate_mm_per_s=0.0,
+                drift_direction_deg=0.0,
+                recommended_action="continue",
+                steering_correction_x_mm=0.0,
+                steering_correction_y_mm=0.0,
+            )
+        return self._last_detection
 
 
 # Export

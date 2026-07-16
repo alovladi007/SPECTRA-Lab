@@ -94,43 +94,44 @@ class DealGroveModel:
             A: Linear rate constant (μm)
             B: Parabolic rate constant (μm²/hr)
         """
+        if pressure_atm <= 0:
+            raise ValueError(f"pressure_atm must be > 0, got {pressure_atm}")
         T_K = temperature_c + 273.15
+        k_eV = 8.617e-5  # Boltzmann constant (eV/K)
 
-        # Activation energies (eV)
+        # Literature Arrhenius parameterization (Deal & Grove 1965; Sze,
+        # Semiconductor Devices). The PARABOLIC constant B and the LINEAR
+        # constant B/A are the physical Arrhenius quantities; A is DERIVED
+        # as B / (B/A). The previous revision Arrhenius-fit A directly with
+        # a wrong sign convention (A grew with temperature) and carried a
+        # B0 three orders of magnitude high (7.72e5 vs 7.72e2) — B(900°C,
+        # dry) came out ~4 μm²/hr against the paper's ~0.004. Every
+        # absolute magnitude downstream was off by ~1000x. (Phase 4.4)
         if self.oxidation_type == "dry":
-            # Dry O2 oxidation
-            Ea_B = 1.23  # eV for parabolic rate
-            Ea_A = 1.96  # eV for linear rate (approximation)
-
-            # Pre-exponential factors (Arrhenius)
-            B0 = 7.72e5  # μm²/hr at 1 atm
-            A0 = 1650.0  # μm at 1 atm
-
+            C1, Ea_B = 7.72e2, 1.23  # μm²/hr, eV  -> B
+            C2, Ea_lin = 6.23e6, 2.00  # μm/hr,  eV  -> B/A
         elif self.oxidation_type in ["wet", "steam", "pyrogenic"]:
-            # Wet/steam oxidation
-            Ea_B = 0.78  # eV
-            Ea_A = 2.00  # eV
-
-            B0 = 3.86e6  # μm²/hr
-            A0 = 270.0  # μm
-
+            C1, Ea_B = 3.86e2, 0.78
+            C2, Ea_lin = 1.63e8, 2.05
         else:
             raise ValueError(f"Unknown oxidation type: {self.oxidation_type}")
 
-        # Arrhenius equations
-        # B = B0 * exp(-Ea_B / kT) * P
-        # A = A0 * exp(-Ea_A / kT) * P
+        B = C1 * math.exp(-Ea_B / (k_eV * T_K))
+        linear_rate = C2 * math.exp(-Ea_lin / (k_eV * T_K))  # = B/A
 
-        k_eV = 8.617e-5  # eV/K - Boltzmann constant in eV/K
+        # Pressure: both B (via the oxidant solubility C*) and B/A scale
+        # ~linearly with partial pressure, so their ratio A is pressure-
+        # independent (Deal & Grove eq. 12-13).
+        B *= pressure_atm
+        linear_rate *= pressure_atm
 
-        B = B0 * math.exp(-Ea_B / (k_eV * T_K)) * pressure_atm
-        A = A0 * math.exp(-Ea_A / (k_eV * T_K)) * pressure_atm
+        A = B / linear_rate  # μm — pressure cancels
 
-        # Orientation correction factor
+        # Orientation: the linear (interface-reaction) rate B/A is ~1.68x
+        # faster on (111) than (100); the parabolic constant B is diffusion-
+        # limited and orientation-independent. A = B/(B/A) shrinks accordingly.
         if self.orientation == "111":
-            # <111> orientation oxidizes ~1.7x faster than <100>
-            B *= 1.68
-            A *= 0.95
+            A /= 1.68
 
         return A, B
 
@@ -214,6 +215,14 @@ class DealGroveModel:
         rate_nm_hr = rate_um_hr * 1000.0
 
         return rate_nm_hr
+
+    # Spec-test API aliases (Phase 4.4): the executable specs reference
+    # these names; keep both spellings valid.
+    def calculate_time(self, *args, **kwargs):
+        return self.calculate_time_for_thickness(*args, **kwargs)
+
+    def calculate_oxidation_rate(self, *args, **kwargs):
+        return self.calculate_growth_rate(*args, **kwargs)
 
     def is_linear_regime(
         self,
