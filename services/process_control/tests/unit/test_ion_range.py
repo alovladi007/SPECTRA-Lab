@@ -78,7 +78,10 @@ class TestSRIMEstimator:
         assert abs(profile.depth_nm[peak_idx] - profile.peak_depth_nm) < 10.0
 
         # Integral should approximately equal dose
-        integrated_dose = np.trapz(profile.concentration_cm3, profile.depth_nm * 1e-7)  # cm
+        # np.trapz was removed in numpy 2.0 (CI); scipy's trapezoid works on both.
+        from scipy.integrate import trapezoid
+
+        integrated_dose = trapezoid(profile.concentration_cm3, profile.depth_nm * 1e-7)  # cm
         assert abs(integrated_dose - 1e15) / 1e15 < 0.5  # Within 50%
 
     def test_channeling_effect_on_profile(self):
