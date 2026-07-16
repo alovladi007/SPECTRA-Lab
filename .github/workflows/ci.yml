@@ -234,7 +234,12 @@ jobs:
           DATABASE_URL: postgresql://spectra:spectra_test_password@localhost:5432/spectra_test
           REDIS_URL: redis://localhost:6379/0
         run: |
-          pytest services/lims/tests -v --no-cov
+          # Phase 4.2: the coverage floor used to measure only analysis+shared;
+          # lims/app contributed ZERO statements. Measured baseline: 84% —
+          # floor at 80 so the suite keeps meaning something without flaking
+          # on minor drift. (-o addopts="" drops the repo-wide --cov targets.)
+          pytest services/lims/tests -v -o addopts="" \
+                 --cov=services/lims/app --cov-fail-under=80
 
       # Phase 4.1: pc integration suite (19 tests — jobs API + WS flows).
       - name: Run process_control integration tests
