@@ -137,8 +137,10 @@ jobs:
       # Phase 4.1: the shared library's own suite (guards/tenancy/audit/auth/
       # calibration — the platform's security seams) ran NOWHERE before.
       - name: Run shared library tests
+        # python -m pytest (not bare pytest): the conftest imports
+        # `services.shared...`, which needs the repo root on sys.path.
         run: |
-          pytest services/shared/tests --no-cov -q
+          python -m pytest services/shared/tests --no-cov -q
 
       # Codecov upload removed: this repo has no CODECOV_TOKEN, and codecov's
       # tokenless upload is now rejected ("Token required - not valid tokenless

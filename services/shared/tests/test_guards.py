@@ -308,7 +308,10 @@ class TestSoftDelete:
         from datetime import datetime, timezone
 
         sample = Sample(
-            organization_id=org1.id, name="Sample to Delete", barcode="DEL-001", material_type="wafer"
+            organization_id=org1.id,
+            name="Sample to Delete",
+            barcode="DEL-001",
+            material_type="wafer",
         )
         db_session.add(sample)
         db_session.commit()
