@@ -180,7 +180,9 @@ def _ensure_non_superuser_role():
     with admin_engine.connect() as conn:
         # Create the role idempotently. NOBYPASSRLS is the default but
         # spelled out for clarity.
-        conn.execute(text("""
+        conn.execute(
+            text(
+                """
                 DO $$ BEGIN
                     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'spectra_rls_test') THEN
                         CREATE ROLE spectra_rls_test
@@ -188,14 +190,20 @@ def _ensure_non_superuser_role():
                             NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
                     END IF;
                 END $$;
-                """))
+                """
+            )
+        )
         # Grant SELECT/INSERT/UPDATE/DELETE on every public table — same
         # privilege envelope an app role would have in production.
-        conn.execute(text("""
+        conn.execute(
+            text(
+                """
                 GRANT USAGE ON SCHEMA public TO spectra_rls_test;
                 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public
                     TO spectra_rls_test;
-                """))
+                """
+            )
+        )
     admin_engine.dispose()
 
 

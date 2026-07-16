@@ -60,3 +60,4 @@ htmlcov/
 
 # Archive (old development sessions)
 .archive/
+*.pyc
