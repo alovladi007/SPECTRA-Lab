@@ -371,6 +371,7 @@ services:
     depends_on:
       - analysis
       - lims
+      - process_control
     volumes:
       - ./apps/web:/app
       - /app/node_modules

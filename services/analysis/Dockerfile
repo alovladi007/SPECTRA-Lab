@@ -22,10 +22,28 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY services/shared /app/services/shared
 COPY services/analysis/app /app/app
 
+# Bake the migration toolchain into the image (Phase 5.1): k8s init
+# containers run `alembic upgrade head` FROM THIS IMAGE — with alembic
+# only volume-mounted in compose, cluster migrations were impossible.
+# seed_demo.py rides along for dev/demo bootstraps (prod-guarded since
+# Phase 0.3).
+COPY alembic.ini /app/alembic.ini
+COPY alembic /app/alembic
+COPY seed_demo.py /app/seed_demo.py
+
 # /app/services/shared is on PYTHONPATH for the legacy `from db.base import ...`
 # imports used by older analysis modules. /app is on PYTHONPATH for
 # `from services.shared...` and `from app...` imports.
 ENV PYTHONPATH=/app:/app/services/shared
 
+# Non-root runtime user (Phase 5.1). Directories the app writes at
+# runtime (exports, model registry) must exist and be owned first.
+RUN useradd --create-home --uid 10001 spectra \
+    && mkdir -p /app/exports /app/model_registry \
+    && chown -R spectra:spectra /app
+USER spectra
+
 EXPOSE 8001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fsS http://localhost:8001/health || exit 1
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
