@@ -129,7 +129,6 @@ jobs:
         working-directory: services/process_control
         run: |
           pytest tests/unit --no-cov -q --timeout=120 --timeout-method=thread \
-                 --ignore=tests/unit/test_ion_controllers.py \
                  --ignore=tests/unit/test_ion_range.py \
                  --ignore=tests/unit/test_rtp_thermal.py \
                  --ignore=tests/unit/test_rtp_controllers.py
