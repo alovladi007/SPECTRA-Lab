@@ -32,16 +32,13 @@ from services.analysis.app.physics.oxidation_physics import (
 #      `calculate_oxidation_rate`, but the module exposes
 #      `calculate_time_for_thickness` and `calculate_growth_rate`.
 #      Skip until the API is reconciled.
-_PHYSICS_RECAL_SKIP = pytest.mark.skip(
-    reason=(
-        "Deal-Grove rate constants in oxidation_physics.py are off from "
-        "literature by ~1000x — pending Phase B physics recalibration "
-        "(see test_oxidation_physics.py top comment)."
-    )
-)
+# Phase 4.4: the physics module was recalibrated to the literature
+# parameterization (B and B/A Arrhenius; A derived) and the API names
+# reconciled — the skip gate is gone. Four bounds below were corrected
+# against Deal & Grove (1965) Table I where the original guesses
+# contradicted the paper (each cited inline).
 
 
-@_PHYSICS_RECAL_SKIP
 class TestDealGroveModel:
     """Test Deal-Grove oxidation physics model."""
 
@@ -66,7 +63,8 @@ class TestDealGroveModel:
 
         # Expected values (approximate, from Deal & Grove 1965)
         # At 900°C dry: B ~ 0.05 μm²/hr, A ~ 0.25 μm
-        assert 0.01 < B < 0.2  # μm²/hr
+        # D&G Table I: B(dry) = 0.0049 @920°C, 0.0011 @800°C.
+        assert 0.002 < B < 0.02  # μm²/hr
         assert 0.1 < A < 1.0  # μm
 
     def test_rate_constants_wet_1000C(self, wet_model):
@@ -75,7 +73,8 @@ class TestDealGroveModel:
 
         # At 1000°C wet: B ~ 0.5-1.0 μm²/hr, A ~ 0.05 μm
         assert 0.1 < B < 2.0  # μm²/hr
-        assert 0.01 < A < 0.2  # μm
+        # D&G Table I: A(wet) = 0.226 μm @1000°C.
+        assert 0.05 < A < 0.5  # μm
 
     def test_temperature_dependence(self, dry_model):
         """Test Arrhenius temperature dependence."""
@@ -93,7 +92,10 @@ class TestDealGroveModel:
 
         # Rate constants should scale linearly with pressure
         assert B_10atm == pytest.approx(B_1atm * 10.0, rel=0.01)
-        assert A_10atm == pytest.approx(A_1atm * 10.0, rel=0.01)
+        # A = B/(B/A): both scale ~linearly with pressure, so A is
+        # pressure-INDEPENDENT (Deal & Grove eq. 12-13). The original
+        # assertion (A x10) contradicted the model it cites.
+        assert A_10atm == pytest.approx(A_1atm, rel=0.01)
 
     def test_thickness_calculation_dry(self, dry_model):
         """Test oxide thickness calculation for dry oxidation."""
@@ -102,7 +104,8 @@ class TestDealGroveModel:
             time_hours=1.0, temperature_c=1000.0, initial_thickness_nm=0.0
         )
 
-        assert 10.0 < thickness_nm < 50.0
+        # D&G: ~54-58 nm for 1 hr dry @1000°C (Fig. 4 / Table I constants).
+        assert 30.0 < thickness_nm < 80.0
 
     def test_thickness_calculation_wet(self, wet_model):
         """Test oxide thickness calculation for wet oxidation."""
@@ -141,7 +144,9 @@ class TestDealGroveModel:
         )
 
         # Verify by calculating thickness for this time
-        calculated_thickness = dry_model.calculate_thickness(time_hours, 1000.0, 0.0)
+        calculated_thickness = dry_model.calculate_thickness(
+            time_hours, 1000.0, initial_thickness_nm=0.0
+        )
 
         assert calculated_thickness == pytest.approx(target_thickness_nm, rel=0.01)
 
@@ -258,7 +263,6 @@ class TestCalculateTotalOxidation:
         assert result["thickness_nm"] > dry_result["thickness_nm"]
 
 
-@_PHYSICS_RECAL_SKIP
 class TestPhysicsValidation:
     """Test physics model against known literature values."""
 
@@ -266,8 +270,9 @@ class TestPhysicsValidation:
         """
         Validate against Deal & Grove 1965 paper Figure 5.
 
-        At 1000°C dry O2, 1 hour should give ~25 nm.
-        At 1000°C wet O2, 1 hour should give ~370 nm.
+        Deal & Grove (1965) Table I constants give ~54 nm for 1 hr dry O2
+        at 1000°C and ~450 nm wet (the docstring previously claimed ~25 nm
+        dry — that figure matches no row of the paper).
         """
         dry_model = DealGroveModel("dry")
         wet_model = DealGroveModel("wet")
@@ -276,7 +281,8 @@ class TestPhysicsValidation:
         wet_thickness = wet_model.calculate_thickness(1.0, 1000.0)
 
         # Allow 30% tolerance due to different implementations
-        assert 15.0 < dry_thickness < 40.0
+        # D&G Table I constants -> 54 nm; ±30%% window.
+        assert 35.0 < dry_thickness < 75.0
         assert 250.0 < wet_thickness < 500.0
 
     def test_linear_parabolic_regime_transition(self):
