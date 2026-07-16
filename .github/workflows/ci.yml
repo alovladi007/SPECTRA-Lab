@@ -111,7 +111,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest pytest-cov pytest-asyncio pytest-mock
+          pip install pytest pytest-cov pytest-asyncio pytest-mock pytest-timeout
 
       - name: Run unit tests
         run: |
@@ -128,7 +128,7 @@ jobs:
       - name: Run process_control unit tests
         working-directory: services/process_control
         run: |
-          pytest tests/unit --no-cov -q \
+          pytest tests/unit --no-cov -q --timeout=120 --timeout-method=thread \
                  --ignore=tests/unit/test_ion_controllers.py \
                  --ignore=tests/unit/test_ion_range.py \
                  --ignore=tests/unit/test_rtp_thermal.py \
@@ -140,7 +140,7 @@ jobs:
         # python -m pytest (not bare pytest): the conftest imports
         # `services.shared...`, which needs the repo root on sys.path.
         run: |
-          python -m pytest services/shared/tests --no-cov -q
+          python -m pytest services/shared/tests --no-cov -q --timeout=120 --timeout-method=thread
 
       # Codecov upload removed: this repo has no CODECOV_TOKEN, and codecov's
       # tokenless upload is now rejected ("Token required - not valid tokenless
@@ -192,7 +192,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install pytest pytest-asyncio pytest-cov
+          pip install pytest pytest-asyncio pytest-cov pytest-timeout
 
       - name: Run database migrations
         env:
