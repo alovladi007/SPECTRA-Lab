@@ -5,7 +5,9 @@ namespace: spectra-lab
 
 resources:
   - namespace.yaml
+  - serviceaccounts.yaml
   - analysis-deployment.yaml
+  - services.yaml  # lims, process_control, web (frontend), redis — Phase 5.2
   - postgresql.yaml
   - ingress.yaml
   - backup  # Session 6.3 — pg_dump + mc-mirror CronJobs
@@ -29,7 +31,7 @@ secretGenerator:
 
   - name: database-credentials
     literals:
-      - postgres-url=postgresql://spectra:CHANGE_ME@postgres:5432/spectra_lab
+      - postgres-url=postgresql+psycopg://spectra:CHANGE_ME@postgres:5432/spectra
 
   - name: redis-credentials
     literals:
@@ -42,12 +44,18 @@ commonLabels:
 commonAnnotations:
   managed-by: "kustomize"
 
+# CD publishes to ghcr.io/alovladi007/spectra-lab/<svc>; these newName
+# entries retarget the placeholder refs used in the manifests (Phase 5.2/5.3).
 images:
   - name: ghcr.io/spectra-lab/analysis
+    newName: ghcr.io/alovladi007/spectra-lab/analysis
     newTag: latest
-
   - name: ghcr.io/spectra-lab/process-control
+    newName: ghcr.io/alovladi007/spectra-lab/process-control
     newTag: latest
-
   - name: ghcr.io/spectra-lab/lims
+    newName: ghcr.io/alovladi007/spectra-lab/lims
+    newTag: latest
+  - name: ghcr.io/spectra-lab/web
+    newName: ghcr.io/alovladi007/spectra-lab/web
     newTag: latest

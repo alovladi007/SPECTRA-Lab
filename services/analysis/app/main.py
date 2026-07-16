@@ -325,4 +325,35 @@ async def root():
 
 @app.get("/health")
 async def health():
+    """Liveness: the process is up. No dependency checks (a DB blip must
+    not trigger a pod restart)."""
     return {"status": "healthy", "service": "analysis"}
+
+
+@app.get("/ready")
+async def ready():
+    """Readiness: the pod can serve traffic — the database is reachable.
+
+    Phase 5.2: the k8s Deployment's readinessProbe targeted /ready, which
+    did not exist, so pods never became Ready (rollout stuck). A failing
+    DB check returns 503 so the pod is pulled from the Service endpoints
+    until the dependency recovers, without restarting the container.
+    """
+    from fastapi import Response
+    from sqlalchemy import text
+
+    from services.shared.db.base import SessionLocal
+
+    db = SessionLocal()
+    try:
+        db.execute(text("SELECT 1"))
+        return {"status": "ready", "service": "analysis"}
+    except Exception as exc:  # noqa: BLE001 — surface as not-ready, not a crash
+        logger.warning("Readiness check failed: %s", exc)
+        return Response(
+            content='{"status": "not_ready", "service": "analysis"}',
+            media_type="application/json",
+            status_code=503,
+        )
+    finally:
+        db.close()

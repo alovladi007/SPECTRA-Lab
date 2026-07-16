@@ -29,7 +29,7 @@ spec:
         version: v1
       annotations:
         prometheus.io/scrape: "true"
-        prometheus.io/port: "8000"
+        prometheus.io/port: "8001"
         prometheus.io/path: "/metrics"
     spec:
       serviceAccountName: analysis-sa
@@ -86,7 +86,7 @@ spec:
 
           ports:
             - name: http
-              containerPort: 8000
+              containerPort: 8001
               protocol: TCP
 
           env:
@@ -102,7 +102,7 @@ spec:
                   name: redis-credentials
                   key: redis-url
 
-            - name: JWT_SECRET_KEY
+            - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: jwt-secret
