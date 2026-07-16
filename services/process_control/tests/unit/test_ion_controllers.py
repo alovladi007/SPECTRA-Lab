@@ -165,9 +165,11 @@ class TestScanUniformityController:
         y = np.linspace(-150, 150, 50)
         X, Y = np.meshgrid(x, y)
 
-        # Radial rolloff
+        # Radial rolloff — monotonic dome, high at center, low at the rim.
+        # (The original expression exp(-((R-120)/30)^2) was a RING peaking at
+        # R=120 mm — the opposite of its own "drops at edges" comment.)
         R = np.sqrt(X**2 + Y**2)
-        dose_map = 1e15 * np.exp(-(((R - 120) / 30) ** 2))  # Drops at edges
+        dose_map = 1e15 * np.exp(-((R / 120) ** 2))
 
         result = controller.analyze_uniformity(dose_map, x, y)
 

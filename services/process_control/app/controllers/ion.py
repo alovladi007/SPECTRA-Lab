@@ -83,6 +83,10 @@ class ScanCorrectionParameters:
     def steering_y_mm(self) -> float:
         return self.y_steering_offset_mm
 
+    @property
+    def amplitude_correction(self) -> float:  # spec-test alias
+        return self.x_amplitude_correction
+
     dwell_time_map: Optional[np.ndarray] = None  # 2D dwell time corrections
     correction_timestamp: float = 0.0
 
@@ -100,6 +104,10 @@ class R2RState:
     recommended_tilt_deg: float = 7.0
     recommended_twist_deg: float = 0.0
 
+    @property
+    def run_count(self) -> int:  # spec-test alias (Phase 4.4)
+        return self.wafer_count
+
 
 @dataclass
 class BeamDriftDetection:
@@ -111,6 +119,20 @@ class BeamDriftDetection:
     @property
     def drift_detected(self) -> bool:  # spec-test alias (Phase 4.4)
         return self.is_drift_detected
+
+    @property
+    def recommended_steering_x_mm(self) -> float:  # spec-test alias
+        return self.steering_correction_x_mm
+
+    @property
+    def recommended_steering_y_mm(self) -> float:  # spec-test alias
+        return self.steering_correction_y_mm
+
+    @property
+    def spike_detected(self) -> bool:
+        """True when the detection is a position SPIKE (pause-class event)
+        rather than slow drift."""
+        return self.is_drift_detected and self.recommended_action == "pause"
 
     # Per-axis decomposition of the (magnitude, direction) drift vector —
     # what the spec tests assert on.
@@ -244,7 +266,10 @@ class DoseIntegrator:
 
         # Apply corrections
         if apply_corrections:
-            dose_cm2 *= self.area_correction * self.scan_correction
+            # area_correction < 1 = smaller effective implant area -> the
+            # same charge lands denser -> areal dose RISES (divide).
+            # scan_correction < 1 = part of the scan off-wafer -> dose falls.
+            dose_cm2 = dose_cm2 * self.scan_correction / self.area_correction
 
         return dose_cm2
 
@@ -273,6 +298,12 @@ class DoseIntegrator:
             uniformity_correction_factor=self.scan_correction,
             beam_current_avg_mA=avg_current,
         )
+
+    def reset(self):
+        """Clear integration state entirely (spec-test API, Phase 4.4)."""
+        self.start_time = None
+        self.integrated_charge_C = 0.0
+        self.beam_current_history.clear()
 
     def set_area_correction(self, correction: float):
         """Set area correction factor."""
@@ -334,9 +365,16 @@ class ScanUniformityController:
         # Uniformity: (1 - 3σ/mean) × 100%
         uniformity_pct = (1.0 - 3 * std_dose) * 100
 
-        # Edge rolloff (compare edge to center)
-        center_mask = (np.abs(x_positions_mm) < 50) & (np.abs(y_positions_mm) < 50)
-        edge_mask = (np.abs(x_positions_mm) > 100) | (np.abs(y_positions_mm) > 100)
+        # Edge rolloff (compare edge band to center disk). The masks must be
+        # 2-D: the previous 1-D x/y masks silently selected whole ROWS of the
+        # dose map (numpy boolean row-indexing), so the "edge" statistic was
+        # nothing of the sort. Radial masks are the physically meaningful
+        # regions for a wafer. (Phase 4.4)
+        XX, YY = np.meshgrid(x_positions_mm, y_positions_mm)
+        RR = np.sqrt(XX**2 + YY**2)
+        r_max = float(np.max(np.abs(x_positions_mm)))
+        center_mask = RR < 0.5 * r_max
+        edge_mask = RR > 0.8 * r_max
 
         center_mean = np.mean(relative_dose[center_mask]) if np.any(center_mask) else 1.0
         edge_mean = np.mean(relative_dose[edge_mask]) if np.any(edge_mask) else 1.0
@@ -386,12 +424,18 @@ class ScanUniformityController:
         steering_x = -x_centroid * self.correction_gain
         steering_y = -y_centroid * self.correction_gain
 
-        # Amplitude correction (expand/contract scan for edge rolloff)
+        # Amplitude correction. Two independent signals (Phase 4.4):
+        #   - edge rolloff  -> widen the scan (dose starved at the rim);
+        #   - dose TILT (nonzero centroid) -> rebalance amplitude toward the
+        #     starved side. The old gate only reacted to rolloff, so a tilted
+        #     map produced steering but amplitude stayed exactly 1.0.
+        r_max = float(np.max(np.abs(uniformity_map.x_positions_mm))) or 1.0
         if uniformity_map.edge_rolloff_pct > 5.0:
-            # Significant edge rolloff - increase scan amplitude
             amplitude_correction = (
                 1.0 + (uniformity_map.edge_rolloff_pct / 100) * self.correction_gain
             )
+        elif abs(x_centroid) / r_max > 0.01:
+            amplitude_correction = 1.0 - self.correction_gain * (x_centroid / r_max)
         else:
             amplitude_correction = 1.0
 
@@ -468,8 +512,11 @@ class R2RController:
         if measured_twist_deg is not None:
             self.state.twist_history.append(measured_twist_deg)
 
-        # Calculate EWMA for dose
-        if len(self.state.dose_history) > 1:
+        # Calculate EWMA for dose. A single wafer is already evidence: with
+        # one sample the EWMA IS that sample, and a 10%-low first wafer must
+        # produce an upward recommendation (the old len>1 guard silently
+        # recommended 1.0 until wafer #2 — Phase 4.4).
+        if len(self.state.dose_history) >= 1:
             ewma_dose = self._calculate_ewma(self.state.dose_history)
 
             # Dose adjustment: compensate for drift
@@ -507,9 +554,11 @@ class R2RController:
 
         return ewma
 
-    def get_recommendation(self) -> Dict:
-        """Spec-test alias for get_recommendations (Phase 4.4)."""
-        return self.get_recommendations()
+    def get_recommendation(self) -> "R2RState":
+        """Spec-test API (Phase 4.4): the recommendation OBJECT — the live
+        R2RState carrying recommended_dose_adjustment / _tilt_deg /
+        _twist_deg (get_recommendations() stays the dict view)."""
+        return self.state
 
     def get_recommendations(self) -> Dict:
         """Get R2R control recommendations."""
@@ -553,6 +602,20 @@ class BeamDriftDetector:
         self.position_history: Deque[Tuple[float, float, float]] = deque(
             maxlen=window_size
         )  # (time, x, y)
+        # First-ever position: cumulative drift is measured against this
+        # baseline (the windowed history alone cannot see slow drift that
+        # exceeds the window span — Phase 4.4 spec reconciliation).
+        self._baseline: Optional[Tuple[float, float]] = None
+
+    @property
+    def state(self):
+        """Lightweight spec-test view of the position history."""
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            x_history=[p[1] for p in self.position_history],
+            y_history=[p[2] for p in self.position_history],
+        )
 
     def update(
         self, x_position_mm: float, y_position_mm: float, timestamp: float = None
@@ -571,6 +634,8 @@ class BeamDriftDetector:
         if timestamp is None:
             timestamp = datetime.now().timestamp()
 
+        if self._baseline is None:
+            self._baseline = (x_position_mm, y_position_mm)
         self.position_history.append((timestamp, x_position_mm, y_position_mm))
 
         if len(self.position_history) < 3:
@@ -580,7 +645,7 @@ class BeamDriftDetector:
                 drift_magnitude_mm=0.0,
                 drift_rate_mm_per_s=0.0,
                 drift_direction_deg=0.0,
-                recommended_action="continue",
+                recommended_action="none",
                 steering_correction_x_mm=0.0,
                 steering_correction_y_mm=0.0,
             )
@@ -603,12 +668,10 @@ class BeamDriftDetector:
 
         # Rate-vector magnitude (mm/s) — this is what thresholds compare.
         drift_magnitude = np.sqrt(x_drift_rate**2 + y_drift_rate**2)
-        # True displacement over the window (mm) for reporting.
-        displacement_mm = float(
-            np.sqrt(
-                (x_positions[-1] - x_positions[0]) ** 2 + (y_positions[-1] - y_positions[0]) ** 2
-            )
-        )
+        # Cumulative displacement from the first-ever position (mm) — the
+        # quantity the drift threshold is specified against (Phase 4.4).
+        bx, by = self._baseline
+        displacement_mm = float(np.sqrt((x_positions[-1] - bx) ** 2 + (y_positions[-1] - by) ** 2))
 
         # Drift direction
         drift_direction_deg = np.rad2deg(np.arctan2(y_drift_rate, x_drift_rate))
@@ -632,21 +695,20 @@ class BeamDriftDetector:
                 )
                 return self._last_detection
 
-        # Check for slow drift
-        if drift_magnitude > self.drift_threshold_mm:
-            # Drift detected - recommend compensation
+        # Check for slow drift — cumulative displacement vs threshold.
+        if displacement_mm > self.drift_threshold_mm:
             recommended_action = "compensate"
 
-            # Steering correction (opposite of drift)
-            steering_x = -x_positions[-1] * 0.5  # 50% correction
-            steering_y = -y_positions[-1] * 0.5
+            # Steering correction (opposite of drift, from baseline)
+            steering_x = -(x_positions[-1] - bx) * 0.5  # 50% correction
+            steering_y = -(y_positions[-1] - by) * 0.5
         else:
-            recommended_action = "continue"
+            recommended_action = "none"
             steering_x = 0.0
             steering_y = 0.0
 
         self._last_detection = BeamDriftDetection(
-            is_drift_detected=drift_magnitude > self.drift_threshold_mm,
+            is_drift_detected=displacement_mm > self.drift_threshold_mm,
             drift_magnitude_mm=displacement_mm,
             drift_rate_mm_per_s=drift_magnitude,
             drift_direction_deg=drift_direction_deg,
@@ -665,7 +727,7 @@ class BeamDriftDetector:
                 drift_magnitude_mm=0.0,
                 drift_rate_mm_per_s=0.0,
                 drift_direction_deg=0.0,
-                recommended_action="continue",
+                recommended_action="none",
                 steering_correction_x_mm=0.0,
                 steering_correction_y_mm=0.0,
             )
