@@ -22,7 +22,11 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+
+# Cross-dialect shims: postgresql.UUID/JSONB on PG, String(36)/JSON on
+# SQLite — this import alone kept all 437 pc unit tests from running
+# (SQLite fixtures could not CREATE TABLE). Phase 4.1.
+from services.shared.db.types import JSONBCompat as JSONB, UUIDCompat as UUID
 from sqlalchemy.sql import func
 
 # JSONB on Postgres; plain JSON on SQLite (the test fixture's dialect).

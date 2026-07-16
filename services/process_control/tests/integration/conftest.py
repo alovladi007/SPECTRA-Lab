@@ -101,10 +101,19 @@ def pc_client(db_session: Session) -> Generator[TestClient, None, None]:
             pass  # session lifecycle owned by db_session fixture
 
     app.dependency_overrides[get_db] = _override_get_db
+    # JobStore deliberately owns its own sessions (job state must survive
+    # request rollbacks) and ignores the get_db override — point it at the
+    # SQLite fixture engine, otherwise it writes to the real DATABASE_URL
+    # Postgres where the fixture org doesn't exist (audit-FK violation on a
+    # fresh CI database). Phase 4.1.
+    from sqlalchemy.orm import sessionmaker as _sessionmaker
+
+    JobStore.configure(session_factory=_sessionmaker(bind=db_session.get_bind()))
     try:
         yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
+        JobStore.configure(session_factory=None)
         JobStore._jobs.clear()
 
 

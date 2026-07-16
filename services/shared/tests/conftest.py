@@ -205,13 +205,14 @@ def instrument_with_valid_cal(db_session: Session, org1: Organization) -> Instru
     # Add valid calibration
     now = datetime.now(timezone.utc)
     calibration = Calibration(
+        organization_id=instrument.organization_id,
         instrument_id=instrument.id,
         certificate_id="CAL-2025-001",
         issued_at=now - timedelta(days=30),
         expires_at=now + timedelta(days=335),  # Valid for 11 more months
         status=CalibrationStatus.VALID,
-        performed_by="Metrology Lab Inc.",
-        extra_metadata={"accuracy": "±0.1%"},
+        provider="Metrology Lab Inc.",
+        results={"accuracy": "±0.1%"},
     )
     db_session.add(calibration)
     db_session.commit()
@@ -239,12 +240,13 @@ def instrument_with_expired_cal(db_session: Session, org1: Organization) -> Inst
     # Add expired calibration
     now = datetime.now(timezone.utc)
     calibration = Calibration(
+        organization_id=instrument.organization_id,
         instrument_id=instrument.id,
         certificate_id="CAL-2024-999",
         issued_at=now - timedelta(days=400),
         expires_at=now - timedelta(days=35),  # Expired 35 days ago
         status=CalibrationStatus.EXPIRED,
-        performed_by="Metrology Lab Inc.",
+        provider="Metrology Lab Inc.",
     )
     db_session.add(calibration)
     db_session.commit()

@@ -10,7 +10,6 @@ import pytest
 from app.methods.electrical.ebic import analyze_ebic
 from app.methods.structural.profilometry import analyze_roughness
 
-
 # --- EBIC ------------------------------------------------------------------
 
 
