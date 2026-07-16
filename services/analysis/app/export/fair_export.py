@@ -308,6 +308,7 @@ class FAIRDataPackage:
             "dc:identifier": self.dataset_id,
             "dc:title": self.metadata.dc_title,
             "dc:description": self.metadata.dc_description,
+            "dc:subject": self.metadata.dc_subject,
             "dc:creator": self.metadata.dc_creator,
             "dc:publisher": self.metadata.dc_publisher,
             "dc:date": self.metadata.dc_date.isoformat(),
@@ -471,8 +472,14 @@ class FAIRDataPackage:
         return xml
 
     def calculate_checksum(self) -> str:
-        """Calculate SHA-256 checksum of data payload."""
-        data_str = json.dumps(self.data_objects, sort_keys=True)
+        """Calculate SHA-256 checksum of the data CONTENT.
+
+        The ingestion timestamp (`added_at`) is provenance, not content —
+        including it made two identical packages hash differently (the
+        checksum was useless for integrity verification). Phase 4.4.
+        """
+        stable = [{k: v for k, v in obj.items() if k != "added_at"} for obj in self.data_objects]
+        data_str = json.dumps(stable, sort_keys=True, default=str)
         return hashlib.sha256(data_str.encode()).hexdigest()
 
     def export_ro_crate(self) -> Dict[str, Any]:

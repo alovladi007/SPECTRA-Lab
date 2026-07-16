@@ -319,14 +319,6 @@ class TestFAIRDataPackage:
         assert "name" in dataset
         assert "hasPart" in dataset
 
-    @pytest.mark.skip(
-        reason=(
-            "FAIRDataPackage.calculate_checksum() is currently non-deterministic — "
-            "two packages with identical content produce different hashes. "
-            "Pending bug-fix in services/analysis/app/export/fair_export.py "
-            "(Phase B compliance work)."
-        )
-    )
     def test_calculate_checksum(self, package):
         """Test data checksum calculation."""
         package.add_data_object(
@@ -356,14 +348,6 @@ class TestFAIRDataPackage:
 class TestFAIRPrinciples:
     """Test adherence to FAIR principles."""
 
-    @pytest.mark.skip(
-        reason=(
-            "JSON-LD output from FAIRDataPackage.export_jsonld() is missing the "
-            "`dc:subject` key required by the Findable principle. Pending "
-            "fix in services/analysis/app/export/fair_export.py (Phase B "
-            "compliance work)."
-        )
-    )
     def test_findable(self):
         """Test Findable: Persistent identifiers and rich metadata."""
         package = FAIRDataPackage(
