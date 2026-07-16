@@ -44,6 +44,19 @@ class ControlLimits:
     usl: Optional[float] = None  # Upper Specification Limit
     lsl: Optional[float] = None  # Lower Specification Limit
 
+    def is_in_control(self, value: float) -> bool:
+        """Inside the CONTROL limits (voice of the process)."""
+        return self.lcl <= value <= self.ucl
+
+    def is_in_spec(self, value: float) -> bool:
+        """Inside the SPECIFICATION limits (voice of the customer).
+        True when no spec limits are defined."""
+        if self.usl is not None and value > self.usl:
+            return False
+        if self.lsl is not None and value < self.lsl:
+            return False
+        return True
+
 
 @dataclass
 class SPCViolation:
@@ -55,6 +68,18 @@ class SPCViolation:
     point_indices: List[int]
     timestamp: datetime
 
+    def _label(self) -> str:
+        # "rule_1" -> "Rule 1" so both spellings match in substring tests.
+        return self.rule_name.replace("rule_", "Rule ").replace("_", " ")
+
+    def __contains__(self, needle: str) -> bool:
+        """Substring test so callers can write `"Rule 1" in violation`
+        whether they hold the object or its string form (Phase 4.4)."""
+        return needle in f"{self._label()} {self.rule_name}: {self.description}"
+
+    def __str__(self) -> str:
+        return f"{self._label()}: {self.description}"
+
 
 class SPCChart:
     """
@@ -65,6 +90,10 @@ class SPCChart:
         self,
         chart_type: ControlChartType,
         subgroup_size: int = 1,
+        process_id: Optional[str] = None,
+        metric_name: Optional[str] = None,
+        target: Optional[float] = None,
+        tolerance: Optional[float] = None,
     ):
         """
         Initialize SPC chart.
@@ -72,10 +101,46 @@ class SPCChart:
         Args:
             chart_type: Type of control chart
             subgroup_size: Size of subgroups for grouped charts
+            process_id / metric_name: streaming-mode identity metadata
+            target / tolerance: process target and half-width; used to seed
+                provisional limits (target ± tolerance, spec at ±1.5x) so a
+                fresh streaming chart can flag gross excursions before
+                calculate_limits() has run. (Phase 4.4 streaming API)
         """
         self.chart_type = chart_type
         self.subgroup_size = subgroup_size
         self.limits: Optional[ControlLimits] = None
+        self.process_id = process_id
+        self.metric_name = metric_name
+        self.target = target
+        self.tolerance = tolerance
+        # Streaming buffer of individually-added points.
+        self.data: List[float] = []
+
+    def _effective_limits(self) -> Optional[ControlLimits]:
+        """Calculated limits when available, else provisional target-based."""
+        if self.limits is not None:
+            return self.limits
+        if self.target is not None and self.tolerance is not None:
+            return ControlLimits(
+                ucl=self.target + self.tolerance,
+                lcl=self.target - self.tolerance,
+                center_line=self.target,
+                usl=self.target + 1.5 * self.tolerance,
+                lsl=self.target - 1.5 * self.tolerance,
+            )
+        return None
+
+    def add_point(self, value: float, timestamp: Optional[datetime] = None) -> List[SPCViolation]:
+        """Streaming-mode ingestion: append one point, return the violations
+        the NEW point participates in (Phase 4.4 streaming API)."""
+        self.data.append(float(value))
+        limits = self._effective_limits()
+        if limits is None:
+            return []
+        all_violations = self.check_violations(np.asarray(self.data), limits)
+        last_idx = len(self.data) - 1
+        return [v for v in all_violations if last_idx in v.point_indices]
 
     def calculate_limits(
         self,
@@ -99,7 +164,7 @@ class SPCChart:
     def check_violations(
         self,
         data: np.ndarray,
-        limits: ControlLimits,
+        limits: Optional[ControlLimits] = None,
     ) -> List[SPCViolation]:
         """
         Check for control chart rule violations.
@@ -111,6 +176,11 @@ class SPCChart:
         Returns:
             List of violations
         """
+        if limits is None:
+            limits = self._effective_limits()
+        if limits is None:
+            raise ValueError("No control limits available — call calculate_limits() first")
+        data = np.asarray(data, dtype=float)
         violations = []
 
         # Western Electric Rules
@@ -276,11 +346,14 @@ class IndividualsChart(SPCChart):
         target: Optional[float] = None,
         tolerance: Optional[float] = None,
     ):
-        super().__init__(ControlChartType.INDIVIDUALS, subgroup_size=1)
-        self.process_id = process_id
-        self.metric_name = metric_name
-        self.target = target
-        self.tolerance = tolerance
+        super().__init__(
+            ControlChartType.INDIVIDUALS,
+            subgroup_size=1,
+            process_id=process_id,
+            metric_name=metric_name,
+            target=target,
+            tolerance=tolerance,
+        )
 
     def calculate_limits(
         self,
@@ -319,8 +392,8 @@ class IndividualsChart(SPCChart):
 class XBarChart(SPCChart):
     """X-bar control chart for grouped data"""
 
-    def __init__(self, subgroup_size: int = 5):
-        super().__init__(ControlChartType.XBAR, subgroup_size)
+    def __init__(self, subgroup_size: int = 5, **kwargs):
+        super().__init__(ControlChartType.XBAR, subgroup_size, **kwargs)
 
     def calculate_limits(
         self,
@@ -378,15 +451,44 @@ class XBarChart(SPCChart):
 class EWMAChart(SPCChart):
     """Exponentially Weighted Moving Average chart"""
 
-    def __init__(self, lambda_param: float = 0.2):
+    def __init__(self, lambda_param: float = 0.2, **kwargs):
         """
         Initialize EWMA chart.
 
         Args:
             lambda_param: Smoothing parameter (0 < λ ≤ 1)
         """
-        super().__init__(ControlChartType.EWMA)
+        super().__init__(ControlChartType.EWMA, **kwargs)
+        # Streaming EWMA statistic values (Phase 4.4).
+        self.ewma_values: List[float] = []
         self.lambda_param = lambda_param
+
+    def add_point(self, value: float, timestamp: Optional[datetime] = None) -> List[SPCViolation]:
+        """Streaming EWMA: blend the new observation into the statistic and
+        flag when the STATISTIC crosses the control limits (Phase 4.4)."""
+        self.data.append(float(value))
+        limits = self._effective_limits()
+        center = (
+            limits.center_line
+            if limits is not None
+            else (self.target if self.target is not None else float(value))
+        )
+        prev = self.ewma_values[-1] if self.ewma_values else center
+        z = self.lambda_param * float(value) + (1 - self.lambda_param) * prev
+        self.ewma_values.append(z)
+        if limits is None:
+            return []
+        if z > limits.ucl or z < limits.lcl:
+            return [
+                SPCViolation(
+                    rule_name="rule_1",
+                    description=f"EWMA statistic {z:.4g} beyond control limits",
+                    severity="ALARM",
+                    point_indices=[len(self.data) - 1],
+                    timestamp=timestamp or datetime.utcnow(),
+                )
+            ]
+        return []
 
     def calculate_ewma(self, data: np.ndarray) -> np.ndarray:
         """
@@ -442,7 +544,7 @@ class EWMAChart(SPCChart):
 class CUSUMChart(SPCChart):
     """Cumulative Sum control chart"""
 
-    def __init__(self, k: float = 0.5, h: float = 5.0):
+    def __init__(self, k: float = 0.5, h: float = 5.0, **kwargs):
         """
         Initialize CUSUM chart.
 
@@ -450,9 +552,42 @@ class CUSUMChart(SPCChart):
             k: Reference value (typically 0.5 * process shift)
             h: Decision interval (typically 4-5)
         """
-        super().__init__(ControlChartType.CUSUM)
+        super().__init__(ControlChartType.CUSUM, **kwargs)
+        # Streaming CUSUM accumulators (Phase 4.4).
+        self.cusum_pos: List[float] = []
+        self.cusum_neg: List[float] = []
         self.k = k
         self.h = h
+
+    def add_point(self, value: float, timestamp: Optional[datetime] = None) -> List[SPCViolation]:
+        """Streaming tabular CUSUM: accumulate one-sided sums of the
+        standardized deviation and flag when either exceeds h (Phase 4.4)."""
+        self.data.append(float(value))
+        limits = self._effective_limits()
+        center = (
+            limits.center_line
+            if limits is not None
+            else (self.target if self.target is not None else float(self.data[0]))
+        )
+        sigma = (limits.ucl - limits.center_line) / 3.0 if limits is not None else 1.0
+        sigma = sigma or 1.0
+        z = (float(value) - center) / sigma
+        s_pos = max(0.0, (self.cusum_pos[-1] if self.cusum_pos else 0.0) + z - self.k)
+        s_neg = max(0.0, (self.cusum_neg[-1] if self.cusum_neg else 0.0) - z - self.k)
+        self.cusum_pos.append(s_pos)
+        self.cusum_neg.append(s_neg)
+        if s_pos > self.h or s_neg > self.h:
+            side = "upward" if s_pos > self.h else "downward"
+            return [
+                SPCViolation(
+                    rule_name="cusum",
+                    description=f"CUSUM {side} shift detected (S={max(s_pos, s_neg):.3g} > h={self.h})",
+                    severity="ALARM",
+                    point_indices=[len(self.data) - 1],
+                    timestamp=timestamp or datetime.utcnow(),
+                )
+            ]
+        return []
 
     def calculate_cusum(
         self,
@@ -879,31 +1014,46 @@ class FDCClassifier:
 class R2RController:
     """Base class for Run-to-Run controllers"""
 
-    def __init__(self, target: float):
+    def __init__(
+        self,
+        target: float,
+        process_id: Optional[str] = None,
+        metric_name: Optional[str] = None,
+        lambda_ewma: float = 0.3,
+        kp: float = 0.8,
+    ):
         """
         Initialize R2R controller.
 
         Args:
             target: Target value for controlled variable
+            process_id / metric_name: streaming identity metadata (4.4)
+            lambda_ewma: EWMA smoothing for the error filter
+            kp: proportional gain applied to the filtered error
         """
         self.target = target
+        self.process_id = process_id
+        self.metric_name = metric_name
+        self.lambda_ewma = lambda_ewma
+        self.kp = kp
+        self.adjustment = 0.0
+        self.error_history: List[float] = []
+        self.ewma_history: List[float] = []
 
-    def calculate_adjustment(
-        self,
-        measured_value: float,
-        current_recipe_param: float,
-    ) -> float:
-        """
-        Calculate recipe parameter adjustment.
-
-        Args:
-            measured_value: Measured output from previous run
-            current_recipe_param: Current recipe parameter value
-
-        Returns:
-            Adjusted recipe parameter
-        """
-        raise NotImplementedError
+    def calculate_adjustment(self, measured_value: float) -> float:
+        """Streaming R2R update: EWMA-filter the target error, apply the
+        proportional gain, return (and store) the recommended additive
+        adjustment. Subclasses override with richer laws. (Phase 4.4)"""
+        error = self.target - measured_value
+        # Standard zero-seeded EWMA: seeding with the first error itself
+        # over-weights it and can hold the adjustment on the wrong side of
+        # zero after the error changes sign. (Phase 4.4)
+        prev = self.ewma_history[-1] if self.ewma_history else 0.0
+        ewma = self.lambda_ewma * error + (1 - self.lambda_ewma) * prev
+        self.error_history.append(error)
+        self.ewma_history.append(ewma)
+        self.adjustment = self.kp * ewma
+        return self.adjustment
 
 
 class EWMAController(R2RController):
@@ -1189,7 +1339,10 @@ class AdaptiveSPCController:
         self.timestamp_history: List[datetime] = []
         self.limit_history: List[AdaptiveLimitHistory] = []
 
-        self.current_limits: Optional[ControlLimits] = None
+        # Seed from the chart when it already has limits — otherwise the
+        # first add_datapoint would "initialize" (report should_update=True)
+        # on perfectly stable data. (Phase 4.4)
+        self.current_limits: Optional[ControlLimits] = getattr(spc_chart, "limits", None)
         self.limits_last_updated: Optional[datetime] = None
 
     def add_datapoint(
@@ -1274,9 +1427,23 @@ class AdaptiveSPCController:
         """
         old_limits = self.current_limits
 
-        # Calculate new limits from windowed data
-        data_array = np.array(self.data_history)
-        new_limits = self.spc_chart.calculate_limits(data_array)
+        if len(self.data_history) >= 2:
+            # Calculate new limits from windowed data
+            data_array = np.array(self.data_history)
+            new_limits = self.spc_chart.calculate_limits(data_array)
+        elif old_limits is not None:
+            # No window yet (e.g. forced update on detected drift): recenter
+            # the existing limits along the drift slope. (Phase 4.4)
+            shift = float(drift_info.get("slope", 0.0)) * self.window_size if drift_info else 0.0
+            new_limits = ControlLimits(
+                ucl=old_limits.ucl + shift,
+                lcl=old_limits.lcl + shift,
+                center_line=old_limits.center_line + shift,
+                usl=old_limits.usl,
+                lsl=old_limits.lsl,
+            )
+        else:
+            raise ValueError("Cannot update limits without data or existing limits")
 
         # Store in history
         if old_limits is not None:

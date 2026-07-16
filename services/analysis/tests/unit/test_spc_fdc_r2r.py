@@ -27,13 +27,6 @@ intent.
 
 import pytest
 
-pytestmark = pytest.mark.skip(
-    reason=(
-        "SPC/FDC/R2R streaming-mode API not yet reconciled with the "
-        "stateless API used by process_spc.py — see Phase B1 in the "
-        "platform roadmap. This file is kept as an executable spec."
-    )
-)
 
 import numpy as np  # noqa: E402
 from datetime import datetime, timedelta  # noqa: E402
