@@ -21,6 +21,7 @@ Coverage targets:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import struct
 import sys
 from pathlib import Path
@@ -85,6 +86,14 @@ async def _start_echo_server(timers=None):
 # ---------------------------------------------------------------------------
 # Happy path — Select handshake
 # ---------------------------------------------------------------------------
+
+
+async def _closed_soon(server: "asyncio.AbstractServer") -> None:
+    """wait_closed() bounded for 3.12+: since gh-79033 it also waits for
+    active handlers, and these tests' silent/black-hole handlers block in
+    read() by design. Two seconds is an eternity for a loopback FIN."""
+    with contextlib.suppress(asyncio.TimeoutError):
+        await asyncio.wait_for(server.wait_closed(), timeout=2)
 
 
 async def test_select_handshake_transitions_to_selected():
@@ -280,7 +289,7 @@ async def test_send_data_refused_before_selected():
             await HsmsConnection.connect("127.0.0.1", port, timers=timers)
     finally:
         silent.close()
-        await silent.wait_closed()
+        await _closed_soon(silent)
 
 
 async def test_t3_expires_on_missing_reply():
@@ -471,4 +480,4 @@ async def test_reader_drops_connection_on_implausible_length():
         await conn.close()
     finally:
         srv.close()
-        await srv.wait_closed()
+        await _closed_soon(srv)
