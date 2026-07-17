@@ -155,3 +155,63 @@ def cleanup_old_task_results():
         "status": "completed",
         "timestamp": datetime.now().isoformat(),
     }
+
+
+@celery_app.task(name="app.tasks.maintenance.calibration_due_sweep")
+def calibration_due_sweep(due_within_days: int = 30):
+    """Daily sweep: notify each org about calibrations expiring soon.
+
+    Phase 6.2. Scans calibrations whose expires_at falls within the window,
+    across all orgs (worker_session carries the admin GUC). Deduped per
+    calibration: if an unread calibration_due notification for that
+    calibration already exists, no new row is inserted — so the dropdown
+    gets one actionable item per expiring certificate, not one per day.
+    """
+    from datetime import timedelta
+
+    from services.shared.db.models import Calibration, Instrument, Notification
+    from services.shared.notify import notify_org
+
+    from .worker_db import worker_session
+
+    now = datetime.utcnow()
+    horizon = now + timedelta(days=due_within_days)
+    created = 0
+
+    db = worker_session()
+    try:
+        due = (
+            db.query(Calibration, Instrument.name)
+            .join(Instrument, Calibration.instrument_id == Instrument.id)
+            .filter(Calibration.expires_at > now, Calibration.expires_at <= horizon)
+            .all()
+        )
+        for cal, instrument_name in due:
+            already = (
+                db.query(Notification.id)
+                .filter(
+                    Notification.organization_id == cal.organization_id,
+                    Notification.type == "calibration_due",
+                    Notification.entity_id == str(cal.id),
+                    Notification.read_at.is_(None),
+                )
+                .first()
+            )
+            if already:
+                continue
+            days_left = max(0, (cal.expires_at.replace(tzinfo=None) - now).days)
+            if notify_org(
+                cal.organization_id,
+                type="calibration_due",
+                severity="warning",
+                title=f"Calibration for {instrument_name} expires in {days_left} day(s)",
+                message=f"Certificate {cal.certificate_id or cal.id} expires {cal.expires_at:%Y-%m-%d}",
+                entity_type="calibration",
+                entity_id=str(cal.id),
+            ):
+                created += 1
+    finally:
+        db.close()
+
+    logger.info("calibration_due_sweep: %d notification(s) created", created)
+    return {"status": "completed", "created": created, "due_found": len(due)}

@@ -252,6 +252,19 @@ def execute_diffusion_run(self, run_id: str):
             run.end_time = datetime.utcnow()
             db.commit()
 
+            # Phase 6.2: notifications dropdown feed (fire-and-forget).
+            from services.shared.notify import notify_org
+
+            notify_org(
+                run.org_id,
+                type="run_completed",
+                severity="success",
+                title=f"Diffusion run {run.run_number} completed",
+                message=f"Junction depth {xj_um:.3f} µm",
+                entity_type="diffusion_run",
+                entity_id=str(run_id),
+            )
+
             logger.info(
                 f"diffusion.run.completed run_id={run_id} xj_um={xj_um:.4f} "
                 f"Rs={sheet_resistance:.2f if sheet_resistance else 'N/A'} Ω/sq"

@@ -1147,6 +1147,58 @@ class MLModel(Base, UUIDMixin, TimestampMixin):
 
 
 # ============================================================================
+# Notifications (Phase 6.2)
+# ============================================================================
+
+
+class Notification(Base, UUIDMixin, TimestampMixin):
+    """In-app notification feeding the header dropdown.
+
+    Producers: run-completion task paths (cvd/diffusion/oxidation/ion/rtp),
+    SPC violation summaries, and the calibration-due beat sweep. ``user_id``
+    NULL means org-wide (every member sees it); ``read_at`` NULL means
+    unread. RLS (tenant_isolation, migration 0021) scopes reads/writes.
+    """
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_notifications_org_created", "organization_id", "created_at"),
+        # The dropdown's unread-count query, kept cheap.
+        Index(
+            "ix_notifications_org_unread",
+            "organization_id",
+            postgresql_where=text("read_at IS NULL"),
+        ),
+    )
+
+    organization_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    # spc_violation | run_completed | run_failed | calibration_due
+    type = Column(String(50), nullable=False)
+    # info | success | warning
+    severity = Column(String(20), nullable=False, default="info")
+    title = Column(String(255), nullable=False)
+    message = Column(Text, nullable=True)
+    # Optional pointer at the subject entity (e.g. run/calibration id).
+    entity_type = Column(String(50), nullable=True)
+    entity_id = Column(String(64), nullable=True)
+    read_at = Column(TIMESTAMP(timezone=True), nullable=True)
+
+    def __repr__(self):
+        return f"<Notification(type='{self.type}', title='{self.title}')>"
+
+
+# ============================================================================
 # Audit Trail
 # ============================================================================
 

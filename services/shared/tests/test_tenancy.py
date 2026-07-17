@@ -124,6 +124,7 @@ def test_tenant_tables_list_matches_metadata():
     with open(os.path.join(versions_dir, "20260715_1400_0019_pvd_cmp_tenant_isolation.py")) as fh:
         src_0019 = fh.read()
     covered |= set(_re.findall(r'"((?:pvd|cmp)_\w+)"', src_0019))
+    covered |= {_load("20260716_1200_0021_notifications.py").TABLE}  # Phase 6.2
 
     tenant_in_migration = covered
 
