@@ -29,7 +29,13 @@ route:
       continue: true
 
 receivers:
+  # Phase 5.4: was http://httpbin.org/post — a real external endpoint that
+  # silently ate every alert, so "alerting works" was a lie. Point at a
+  # deploy-provided receiver via $ALERTMANAGER_WEBHOOK_URL. The default is a
+  # LOOPBACK sink (alertmanager's own /-/ready) so alerts fire and are logged
+  # locally in dev without leaking anywhere; production sets the env var to a
+  # Slack/PagerDuty/Opsgenie webhook.
   - name: webhook-default
     webhook_configs:
-      - url: 'http://httpbin.org/post'
+      - url: '${ALERTMANAGER_WEBHOOK_URL:-http://127.0.0.1:9093/-/ready}'
         send_resolved: true
