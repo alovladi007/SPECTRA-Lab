@@ -2,17 +2,21 @@
 
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search, Bell, User, Settings, LogOut, HelpCircle, Command } from 'lucide-react'
 import { useAuth } from '@/stores'
+import { limsAPI } from '@/lib/api-client'
 import { CommandPalette } from './CommandPalette'
 
-interface Notification {
-  id: number
-  title: string
-  message: string
-  time: string
-  unread: boolean
-  type: 'warning' | 'success' | 'info'
+// Relative "3m ago" formatting for notification timestamps.
+function timeAgo(iso: string): string {
+  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
+  if (seconds < 60) return 'just now'
+  const minutes = seconds / 60
+  if (minutes < 60) return `${Math.floor(minutes)}m ago`
+  const hours = minutes / 60
+  if (hours < 24) return `${Math.floor(hours)}h ago`
+  return `${Math.floor(hours / 24)}d ago`
 }
 
 // Format a role slug (admin/pi/engineer/technician/viewer) for display.
@@ -49,10 +53,27 @@ export function AppHeader() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // No notifications backend exists yet, so the feed is honestly empty rather
-  // than showing fabricated alerts. Wire this to a real source when one lands.
-  const notifications: Notification[] = []
-  const unreadCount = notifications.filter(n => n.unread).length
+  // Phase 6.2: the real feed — run completions, SPC violations, and
+  // calibration-due events persisted by the workers. Refetches every 60s so
+  // the badge stays honest without hammering the API.
+  const queryClient = useQueryClient()
+  const { data: notificationData } = useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => limsAPI.notifications.list({ limit: 20 }),
+    refetchInterval: 60_000,
+    enabled: !!user,
+  })
+  const notifications = notificationData?.notifications ?? []
+  const unreadCount = notificationData?.unread_count ?? 0
+
+  const markRead = async (id: string) => {
+    await limsAPI.notifications.markRead(id)
+    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+  }
+  const markAllRead = async () => {
+    await limsAPI.notifications.markAllRead()
+    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+  }
 
   const displayName = user?.name || 'Account'
   const displayRole = formatRole(user?.role) || 'Signed in'
@@ -123,40 +144,45 @@ export function AppHeader() {
               <div className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
                 <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
                   <h3 className="font-semibold text-gray-900">Notifications</h3>
-                  <button className="text-xs text-blue-600 hover:text-blue-700">Mark all as read</button>
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={markAllRead}
+                      className="text-xs text-blue-600 hover:text-blue-700"
+                    >
+                      Mark all as read
+                    </button>
+                  )}
                 </div>
-                <div className="max-h-96 overflow-y-auto">
+                <div className="max-h-96 overflow-y-auto" data-testid="notification-list">
                   {notifications.length === 0 && (
                     <div className="px-4 py-8 text-center text-sm text-gray-500">
                       No notifications
                     </div>
                   )}
-                  {notifications.map((notification) => (
-                    <div
+                  {notifications.map(notification => (
+                    <button
                       key={notification.id}
-                      className={`px-4 py-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer ${
-                        notification.unread ? 'bg-blue-50/50' : ''
+                      onClick={() => !notification.read_at && markRead(notification.id)}
+                      className={`w-full text-left px-4 py-3 border-b border-gray-100 hover:bg-gray-50 ${
+                        !notification.read_at ? 'bg-blue-50/50' : ''
                       }`}
                     >
                       <div className="flex items-start gap-3">
                         <div className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${
-                          notification.type === 'warning' ? 'bg-yellow-500' :
-                          notification.type === 'success' ? 'bg-green-500' :
+                          notification.severity === 'warning' ? 'bg-yellow-500' :
+                          notification.severity === 'success' ? 'bg-green-500' :
                           'bg-blue-500'
                         }`} />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">{notification.title}</p>
-                          <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
-                          <p className="text-xs text-gray-400 mt-1">{notification.time}</p>
+                          {notification.message && (
+                            <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
+                          )}
+                          <p className="text-xs text-gray-400 mt-1">{timeAgo(notification.created_at)}</p>
                         </div>
                       </div>
-                    </div>
+                    </button>
                   ))}
-                </div>
-                <div className="px-4 py-3 text-center border-t border-gray-200">
-                  <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
-                    View all notifications
-                  </button>
                 </div>
               </div>
             )}

@@ -665,6 +665,31 @@ def execute_rtp_run(
             },
         )
 
+        # Phase 6.2: notifications dropdown feed (fire-and-forget).
+        from services.shared.notify import notify_org
+
+        notify_org(
+            org_id,
+            type="run_completed",
+            severity="success",
+            title=f"RTP run {run_id} completed",
+            message=f"Final temperature {final_temp:.0f} °C, overshoot {max_overshoot:.1f} °C",
+            entity_type="rtp_run",
+            entity_id=run_id,
+        )
+        if spc_alerts:
+            notify_org(
+                org_id,
+                type="spc_violation",
+                severity="warning",
+                title=f"{len(spc_alerts)} SPC violation(s) in RTP run {run_id}",
+                message="; ".join(
+                    a.get("message", a.get("rule", "violation")) for a in spc_alerts[:3]
+                ),
+                entity_type="rtp_run",
+                entity_id=run_id,
+            )
+
         return {
             "run_id": run_id,
             "status": "completed",

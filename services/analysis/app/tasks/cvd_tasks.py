@@ -390,6 +390,24 @@ async def _execute_cvd_run_async(run_id: UUID) -> Dict[str, Any]:
 
             await db.commit()
 
+            # Phase 6.2: feed the notifications dropdown. Fire-and-forget on
+            # its own session — must never affect the committed run above.
+            from services.shared.notify import notify_org
+
+            notify_org(
+                run.org_id,
+                type="run_completed" if success else "run_failed",
+                severity="success" if success else "warning",
+                title=f"CVD run {run.run_number} {'completed' if success else 'failed'}",
+                message=(
+                    f"Duration {run.duration_seconds:.0f}s"
+                    if success and run.duration_seconds
+                    else None
+                ),
+                entity_type="cvd_run",
+                entity_id=str(run_id),
+            )
+
             # Post-processing chain (VM prediction -> SPC -> R2R control).
             #
             # These three tasks were authored against an OLDER CVD ORM and were

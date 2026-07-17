@@ -76,6 +76,12 @@ celery_app.conf.update(
             "task": "app.tasks.retention.nightly_retention_sweep",
             "schedule": crontab(hour=2, minute=30),
         },
+        # Phase 6.2: one actionable calibration-due notification per
+        # expiring certificate (30-day window, deduped in the task).
+        "daily-calibration-due-sweep": {
+            "task": "app.tasks.maintenance.calibration_due_sweep",
+            "schedule": crontab(hour=6, minute=0),
+        },
     },
 )
 

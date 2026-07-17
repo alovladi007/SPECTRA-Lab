@@ -142,6 +142,19 @@ def execute_oxidation_run(self, run_id: str):
             run.completed_at = datetime.utcnow()
             db.commit()
 
+            # Phase 6.2: notifications dropdown feed (fire-and-forget).
+            from services.shared.notify import notify_org
+
+            notify_org(
+                run.org_id,
+                type="run_completed",
+                severity="success",
+                title=f"Oxidation run {run.run_number or run_id} completed",
+                message=f"Oxide thickness {x_ox_nm:.1f} nm",
+                entity_type="oxidation_run",
+                entity_id=str(run_id),
+            )
+
             logger.info(f"oxidation.run.completed run_id={run_id} thickness_nm={x_ox_nm:.2f}")
 
             return {

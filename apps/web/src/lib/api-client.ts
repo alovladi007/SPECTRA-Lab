@@ -686,6 +686,35 @@ export const limsAPI = {
       `/api/v1/lims/search?q=${encodeURIComponent(q)}&limit_per_type=${limitPerType}`
     ),
 
+  // Notifications (Phase 6.2) — backend: services/lims/app/api/notifications.py
+  notifications: {
+    list: (params?: { limit?: number; unread_only?: boolean }) => {
+      const query = new URLSearchParams(
+        Object.entries(params ?? {}).map(([k, v]) => [k, String(v)])
+      ).toString()
+      return fetchAPI<{
+        notifications: Array<{
+          id: string
+          type: string
+          severity: 'info' | 'success' | 'warning'
+          title: string
+          message?: string | null
+          entity_type?: string | null
+          entity_id?: string | null
+          read_at?: string | null
+          created_at: string
+        }>
+        unread_count: number
+      }>('lims', `/api/v1/lims/notifications${query ? `?${query}` : ''}`)
+    },
+    markRead: (id: string) =>
+      fetchAPI('lims', `/api/v1/lims/notifications/${id}/read`, { method: 'POST' }),
+    markAllRead: () =>
+      fetchAPI<{ marked_read: number }>('lims', '/api/v1/lims/notifications/read-all', {
+        method: 'POST',
+      }),
+  },
+
   // Sample Management — backend: services/lims/app/api/samples.py
   samples: {
     create: (data: {
