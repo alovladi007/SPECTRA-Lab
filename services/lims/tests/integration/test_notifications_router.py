@@ -100,8 +100,10 @@ def test_mark_read_and_read_all(client, db_session, org1, admin_user, admin_toke
 
 
 def test_mark_read_unknown_id_404s(client, admin_token, auth_header):
+    # Must be a version-4 UUID: the route param is UUID4, and pydantic
+    # rejects the all-zeros UUID with 422 before the handler runs.
     r = client.post(
-        "/api/notifications/00000000-0000-0000-0000-000000000000/read",
+        "/api/notifications/11111111-1111-4111-8111-111111111111/read",
         headers=auth_header(admin_token),
     )
     assert r.status_code == 404
