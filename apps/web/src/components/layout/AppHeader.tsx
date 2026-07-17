@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, Bell, User, Settings, LogOut, HelpCircle, Command } from 'lucide-react'
 import { useAuth } from '@/stores'
+import { CommandPalette } from './CommandPalette'
 
 interface Notification {
   id: number
@@ -34,6 +35,19 @@ export function AppHeader() {
   const { user, logout } = useAuth()
   const [showNotifications, setShowNotifications] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [showSearch, setShowSearch] = useState(false)
+
+  // Global ⌘K / Ctrl+K opens the search palette from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setShowSearch(s => !s)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // No notifications backend exists yet, so the feed is honestly empty rather
   // than showing fabricated alerts. Wire this to a real source when one lands.
@@ -52,25 +66,34 @@ export function AppHeader() {
   return (
     <header className="bg-white border-b border-gray-200 px-6 py-4">
       <div className="flex items-center justify-between">
-        {/* Search */}
+        {/* Search — opens the global command palette (real search lives there) */}
         <div className="flex-1 max-w-2xl">
-          <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowSearch(true)}
+            className="relative w-full text-left"
+            data-testid="header-search-trigger"
+          >
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search samples, experiments, methods... (⌘K)"
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+            <span className="block w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-gray-400 hover:border-gray-400 transition-colors">
+              Search samples, runs, recipes, equipment…
+            </span>
             <kbd className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-1 text-xs bg-gray-100 border border-gray-300 rounded">
               ⌘K
             </kbd>
-          </div>
+          </button>
         </div>
+
+        <CommandPalette open={showSearch} onClose={() => setShowSearch(false)} />
 
         {/* Right Side */}
         <div className="flex items-center gap-4 ml-6">
           {/* Quick Actions */}
-          <button className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors">
+          <button
+            onClick={() => setShowSearch(true)}
+            title="Command palette (⌘K)"
+            className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+          >
             <Command className="w-5 h-5" />
           </button>
 
