@@ -668,6 +668,24 @@ export const limsAPI = {
   // Health check
   health: () => fetchAPI('lims', '/health'),
 
+  // Global cross-entity search (Phase 6.1) — backend:
+  // services/lims/app/api/search.py. Backs the header ⌘K palette.
+  search: (q: string, limitPerType = 5) =>
+    fetchAPI<{
+      query: string
+      results: Array<{
+        type: 'sample' | 'eln' | 'sop' | 'equipment' | 'recipe' | 'run'
+        id: string
+        title: string
+        subtitle?: string | null
+        url: string
+      }>
+      total: number
+    }>(
+      'lims',
+      `/api/v1/lims/search?q=${encodeURIComponent(q)}&limit_per_type=${limitPerType}`
+    ),
+
   // Sample Management — backend: services/lims/app/api/samples.py
   samples: {
     create: (data: {
