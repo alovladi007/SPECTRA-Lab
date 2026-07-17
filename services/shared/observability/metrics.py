@@ -185,9 +185,47 @@ def setup_metrics(
         inprogress_name=f"spectra_http_inprogress_{service_name}",
         inprogress_labels=False,
     )
+
+    # Phase 5.4: the instrumentator emits its OWN default metric names
+    # (http_requests_total / http_request_duration_seconds). The alert rules
+    # in infra/prometheus/alerts.yml query the spectra_* names declared above,
+    # which NOTHING incremented — so HighErrorRate / HighRequestLatency could
+    # never fire. This hook populates the spectra_* metrics on every request,
+    # making those alerts real. Paths are templated (route pattern, not the
+    # raw URL) to keep cardinality bounded.
+    def _populate_spectra_http(info) -> None:
+        method = info.request.method
+        path = info.modified_handler or info.request.url.path
+        status = str(info.response.status_code if info.response else 0)
+        HTTP_REQUESTS_TOTAL.labels(
+            service=service_name, method=method, path=path, status=status
+        ).inc()
+        if info.modified_duration is not None:
+            HTTP_REQUEST_DURATION_SECONDS.labels(
+                service=service_name, method=method, path=path
+            ).observe(info.modified_duration)
+
+    instr.add(_populate_spectra_http)
     instr.instrument(app)
     instr.expose(app, endpoint="/metrics", include_in_schema=False)
 
     # Also seed the in-progress gauge label so it shows up in /metrics
     # even before the first request arrives.
     HTTP_IN_PROGRESS.labels(service=service_name).set(0)
+
+    # Phase 5.4: populate spectra_db_pool_saturation at scrape time from the
+    # shared SQLAlchemy engine's pool. DatabasePoolNearExhaustion queried this
+    # gauge but nothing ever set it. A Gauge callback keeps it current with
+    # zero per-request overhead.
+    def _pool_saturation() -> float:
+        try:
+            from services.shared.db.base import get_engine
+
+            pool = get_engine().pool
+            checked_out = pool.checkedout()
+            capacity = pool.size() + pool.overflow()
+            return (checked_out / capacity) if capacity > 0 else 0.0
+        except Exception:  # noqa: BLE001 — a metrics scrape must never raise
+            return 0.0
+
+    DB_POOL_SATURATION.labels(service=service_name).set_function(_pool_saturation)

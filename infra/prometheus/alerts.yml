@@ -60,10 +60,19 @@ groups:
           description: "{{ $labels.queue_name }} depth has been >100 for 10 minutes. Workers may be stuck or under-provisioned."
 
       - alert: CeleryHighFailureRate
+        # Phase 5.4: the worker populates spectra_celery_task_duration_seconds
+        # in its OWN process registry, which is not scraped (no /metrics on the
+        # worker). The deployed celery-exporter (job spectra-celery-exporter,
+        # scraped at :9540) publishes celery_task_failed/succeeded_total — use
+        # those so this alert actually has data.
         expr: |
-          sum(rate(spectra_celery_task_duration_seconds_count{status="FAILURE"}[10m]))
+          sum(rate(celery_task_failed_total[10m]))
             /
-          sum(rate(spectra_celery_task_duration_seconds_count[10m]))
+          clamp_min(
+            sum(rate(celery_task_failed_total[10m]))
+              + sum(rate(celery_task_succeeded_total[10m])),
+            1
+          )
             > 0.10
         for: 10m
         labels:

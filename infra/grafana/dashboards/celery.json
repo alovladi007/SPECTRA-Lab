@@ -23,7 +23,7 @@
       "title": "Task throughput (per task)",
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
       "targets": [{
-        "expr": "sum by (task_name) (rate(spectra_celery_task_duration_seconds_count[5m]))",
+        "expr": "sum by (name) (rate(celery_task_succeeded_total[5m]))",
         "legendFormat": "{{task_name}}",
         "refId": "A"
       }]
@@ -33,7 +33,7 @@
       "title": "p95 task duration",
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
       "targets": [{
-        "expr": "histogram_quantile(0.95, sum by (task_name, le) (rate(spectra_celery_task_duration_seconds_bucket[5m])))",
+        "expr": "histogram_quantile(0.95, sum by (name, le) (rate(celery_task_runtime_bucket[5m])))",
         "legendFormat": "p95 {{task_name}}",
         "refId": "A"
       }],
