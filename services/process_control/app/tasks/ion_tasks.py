@@ -16,6 +16,8 @@ import time
 from typing import Dict, Any, List
 from datetime import datetime
 import numpy as np
+
+from . import run_artifacts as _artifacts
 from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 
 from celery import Task
@@ -38,14 +40,6 @@ from app.vm.ion_vm import IonVirtualMetrologyModel, IonVMFeatures
 # ============================================================================
 
 # Storage paths
-TELEMETRY_STORAGE = os.getenv("TELEMETRY_STORAGE", "/tmp/spectra/telemetry")
-ARTIFACT_STORAGE = os.getenv("ARTIFACT_STORAGE", "/tmp/spectra/artifacts")
-LOGS_STORAGE = os.getenv("LOGS_STORAGE", "/tmp/spectra/logs")
-
-# Ensure directories exist
-os.makedirs(TELEMETRY_STORAGE, exist_ok=True)
-os.makedirs(ARTIFACT_STORAGE, exist_ok=True)
-os.makedirs(LOGS_STORAGE, exist_ok=True)
 
 
 # ============================================================================
@@ -150,79 +144,6 @@ def validate_ion_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
 # ============================================================================
 # Telemetry Storage
 # ============================================================================
-
-
-def store_telemetry(run_id: str, telemetry: Dict[str, Any]) -> str:
-    """Store telemetry data to filesystem.
-
-    In production, use MinIO/S3.
-
-    Args:
-        run_id: Run identifier
-        telemetry: Telemetry dictionary
-
-    Returns:
-        URI to stored telemetry
-    """
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    filename = f"ion_{run_id}_{timestamp}.json"
-    filepath = os.path.join(TELEMETRY_STORAGE, filename)
-
-    with open(filepath, "w") as f:
-        json.dump(telemetry, f, indent=2)
-
-    return f"file://{filepath}"
-
-
-def store_artifact(run_id: str, artifact_type: str, data: Any) -> Dict[str, str]:
-    """Store artifact (2D profile, chart, etc.) to filesystem.
-
-    Args:
-        run_id: Run identifier
-        artifact_type: Type of artifact (e.g., "dose_profile_2d")
-        data: Artifact data (dict, array, etc.)
-
-    Returns:
-        Artifact metadata dict with uri and type
-    """
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    filename = f"ion_{run_id}_{artifact_type}_{timestamp}.json"
-    filepath = os.path.join(ARTIFACT_STORAGE, filename)
-
-    # Convert numpy arrays to lists for JSON serialization
-    if isinstance(data, np.ndarray):
-        data = data.tolist()
-    elif isinstance(data, dict):
-        data = {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in data.items()}
-
-    with open(filepath, "w") as f:
-        json.dump(data, f, indent=2)
-
-    return {
-        "type": artifact_type,
-        "uri": f"file://{filepath}",
-        "created_at": datetime.utcnow().isoformat(),
-    }
-
-
-def store_logs(run_id: str, logs: List[str]) -> str:
-    """Store run logs to filesystem.
-
-    Args:
-        run_id: Run identifier
-        logs: List of log messages
-
-    Returns:
-        URI to stored logs
-    """
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    filename = f"ion_{run_id}_{timestamp}.log"
-    filepath = os.path.join(LOGS_STORAGE, filename)
-
-    with open(filepath, "w") as f:
-        f.write("\n".join(logs))
-
-    return f"file://{filepath}"
 
 
 # ============================================================================
@@ -558,25 +479,26 @@ def execute_ion_run(
         update_progress(95.0, "Storing artifacts")
 
         # Store telemetry
-        telemetry_uri = store_telemetry(run_id, telemetry_history)
+        telemetry_uri = _artifacts.store_telemetry("ion", run_id, telemetry_history)
         log(f"Telemetry stored: {telemetry_uri}")
 
         # Store artifacts
         artifacts = []
 
         # 2D dose profile
-        profile_artifact = store_artifact(run_id, "dose_profile_2d", profile_2d)
+        profile_artifact = _artifacts.store_artifact("ion", run_id, "dose_profile_2d", profile_2d)
         artifacts.append(profile_artifact)
         log(f"2D profile stored: {profile_artifact['uri']}")
 
         # SPC charts (if any)
         if spc_alerts:
-            alerts_artifact = store_artifact(run_id, "spc_alerts", spc_alerts)
+            alerts_artifact = _artifacts.store_artifact("ion", run_id, "spc_alerts", spc_alerts)
             artifacts.append(alerts_artifact)
             log(f"SPC alerts stored: {alerts_artifact['uri']}")
 
         # VM predictions
-        vm_artifact = store_artifact(
+        vm_artifact = _artifacts.store_artifact(
+            "ion",
             run_id,
             "vm_prediction",
             {
@@ -591,7 +513,7 @@ def execute_ion_run(
         log(f"VM prediction stored: {vm_artifact['uri']}")
 
         # Store logs
-        logs_uri = store_logs(run_id, logs)
+        logs_uri = _artifacts.store_logs("ion", run_id, logs)
         log(f"Logs stored: {logs_uri}")
 
         # =====================================================================
