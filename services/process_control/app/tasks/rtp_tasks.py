@@ -18,6 +18,8 @@ from typing import Dict, Any, List
 from datetime import datetime
 import numpy as np
 
+from . import run_artifacts as _artifacts
+
 from celery import Task
 from celery.exceptions import Ignore, SoftTimeLimitExceeded
 
@@ -38,13 +40,6 @@ from app.vm.rtp_vm import RTPVirtualMetrologyModel, RTPVMFeatures
 # ============================================================================
 
 # Storage paths (reuse from ion_tasks)
-TELEMETRY_STORAGE = os.getenv("TELEMETRY_STORAGE", "/tmp/spectra/telemetry")
-ARTIFACT_STORAGE = os.getenv("ARTIFACT_STORAGE", "/tmp/spectra/artifacts")
-LOGS_STORAGE = os.getenv("LOGS_STORAGE", "/tmp/spectra/logs")
-
-os.makedirs(TELEMETRY_STORAGE, exist_ok=True)
-os.makedirs(ARTIFACT_STORAGE, exist_ok=True)
-os.makedirs(LOGS_STORAGE, exist_ok=True)
 
 
 # ============================================================================
@@ -168,51 +163,6 @@ def validate_rtp_recipe(recipe: Dict[str, Any]) -> Dict[str, Any]:
 # ============================================================================
 # Storage Utilities (Shared with ion_tasks)
 # ============================================================================
-
-
-def store_telemetry(run_id: str, telemetry: Dict[str, Any]) -> str:
-    """Store telemetry data to filesystem."""
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    filename = f"rtp_{run_id}_{timestamp}.json"
-    filepath = os.path.join(TELEMETRY_STORAGE, filename)
-
-    with open(filepath, "w") as f:
-        json.dump(telemetry, f, indent=2)
-
-    return f"file://{filepath}"
-
-
-def store_artifact(run_id: str, artifact_type: str, data: Any) -> Dict[str, str]:
-    """Store artifact to filesystem."""
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    filename = f"rtp_{run_id}_{artifact_type}_{timestamp}.json"
-    filepath = os.path.join(ARTIFACT_STORAGE, filename)
-
-    if isinstance(data, np.ndarray):
-        data = data.tolist()
-    elif isinstance(data, dict):
-        data = {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in data.items()}
-
-    with open(filepath, "w") as f:
-        json.dump(data, f, indent=2)
-
-    return {
-        "type": artifact_type,
-        "uri": f"file://{filepath}",
-        "created_at": datetime.utcnow().isoformat(),
-    }
-
-
-def store_logs(run_id: str, logs: List[str]) -> str:
-    """Store run logs to filesystem."""
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    filename = f"rtp_{run_id}_{timestamp}.log"
-    filepath = os.path.join(LOGS_STORAGE, filename)
-
-    with open(filepath, "w") as f:
-        f.write("\n".join(logs))
-
-    return f"file://{filepath}"
 
 
 # ============================================================================
@@ -611,13 +561,14 @@ def execute_rtp_run(
         update_progress(90.0, "Storing artifacts")
 
         # Store telemetry
-        telemetry_uri = store_telemetry(run_id, telemetry_history)
+        telemetry_uri = _artifacts.store_telemetry("rtp", run_id, telemetry_history)
         log(f"Telemetry stored: {telemetry_uri}")
 
         artifacts = []
 
         # Temperature profile chart
-        profile_artifact = store_artifact(
+        profile_artifact = _artifacts.store_artifact(
+            "rtp",
             run_id,
             "temperature_profile",
             {
@@ -630,7 +581,8 @@ def execute_rtp_run(
         log(f"Temperature profile stored: {profile_artifact['uri']}")
 
         # Control chart (lamp power)
-        control_artifact = store_artifact(
+        control_artifact = _artifacts.store_artifact(
+            "rtp",
             run_id,
             "control_chart",
             {
@@ -644,12 +596,13 @@ def execute_rtp_run(
 
         # SPC alerts (if any)
         if spc_alerts:
-            alerts_artifact = store_artifact(run_id, "spc_alerts", spc_alerts)
+            alerts_artifact = _artifacts.store_artifact("rtp", run_id, "spc_alerts", spc_alerts)
             artifacts.append(alerts_artifact)
             log(f"SPC alerts stored: {alerts_artifact['uri']}")
 
         # VM prediction
-        vm_artifact = store_artifact(
+        vm_artifact = _artifacts.store_artifact(
+            "rtp",
             run_id,
             "vm_prediction",
             {
@@ -665,7 +618,7 @@ def execute_rtp_run(
         log(f"VM prediction stored: {vm_artifact['uri']}")
 
         # Store logs
-        logs_uri = store_logs(run_id, logs)
+        logs_uri = _artifacts.store_logs("rtp", run_id, logs)
         log(f"Logs stored: {logs_uri}")
 
         # =====================================================================
