@@ -447,8 +447,13 @@ def create_run(
             status=RunStatus.QUEUED,
         )
         db.add(db_run)
-        db.commit()
+        # flush+refresh BEFORE commit: refresh-after-commit re-acquires a
+        # pool connection whose tenancy GUC may have been reset by a
+        # concurrent request's teardown — RLS then hides the just-committed
+        # row and this endpoint 500s ("Could not refresh instance").
+        db.flush()
         db.refresh(db_run)
+        db.commit()
 
         # Enqueue run for execution via Celery
         task = execute_cvd_run.delay(str(db_run.id))

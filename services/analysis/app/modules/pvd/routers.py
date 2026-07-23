@@ -11,7 +11,22 @@ import os
 import logging
 
 from services.shared.db.deps import get_tenant_db, get_db
+from app.modules.pvd.models import (
+    ChamberType,
+    PVDChamber,
+    PVDRecipe,
+    PVDRun,
+    PVDTool,
+)
 from app.modules.pvd.schemas import (
+    PVDChamberCreate,
+    PVDChamberResponse,
+    PVDRecipeCreate,
+    PVDRecipeResponse,
+    PVDRunCreate,
+    PVDRunResponse,
+    PVDToolCreate,
+    PVDToolResponse,
     RunAnalyticsResponse,
     RunListItem,
     SPCChartResponse,
@@ -617,6 +632,163 @@ async def predict_fault_endpoint(run_id: int, db: Session = Depends(get_tenant_d
     except Exception as e:
         logger.error(f"Error predicting fault for run {run_id}: {e}")
         raise HTTPException(status_code=500, detail=f"Prediction failed: {str(e)}")
+
+
+# ============================================================================
+# Tool / Recipe / Run CRUD (Phase 6.3)
+# ============================================================================
+# The MES page's Add Tool / Create Recipe / New Run buttons were dead: the
+# Create schemas existed but no routes were ever authored — runs could only
+# enter via CSV ingestion. Org scoping is RLS through get_tenant_db
+# (pvd_* policies, migration 0019); organization_id is stamped by the
+# GUC-derived column default.
+
+
+@router.get(
+    "/tools",
+    response_model=List[PVDToolResponse],
+    summary="List PVD tools",
+    dependencies=[Depends(get_current_user)],
+)
+async def list_tools(db: Session = Depends(get_tenant_db)):
+    return db.query(PVDTool).order_by(PVDTool.name).all()
+
+
+@router.post(
+    "/tools",
+    response_model=PVDToolResponse,
+    status_code=201,
+    summary="Register a PVD tool (with a default chamber)",
+    dependencies=[Depends(require_engineer_or_above)],
+)
+async def create_tool(
+    payload: PVDToolCreate,
+    db: Session = Depends(get_tenant_db),
+    user=Depends(get_current_user),
+):
+    if db.query(PVDTool).filter(PVDTool.name == payload.name).first():
+        raise HTTPException(status_code=409, detail=f"Tool '{payload.name}' already exists")
+    # organization_id stamped explicitly: the ORM includes the column in the
+    # INSERT (as NULL) which overrides the GUC-derived column DEFAULT and
+    # would trip the RLS WITH CHECK.
+    tool = PVDTool(**payload.model_dump(), organization_id=user.organization_id)
+    db.add(tool)
+    # flush+refresh BEFORE commit: refresh-after-commit re-acquires a pool
+    # connection whose tenancy GUC may have been reset by a concurrent
+    # request's teardown — RLS then hides the just-committed row and the
+    # refresh raises. Inside the transaction the row is always visible;
+    # expire_on_commit=False keeps the loaded attrs for the response.
+    db.flush()
+    db.refresh(tool)
+    # Recipes require a chamber; give every new tool one so Create Recipe
+    # works immediately. More chambers via POST /chambers.
+    db.add(
+        PVDChamber(
+            tool_id=tool.id,
+            name="Chamber A",
+            chamber_type=ChamberType.METAL_SPUTTER,
+            organization_id=user.organization_id,
+        )
+    )
+    db.commit()
+    return tool
+
+
+@router.get(
+    "/chambers",
+    response_model=List[PVDChamberResponse],
+    summary="List PVD chambers",
+    dependencies=[Depends(get_current_user)],
+)
+async def list_chambers(tool_id: Optional[int] = Query(None), db: Session = Depends(get_tenant_db)):
+    q = db.query(PVDChamber)
+    if tool_id is not None:
+        q = q.filter(PVDChamber.tool_id == tool_id)
+    return q.order_by(PVDChamber.tool_id, PVDChamber.name).all()
+
+
+@router.post(
+    "/chambers",
+    response_model=PVDChamberResponse,
+    status_code=201,
+    summary="Add a chamber to a tool",
+    dependencies=[Depends(require_engineer_or_above)],
+)
+async def create_chamber(
+    payload: PVDChamberCreate,
+    db: Session = Depends(get_tenant_db),
+    user=Depends(get_current_user),
+):
+    if db.get(PVDTool, payload.tool_id) is None:
+        raise HTTPException(status_code=404, detail=f"Tool {payload.tool_id} not found")
+    chamber = PVDChamber(**payload.model_dump(), organization_id=user.organization_id)
+    db.add(chamber)
+    db.flush()
+    db.refresh(chamber)  # within the txn — see create_tool
+    db.commit()
+    return chamber
+
+
+@router.get(
+    "/recipes",
+    response_model=List[PVDRecipeResponse],
+    summary="List PVD recipes",
+    dependencies=[Depends(get_current_user)],
+)
+async def list_recipes(db: Session = Depends(get_tenant_db)):
+    return db.query(PVDRecipe).order_by(PVDRecipe.name).all()
+
+
+@router.post(
+    "/recipes",
+    response_model=PVDRecipeResponse,
+    status_code=201,
+    summary="Create a PVD recipe",
+    dependencies=[Depends(require_engineer_or_above)],
+)
+async def create_recipe(
+    payload: PVDRecipeCreate,
+    db: Session = Depends(get_tenant_db),
+    user=Depends(get_current_user),
+):
+    if db.get(PVDChamber, payload.chamber_id) is None:
+        raise HTTPException(status_code=404, detail=f"Chamber {payload.chamber_id} not found")
+    recipe = PVDRecipe(**payload.model_dump(), organization_id=user.organization_id)
+    db.add(recipe)
+    db.flush()
+    db.refresh(recipe)  # within the txn — see create_tool
+    db.commit()
+    return recipe
+
+
+@router.post(
+    "/runs",
+    response_model=PVDRunResponse,
+    status_code=201,
+    summary="Log a PVD run manually",
+    dependencies=[Depends(require_engineer_or_above)],
+)
+async def create_run(
+    payload: PVDRunCreate,
+    db: Session = Depends(get_tenant_db),
+    user=Depends(get_current_user),
+):
+    """Manual run entry — the MES New Run action. Bulk history still comes
+    through /ingest/run-log; this records a single run against an existing
+    tool/chamber/recipe."""
+    for model, value, label in (
+        (PVDTool, payload.tool_id, "Tool"),
+        (PVDChamber, payload.chamber_id, "Chamber"),
+        (PVDRecipe, payload.recipe_id, "Recipe"),
+    ):
+        if db.get(model, value) is None:
+            raise HTTPException(status_code=404, detail=f"{label} {value} not found")
+    run = PVDRun(**payload.model_dump(), organization_id=user.organization_id)
+    db.add(run)
+    db.flush()
+    db.refresh(run)  # within the txn — see create_tool
+    db.commit()
+    return run
 
 
 # ============================================================================

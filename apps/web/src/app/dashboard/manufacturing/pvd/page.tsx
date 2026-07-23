@@ -20,6 +20,33 @@ import {
 } from '@/components/ui/table'
 import { Activity, Plus, Layers, BarChart3, Factory, TrendingUp } from 'lucide-react'
 import { getAccessToken } from '@/lib/api-client'
+import { MesFormDialog, mesPost, useAuthedList } from '@/components/manufacturing/mes-crud'
+
+/** PVD tool/chamber/recipe rows (services/analysis/app/modules/pvd/schemas.py). */
+interface PVDToolItem {
+  id: number
+  name: string
+  oem: string
+  model: string
+  location?: string | null
+  tool_type: string
+}
+interface PVDChamberItem {
+  id: number
+  tool_id: number
+  name: string
+  chamber_type: string
+}
+interface PVDRecipeItem {
+  id: number
+  chamber_id: number
+  name: string
+  film_name: string
+  layer_name?: string | null
+  power_w?: number | null
+  pressure_mtorr?: number | null
+  nominal_thickness_nm?: number | null
+}
 
 /** Compact PVD run as returned by GET /api/pvd/runs
  *  (services/analysis/app/modules/pvd/schemas.py:RunListItem). */
@@ -50,10 +77,11 @@ interface RunsState {
 
 /** Shared loader for GET /api/pvd/runs so the Runs KPI and the runs table
  *  both reflect the same real backend data without double-fetching. */
-function usePvdRuns(): RunsState {
+function usePvdRuns(): RunsState & { reload: () => void } {
   const [runs, setRuns] = useState<RunListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -81,9 +109,9 @@ function usePvdRuns(): RunsState {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [tick])
 
-  return { runs, loading, error }
+  return { runs, loading, error, reload: () => setTick(t => t + 1) }
 }
 
 function PVDRunsTable({ runs, loading, error }: RunsState) {
@@ -225,6 +253,12 @@ function PVDSystemStatus() {
 export default function PVDManufacturingPage() {
   const [activeTab, setActiveTab] = useState('tools')
   const runsState = usePvdRuns()
+  const tools = useAuthedList<PVDToolItem>('/api/pvd/tools')
+  const chambers = useAuthedList<PVDChamberItem>('/api/pvd/chambers')
+  const recipes = useAuthedList<PVDRecipeItem>('/api/pvd/recipes')
+  const [showAddTool, setShowAddTool] = useState(false)
+  const [showNewRecipe, setShowNewRecipe] = useState(false)
+  const [showNewRun, setShowNewRun] = useState(false)
 
   /** Runs KPI: real count from /api/pvd/runs (… while loading, — on error). */
   const runsKpi = runsState.loading ? '…' : runsState.error ? '—' : runsState.runs.length
@@ -249,11 +283,19 @@ export default function PVDManufacturingPage() {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  runsState.reload()
+                  tools.reload()
+                  recipes.reload()
+                }}
+              >
                 <Activity className="w-4 h-4 mr-2" />
                 Refresh
               </Button>
-              <Button size="sm">
+              <Button size="sm" onClick={() => setShowNewRun(true)} data-testid="pvd-new-run">
                 <Plus className="w-4 h-4 mr-2" />
                 New Run
               </Button>
@@ -323,21 +365,56 @@ export default function PVDManufacturingPage() {
 
           <TabsContent value="tools">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>PVD Deposition Tools</CardTitle>
+                <Button size="sm" onClick={() => setShowAddTool(true)} data-testid="pvd-add-tool">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add PVD Tool
+                </Button>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-12">
-                  <Layers className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Tools Configured</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">
-                    Configure PVD tools to start monitoring deposition processes
-                  </p>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add PVD Tool
-                  </Button>
-                </div>
+                {tools.loading ? (
+                  <p className="text-sm text-gray-500 py-8 text-center">Loading tools…</p>
+                ) : tools.error ? (
+                  <p className="text-sm text-red-600 py-8 text-center">{tools.error}</p>
+                ) : tools.items.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Layers className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No Tools Configured</h3>
+                    <p className="text-gray-600 dark:text-gray-400 mb-4">
+                      Configure PVD tools to start monitoring deposition processes
+                    </p>
+                    <Button onClick={() => setShowAddTool(true)}>
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add PVD Tool
+                    </Button>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>OEM</TableHead>
+                        <TableHead>Model</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Location</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {tools.items.map(t => (
+                        <TableRow key={t.id}>
+                          <TableCell className="font-medium">{t.name}</TableCell>
+                          <TableCell>{t.oem}</TableCell>
+                          <TableCell>{t.model}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{t.tool_type}</Badge>
+                          </TableCell>
+                          <TableCell>{t.location ?? '—'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -355,21 +432,60 @@ export default function PVDManufacturingPage() {
 
           <TabsContent value="recipes">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>PVD Recipes</CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowNewRecipe(true)}
+                  data-testid="pvd-create-recipe"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Recipe
+                </Button>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-12">
-                  <BarChart3 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Recipes Configured</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">
-                    Create PVD recipes to standardize deposition processes
-                  </p>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Create Recipe
-                  </Button>
-                </div>
+                {recipes.loading ? (
+                  <p className="text-sm text-gray-500 py-8 text-center">Loading recipes…</p>
+                ) : recipes.error ? (
+                  <p className="text-sm text-red-600 py-8 text-center">{recipes.error}</p>
+                ) : recipes.items.length === 0 ? (
+                  <div className="text-center py-12">
+                    <BarChart3 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No Recipes Configured</h3>
+                    <p className="text-gray-600 dark:text-gray-400 mb-4">
+                      Create PVD recipes to standardize deposition processes
+                    </p>
+                    <Button onClick={() => setShowNewRecipe(true)}>
+                      <Plus className="w-4 h-4 mr-2" />
+                      Create Recipe
+                    </Button>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Film</TableHead>
+                        <TableHead>Layer</TableHead>
+                        <TableHead>Power (W)</TableHead>
+                        <TableHead>Pressure (mTorr)</TableHead>
+                        <TableHead>Target (nm)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {recipes.items.map(r => (
+                        <TableRow key={r.id}>
+                          <TableCell className="font-medium">{r.name}</TableCell>
+                          <TableCell>{r.film_name}</TableCell>
+                          <TableCell>{r.layer_name ?? '—'}</TableCell>
+                          <TableCell>{r.power_w ?? '—'}</TableCell>
+                          <TableCell>{r.pressure_mtorr ?? '—'}</TableCell>
+                          <TableCell>{r.nominal_thickness_nm ?? '—'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -434,6 +550,121 @@ export default function PVDManufacturingPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* CRUD dialogs (Phase 6.3) — backend: /api/pvd/tools|recipes|runs */}
+      <MesFormDialog
+        open={showAddTool}
+        onClose={() => setShowAddTool(false)}
+        title="Add PVD Tool"
+        submitLabel="Add Tool"
+        fields={[
+          { name: 'name', label: 'Tool name', type: 'text', required: true, placeholder: 'Endura-2' },
+          { name: 'oem', label: 'OEM', type: 'text', required: true, placeholder: 'Applied Materials' },
+          { name: 'model', label: 'Model', type: 'text', required: true, placeholder: 'Endura 5500' },
+          {
+            name: 'tool_type',
+            label: 'Tool type',
+            type: 'select',
+            required: true,
+            options: [
+              { value: 'sputter_cluster', label: 'Sputter cluster' },
+              { value: 'ebeam_evaporation', label: 'E-beam evaporation' },
+              { value: 'ion_beam', label: 'Ion beam' },
+              { value: 'magnetron_sputter', label: 'Magnetron sputter' },
+              { value: 'reactive_sputter', label: 'Reactive sputter' },
+            ],
+          },
+          { name: 'location', label: 'Location', type: 'text', placeholder: 'Bay 3' },
+        ]}
+        onSubmit={async values => {
+          await mesPost('/api/pvd/tools', values)
+          tools.reload()
+          chambers.reload()
+        }}
+      />
+
+      <MesFormDialog
+        open={showNewRecipe}
+        onClose={() => setShowNewRecipe(false)}
+        title="Create PVD Recipe"
+        submitLabel="Create Recipe"
+        fields={[
+          {
+            name: 'chamber_id',
+            label: 'Chamber',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: chambers.items.map(c => {
+              const tool = tools.items.find(t => t.id === c.tool_id)
+              return { value: String(c.id), label: `${tool?.name ?? `Tool ${c.tool_id}`} / ${c.name}` }
+            }),
+          },
+          { name: 'name', label: 'Recipe name', type: 'text', required: true },
+          { name: 'film_name', label: 'Film', type: 'text', required: true, placeholder: 'AlCu' },
+          { name: 'layer_name', label: 'Layer', type: 'text', placeholder: 'M1' },
+          { name: 'power_w', label: 'Power (W)', type: 'number' },
+          { name: 'pressure_mtorr', label: 'Pressure (mTorr)', type: 'number' },
+          { name: 'nominal_thickness_nm', label: 'Target thickness (nm)', type: 'number' },
+        ]}
+        onSubmit={async values => {
+          await mesPost('/api/pvd/recipes', values)
+          recipes.reload()
+        }}
+      />
+
+      <MesFormDialog
+        open={showNewRun}
+        onClose={() => setShowNewRun(false)}
+        title="Log PVD Run"
+        submitLabel="Log Run"
+        fields={[
+          {
+            name: 'tool_id',
+            label: 'Tool',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: tools.items.map(t => ({ value: String(t.id), label: t.name })),
+          },
+          {
+            name: 'chamber_id',
+            label: 'Chamber',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: chambers.items.map(c => ({ value: String(c.id), label: `${c.name} (tool ${c.tool_id})` })),
+          },
+          {
+            name: 'recipe_id',
+            label: 'Recipe',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: recipes.items.map(r => ({ value: String(r.id), label: r.name })),
+          },
+          { name: 'lot_id', label: 'Lot ID', type: 'text', required: true, placeholder: 'LOT-1234' },
+          { name: 'wafer_count', label: 'Wafer count', type: 'number', required: true },
+          { name: 'start_time', label: 'Start time', type: 'datetime-local', required: true },
+          { name: 'end_time', label: 'End time', type: 'datetime-local' },
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            required: true,
+            options: [
+              { value: 'completed', label: 'Completed' },
+              { value: 'running', label: 'Running' },
+              { value: 'aborted', label: 'Aborted' },
+              { value: 'hold', label: 'Hold' },
+            ],
+          },
+        ]}
+        onSubmit={async values => {
+          await mesPost('/api/pvd/runs', values)
+          runsState.reload()
+        }}
+      />
     </div>
   )
 }

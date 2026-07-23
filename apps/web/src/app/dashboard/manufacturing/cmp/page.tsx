@@ -12,6 +12,37 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Activity, Plus, Disc, BarChart3, Factory, TrendingUp } from 'lucide-react'
 import { getAccessToken } from '@/lib/api-client'
+import { MesFormDialog, mesPost, useAuthedList } from '@/components/manufacturing/mes-crud'
+
+/** CMP tool/platen/head/recipe rows (services/analysis/app/modules/cmp/schemas.py). */
+interface CMPToolItem {
+  id: number
+  name: string
+  oem: string
+  model: string
+  location?: string | null
+  tool_type: string
+}
+interface CMPPlatenItem {
+  id: number
+  tool_id: number
+  name: string
+  platen_role: string
+}
+interface CMPHeadItem {
+  id: number
+  tool_id: number
+  name: string
+  carrier_type: string
+}
+interface CMPRecipeItem {
+  id: number
+  tool_id: number
+  name: string
+  layer_type: string
+  total_polish_time_s: number
+  target_removal_nm?: number | null
+}
 
 /** Health payload from GET /api/cmp/health
  *  (services/analysis/app/modules/cmp/routers.py). */
@@ -233,6 +264,19 @@ function CMPSystemStatus() {
 
 export default function CMPManufacturingPage() {
   const [activeTab, setActiveTab] = useState('polishers')
+  const tools = useAuthedList<CMPToolItem>('/api/cmp/tools')
+  const recipes = useAuthedList<CMPRecipeItem>('/api/cmp/recipes')
+  const [showAddTool, setShowAddTool] = useState(false)
+  const [showNewRecipe, setShowNewRecipe] = useState(false)
+  const [showNewRun, setShowNewRun] = useState(false)
+  // Platens/heads for the selected tool feed the recipe + run dialogs.
+  const [crudToolId, setCrudToolId] = useState<number | null>(null)
+  const platens = useAuthedList<CMPPlatenItem>(
+    crudToolId ? `/api/cmp/tools/${crudToolId}/platens` : '/api/cmp/tools/0/platens'
+  )
+  const heads = useAuthedList<CMPHeadItem>(
+    crudToolId ? `/api/cmp/tools/${crudToolId}/heads` : '/api/cmp/tools/0/heads'
+  )
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -254,11 +298,18 @@ export default function CMPManufacturingPage() {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  tools.reload()
+                  recipes.reload()
+                }}
+              >
                 <Activity className="w-4 h-4 mr-2" />
                 Refresh
               </Button>
-              <Button size="sm">
+              <Button size="sm" onClick={() => setShowNewRun(true)} data-testid="cmp-new-run">
                 <Plus className="w-4 h-4 mr-2" />
                 New Run
               </Button>
@@ -328,21 +379,46 @@ export default function CMPManufacturingPage() {
 
           <TabsContent value="polishers">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>CMP Polishing Tools</CardTitle>
+                <Button size="sm" onClick={() => setShowAddTool(true)} data-testid="cmp-add-tool">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add CMP Polisher
+                </Button>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-12">
-                  <Disc className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Polishers Configured</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">
-                    Configure CMP polishers to start monitoring planarization processes
-                  </p>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add CMP Polisher
-                  </Button>
-                </div>
+                {tools.loading ? (
+                  <p className="text-sm text-gray-500 py-8 text-center">Loading tools…</p>
+                ) : tools.error ? (
+                  <p className="text-sm text-red-600 py-8 text-center">{tools.error}</p>
+                ) : tools.items.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Disc className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No Polishers Configured</h3>
+                    <p className="text-gray-600 dark:text-gray-400 mb-4">
+                      Configure CMP polishers to start monitoring planarization processes
+                    </p>
+                    <Button onClick={() => setShowAddTool(true)}>
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add CMP Polisher
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                    {tools.items.map(t => (
+                      <div key={t.id} className="flex items-center justify-between py-3">
+                        <div>
+                          <p className="font-medium text-sm">{t.name}</p>
+                          <p className="text-xs text-gray-500">
+                            {t.oem} {t.model}
+                            {t.location ? ` · ${t.location}` : ''}
+                          </p>
+                        </div>
+                        <Badge variant="outline">{t.tool_type}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -360,21 +436,50 @@ export default function CMPManufacturingPage() {
 
           <TabsContent value="recipes">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>CMP Recipes</CardTitle>
+                <Button
+                  size="sm"
+                  onClick={() => setShowNewRecipe(true)}
+                  data-testid="cmp-create-recipe"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Recipe
+                </Button>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-12">
-                  <BarChart3 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Recipes Configured</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">
-                    Create CMP recipes to standardize planarization processes
-                  </p>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Create Recipe
-                  </Button>
-                </div>
+                {recipes.loading ? (
+                  <p className="text-sm text-gray-500 py-8 text-center">Loading recipes…</p>
+                ) : recipes.error ? (
+                  <p className="text-sm text-red-600 py-8 text-center">{recipes.error}</p>
+                ) : recipes.items.length === 0 ? (
+                  <div className="text-center py-12">
+                    <BarChart3 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No Recipes Configured</h3>
+                    <p className="text-gray-600 dark:text-gray-400 mb-4">
+                      Create CMP recipes to standardize planarization processes
+                    </p>
+                    <Button onClick={() => setShowNewRecipe(true)}>
+                      <Plus className="w-4 h-4 mr-2" />
+                      Create Recipe
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                    {recipes.items.map(r => (
+                      <div key={r.id} className="flex items-center justify-between py-3">
+                        <div>
+                          <p className="font-medium text-sm">{r.name}</p>
+                          <p className="text-xs text-gray-500">
+                            {r.total_polish_time_s}s polish
+                            {r.target_removal_nm ? ` · ${r.target_removal_nm} nm target` : ''}
+                          </p>
+                        </div>
+                        <Badge variant="outline">{r.layer_type}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -439,6 +544,147 @@ export default function CMPManufacturingPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* CRUD dialogs (Phase 6.3) — backend: /api/cmp/tools|recipes|runs */}
+      <MesFormDialog
+        open={showAddTool}
+        onClose={() => setShowAddTool(false)}
+        title="Add CMP Polisher"
+        submitLabel="Add Tool"
+        fields={[
+          { name: 'name', label: 'Tool name', type: 'text', required: true, placeholder: 'Reflexion-2' },
+          { name: 'oem', label: 'OEM', type: 'text', required: true, placeholder: 'Applied Materials' },
+          { name: 'model', label: 'Model', type: 'text', required: true, placeholder: 'Reflexion LK' },
+          {
+            name: 'tool_type',
+            label: 'Tool type',
+            type: 'select',
+            required: true,
+            options: [
+              { value: 'polisher', label: 'Polisher' },
+              { value: 'cleaner', label: 'Cleaner' },
+              { value: 'polisher_cleaner_cluster', label: 'Polisher + cleaner cluster' },
+            ],
+          },
+          { name: 'location', label: 'Location', type: 'text', placeholder: 'Bay 5' },
+        ]}
+        onSubmit={async values => {
+          await mesPost('/api/cmp/tools', values)
+          tools.reload()
+        }}
+      />
+
+      <MesFormDialog
+        open={showNewRecipe}
+        onClose={() => setShowNewRecipe(false)}
+        title="Create CMP Recipe"
+        submitLabel="Create Recipe"
+        fields={[
+          {
+            name: 'tool_id',
+            label: 'Tool',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            onChange: raw => setCrudToolId(raw ? Number(raw) : null),
+            options: tools.items.map(t => ({ value: String(t.id), label: t.name })),
+          },
+          {
+            name: 'platen_id',
+            label: 'Platen',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: platens.items.map(pl => ({ value: String(pl.id), label: `${pl.name} (${pl.platen_role})` })),
+          },
+          {
+            name: 'head_id',
+            label: 'Head',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: heads.items.map(h => ({ value: String(h.id), label: `${h.name} (${h.carrier_type})` })),
+          },
+          { name: 'name', label: 'Recipe name', type: 'text', required: true },
+          {
+            name: 'layer_type',
+            label: 'Layer',
+            type: 'select',
+            required: true,
+            // exact LayerType enum VALUES (mixed case) — the backend 422s on
+            // the uppercase member names
+            options: ['ILD', 'STI', 'PMD', 'IMD', 'Cu_bulk', 'Cu_barrier', 'W_bulk', 'W_barrier', 'poly'].map(
+              v => ({ value: v, label: v })
+            ),
+          },
+          { name: 'total_polish_time_s', label: 'Polish time (s)', type: 'number', required: true },
+          { name: 'target_removal_nm', label: 'Target removal (nm)', type: 'number' },
+        ]}
+        onSubmit={async values => {
+          await mesPost('/api/cmp/recipes', values)
+          recipes.reload()
+        }}
+      />
+
+      <MesFormDialog
+        open={showNewRun}
+        onClose={() => setShowNewRun(false)}
+        title="Log CMP Run"
+        submitLabel="Log Run"
+        fields={[
+          {
+            name: 'tool_id',
+            label: 'Tool',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            onChange: raw => setCrudToolId(raw ? Number(raw) : null),
+            options: tools.items.map(t => ({ value: String(t.id), label: t.name })),
+          },
+          {
+            name: 'platen_id',
+            label: 'Platen',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: platens.items.map(pl => ({ value: String(pl.id), label: pl.name })),
+          },
+          {
+            name: 'head_id',
+            label: 'Head',
+            type: 'select',
+            required: true,
+            parse: raw => Number(raw),
+            options: heads.items.map(h => ({ value: String(h.id), label: h.name })),
+          },
+          {
+            name: 'recipe_id',
+            label: 'Recipe (optional)',
+            type: 'select',
+            parse: raw => Number(raw),
+            options: recipes.items.map(r => ({ value: String(r.id), label: r.name })),
+          },
+          { name: 'lot_id', label: 'Lot ID', type: 'text', required: true, placeholder: 'LOT-1234' },
+          { name: 'wafer_count', label: 'Wafer count', type: 'number', required: true },
+          { name: 'start_time', label: 'Start time', type: 'datetime-local', required: true },
+          { name: 'end_time', label: 'End time', type: 'datetime-local' },
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            required: true,
+            options: [
+              { value: 'completed', label: 'Completed' },
+              { value: 'in_progress', label: 'In progress' },
+              { value: 'aborted', label: 'Aborted' },
+              { value: 'hold', label: 'Hold' },
+            ],
+          },
+        ]}
+        onSubmit={async values => {
+          await mesPost('/api/cmp/runs', values)
+        }}
+      />
     </div>
   )
 }

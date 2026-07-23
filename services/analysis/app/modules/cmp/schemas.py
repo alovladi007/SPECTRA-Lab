@@ -8,6 +8,95 @@ from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field, ConfigDict
 
 # ============================================================================
+# Tool / Recipe CRUD Schemas (Phase 6.3)
+# ============================================================================
+
+
+class CMPToolCreate(BaseModel):
+    name: str = Field(..., max_length=100)
+    oem: str = Field(..., max_length=100)
+    model: str = Field(..., max_length=100)
+    location: Optional[str] = Field(None, max_length=100)
+    tool_type: str = Field("polisher", description="polisher | cleaner | polisher_cleaner_cluster")
+    notes: Optional[str] = None
+
+
+class CMPToolResponse(CMPToolCreate):
+    id: int
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CMPPlatenResponse(BaseModel):
+    id: int
+    tool_id: int
+    name: str
+    platen_role: str
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CMPHeadResponse(BaseModel):
+    id: int
+    tool_id: int
+    name: str
+    carrier_type: str
+    wafer_diameter_mm: float
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CMPRecipeCreate(BaseModel):
+    tool_id: int
+    platen_id: int
+    head_id: int
+    name: str = Field(..., max_length=200)
+    layer_type: str = Field(..., description="oxide | tungsten | copper | ... (LayerType)")
+    description: Optional[str] = None
+    total_polish_time_s: float = Field(..., gt=0)
+    target_removal_nm: Optional[float] = Field(None, gt=0)
+    version: Optional[str] = Field(None, max_length=50)
+
+
+class CMPRunCreate(BaseModel):
+    tool_id: int
+    platen_id: int
+    head_id: int
+    recipe_id: Optional[int] = None
+    lot_id: str = Field(..., max_length=100)
+    wafer_count: int = Field(..., gt=0)
+    product_name: Optional[str] = Field(None, max_length=200)
+    device_layer: Optional[str] = Field(None, max_length=100)
+    start_time: datetime
+    end_time: Optional[datetime] = None
+    operator_id: Optional[str] = Field(None, max_length=100)
+    status: str = Field("completed", description="completed | aborted | hold | in_progress")
+    notes: Optional[str] = None
+
+
+class CMPRunCreateResponse(CMPRunCreate):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CMPRecipeResponse(CMPRecipeCreate):
+    id: int
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ============================================================================
 # Ingestion Schemas
 # ============================================================================
 
