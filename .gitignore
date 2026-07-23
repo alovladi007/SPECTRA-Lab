@@ -61,3 +61,7 @@ htmlcov/
 # Archive (old development sessions)
 .archive/
 *.pyc
+
+# Playwright artifacts (e2e smoke)
+apps/web/test-results/
+apps/web/playwright-report/
