@@ -83,12 +83,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - ./services/analysis:/app
-      - ./services/shared:/app/services/shared
-      - ./alembic:/app/alembic
-      - ./alembic.ini:/app/alembic.ini
-      - ./seed_demo.py:/app/seed_demo.py
+    # No volume mounts: Phase 5.1 bakes alembic.ini, alembic/, the shared
+    # package and seed_demo.py into the analysis image, so migrate runs the
+    # image as-built (and the old file-over-dir nested binds broke on
+    # docker-desktop virtiofs anyway).
     # Migrate, then seed the demo org + login users. seed_demo.py is
     # idempotent (no-ops if the Demo Lab org already exists), so this is
     # safe to run on every `docker compose up`. Without the seed step a
@@ -358,25 +356,26 @@ services:
   # The production image is built from apps/web/Dockerfile; this dev compose
   # entry uses apps/web/Dockerfile.dev.
   web:
+    # DoD fix: this used to run the DEV server (Dockerfile.dev + `npm run
+    # dev`) which listens on 3000 — while compose mapped 3012:3012, so the
+    # containerized web was unreachable. Now it runs the PRODUCTION
+    # standalone image (apps/web/Dockerfile, PORT=3012) with its proxy
+    # rewrites pointed at the compose service DNS names.
     build:
       context: ./apps/web
-      dockerfile: Dockerfile.dev
+      dockerfile: Dockerfile
     container_name: spectra-web
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8002
-      - NEXT_PUBLIC_ANALYSIS_API_URL=http://localhost:8001
-      - NODE_ENV=development
+      - NODE_ENV=production
+      - ANALYSIS_INTERNAL_URL=http://analysis:8001
+      - LIMS_INTERNAL_URL=http://lims:8002
+      - PC_INTERNAL_URL=http://process_control:8003
     ports:
       - "3012:3012"
     depends_on:
       - analysis
       - lims
       - process_control
-    volumes:
-      - ./apps/web:/app
-      - /app/node_modules
-      - /app/.next
-    command: npm run dev
     networks:
       - spectra-network
 

@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "typecheck:ratchet": "bash scripts/check-tsc-baseline.sh"
+    "typecheck:ratchet": "bash scripts/check-tsc-baseline.sh",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@radix-ui/react-slider": "^1.3.6",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@axe-core/react": "^4.10.0",
+    "@playwright/test": "^1.61.1",
     "@types/node": "^20.10.5",
     "@types/react": "^18.2.45",
     "@types/react-dom": "^18.2.18",
