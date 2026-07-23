@@ -46,6 +46,19 @@ from matplotlib import pyplot as plt
 logger = logging.getLogger(__name__)
 
 
+def _num(value, spec: str = ".2f") -> str:
+    """Format a numeric metric, or 'N/A' when it's missing/None/non-numeric.
+
+    The report tables previously did f"{d.get(k, 'N/A'):.2f}" — the moment a
+    metric was absent the float spec hit the string 'N/A' and the WHOLE
+    report crashed ("Unknown format code 'f'"). Reports must render with
+    whatever subset of metrology exists.
+    """
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return format(value, spec)
+    return "N/A"
+
+
 class CVDRunReportGenerator:
     """Generate PDF reports for CVD runs"""
 
@@ -353,18 +366,18 @@ class CVDRunReportGenerator:
             ["Metric", "Value", "Unit", "Spec"],
             [
                 "Thickness (Mean)",
-                f"{results_data.get('thickness_mean_nm', 'N/A'):.2f}",
+                _num(results_data.get("thickness_mean_nm")),
                 "nm",
                 f"{results_data.get('thickness_target_nm', 'N/A')} ± {results_data.get('thickness_tolerance_nm', 'N/A')}",
             ],
             [
                 "Uniformity",
-                f"{results_data.get('uniformity_pct', 'N/A'):.2f}",
+                _num(results_data.get("uniformity_pct")),
                 "%",
                 f"< {results_data.get('uniformity_spec_pct', '5.0')}",
             ],
-            ["Film Stress", f"{results_data.get('stress_mpa', 'N/A'):.1f}", "MPa", "N/A"],
-            ["Adhesion Score", f"{results_data.get('adhesion_score', 'N/A'):.1f}", "/100", "> 80"],
+            ["Film Stress", _num(results_data.get("stress_mpa"), ".1f"), "MPa", "N/A"],
+            ["Adhesion Score", _num(results_data.get("adhesion_score"), ".1f"), "/100", "> 80"],
         ]
 
         table = Table(results_items, colWidths=[2 * inch, 1.5 * inch, 1 * inch, 2 * inch])

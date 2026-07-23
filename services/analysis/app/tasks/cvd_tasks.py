@@ -898,247 +898,34 @@ async def apply_r2r_control_action(self, recipe_id: UUID) -> Dict[str, Any]:
 
 @app.task(base=CVDTask, bind=True)
 def export_run_data(self, run_id: str, export_format: str = "pdf"):
+    """Export run data to file (PDF or CSV) — delegates to the sync engine.
+
+    Phase 6.4: the original body was orphaned (no route invoked it) and read
+    attribute names that no longer exist on the models (CVDTelemetry.run_id/
+    .timestamp/.temperatures, CVDRun.started_at) — it would have crashed on
+    first use. app/export/run_export.py queries the real columns and also
+    powers GET /api/v1/cvd/runs/{run_id}/export; this task remains for
+    callers that want the export done off-request.
     """
-    Export run data to file (PDF or CSV).
+    from services.shared.db.base import SessionLocal
 
-    Args:
-        run_id: UUID of the run
-        export_format: Export format ('pdf', 'csv', 'json')
+    from ..export.run_export import export_cvd_run
 
-    Returns:
-        Dict with export status and file path
-    """
-    logger.info(f"Exporting run {run_id} to {export_format}")
-
+    db = SessionLocal()
     try:
-        # Import here to avoid circular dependencies
-        from sqlalchemy.orm import Session
-        from services.shared.db.base import SessionLocal
-
-        db: Session = SessionLocal()
-
-        try:
-            # Query run data
-            run = db.query(CVDRun).filter(CVDRun.id == UUID(run_id)).first()
-            if not run:
-                return {"status": "error", "message": "Run not found"}
-
-            # Query recipe
-            recipe = (
-                db.query(CVDRecipe).filter(CVDRecipe.id == run.recipe_id).first()
-                if run.recipe_id
-                else None
-            )
-
-            # Query telemetry
-            telemetry_points = (
-                db.query(CVDTelemetry)
-                .filter(CVDTelemetry.run_id == UUID(run_id))
-                .order_by(CVDTelemetry.timestamp.asc())
-                .all()
-            )
-
-            # Query results
-            results = db.query(CVDResult).filter(CVDResult.cvd_run_id == UUID(run_id)).all()
-
-            # Query SPC data
-            spc_points = db.query(CVDSPCPoint).filter(CVDSPCPoint.cvd_run_id == UUID(run_id)).all()
-
-            if export_format.lower() == "pdf":
-                # Generate PDF report
-                pdf_generator = CVDRunReportGenerator(output_dir="/tmp/reports")
-
-                # Prepare data structures
-                run_data = {
-                    "id": str(run.id),
-                    "recipe_id": str(run.recipe_id) if run.recipe_id else None,
-                    "org_id": str(run.org_id),
-                    "process_mode": run.process_mode if hasattr(run, "process_mode") else "LPCVD",
-                    "status": run.status.value if hasattr(run.status, "value") else str(run.status),
-                    "started_at": run.started_at.isoformat() if run.started_at else None,
-                    "finished_at": run.finished_at.isoformat() if run.finished_at else None,
-                    "recipe": {
-                        "temperature_c": recipe.temperature_c if recipe else None,
-                        "pressure_torr": recipe.pressure_torr if recipe else None,
-                        "process_time_s": recipe.process_time_s if recipe else None,
-                        "rf_power_w": recipe.rf_power_w if recipe else None,
-                        "gas_flows_sccm": recipe.gas_flows if recipe else {},
-                    },
-                }
-
-                telemetry_data = [
-                    {
-                        "timestamp": t.timestamp.isoformat() if t.timestamp else None,
-                        "temperatures": t.temperatures or {},
-                        "pressures": t.pressures or {},
-                        "gas_flows": t.gas_flows or {},
-                    }
-                    for t in telemetry_points
-                ]
-
-                results_data = None
-                if results:
-                    result = results[0]  # Take first result
-                    results_data = {
-                        "thickness_mean_nm": result.thickness_mean_nm,
-                        "thickness_target_nm": getattr(recipe, "target_thickness_nm", None),
-                        "thickness_tolerance_nm": 10.0,  # Default tolerance
-                        "uniformity_pct": result.uniformity_pct,
-                        "uniformity_spec_pct": 5.0,
-                        "stress_mpa": result.stress_mpa,
-                        "adhesion_score": result.adhesion_score,
-                    }
-
-                spc_data = [
-                    {
-                        "value": pt.value,
-                        "timestamp": pt.ts.isoformat() if pt.ts else None,
-                        "violation": pt.violation,
-                    }
-                    for pt in spc_points
-                ]
-
-                # Generate PDF
-                pdf_path = pdf_generator.generate_report(
-                    run_data=run_data,
-                    telemetry_data=telemetry_data,
-                    results_data=results_data,
-                    spc_data=spc_data,
-                )
-
-                logger.info(f"PDF report generated: {pdf_path}")
-
-                return {
-                    "status": "success",
-                    "run_id": run_id,
-                    "format": "pdf",
-                    "file_path": str(pdf_path),
-                    "message": f"PDF report generated successfully",
-                }
-
-            elif export_format.lower() == "csv":
-                # Export telemetry to CSV
-                if not telemetry_points:
-                    return {"status": "error", "message": "No telemetry data to export"}
-
-                # Convert to DataFrame
-                data_records = []
-                for t in telemetry_points:
-                    record = {
-                        "timestamp": t.timestamp,
-                        "run_id": str(run_id),
-                    }
-                    # Flatten temperatures
-                    if t.temperatures:
-                        for zone, temp in t.temperatures.items():
-                            record[f"temperature_{zone}"] = temp
-                    # Flatten pressures
-                    if t.pressures:
-                        for zone, pressure in t.pressures.items():
-                            record[f"pressure_{zone}"] = pressure
-                    # Flatten gas flows
-                    if t.gas_flows:
-                        for gas, flow in t.gas_flows.items():
-                            record[f"flow_{gas}"] = flow
-
-                    data_records.append(record)
-
-                df = pd.DataFrame(data_records)
-
-                # Save to CSV (local first; mirrored to object storage below).
-                csv_path = f"/tmp/reports/cvd_run_{run_id}_telemetry.csv"
-                os.makedirs(os.path.dirname(csv_path), exist_ok=True)
-                df.to_csv(csv_path, index=False)
-
-                logger.info(f"CSV export completed: {csv_path}")
-
-                s3_key = f"exports/cvd/{run_id}/telemetry.csv"
-                presigned = _maybe_upload_export(csv_path, s3_key, "text/csv")
-
-                return {
-                    "status": "success",
-                    "run_id": run_id,
-                    "format": "csv",
-                    "file_path": csv_path,
-                    "s3_key": s3_key if presigned else None,
-                    "presigned_url": presigned,
-                    "num_records": len(df),
-                    "message": f"CSV export completed with {len(df)} records",
-                }
-
-            elif export_format.lower() == "json":
-                # Export to JSON
-                export_data = {
-                    "run": {
-                        "id": str(run.id),
-                        "status": (
-                            run.status.value if hasattr(run.status, "value") else str(run.status)
-                        ),
-                        "started_at": run.started_at.isoformat() if run.started_at else None,
-                        "finished_at": run.finished_at.isoformat() if run.finished_at else None,
-                    },
-                    "recipe": (
-                        {
-                            "temperature_c": recipe.temperature_c if recipe else None,
-                            "pressure_torr": recipe.pressure_torr if recipe else None,
-                            "process_time_s": recipe.process_time_s if recipe else None,
-                        }
-                        if recipe
-                        else None
-                    ),
-                    "telemetry": [
-                        {
-                            "timestamp": t.timestamp.isoformat() if t.timestamp else None,
-                            "temperatures": t.temperatures,
-                            "pressures": t.pressures,
-                            "gas_flows": t.gas_flows,
-                        }
-                        for t in telemetry_points
-                    ],
-                    "results": [
-                        {
-                            "thickness_mean_nm": r.thickness_mean_nm,
-                            "uniformity_pct": r.uniformity_pct,
-                            "stress_mpa": r.stress_mpa,
-                        }
-                        for r in results
-                    ],
-                }
-
-                json_path = f"/tmp/reports/cvd_run_{run_id}_export.json"
-                os.makedirs(os.path.dirname(json_path), exist_ok=True)
-                with open(json_path, "w") as f:
-                    json.dump(export_data, f, indent=2)
-
-                logger.info(f"JSON export completed: {json_path}")
-
-                s3_key = f"exports/cvd/{run_id}/export.json"
-                presigned = _maybe_upload_export(json_path, s3_key, "application/json")
-
-                return {
-                    "status": "success",
-                    "run_id": run_id,
-                    "format": "json",
-                    "file_path": json_path,
-                    "s3_key": s3_key if presigned else None,
-                    "presigned_url": presigned,
-                    "message": "JSON export completed",
-                }
-
-            else:
-                return {"status": "error", "message": f"Unsupported export format: {export_format}"}
-
-        finally:
-            db.close()
-
-    except Exception as e:
-        logger.exception(f"Error exporting run {run_id}: {e}")
-        return {"status": "error", "run_id": run_id, "message": str(e)}
-
-
-# ============================================================================
-# Periodic Tasks
-# ============================================================================
+        path, media_type, filename = export_cvd_run(db, UUID(run_id), export_format)
+        uri = _maybe_upload_export(str(path), f"cvd-exports/{run_id}/{filename}", media_type)
+        return {
+            "status": "success",
+            "run_id": run_id,
+            "format": export_format.lower(),
+            "file_path": str(path),
+            "uri": uri or f"file://{path}",
+        }
+    except (LookupError, ValueError) as exc:
+        return {"status": "error", "message": str(exc)}
+    finally:
+        db.close()
 
 
 # NOTE (Phase 1.1): three "pending_implementation" stub tasks and a FULL
