@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from services.shared.db.deps import get_current_user
 
 from app.methods.optical.spectroscopy import analyze_peak_spectrum, analyze_pl, analyze_uv_vis
-from app.methods.optical.ellipsometry import analyze_ellipsometry
+from app.methods.optical.ellipsometry import analyze_ellipsometry, fit_multilayer
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +132,58 @@ async def ellipsometry_analyze(req: EllipsometryRequest):
         raise _bad_request(e)
     except Exception as e:  # pragma: no cover - defensive
         logger.error("Ellipsometry analysis failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class EllipsometryLayerSpec(BaseModel):
+    thickness_nm: float = Field(100.0, gt=0, description="Initial thickness guess (nm)")
+    cauchy_a: float = Field(1.5, description="Cauchy A (index at long wavelength)")
+    cauchy_b_um2: float = Field(0.0, description="Cauchy B (µm²)")
+    k: float = Field(0.0, ge=0, description="Constant extinction coefficient")
+    fit_thickness: bool = Field(True)
+    fit_n: bool = Field(True)
+    fit_k: bool = Field(False)
+
+
+class EllipsometrySubstrateSpec(BaseModel):
+    n: float | List[float] = Field(..., description="Substrate n — constant or per-wavelength")
+    k: float | List[float] = Field(0.0, description="Substrate k — constant or per-wavelength")
+
+
+class EllipsometryFitRequest(BaseModel):
+    psi_deg: List[float] = Field(..., description="Measured Ψ (degrees)")
+    delta_deg: List[float] = Field(..., description="Measured Δ (degrees)")
+    wavelength_nm: List[float] = Field(..., description="Wavelength axis (nm)")
+    angle_of_incidence_deg: float = Field(..., description="Angle of incidence (degrees)")
+    layers: List[EllipsometryLayerSpec] = Field(
+        ..., min_length=1, description="Film stack, top (ambient side) first"
+    )
+    substrate: EllipsometrySubstrateSpec
+
+
+@router.post(
+    "/ellipsometry/fit",
+    summary="Multilayer n/k/thickness regression from Ψ/Δ (Phase 6.5)",
+)
+async def ellipsometry_fit(req: EllipsometryFitRequest):
+    """Least-squares fit of an air/films/substrate stack to a measured
+    Ψ(λ)/Δ(λ) spectrum. Each layer fits thickness + Cauchy dispersion
+    (n = A + B/λ²) and optionally a constant k; the substrate's optical
+    constants are supplied by the caller (no silent built-in material
+    tables). Sign convention matches /ellipsometry/analyze."""
+    try:
+        return fit_multilayer(
+            req.psi_deg,
+            req.delta_deg,
+            req.wavelength_nm,
+            req.angle_of_incidence_deg,
+            layers=[layer.model_dump() for layer in req.layers],
+            substrate=req.substrate.model_dump(),
+        )
+    except ValueError as e:
+        raise _bad_request(e)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.error("Ellipsometry fit failed: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 
