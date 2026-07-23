@@ -420,6 +420,39 @@ export const opticalAPI = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  // Multilayer n/k/thickness regression (Phase 6.5) — backend:
+  // services/analysis/app/api/v1/optical/routers.py /ellipsometry/fit
+  fitEllipsometry: (data: {
+    psi_deg: number[]
+    delta_deg: number[]
+    wavelength_nm: number[]
+    angle_of_incidence_deg: number
+    layers: Array<{
+      thickness_nm?: number
+      cauchy_a?: number
+      cauchy_b_um2?: number
+      k?: number
+      fit_thickness?: boolean
+      fit_n?: boolean
+      fit_k?: boolean
+    }>
+    substrate: { n: number | number[]; k?: number | number[] }
+  }) =>
+    fetchAPI<{
+      success: boolean
+      layers: Array<{ thickness_nm: number; cauchy_a: number; cauchy_b_um2: number; k: number }>
+      rmse_psi_deg: number
+      rmse_delta_deg: number
+      model_psi_deg: number[]
+      model_delta_deg: number[]
+      wavelength_nm: number[]
+      n_iterations: number
+      n_free_parameters: number
+    }>('analysis_proxy', '/api/v1/optical/ellipsometry/fit', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 }
 
 export interface EllipsometryResult {
