@@ -482,6 +482,184 @@ async def create_doe_plan(
 # ============================================================================
 
 
+# ============================================================================
+# Tool / Recipe CRUD (Phase 6.3)
+# ============================================================================
+# The MES page's Add Tool / Create Recipe buttons were dead — tools and
+# recipes could only enter via CSV ingestion. Org scoping is RLS through
+# get_tenant_db (cmp_* policies, migration 0019).
+
+
+@router.get("/tools", response_model=list[schemas.CMPToolResponse])
+async def list_tools(db: Session = Depends(get_tenant_db)):
+    from app.modules.cmp.models import CMPTool
+
+    return db.query(CMPTool).order_by(CMPTool.name).all()
+
+
+@router.post(
+    "/tools",
+    response_model=schemas.CMPToolResponse,
+    status_code=201,
+    dependencies=[Depends(require_engineer_or_above)],
+)
+async def create_tool(
+    payload: schemas.CMPToolCreate,
+    db: Session = Depends(get_tenant_db),
+    user: User = Depends(get_current_user),
+):
+    """Register a CMP tool with a default bulk platen and multi-zone head so
+    Create Recipe works immediately."""
+    from app.modules.cmp.models import (
+        CarrierType,
+        CMPHead,
+        CMPPlaten,
+        CMPTool,
+        PlatenRole,
+        ToolType,
+    )
+
+    if db.query(CMPTool).filter(CMPTool.name == payload.name).first():
+        raise HTTPException(status_code=409, detail=f"Tool '{payload.name}' already exists")
+    try:
+        tool_type = ToolType(payload.tool_type)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"tool_type must be one of {[t.value for t in ToolType]}",
+        )
+    tool = CMPTool(
+        **{**payload.model_dump(), "tool_type": tool_type},
+        organization_id=user.organization_id,
+    )
+    db.add(tool)
+    # flush+refresh BEFORE commit — refresh-after-commit can land on a pool
+    # connection whose tenancy GUC was reset by a concurrent request; RLS
+    # then hides the new row (see the PVD router's create_tool).
+    db.flush()
+    db.refresh(tool)
+    db.add(
+        CMPPlaten(
+            tool_id=tool.id,
+            name="P1",
+            platen_role=PlatenRole.BULK,
+            organization_id=user.organization_id,
+        )
+    )
+    db.add(
+        CMPHead(
+            tool_id=tool.id,
+            name="H1",
+            carrier_type=CarrierType.MULTI_ZONE,
+            wafer_diameter_mm=300.0,
+            organization_id=user.organization_id,
+        )
+    )
+    db.commit()
+    return tool
+
+
+@router.get("/tools/{tool_id}/platens", response_model=list[schemas.CMPPlatenResponse])
+async def list_platens(tool_id: int, db: Session = Depends(get_tenant_db)):
+    from app.modules.cmp.models import CMPPlaten
+
+    return db.query(CMPPlaten).filter(CMPPlaten.tool_id == tool_id).order_by(CMPPlaten.name).all()
+
+
+@router.get("/tools/{tool_id}/heads", response_model=list[schemas.CMPHeadResponse])
+async def list_heads(tool_id: int, db: Session = Depends(get_tenant_db)):
+    from app.modules.cmp.models import CMPHead
+
+    return db.query(CMPHead).filter(CMPHead.tool_id == tool_id).order_by(CMPHead.name).all()
+
+
+@router.get("/recipes", response_model=list[schemas.CMPRecipeResponse])
+async def list_recipes(db: Session = Depends(get_tenant_db)):
+    from app.modules.cmp.models import CMPRecipe
+
+    return db.query(CMPRecipe).order_by(CMPRecipe.name).all()
+
+
+@router.post(
+    "/recipes",
+    response_model=schemas.CMPRecipeResponse,
+    status_code=201,
+    dependencies=[Depends(require_engineer_or_above)],
+)
+async def create_recipe(
+    payload: schemas.CMPRecipeCreate,
+    db: Session = Depends(get_tenant_db),
+    user: User = Depends(get_current_user),
+):
+    from app.modules.cmp.models import CMPHead, CMPPlaten, CMPRecipe, CMPTool, LayerType
+
+    for model, value, label in (
+        (CMPTool, payload.tool_id, "Tool"),
+        (CMPPlaten, payload.platen_id, "Platen"),
+        (CMPHead, payload.head_id, "Head"),
+    ):
+        if db.get(model, value) is None:
+            raise HTTPException(status_code=404, detail=f"{label} {value} not found")
+    try:
+        layer = LayerType(payload.layer_type)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"layer_type must be one of {[t.value for t in LayerType]}",
+        )
+    recipe = CMPRecipe(
+        **{**payload.model_dump(), "layer_type": layer},
+        organization_id=user.organization_id,
+    )
+    db.add(recipe)
+    db.flush()
+    db.refresh(recipe)  # within the txn — see create_tool
+    db.commit()
+    return recipe
+
+
+@router.post(
+    "/runs",
+    response_model=schemas.CMPRunCreateResponse,
+    status_code=201,
+    dependencies=[Depends(require_engineer_or_above)],
+)
+async def create_run(
+    payload: schemas.CMPRunCreate,
+    db: Session = Depends(get_tenant_db),
+    user: User = Depends(get_current_user),
+):
+    """Manual run entry — the MES New Run action. Bulk history still comes
+    through /ingest/run-logs."""
+    from app.modules.cmp.models import CMPHead, CMPPlaten, CMPRecipe, CMPRun, CMPTool, RunStatus
+
+    for model, value, label in (
+        (CMPTool, payload.tool_id, "Tool"),
+        (CMPPlaten, payload.platen_id, "Platen"),
+        (CMPHead, payload.head_id, "Head"),
+    ):
+        if db.get(model, value) is None:
+            raise HTTPException(status_code=404, detail=f"{label} {value} not found")
+    if payload.recipe_id is not None and db.get(CMPRecipe, payload.recipe_id) is None:
+        raise HTTPException(status_code=404, detail=f"Recipe {payload.recipe_id} not found")
+    try:
+        status = RunStatus(payload.status)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"status must be one of {[t.value for t in RunStatus]}",
+        )
+    run = CMPRun(
+        **{**payload.model_dump(), "status": status},
+        organization_id=user.organization_id,
+    )
+    db.add(run)
+    db.flush()
+    db.refresh(run)  # within the txn — see create_tool
+    db.commit()
+    return run
+
+
 @health_router.get("/health")
 async def health_check():
     """Health check (public — polled unauthenticated by the frontend)"""
