@@ -1108,6 +1108,76 @@ def get_analytics(
 # ============================================================================
 
 
+# ============================================================================
+# Run export + instruments (Phase 6.4)
+# ============================================================================
+
+
+@router.get("/runs/{run_id}/export")
+def export_run(
+    run_id: UUID,
+    format: str = Query("csv", pattern="^(csv|pdf)$"),
+    db: Session = Depends(get_tenant_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Download a run's telemetry as CSV or the full run report as PDF.
+
+    Backs the MES Export buttons. Generation is synchronous (runs are
+    bounded); when object storage is configured the artifact is also
+    uploaded and, for PDFs, stamped on run.report_s3_key.
+    """
+    from fastapi.responses import FileResponse
+
+    from ..export.run_export import export_cvd_run
+
+    # Org scoping belt-and-braces: RLS via get_tenant_db plus explicit filter.
+    owned = (
+        db.query(CVDRun.id)
+        .filter(CVDRun.id == run_id, CVDRun.org_id == current_user.organization_id)
+        .first()
+    )
+    if owned is None:
+        raise HTTPException(status_code=404, detail="Run not found")
+
+    try:
+        path, media_type, filename = export_cvd_run(db, run_id, format)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    # Best-effort persistence to the object store (same helper the report
+    # task uses); the download itself never depends on it.
+    try:
+        from ..tasks.cvd_tasks import _maybe_upload_export
+
+        key = f"cvd-exports/{run_id}/{filename}"
+        if _maybe_upload_export(str(path), key, media_type) and format == "pdf":
+            db.query(CVDRun).filter(CVDRun.id == run_id).update({CVDRun.report_s3_key: key})
+            db.commit()
+    except Exception:  # noqa: BLE001 — upload is optional
+        pass
+
+    return FileResponse(path, media_type=media_type, filename=filename)
+
+
+@router.get("/instruments")
+def list_instruments(
+    db: Session = Depends(get_tenant_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The org's instruments — feeds the New Run dialog's tool select."""
+    from services.shared.db.models import Instrument
+
+    rows = (
+        db.query(Instrument)
+        .filter(Instrument.organization_id == current_user.organization_id)
+        .order_by(Instrument.name)
+        .all()
+    )
+    return [{"id": str(r.id), "name": r.name, "vendor": r.vendor, "model": r.model} for r in rows]
+
+
 @router.get("/health")
 def health_check():
     """Health check endpoint"""

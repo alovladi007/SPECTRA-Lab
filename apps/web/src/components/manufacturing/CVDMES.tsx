@@ -11,6 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { Button } from '@/components/ui/button'
+import { MesFormDialog } from '@/components/manufacturing/mes-crud'
+import { getAccessToken } from '@/lib/api-client'
 import { Flame, Beaker, PlayCircle, BarChart3, Settings, RefreshCw, CheckCircle, Clock, AlertCircle } from 'lucide-react'
 import { RoleDisplay } from '@/components/shared/RBACActionButtons'
 import {
@@ -21,7 +23,6 @@ import {
   type CVDDashboard
 } from '@/lib/api/cvd'
 
-const MOCK_ORG_ID = '173cf517-1566-4906-a2db-0ce023d7b378' // Demo organization UUID
 
 export const CVDMES: React.FC = () => {
   const [processModes, setProcessModes] = useState<CVDProcessMode[]>([])
@@ -34,13 +35,57 @@ export const CVDMES: React.FC = () => {
     loadData()
   }, [])
 
+  // Phase 6.4: instruments feed the New Run dialog; runRecipe tracks which
+  // recipe the dialog was opened for.
+  const [instruments, setInstruments] = useState<Array<{ id: string; name: string }>>([])
+  const [runRecipe, setRunRecipe] = useState<CVDRecipe | null>(null)
+  const [exporting, setExporting] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetch('/api/v1/cvd/instruments', {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    })
+      .then(res => (res.ok ? res.json() : []))
+      .then(setInstruments)
+      .catch(() => setInstruments([]))
+  }, [])
+
+  // Download a run export (csv | pdf) as a real file via authed fetch.
+  const exportRun = async (runId: string, format: 'csv' | 'pdf') => {
+    setExporting(`${runId}:${format}`)
+    try {
+      const res = await fetch(`/api/v1/cvd/runs/${runId}/export?format=${format}`, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
+      })
+      if (!res.ok) {
+        const detail = await res.json().then(d => d?.detail).catch(() => null)
+        throw new Error(detail ? String(detail) : `Export failed (${res.status})`)
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download =
+        res.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/)?.[1] ??
+        `cvd_run_${runId}.${format}`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('Export failed:', err)
+      alert(err instanceof Error ? err.message : 'Export failed')
+    } finally {
+      setExporting(null)
+    }
+  }
+
   const loadData = async () => {
     setLoading(true)
     try {
+      // Org comes from the auth token server-side; no client-supplied org id.
       const [modesData, recipesData, runsData] = await Promise.all([
-        cvdApi.getProcessModes({ org_id: MOCK_ORG_ID }),
-        cvdApi.getRecipes({ org_id: MOCK_ORG_ID, limit: 50 }),
-        cvdApi.getRuns({ org_id: MOCK_ORG_ID, limit: 50 }),
+        cvdApi.getProcessModes({}),
+        cvdApi.getRecipes({ limit: 50 }),
+        cvdApi.getRuns({ limit: 50 }),
       ])
       setProcessModes(modesData)
       setRecipes(recipesData)
@@ -247,7 +292,12 @@ export const CVDMES: React.FC = () => {
                           <p className="font-medium">{recipe.recipe_steps?.length || 0} steps</p>
                           <p className="text-xs text-muted-foreground">Multi-step process</p>
                         </div>
-                        <Button size="sm" variant="outline">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setRunRecipe(recipe)}
+                          data-testid={`cvd-run-recipe-${recipe.id}`}
+                        >
                           <PlayCircle className="w-4 h-4 mr-1" />
                           Run
                         </Button>
@@ -310,6 +360,26 @@ export const CVDMES: React.FC = () => {
                         <Badge variant={getStatusColor(run.status)}>
                           {run.status?.toUpperCase() || 'UNKNOWN'}
                         </Badge>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={exporting === `${run.id}:csv`}
+                            onClick={() => exportRun(run.id, 'csv')}
+                            title="Download telemetry CSV"
+                          >
+                            {exporting === `${run.id}:csv` ? '…' : 'CSV'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={exporting === `${run.id}:pdf`}
+                            onClick={() => exportRun(run.id, 'pdf')}
+                            title="Download run report PDF"
+                          >
+                            {exporting === `${run.id}:pdf` ? '…' : 'PDF'}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -559,6 +629,42 @@ export const CVDMES: React.FC = () => {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* New Run dialog (Phase 6.4) — POST /api/v1/cvd/runs; the worker
+          executes it end-to-end. */}
+      <MesFormDialog
+        open={runRecipe !== null}
+        onClose={() => setRunRecipe(null)}
+        title={`Run recipe: ${runRecipe?.name ?? ''}`}
+        submitLabel="Start Run"
+        fields={[
+          {
+            name: 'process_mode_id',
+            label: 'Process mode',
+            type: 'select',
+            required: true,
+            options: processModes.map(m => ({
+              value: m.id,
+              label: `${m.reactor_type} ${m.pressure_mode}/${m.energy_mode}${m.variant ? ` (${m.variant})` : ''}`,
+            })),
+          },
+          {
+            name: 'instrument_id',
+            label: 'Instrument',
+            type: 'select',
+            required: true,
+            options: instruments.map(i => ({ value: i.id, label: i.name })),
+          },
+        ]}
+        onSubmit={async values => {
+          await cvdApi.createRun({
+            cvd_recipe_id: runRecipe!.id,
+            process_mode_id: String(values.process_mode_id),
+            instrument_id: String(values.instrument_id),
+          } as never)
+          await loadData()
+        }}
+      />
     </div>
   )
 }
