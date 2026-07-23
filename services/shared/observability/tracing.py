@@ -37,9 +37,19 @@ import logging
 import os
 from typing import Optional
 
-from opentelemetry import trace
-
 logger = logging.getLogger(__name__)
+
+# Import-guarded: a service must NEVER fail to boot because the telemetry
+# stack isn't installed (the DoD compose check caught all three backends
+# crashlooping on exactly this). When opentelemetry is absent every helper
+# degrades to a no-op and setup_tracing logs one warning.
+try:
+    from opentelemetry import trace
+
+    _OTEL_AVAILABLE = True
+except ImportError:  # pragma: no cover - exercised in slim containers
+    trace = None  # type: ignore[assignment]
+    _OTEL_AVAILABLE = False
 
 # Module-level guard so a service that gets re-imported (e.g. in tests
 # or via gunicorn worker re-fork) doesn't double-register instrumentors.
@@ -51,9 +61,32 @@ def is_initialized() -> bool:
     return _initialized
 
 
+class _NoopSpan:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def set_attribute(self, *a, **k):
+        return None
+
+    def record_exception(self, *a, **k):
+        return None
+
+
+class _NoopTracer:
+    def start_as_current_span(self, *a, **k):
+        return _NoopSpan()
+
+
 def get_tracer(name: str = "spectra"):
     """Return a tracer for a module. Safe to call before/after setup —
-    the OTel SDK gives back a no-op tracer when no provider is configured."""
+    the OTel SDK gives back a no-op tracer when no provider is configured,
+    and when opentelemetry isn't installed at all this returns a local
+    no-op stand-in."""
+    if not _OTEL_AVAILABLE:
+        return _NoopTracer()
     return trace.get_tracer(name)
 
 
@@ -78,6 +111,15 @@ def setup_tracing(service_name: str, fastapi_app=None) -> None:
     """
     global _initialized
     if _initialized:
+        return
+
+    if not _OTEL_AVAILABLE:
+        logger.warning(
+            "opentelemetry is not installed — tracing disabled for %s "
+            "(install the opentelemetry-* packages to enable it)",
+            service_name,
+        )
+        _initialized = True
         return
 
     if os.getenv("OTEL_DISABLED", "").lower() == "true":
