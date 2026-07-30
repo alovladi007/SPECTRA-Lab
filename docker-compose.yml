@@ -64,7 +64,12 @@ services:
       - KC_HTTP_ENABLED=true
     ports:
       - "8080:8080"
-    command: start-dev
+    volumes:
+      # Dev realm auto-import (Phase 6.6): realm `spectra`, client
+      # `spectra-backend`, role groups + demo SSO user. Dev-only — see
+      # infra/keycloak/README.md.
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    command: start-dev --import-realm
     networks:
       - spectra-network
 
@@ -111,7 +116,18 @@ services:
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - JWT_ALGORITHM=HS256
       - JWT_ISSUER=spectra-lab
-      - OIDC_ENABLED=false
+      # Phase 6.6: env-driven SSO. Off by default; flip via .env — see
+      # infra/keycloak/README.md. Issuer/JWKS use the compose-internal
+      # keycloak DNS so in-container JWKS fetches work; override for k8s.
+      - OIDC_ENABLED=${OIDC_ENABLED:-false}
+      - OIDC_ISSUER=${OIDC_ISSUER:-}
+      - OIDC_ISSUER_INTERNAL=${OIDC_ISSUER_INTERNAL:-}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
+      - OIDC_JWKS_URL=${OIDC_JWKS_URL_INTERNAL:-${OIDC_JWKS_URL:-}}
+      - OIDC_DEFAULT_ORG_ID=${OIDC_DEFAULT_ORG_ID:-}
+      - APP_REDIRECT_URL=${APP_REDIRECT_URL:-}
       - LOG_LEVEL=INFO
       # Object storage (Session 6.1)
       - OBJECT_STORE_ENDPOINT=http://minio:9000
@@ -242,7 +258,18 @@ services:
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - JWT_ALGORITHM=HS256
       - JWT_ISSUER=spectra-lab
-      - OIDC_ENABLED=false
+      # Phase 6.6: env-driven SSO. Off by default; flip via .env — see
+      # infra/keycloak/README.md. Issuer/JWKS use the compose-internal
+      # keycloak DNS so in-container JWKS fetches work; override for k8s.
+      - OIDC_ENABLED=${OIDC_ENABLED:-false}
+      - OIDC_ISSUER=${OIDC_ISSUER:-}
+      - OIDC_ISSUER_INTERNAL=${OIDC_ISSUER_INTERNAL:-}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
+      - OIDC_JWKS_URL=${OIDC_JWKS_URL_INTERNAL:-${OIDC_JWKS_URL:-}}
+      - OIDC_DEFAULT_ORG_ID=${OIDC_DEFAULT_ORG_ID:-}
+      - APP_REDIRECT_URL=${APP_REDIRECT_URL:-}
       - LOG_LEVEL=INFO
       # Object storage (Session 6.1)
       - OBJECT_STORE_ENDPOINT=http://minio:9000

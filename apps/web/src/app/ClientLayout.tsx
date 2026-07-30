@@ -11,10 +11,14 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import { initAxe } from '@/lib/a11y';
 import { useTokenRefresh } from '@/hooks/useTokenRefresh';
 
-// The only public route is /login. Everything else requires a session — the
+// Public routes: /login, and /auth/callback (the SSO landing page — it
+// ARRIVES unauthenticated by definition, carrying the freshly minted
+// tokens in the URL fragment; guarding it bounced every SSO login back
+// to /login before the tokens could be stored). Everything else requires
+// a session — the
 // app's home (/) just redirects to /dashboard. Listed here so the guard below
 // can let the login page through without a redirect loop.
-const PUBLIC_PATHS = new Set(['/login']);
+const PUBLIC_PATHS = new Set(['/login', '/auth/callback']);
 
 // Session 7.1: AuthProvider removed. The auth store hydrates from
 // localStorage at module load time (services/web/src/stores/useAuthStore.ts).

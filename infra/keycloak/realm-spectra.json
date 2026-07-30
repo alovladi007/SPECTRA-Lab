@@ -1,0 +1,86 @@
+{
+  "realm": "spectra",
+  "enabled": true,
+  "displayName": "SPECTRA-Lab (dev)",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "sslRequired": "none",
+  "groups": [
+    {
+      "name": "spectra-admin"
+    },
+    {
+      "name": "spectra-pi"
+    },
+    {
+      "name": "spectra-engineer"
+    },
+    {
+      "name": "spectra-technician"
+    },
+    {
+      "name": "spectra-viewer"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "spectra-backend",
+      "name": "SPECTRA-Lab backend (LIMS auth broker)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "spectra-dev-oidc-secret-change-in-production",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8002/auth/callback",
+        "http://localhost:3011/*",
+        "http://localhost:3012/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3011",
+        "http://localhost:3012"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:3011/*##http://localhost:3012/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "sso.demo",
+      "email": "sso.demo@spectra.lab",
+      "firstName": "SSO",
+      "lastName": "Demo",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ssodemo123",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/spectra-engineer"
+      ]
+    }
+  ]
+}

@@ -149,7 +149,7 @@ async def oidc_callback(
         raise HTTPException(status_code=502, detail="IdP did not return an id_token")
 
     try:
-        claims = decode_oidc_token(id_token)
+        claims = decode_oidc_token(id_token, access_token=tokens.get("access_token"))
     except Exception as exc:
         logger.exception("oidc.callback.id_token_validation_failed")
         raise HTTPException(status_code=401, detail=f"id_token validation failed: {exc}") from exc

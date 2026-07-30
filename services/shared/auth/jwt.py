@@ -37,6 +37,10 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
 OIDC_ENABLED = os.getenv("OIDC_ENABLED", "false").lower() == "true"
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "")
 OIDC_ISSUER = os.getenv("OIDC_ISSUER", "")
+# Audience for IdP-issued tokens. Per the OIDC spec an id_token's `aud` is
+# the CLIENT ID, not our API audience — validating id_tokens against
+# JWT_AUDIENCE rejected every spec-compliant IdP ("Invalid audience").
+OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "") or os.getenv("OIDC_CLIENT_ID", "")
 
 # Password hashing — direct bcrypt.
 #
@@ -188,10 +192,27 @@ def decode_token(token: str) -> Dict[str, Any]:
     Raises:
         JWTError: If token invalid or expired
     """
+    # Phase 6.6: with OIDC enabled, BOTH token families are in circulation —
+    # the IdP's RS256 tokens (validated against its JWKS) AND the platform's
+    # own HS256 pair, which /auth/callback mints after a successful SSO login
+    # (org/role claims + jti revocation live there). The old all-or-nothing
+    # routing sent everything to JWKS when OIDC was on, so the freshly minted
+    # platform tokens failed validation (no `kid` header) and every API call
+    # 401'd immediately after a "successful" SSO login.
+    #
+    # Route on the unverified header: RS256 IdP tokens always carry a `kid`;
+    # platform HS256 tokens never do. Each branch still pins its own
+    # algorithm + key independently, so this routing cannot be abused for
+    # algorithm-confusion (an RS256 token sent down the HS256 branch fails
+    # the shared-secret check, and vice versa).
     if OIDC_ENABLED:
-        return decode_oidc_token(token)
-    else:
-        return decode_dev_token(token)
+        try:
+            header = jwt.get_unverified_header(token)
+        except JWTError:
+            header = {}
+        if header.get("kid"):
+            return decode_oidc_token(token)
+    return decode_dev_token(token)
 
 
 def decode_dev_token(token: str) -> Dict[str, Any]:
@@ -222,7 +243,7 @@ def decode_dev_token(token: str) -> Dict[str, Any]:
         raise
 
 
-def decode_oidc_token(token: str) -> Dict[str, Any]:
+def decode_oidc_token(token: str, access_token: Optional[str] = None) -> Dict[str, Any]:
     """
     Decode token in OIDC mode (RS256 with JWKS).
 
@@ -253,11 +274,20 @@ def decode_oidc_token(token: str) -> Dict[str, Any]:
         raise JWTError("Token missing 'kid' in header")
 
     # Find matching key
-    key_data = None
-    for key in _jwks_cache.get("keys", []):
-        if key.get("kid") == kid:
-            key_data = key
-            break
+    def _find(jwks):
+        for key in jwks.get("keys", []):
+            if key.get("kid") == kid:
+                return key
+        return None
+
+    key_data = _find(_jwks_cache)
+    if not key_data:
+        # Key rotation (or a restarted IdP) mints new kids before our TTL
+        # expires — refresh ONCE on a miss instead of 401ing every request
+        # until the cache ages out.
+        _jwks_cache = fetch_jwks()
+        _jwks_cache_time = now
+        key_data = _find(_jwks_cache)
 
     if not key_data:
         raise JWTError(f"Key ID '{kid}' not found in JWKS")
@@ -265,10 +295,21 @@ def decode_oidc_token(token: str) -> Dict[str, Any]:
     # Convert JWK to PEM
     public_key = jwk.construct(key_data)
 
-    # Decode and validate
+    # Decode and validate. Audience: IdP tokens carry the OIDC client id
+    # (id_tokens per spec; access tokens per the IdP's audience config) —
+    # NOT our internal JWT_AUDIENCE, which only platform-minted HS256
+    # tokens carry.
     try:
+        # `access_token` enables at_hash verification on id_tokens (the IdP
+        # binds the access token to the id_token; jose refuses to skip the
+        # check when the claim is present).
         payload = jwt.decode(
-            token, public_key, algorithms=["RS256"], issuer=OIDC_ISSUER, audience=JWT_AUDIENCE
+            token,
+            public_key,
+            algorithms=["RS256"],
+            issuer=OIDC_ISSUER,
+            audience=OIDC_AUDIENCE,
+            access_token=access_token,
         )
         return payload
     except JWTError as e:

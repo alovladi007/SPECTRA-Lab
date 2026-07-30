@@ -63,6 +63,12 @@ logger = logging.getLogger(__name__)
 
 OIDC_ENABLED = os.getenv("OIDC_ENABLED", "false").lower() == "true"
 OIDC_ISSUER = os.getenv("OIDC_ISSUER", "")
+# Split-horizon issuer (Phase 6.6): in compose/k8s the BROWSER reaches the
+# IdP at the public issuer URL (e.g. http://localhost:8080/realms/spectra)
+# while the BACKEND container must use the cluster-internal DNS name
+# (e.g. http://keycloak:8080/realms/spectra) for discovery and the token
+# exchange. `iss` claim validation always uses the public OIDC_ISSUER.
+OIDC_ISSUER_INTERNAL = os.getenv("OIDC_ISSUER_INTERNAL", "")
 OIDC_CLIENT_ID = os.getenv("OIDC_CLIENT_ID", "")
 OIDC_CLIENT_SECRET = os.getenv("OIDC_CLIENT_SECRET", "")
 OIDC_REDIRECT_URI = os.getenv("OIDC_REDIRECT_URI", "")
@@ -113,7 +119,8 @@ def discover() -> Dict[str, Any]:
     if not OIDC_ISSUER:
         raise RuntimeError("OIDC_ISSUER not configured")
 
-    url = OIDC_ISSUER.rstrip("/") + "/.well-known/openid-configuration"
+    fetch_base = OIDC_ISSUER_INTERNAL or OIDC_ISSUER
+    url = fetch_base.rstrip("/") + "/.well-known/openid-configuration"
     try:
         resp = httpx.get(url, timeout=5.0)
         resp.raise_for_status()
@@ -155,6 +162,11 @@ def exchange_code_for_tokens(code: str, redirect_uri: Optional[str] = None) -> D
     """
     discovery = discover()
     token_endpoint = discovery["token_endpoint"]
+    # Split-horizon: the discovery doc advertises browser-facing URLs
+    # (KC_HOSTNAME); rewrite the host for the backend's server-to-server
+    # code exchange when an internal issuer is configured.
+    if OIDC_ISSUER_INTERNAL and token_endpoint.startswith(OIDC_ISSUER):
+        token_endpoint = OIDC_ISSUER_INTERNAL + token_endpoint[len(OIDC_ISSUER) :]
     data = {
         "grant_type": "authorization_code",
         "code": code,
