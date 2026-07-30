@@ -84,3 +84,21 @@ test('LIMS custody round-trip', async ({ request }) => {
   expect(events.length).toBeGreaterThan(0)
   expect(JSON.stringify(events)).toContain('e2e-storage')
 })
+
+test('process-control equipment endpoint serves through the proxy', async ({ request }) => {
+  // Regression guard: the pc container once reported healthy (dependency-free
+  // /health) while every DB-touching endpoint 500'd (missing psycopg driver)
+  // and then 401'd (JWT_SECRET_KEY env-name bug). Exercise a real pc DB path
+  // with a cross-service token so neither class can hide again.
+  const login = await request.post('/api/v1/lims/auth/login', {
+    form: { username: EMAIL, password: PASSWORD },
+  })
+  expect(login.ok()).toBeTruthy()
+  const { access_token } = await login.json()
+
+  const res = await request.get('/api/v1/equipment', {
+    headers: { Authorization: `Bearer ${access_token}` },
+  })
+  expect(res.status()).toBe(200)
+  expect(Array.isArray(await res.json())).toBeTruthy()
+})
