@@ -675,10 +675,14 @@ def create_telemetry(
 ):
     """Create a single telemetry point (requires engineer role or above)"""
     try:
-        db_telemetry = CVDTelemetry(**telemetry.model_dump())
+        # org stamped explicitly (the ORM's explicit NULL would defeat the
+        # GUC column default); flush+refresh inside the txn — see the PVD
+        # router's create_tool for the pool/GUC race this avoids.
+        db_telemetry = CVDTelemetry(**telemetry.model_dump(), org_id=current_user.organization_id)
         db.add(db_telemetry)
-        db.commit()
+        db.flush()
         db.refresh(db_telemetry)
+        db.commit()
 
         return db_telemetry
 
@@ -696,7 +700,10 @@ def create_telemetry_bulk(
 ):
     """Bulk insert telemetry points (requires engineer role or above)"""
     try:
-        db_telemetry_list = [CVDTelemetry(**point.model_dump()) for point in bulk_data.data_points]
+        db_telemetry_list = [
+            CVDTelemetry(**point.model_dump(), org_id=current_user.organization_id)
+            for point in bulk_data.data_points
+        ]
 
         db.add_all(db_telemetry_list)
         db.commit()
@@ -725,14 +732,14 @@ def get_telemetry_for_run(
 ):
     """Get telemetry data for a run"""
     try:
-        query = select(CVDTelemetry).where(CVDTelemetry.run_id == run_id)
+        query = select(CVDTelemetry).where(CVDTelemetry.cvd_run_id == run_id)
 
         if start_time:
-            query = query.where(CVDTelemetry.timestamp >= start_time)
+            query = query.where(CVDTelemetry.ts >= start_time)
         if end_time:
-            query = query.where(CVDTelemetry.timestamp <= end_time)
+            query = query.where(CVDTelemetry.ts <= end_time)
 
-        query = query.order_by(CVDTelemetry.timestamp.asc()).offset(skip).limit(limit)
+        query = query.order_by(CVDTelemetry.ts.asc()).offset(skip).limit(limit)
 
         result = db.execute(query)
         telemetry = result.scalars().all()
@@ -895,7 +902,9 @@ def get_results_for_run(
     """Get all results for a run"""
     try:
         query = (
-            select(CVDResult).where(CVDResult.run_id == run_id).options(joinedload(CVDResult.run))
+            select(CVDResult)
+            .where(CVDResult.cvd_run_id == run_id)
+            .options(joinedload(CVDResult.run))
         )
         result = db.execute(query)
         results = result.scalars().unique().all()
@@ -1000,7 +1009,7 @@ def get_spc_points(
         query = (
             select(CVDSPCPoint)
             .where(CVDSPCPoint.series_id == series_id)
-            .order_by(CVDSPCPoint.timestamp.desc())
+            .order_by(CVDSPCPoint.ts.desc())
             .limit(limit)
         )
 
@@ -1035,7 +1044,7 @@ def get_analytics(
                 CVDRun.cvd_recipe_id,
                 CVDRun.instrument_id,
             )
-            base_query = base_query.join(CVDRun, CVDResult.run_id == CVDRun.id)
+            base_query = base_query.join(CVDRun, CVDResult.cvd_run_id == CVDRun.id)
 
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported metric: {request.metric}")

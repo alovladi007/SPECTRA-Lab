@@ -180,6 +180,17 @@ async def get_layer_dashboard(
     layer_type: str, last_n: int = Query(100, ge=1, le=500), db: Session = Depends(get_tenant_db)
 ):
     """Get dashboard data for a layer"""
+    from app.modules.cmp.models import LayerType
+
+    # Validate the enum up front: a bad layer name is caller error (422),
+    # not a server fault (this 500'd on e.g. /layers/1/dashboard).
+    try:
+        LayerType(layer_type)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"layer_type must be one of {[t.value for t in LayerType]}",
+        )
     try:
         dashboard = services.get_layer_dashboard(layer_type, db, last_n)
         return schemas.LayerDashboardResponse(**dashboard)

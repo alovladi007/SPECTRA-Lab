@@ -357,35 +357,41 @@ class CVDRunSchema(CVDRunBase):
 
 
 class CVDTelemetryCreate(BaseModel):
-    """Schema for creating CVD Telemetry point"""
+    """Telemetry point — mirrors the REAL cvd_telemetry columns.
 
-    run_id: UUID
-    timestamp: datetime
+    Audit rewrite: the previous shape (run_id/timestamp/temperatures/
+    pressures/gas_flows) described an ORM two generations old; every
+    telemetry HTTP route 500'd on first use (POST couldn't construct the
+    model, GET couldn't serialize it). The worker's ingestion path always
+    used the real columns — only these HTTP surfaces drifted.
+    """
 
-    # Sensor readings (JSONB)
-    temperatures: Dict[str, float] = Field(
-        ...,
-        description="Temperature readings from all zones",
-        examples=[{"zone_1": 650.2, "zone_2": 649.8, "wafer": 645.5}],
-    )
-    pressures: Dict[str, float] = Field(
-        ..., description="Pressure readings", examples=[{"chamber": 198.5, "foreline": 1200}]
-    )
-    gas_flows: Dict[str, float] = Field(
-        ..., description="Gas flow readings", examples=[{"sih4": 99.8, "nh3": 50.1, "n2": 1005.2}]
-    )
+    cvd_run_id: UUID
+    ts: datetime
 
-    # Optional sensor data
-    plasma_parameters: Optional[Dict[str, float]] = Field(
-        None,
-        description="Plasma parameters (power, voltage, current)",
-        examples=[{"rf_power_w": 298.5, "dc_bias_v": -152.3, "reflected_power_w": 2.1}],
+    chamber_pressure_torr: Optional[float] = None
+    temperature_zones_c: Optional[Dict[str, float]] = Field(
+        None, examples=[{"zone_1": 650.2, "zone_2": 649.8, "zone_3": 651.0}]
     )
-    rotation_speed_rpm: Optional[float] = None
-
-    # Derived/calculated values
+    gas_flows_sccm: Optional[Dict[str, float]] = Field(
+        None, examples=[{"SiH4": 99.8, "NH3": 50.1, "N2": 1005.2}]
+    )
+    rf_power_w: Optional[float] = None
+    rf_reflected_w: Optional[float] = None
+    dc_bias_v: Optional[float] = None
+    plasma_impedance_ohm: Optional[float] = None
+    microwave_power_w: Optional[float] = None
+    filament_temp_c: Optional[float] = None
+    filament_current_a: Optional[float] = None
+    laser_power_w: Optional[float] = None
+    laser_energy_mj: Optional[float] = None
+    qcm_rate_nm_per_s: Optional[float] = None
+    qcm_thickness_nm: Optional[float] = None
+    ellipsometer_thickness_nm: Optional[float] = None
+    reflectometer_thickness_nm: Optional[float] = None
     deposition_rate_nm_per_min: Optional[float] = None
-    uniformity_pct: Optional[float] = None
+    plasma_density_proxy: Optional[float] = None
+    rga_spectrum_uri: Optional[str] = None
 
 
 class CVDTelemetrySchema(CVDTelemetryCreate):
@@ -405,11 +411,11 @@ class CVDTelemetryBulkCreate(BaseModel):
     @field_validator("data_points")
     @classmethod
     def validate_all_same_run(cls, v: List[CVDTelemetryCreate], info) -> List[CVDTelemetryCreate]:
-        """Ensure all points have the same run_id"""
+        """Ensure all points belong to the declared run"""
         run_id = info.data.get("run_id")
         for point in v:
-            if point.run_id != run_id:
-                raise ValueError("All telemetry points must have the same run_id")
+            if point.cvd_run_id != run_id:
+                raise ValueError("All telemetry points must have the same cvd_run_id")
         return v
 
 

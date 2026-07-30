@@ -92,14 +92,18 @@ export interface CVDRun {
 }
 
 export interface CVDTelemetry {
+  // Mirrors the real cvd_telemetry columns (audit alignment — the old
+  // run_id/timestamp/temperatures shape described a two-generations-old ORM).
   id: string;
-  run_id: string;
-  timestamp: string;
-  temperatures: Record<string, number>;
-  pressures: Record<string, number>;
-  gas_flows: Record<string, number>;
-  plasma_parameters?: Record<string, number>;
-  rotation_speed_rpm?: number;
+  cvd_run_id: string;
+  ts: string;
+  chamber_pressure_torr?: number | null;
+  temperature_zones_c?: Record<string, number> | null;
+  gas_flows_sccm?: Record<string, number> | null;
+  rf_power_w?: number | null;
+  rf_reflected_w?: number | null;
+  dc_bias_v?: number | null;
+  deposition_rate_nm_per_min?: number | null;
 }
 
 export interface CVDResult {
