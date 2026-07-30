@@ -353,6 +353,10 @@ class PVDSPCConfig(Base, TimestampMixin):
     # Configuration
     window_size = Column(Integer, default=50)  # Number of runs to monitor
     ruleset = Column(String(100), default="western_electric_basic")
+    # Soft-delete flag the services layer has always used (create/list/
+    # deactivate) — the column was missing from the model/schema, so every
+    # SPC-config endpoint 500'd (audit finding; migration 0023 adds it).
+    is_active = Column(Boolean, default=True, nullable=False)
 
     # Relationships
     tool = relationship("PVDTool")
