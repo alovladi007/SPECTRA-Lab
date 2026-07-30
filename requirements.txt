@@ -23,10 +23,10 @@ pyvisa>=1.12.0
 pyvisa-py>=0.5.0
 
 # API & Web
-fastapi>=0.100.0
+fastapi==0.141.1
 uvicorn[standard]>=0.23.0
-python-multipart>=0.0.6
-python-jose[cryptography]>=3.3.0
+python-multipart==0.0.32
+python-jose[cryptography]==3.5.0
 # Middleware used by all three services' main.py (rate limiting, session
 # signing, structured logging). These were pinned only in the per-service
 # requirements.txt, so a root-only install (and CI's unit job) could not import
@@ -39,7 +39,7 @@ structlog>=24.1
 # needs both; prometheus_client is imported at module level in
 # services/shared/observability/metrics.py.
 prometheus-client>=0.20
-prometheus-fastapi-instrumentator>=7.0
+prometheus-fastapi-instrumentator>=8,<9
 # httpx — imported at module level in services/shared/auth/jwt.py (OIDC) and by
 # Starlette's TestClient. Was only in the per-service reqs.
 httpx>=0.24,<0.26
@@ -124,3 +124,12 @@ opentelemetry-instrumentation-fastapi>=0.46b0
 opentelemetry-instrumentation-sqlalchemy>=0.46b0
 opentelemetry-instrumentation-celery>=0.46b0
 opentelemetry-instrumentation-redis>=0.46b0
+
+# CVE hygiene (v0.1.0 Trivy gate): pinned alongside the jose 3.5
+# upgrade; 44.0.1 carries the CVE-2024-12797 fix and ships working
+# wheels on every platform we build for.
+cryptography==48.0.1
+msgpack>=1.2.1
+# something in the dependency tree downgrades setuptools below the
+# CVE-2025-47273 fix; pin the floor explicitly.
+setuptools>=78.1.1
