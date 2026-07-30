@@ -311,7 +311,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/2
-      - JWT_SECRET_KEY=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - SIMULATION_MODE=true
       - LOG_LEVEL=INFO
       # Object storage (Session 6.1) — VM model artifact storage.
@@ -356,7 +356,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/2
-      - JWT_SECRET_KEY=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - SIMULATION_MODE=true
       - LOG_LEVEL=INFO
     depends_on:

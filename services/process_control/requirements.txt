@@ -17,7 +17,7 @@ python-dotenv==1.0.0
 sqlalchemy==2.0.23
 asyncpg==0.29.0
 alembic==1.12.1
-psycopg2-binary==2.9.9
+psycopg[binary]==3.1.13
 
 # Auth
 python-jose[cryptography]==3.3.0

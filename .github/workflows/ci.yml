@@ -527,14 +527,17 @@ jobs:
             --host 127.0.0.1 --port 8001 --log-level warning > /tmp/analysis.log 2>&1 &
           PYTHONPATH=. nohup python -m uvicorn services.lims.app.main:app \
             --host 127.0.0.1 --port 8002 --log-level warning > /tmp/lims.log 2>&1 &
+          PYTHONPATH="services/process_control:$(pwd)" nohup python -m uvicorn app.main:app \
+            --host 127.0.0.1 --port 8003 --log-level warning > /tmp/pc.log 2>&1 &
           for _ in $(seq 1 60); do
             a=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8001/health || true)
             l=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8002/health || true)
-            [ "$a" = "200" ] && [ "$l" = "200" ] && break
+            p=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8003/health || true)
+            [ "$a" = "200" ] && [ "$l" = "200" ] && [ "$p" = "200" ] && break
             sleep 2
           done
-          echo "analysis=$a lims=$l"
-          [ "$a" = "200" ] && [ "$l" = "200" ] || { tail -40 /tmp/analysis.log /tmp/lims.log; exit 1; }
+          echo "analysis=$a lims=$l pc=$p"
+          [ "$a" = "200" ] && [ "$l" = "200" ] && [ "$p" = "200" ] || { tail -40 /tmp/analysis.log /tmp/lims.log /tmp/pc.log; exit 1; }
 
       - name: Build + start web
         working-directory: apps/web
@@ -562,7 +565,7 @@ jobs:
 
       - name: Surface backend logs on failure
         if: failure()
-        run: tail -60 /tmp/analysis.log /tmp/lims.log /tmp/web.log || true
+        run: tail -60 /tmp/analysis.log /tmp/lims.log /tmp/pc.log /tmp/web.log || true
 
   status:
     name: CI Status
