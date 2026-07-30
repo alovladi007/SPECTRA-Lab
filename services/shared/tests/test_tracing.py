@@ -46,6 +46,14 @@ def in_memory_exporter():
     # provider — but if pytest gives us a fresh process, this is the
     # installation point.
     trace.set_tracer_provider(provider)
+    # set_tracer_provider is single-shot per process: when another suite
+    # (e.g. lims importing its app) already installed a provider, the call
+    # above no-ops and spans would flow to THAT provider — attach our
+    # exporter to whichever provider actually won, so the assertions hold
+    # regardless of test-collection order.
+    active = trace.get_tracer_provider()
+    if active is not provider and hasattr(active, "add_span_processor"):
+        active.add_span_processor(SimpleSpanProcessor(exporter))
     return exporter
 
 

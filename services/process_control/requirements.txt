@@ -4,13 +4,13 @@
 # added auth, async-jobs, and OPC-UA packages discovered by the audit.
 
 # FastAPI and web framework
-fastapi==0.104.1
+fastapi==0.141.1
 uvicorn[standard]==0.24.0
-python-multipart==0.0.6
+python-multipart==0.0.32
 websockets==12.0
 
 # Validation / config
-pydantic==2.5.0
+pydantic==2.13.4
 python-dotenv==1.0.0
 
 # Database
@@ -20,7 +20,7 @@ alembic==1.12.1
 psycopg[binary]==3.1.13
 
 # Auth
-python-jose[cryptography]==3.3.0
+python-jose[cryptography]==3.5.0
 passlib[bcrypt]==1.7.4
 
 # Phase 4.2 — middleware (request-ID, rate limiting, structlog)
@@ -35,7 +35,7 @@ prometheus-client>=0.20
 # fastapi==0.104.1 / starlette<0.28 pins (a fresh `pip install` — the Docker
 # build — fails with ResolutionImpossible). 6.1.0 exposes the same Instrumentator
 # API and resolves cleanly with starlette 0.27.
-prometheus-fastapi-instrumentator>=6.1,<7
+prometheus-fastapi-instrumentator>=8,<9
 
 # Async / background jobs
 celery>=5.3,<6.0
@@ -75,3 +75,12 @@ opentelemetry-sdk>=1.25.0
 opentelemetry-exporter-otlp>=1.25.0
 opentelemetry-instrumentation-fastapi>=0.46b0
 opentelemetry-instrumentation-sqlalchemy>=0.46b0
+
+# CVE hygiene (v0.1.0 Trivy gate): pinned alongside the jose 3.5
+# upgrade; 44.0.1 carries the CVE-2024-12797 fix and ships working
+# wheels on every platform we build for.
+cryptography==48.0.1
+msgpack>=1.2.1
+# something in the dependency tree downgrades setuptools below the
+# CVE-2025-47273 fix; pin the floor explicitly.
+setuptools>=78.1.1

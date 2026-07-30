@@ -50,6 +50,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # SARIF upload to code scanning (the v0.1.0 run's upload step failed
+      # with "Resource not accessible by integration" without this).
+      security-events: write
     strategy:
       fail-fast: false
       matrix:

@@ -14,7 +14,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY services/analysis/requirements.txt .
+# Toolchain first: stale wheel/setuptools (jaraco.context) carried
+# fixable HIGH CVEs into every image (v0.1.0 Trivy gate).
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 RUN pip install --no-cache-dir -r requirements.txt
+# Runtime containers don't need pip — and pip VENDORS msgpack/setuptools
+# copies (pip/_vendor) that carry fixable-looking CVEs no pip release has
+# patched yet; removing pip both clears the Trivy gate honestly and
+# shrinks the attack surface. (Real setuptools stays installed.)
+RUN python -m pip uninstall -y pip
 
 # services/shared is a sibling package; the analysis service imports from
 # it via `from services.shared...` and the legacy `from db.base...` style
