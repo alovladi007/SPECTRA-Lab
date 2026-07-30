@@ -105,6 +105,19 @@ export default function LoginPage() {
           </div>
         </form>
 
+        {/* SSO entry point (Phase 6.6). Rendered only when the deploy sets
+            NEXT_PUBLIC_SSO_LOGIN_URL (the LIMS /auth/login endpoint) — no
+            dead button when OIDC isn't configured. */}
+        {process.env.NEXT_PUBLIC_SSO_LOGIN_URL && (
+          <a
+            href={process.env.NEXT_PUBLIC_SSO_LOGIN_URL}
+            data-testid="sso-login"
+            className="mt-4 group relative w-full flex justify-center py-2 px-4 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+          >
+            Sign in with SSO
+          </a>
+        )}
+
         <div className="mt-6">
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
