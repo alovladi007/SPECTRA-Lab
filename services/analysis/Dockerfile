@@ -30,6 +30,9 @@ COPY services/analysis/app /app/app
 COPY alembic.ini /app/alembic.ini
 COPY alembic /app/alembic
 COPY seed_demo.py /app/seed_demo.py
+# Production first-admin bootstrap (seed_demo refuses production by design):
+#   docker compose run --rm analysis python bootstrap_admin.py --org … --email …
+COPY bootstrap_admin.py /app/bootstrap_admin.py
 
 # /app/services/shared is on PYTHONPATH for the legacy `from db.base import ...`
 # imports used by older analysis modules. /app is on PYTHONPATH for
