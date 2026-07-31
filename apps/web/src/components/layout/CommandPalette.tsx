@@ -21,7 +21,7 @@ export interface GlobalSearchResult {
   url: string
 }
 
-const TYPE_META: Record<GlobalSearchResult['type'], { label: string; icon: React.ElementType }> = {
+const TYPE_META: Record<GlobalSearchResult['type'], { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   sample: { label: 'Samples', icon: FlaskConical },
   eln: { label: 'ELN entries', icon: BookOpen },
   sop: { label: 'SOPs', icon: FileText },

@@ -43,7 +43,7 @@ interface SPCDashboardProps {
 interface MetricCategory {
   name: string;
   metrics: string[];
-  icon: React.ElementType;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
 const METRIC_CATEGORIES: MetricCategory[] = [
