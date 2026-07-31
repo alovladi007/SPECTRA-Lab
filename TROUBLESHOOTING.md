@@ -263,22 +263,22 @@ The backend analysis service has import errors that need to be fixed:
 
 ### **Start Database:**
 ```bash
-cd /Users/vladimirantoine/SPECTRA\ LAB/SPECTRA-Lab
+cd "$(git rev-parse --show-toplevel)"  # the repo root
 docker compose up -d db redis
 ```
 
 ### **Start Frontend:**
 ```bash
-cd /Users/vladimirantoine/SPECTRA\ LAB/SPECTRA-Lab/apps/web
+cd apps/web  # from the repo root
 export PATH="$HOME/.nvm/versions/node/v20.19.4/bin:$PATH"
 npm run dev
 ```
 
 ### **Start Backend (after fixes):**
 ```bash
-cd /Users/vladimirantoine/SPECTRA\ LAB/SPECTRA-Lab/services/analysis
+cd services/analysis  # from the repo root
 export DATABASE_URL="postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
-export PYTHONPATH="/Users/vladimirantoine/SPECTRA LAB/SPECTRA-Lab/services/shared:$PYTHONPATH"
+export PYTHONPATH="$(git rev-parse --show-toplevel)/services/shared:$PYTHONPATH"
 python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
