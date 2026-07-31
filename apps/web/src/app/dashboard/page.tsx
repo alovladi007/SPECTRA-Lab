@@ -551,7 +551,7 @@ function StatCard({
   value: string
   sub: string
   trend: 'up' | 'down' | 'neutral'
-  icon: React.ElementType
+  icon: React.ComponentType<{ className?: string }>
   accent?: 'default' | 'danger'
 }) {
   const iconBg =

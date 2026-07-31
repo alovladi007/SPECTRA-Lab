@@ -11,7 +11,7 @@ websockets==12.0
 
 # Validation / config
 pydantic==2.13.4
-python-dotenv==1.0.0
+python-dotenv>=1.1.1
 
 # Database
 sqlalchemy==2.0.23

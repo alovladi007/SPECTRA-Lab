@@ -49,7 +49,7 @@ bcrypt>=4.0.1
 
 # Configuration
 pyyaml>=6.0
-python-dotenv>=1.0.0
+python-dotenv>=1.1.1
 
 # Version management
 packaging>=23.0
@@ -70,6 +70,9 @@ joblib>=1.3.0
 
 # Deep Learning & RLHF
 torch>=2.1.0
+# transformers stays in the DEV env for the offline RLHF scripts
+# (app/ml/rlhf) but is EXCLUDED from the serving images — see
+# services/analysis/requirements.txt.
 transformers>=4.44.0
 datasets>=2.20.0
 accelerate>=0.34.0

@@ -119,6 +119,10 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+          # Without this, sarif output makes trivy scan at ALL severities and
+          # the exit code fires on ANY finding — the third v0.1.0 firing
+          # failed the lims image on a MEDIUM despite the H/C-only gate.
+          limit-severities-for-sarif: true
 
       - name: Upload Trivy SARIF
         if: always()
