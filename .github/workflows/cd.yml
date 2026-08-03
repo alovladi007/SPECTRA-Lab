@@ -240,4 +240,14 @@ jobs:
               "*=${{ env.IMAGE_PREFIX }}/$(echo "$d" | sed 's/-service//;s/frontend/web/'):${TAG}" \
               -n spectra-lab || true
           done
+          # Workers share the service images (celery-worker/beat run analysis,
+          # pc-worker runs process-control) — pin them to the same tag or they
+          # drift onto :latest.
+          for d in celery-worker celery-beat; do
+            kubectl set image "deployment/$d" \
+              "*=${{ env.IMAGE_PREFIX }}/analysis:${TAG}" -n spectra-lab || true
+          done
+          kubectl set image deployment/pc-worker \
+            "*=${{ env.IMAGE_PREFIX }}/process-control:${TAG}" -n spectra-lab || true
           kubectl rollout status deployment/analysis-service -n spectra-lab --timeout=10m
+          kubectl rollout status deployment/celery-worker -n spectra-lab --timeout=10m
