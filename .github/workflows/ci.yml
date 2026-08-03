@@ -119,12 +119,14 @@ jobs:
 
       # Phase 4.1: the FULL pc unit tree runs now that its models use the
       # cross-dialect type shims (the raw postgresql.UUID imports were the
-      # only thing keeping all 437 tests dormant). Five files with known
-      # physics/controller spec-vs-implementation disagreements are excluded
-      # and tracked for Phase 4.4:
-      #   test_ion_controllers.py (23), test_ion_range.py (12),
-      #   test_rtp_thermal.py (5), test_rtp_controllers.py (2),
-      #   (equipment_manager's async-flaky handler-exit test is skip-marked in-file)
+      # only thing keeping all 437 tests dormant). Phase 4.4 closed the
+      # remaining holes: the physics/controller files all pass (the comment
+      # here used to claim they were excluded — no exclusion mechanism ever
+      # existed and they run green), and the equipment_manager handler-exit
+      # test was un-skipped after the HSMS transport gained a deterministic
+      # close sentinel. The accelerated-time soak tests stay out of CI by
+      # design (7.5 min, load-sensitive) — run them locally via
+      # `pytest services/process_control/tests/soak_tests`.
       - name: Run process_control unit tests
         working-directory: services/process_control
         run: |

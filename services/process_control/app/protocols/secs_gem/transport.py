@@ -132,7 +132,8 @@ class HsmsConnection:
         self._selected_event: Optional[asyncio.Event] = None
 
         # Data-message queue for the application to poll via recv_data_message.
-        self._data_queue: asyncio.Queue[SecsMessage] = asyncio.Queue()
+        # None = close sentinel; see recv_data_message.
+        self._data_queue: asyncio.Queue[Optional[SecsMessage]] = asyncio.Queue()
 
         # Monotonically incrementing system_bytes for outbound requests.
         # 32-bit wrap is fine — we never have 2^32 in-flight messages.
@@ -282,10 +283,22 @@ class HsmsConnection:
         (Linktest.req, Select.req, ...) are handled by the reader task
         and never appear here. Replies to outbound requests are
         routed to their pending futures, also not surfaced here.
+
+        Raises HsmsConnectionError promptly when the link goes down —
+        the reader task and close() push a None sentinel through the
+        queue, so a coroutine already blocked here wakes deterministically
+        instead of hanging until someone cancels it (the Phase 4.4
+        equipment_handler flake). Messages queued before the close are
+        still delivered first (the sentinel sits behind them).
         """
-        if self.state == HsmsState.NOT_CONNECTED:
+        if self.state == HsmsState.NOT_CONNECTED and self._data_queue.empty():
             raise HsmsConnectionError("cannot recv on closed connection")
-        return await self._data_queue.get()
+        item = await self._data_queue.get()
+        if item is None:
+            # Re-arm so every subsequent (or concurrent) getter also wakes.
+            self._data_queue.put_nowait(None)
+            raise HsmsConnectionError("connection closed")
+        return item
 
     async def close(self) -> None:
         """Close the connection. Sends Separate.req if possible, then
@@ -338,6 +351,9 @@ class HsmsConnection:
         if self._pending_select_rsp is not None and not self._pending_select_rsp.done():
             self._pending_select_rsp.set_exception(HsmsConnectionError("connection closed"))
             self._pending_select_rsp = None
+
+        # Wake any coroutine blocked in recv_data_message.
+        self._data_queue.put_nowait(None)
 
     # ------------------------------------------------------------------
     # Internals — handshake
@@ -412,6 +428,9 @@ class HsmsConnection:
             logger.exception("HSMS reader task crashed")
         finally:
             self.state = HsmsState.NOT_CONNECTED
+            # Wake anyone blocked in recv_data_message — EOF/error exits
+            # previously left them hanging forever.
+            self._data_queue.put_nowait(None)
 
     async def _read_one_frame(self) -> Optional[bytes]:
         """Read one length-prefixed frame from the socket. Returns the

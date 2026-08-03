@@ -41,6 +41,9 @@ async def rtp_system():
         num_zones=4,
         random_seed=42,  # Deterministic
         simulation_timestep_s=0.1,
+        # Virtual clock: the sim itself runs accelerated, so the "12h"
+        # asserts below measure 12 simulated hours, not 43 wall seconds.
+        time_acceleration=SoakTestConfig.TIME_ACCELERATION,
     )
 
     telemetry_manager = RTPTelemetryManager(
@@ -59,10 +62,6 @@ async def rtp_system():
 @pytest.mark.asyncio
 @pytest.mark.soak
 @pytest.mark.timeout(60)  # Real-time timeout for 12h accelerated test
-@pytest.mark.xfail(
-    reason="Phase 4.4: RTP thermal model spec-vs-implementation disagreement (pyrometer std ~45C vs <5C spec) — same family as the test_rtp_thermal.py/test_rtp_controllers.py CI exclusions",
-    strict=False,
-)
 async def test_rtp_12h_thermal_stability(rtp_system):
     """
     12-hour soak test: Continuous temperature hold.
@@ -183,10 +182,6 @@ async def test_rtp_12h_thermal_stability(rtp_system):
 @pytest.mark.asyncio
 @pytest.mark.soak
 @pytest.mark.timeout(120)  # Real-time timeout for 24h accelerated test
-@pytest.mark.xfail(
-    reason="Phase 4.4: RTP thermal model spec-vs-implementation disagreement (pyrometer std ~45C vs <5C spec) — same family as the test_rtp_thermal.py/test_rtp_controllers.py CI exclusions",
-    strict=False,
-)
 async def test_rtp_24h_thermal_cycling(rtp_system):
     """
     24-hour soak test: Repeated thermal cycles.
@@ -321,10 +316,6 @@ async def test_rtp_24h_thermal_cycling(rtp_system):
 @pytest.mark.soak
 @pytest.mark.slow
 @pytest.mark.timeout(300)  # Real-time timeout for 72h accelerated test
-@pytest.mark.xfail(
-    reason="Phase 4.4: RTP thermal model spec-vs-implementation disagreement (pyrometer std ~45C vs <5C spec) — same family as the test_rtp_thermal.py/test_rtp_controllers.py CI exclusions",
-    strict=False,
-)
 async def test_rtp_72h_recipe_stress(rtp_system):
     """
     72-hour stress test: Complex recipes under various conditions.
@@ -408,9 +399,19 @@ async def test_rtp_72h_recipe_stress(rtp_system):
             if not progress["is_running"]:
                 break
 
-            # Timeout check (2x expected time)
-            expected_time = sum(seg.dwell_time_s for seg in recipe_spec["segments"])
-            timeout = expected_time * 2 / SoakTestConfig.TIME_ACCELERATION
+            # Timeout: 2x the full expected duration — dwells AND ramps
+            # (the old math counted only dwells, so a recipe whose ramps
+            # dominate always "timed out"), with a 300-sim-second floor
+            # because the final cool-to-ambient approaches asymptotically.
+            prev_temp = 25.0
+            expected_time = 0.0
+            for seg in recipe_spec["segments"]:
+                expected_time += (
+                    abs(seg.target_temp_C - prev_temp) / max(seg.ramp_rate_C_per_s, 0.1)
+                    + seg.dwell_time_s
+                )
+                prev_temp = seg.target_temp_C
+            timeout = max(expected_time * 2, 300.0) / SoakTestConfig.TIME_ACCELERATION
 
             if (datetime.now() - recipe_start).total_seconds() > timeout:
                 print(
@@ -419,7 +420,9 @@ async def test_rtp_72h_recipe_stress(rtp_system):
                 await driver.stop_recipe()
                 break
 
-            await asyncio.sleep(0.5)
+            # Poll fine-grained: at 1000x acceleration a 0.5s real sleep is
+            # 500 simulated seconds — coarser than the whole recipe.
+            await asyncio.sleep(0.02)
 
         # Record result
         recipe_result = {

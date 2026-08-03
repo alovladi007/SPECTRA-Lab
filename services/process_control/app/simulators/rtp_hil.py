@@ -1,5 +1,7 @@
 """RTP Hardware-in-Loop (HIL) Simulator with thermal plant model."""
 
+import math
+
 import numpy as np
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
@@ -44,6 +46,10 @@ class ThermalZoneState:
     temperature_C: float
     lamp_power_pct: float
     time_constant_s: float
+    # Power the lamps are actually delivering — first-order response toward
+    # the commanded power with this zone's time constant (tungsten filaments
+    # do not step instantaneously).
+    applied_power_pct: float = 0.0
 
 
 class ThermalPlantModel:
@@ -89,9 +95,19 @@ class ThermalPlantModel:
         self.gas_flow_sccm = 0.0
         self.chamber_pressure_torr = 760.0
 
-        # Controller state
+        # Controller state. setpoint_C is the PROFILED setpoint the PID
+        # tracks each step; target_C is where the profile is headed, at
+        # setpoint_ramp_rate_C_per_s (None = step change). This is what
+        # honors set_target_temperature(..., ramp_rate_C_per_s=...) — the
+        # old model silently ignored the requested ramp rate.
         self.setpoint_C = 25.0
-        self.max_lamp_power_W = 10000.0
+        self.target_C = 25.0
+        self.setpoint_ramp_rate_C_per_s: Optional[float] = None
+        # 10 kW per zone (realistic tungsten-halogen bank for 300 mm RTP).
+        # Steady state at 1000C needs ~11 kW total against radiative +
+        # convective losses; at the old 10 kW TOTAL the plant equilibrated
+        # near 450C with lamps saturated and could never reach setpoint.
+        self.max_lamp_power_W = 10000.0 * num_zones
         self.lamp_saturation_reached = False
 
         # PID controller (for automatic control)
@@ -114,9 +130,26 @@ class ThermalPlantModel:
         """
         self.simulation_time_s += dt
 
+        # Advance the profiled setpoint toward the target
+        if self.setpoint_C != self.target_C:
+            rate = self.setpoint_ramp_rate_C_per_s
+            if rate is None or rate <= 0:
+                self.setpoint_C = self.target_C
+            else:
+                step = rate * dt
+                delta = self.target_C - self.setpoint_C
+                self.setpoint_C = (
+                    self.target_C if abs(delta) <= step else self.setpoint_C + math.copysign(step, delta)
+                )
+
         # Calculate target temperature based on setpoint and PID
         error = self.setpoint_C - self.wafer_temp_C
         self.integral_error += error * dt
+        # Anti-windup: bound the I-term to actuator authority (+/-100% at
+        # ki=0.1 -> |integral| <= 1000). Without this, a long saturated ramp
+        # wound up thousands of %-seconds and the hold oscillated for hours.
+        integral_limit = 100.0 / self.ki if self.ki > 0 else 0.0
+        self.integral_error = max(-integral_limit, min(integral_limit, self.integral_error))
         derivative_error = (error - self.last_error) / dt if dt > 0 else 0
         self.last_error = error
 
@@ -130,17 +163,31 @@ class ThermalPlantModel:
         zone_temps = [zone.temperature_C for zone in self.zones]
 
         for i, zone in enumerate(self.zones):
-            # Apply lamp power with zone-specific response
+            # Commanded power: manual zone override, else the PID demand
             target_power = zone.lamp_power_pct if zone.lamp_power_pct > 0 else base_power_pct
 
             # Check for actuator saturation
             self.lamp_saturation_reached = target_power >= 99.0
 
+            # Lamp response: first-order approach toward the command with
+            # this zone's time constant (the lag belongs on the actuator,
+            # not on the temperature state).
+            zone.applied_power_pct += (target_power - zone.applied_power_pct) * min(
+                1.0, dt / zone.time_constant_s
+            )
+
             # Power to heat (simplified model)
-            power_W = (target_power / 100.0) * (self.max_lamp_power_W / self.num_zones)
+            power_W = (zone.applied_power_pct / 100.0) * (self.max_lamp_power_W / self.num_zones)
 
             # Heat input
             heat_input_J_per_s = power_W
+
+            # Each zone covers 1/num_zones of the wafer — power, heat
+            # capacity, AND loss area must all use the same share. The old
+            # code lost heat over the FULL wafer area in every zone (a 4x
+            # double-count) while heating with 1/4 of the lamps, so the
+            # plant saturated ~40C below a 1000C setpoint forever.
+            zone_area_m2 = WAFER_AREA_M2 / self.num_zones
 
             # Radiative cooling (Stefan-Boltzmann)
             T_kelvin = zone.temperature_C + 273.15
@@ -148,13 +195,13 @@ class ThermalPlantModel:
             radiative_loss = (
                 self.emissivity
                 * STEFAN_BOLTZMANN
-                * WAFER_AREA_M2
+                * zone_area_m2
                 * (T_kelvin**4 - T_ambient_kelvin**4)
             )
 
             # Convective cooling (depends on gas flow and pressure)
             convective_coeff = self._calculate_convective_coefficient()
-            convective_loss = convective_coeff * WAFER_AREA_M2 * (zone.temperature_C - 25.0)
+            convective_loss = convective_coeff * zone_area_m2 * (zone.temperature_C - 25.0)
 
             # Net heat flux
             net_heat_flux = heat_input_J_per_s - radiative_loss - convective_loss
@@ -163,11 +210,10 @@ class ThermalPlantModel:
             wafer_heat_capacity = WAFER_MASS_KG * SI_SPECIFIC_HEAT / self.num_zones
             temp_rate = net_heat_flux / wafer_heat_capacity
 
-            # Update zone temperature with time constant
-            zone_target_temp = zone.temperature_C + temp_rate * dt
-            zone.temperature_C += (zone_target_temp - zone.temperature_C) * (
-                dt / zone.time_constant_s
-            )
+            # Direct Euler integration — the wafer's heat capacity IS the
+            # thermal inertia; adding another first-order lag here made the
+            # response depend on dt (dt^2/tau) and physically ~25x too slow.
+            zone.temperature_C += temp_rate * dt
 
             # Thermal coupling between zones (heat diffusion)
             if i > 0:
@@ -269,9 +315,13 @@ class ThermalPlantModel:
         for zone, power in zip(self.zones, zone_powers):
             zone.lamp_power_pct = max(0, min(100, power))
 
-    def set_setpoint(self, setpoint_C: float):
-        """Set temperature setpoint."""
-        self.setpoint_C = setpoint_C
+    def set_setpoint(self, setpoint_C: float, ramp_rate_C_per_s: Optional[float] = None):
+        """Set temperature target; ramp the profiled setpoint at the given
+        rate (None = step change, preserving legacy callers)."""
+        self.target_C = setpoint_C
+        self.setpoint_ramp_rate_C_per_s = ramp_rate_C_per_s
+        if ramp_rate_C_per_s is None or ramp_rate_C_per_s <= 0:
+            self.setpoint_C = setpoint_C
 
     def get_overshoot(self) -> float:
         """Calculate temperature overshoot percentage."""
@@ -288,9 +338,15 @@ class ThermalPlantModel:
             zone.temperature_C = 25.0
             zone.lamp_power_pct = 0.0
 
+        for zone in self.zones:
+            zone.applied_power_pct = 0.0
+
         self.wafer_temp_C = 25.0
         self.pyrometer_temp_C = 25.0
         self.thermocouple_temp_C = 25.0
+        self.setpoint_C = 25.0
+        self.target_C = 25.0
+        self.setpoint_ramp_rate_C_per_s = None
         self.integral_error = 0.0
         self.last_error = 0.0
         self.wafer_temp_history = [25.0]
@@ -310,10 +366,16 @@ class RTPHILDriver(RTPDriver):
         num_zones: int = 4,
         random_seed: Optional[int] = None,
         simulation_timestep_s: float = 0.1,
+        time_acceleration: float = 1.0,
     ):
         super().__init__(equipment_id)
         self.num_zones = num_zones
         self.simulation_timestep_s = simulation_timestep_s
+        # Virtual clock (Phase 4.4): simulated time advances at
+        # time_acceleration x wall time. 1.0 = real time (production);
+        # soak tests run 1000x so "12 hours" of physics happens in 43s.
+        self.time_acceleration = time_acceleration
+        self._sim_residual_s = 0.0
 
         # Thermal plant
         self.thermal_plant = ThermalPlantModel(num_zones=num_zones, random_seed=random_seed)
@@ -330,6 +392,11 @@ class RTPHILDriver(RTPDriver):
         self._recipe_start_time: Optional[datetime] = None
         self._current_segment_index = 0
         self._segment_start_time: Optional[datetime] = None
+        # Final progress of the last completed run. Natural completion
+        # calls stop_recipe(), which clears _run_id — without this, a
+        # finished recipe reported progress_pct 0.0 (indistinguishable
+        # from never having run) and the soak tests scored 0% completion.
+        self._last_run_summary: Optional[Dict[str, Any]] = None
 
         # Last update time
         self._last_sim_update = datetime.now()
@@ -362,17 +429,28 @@ class RTPHILDriver(RTPDriver):
         self.status = RTPStatus.SHUTDOWN
         return True
 
+    # One update() call may only do this many plant steps; anything beyond
+    # stays in the residual for the next call. Bounds a single call's work
+    # without ever LOSING simulated time (the old code truncated
+    # int(elapsed/dt) and reset the clock, so any poll faster than one
+    # timestep silently discarded time — sim progress depended on caller
+    # cadence, which is what made the soak tests flake under load).
+    MAX_STEPS_PER_UPDATE = 200_000
+
     def _update_simulation(self):
-        """Update thermal simulation based on elapsed time."""
+        """Advance the thermal simulation by accumulated (virtual) time."""
         now = datetime.now()
         elapsed = (now - self._last_sim_update).total_seconds()
-
-        # Run multiple simulation steps if needed
-        num_steps = int(elapsed / self.simulation_timestep_s)
-        for _ in range(min(num_steps, 100)):  # Limit to prevent runaway
-            self.thermal_plant.update(self.simulation_timestep_s)
-
         self._last_sim_update = now
+
+        self._sim_residual_s += elapsed * self.time_acceleration
+        num_steps = min(
+            int(self._sim_residual_s / self.simulation_timestep_s),
+            self.MAX_STEPS_PER_UPDATE,
+        )
+        for _ in range(num_steps):
+            self.thermal_plant.update(self.simulation_timestep_s)
+        self._sim_residual_s -= num_steps * self.simulation_timestep_s
 
     # Sync helpers for the execute task ------------------------------------
     # (Phase 1.2: execute_rtp_run always called get_telemetry()/
@@ -404,16 +482,20 @@ class RTPHILDriver(RTPDriver):
         self, temp_C: float, ramp_rate_C_per_s: Optional[float] = None
     ) -> bool:
         logger.info(f"HIL: Setting target temperature: {temp_C}°C")
-        self.thermal_plant.set_setpoint(temp_C)
+        self.thermal_plant.set_setpoint(temp_C, ramp_rate_C_per_s=ramp_rate_C_per_s)
 
-        # Update status
-        current_temp = self.thermal_plant.wafer_temp_C
-        if temp_C > current_temp + 5:
-            self.status = RTPStatus.HEATING
-        elif temp_C < current_temp - 5:
-            self.status = RTPStatus.COOLING
-        else:
-            self.status = RTPStatus.AT_TEMPERATURE
+        # Update status — but never clobber an active recipe run:
+        # start_recipe()/segment advances call this for every segment, and
+        # overwriting RUNNING_RECIPE with HEATING made get_recipe_progress
+        # report is_running=False from the very first poll.
+        if self.status != RTPStatus.RUNNING_RECIPE:
+            current_temp = self.thermal_plant.wafer_temp_C
+            if temp_C > current_temp + 5:
+                self.status = RTPStatus.HEATING
+            elif temp_C < current_temp - 5:
+                self.status = RTPStatus.COOLING
+            else:
+                self.status = RTPStatus.AT_TEMPERATURE
 
         return True
 
@@ -516,6 +598,7 @@ class RTPHILDriver(RTPDriver):
         self._recipe_start_time = datetime.now()
         self._segment_start_time = datetime.now()
         self._current_segment_index = 0
+        self._last_run_summary = None
         self.status = RTPStatus.RUNNING_RECIPE
 
         # Start first segment
@@ -548,6 +631,8 @@ class RTPHILDriver(RTPDriver):
         self._update_simulation()
 
         if self._current_recipe is None or self._run_id is None:
+            if self._last_run_summary is not None:
+                return dict(self._last_run_summary)
             return {
                 "is_running": False,
                 "run_id": None,
@@ -559,7 +644,7 @@ class RTPHILDriver(RTPDriver):
             }
 
         elapsed = (
-            (datetime.now() - self._recipe_start_time).total_seconds()
+            (datetime.now() - self._recipe_start_time).total_seconds() * self.time_acceleration
             if self._recipe_start_time
             else 0.0
         )
@@ -568,7 +653,9 @@ class RTPHILDriver(RTPDriver):
         # Check if we should advance to next segment
         if self._segment_start_time and self._current_segment_index < num_segments:
             segment = self._current_recipe.segments[self._current_segment_index]
-            segment_elapsed = (datetime.now() - self._segment_start_time).total_seconds()
+            segment_elapsed = (
+                datetime.now() - self._segment_start_time
+            ).total_seconds() * self.time_acceleration
 
             # Estimate time to reach target
             current_temp = self.thermal_plant.wafer_temp_C
@@ -590,7 +677,20 @@ class RTPHILDriver(RTPDriver):
                         next_segment.target_temp_C, next_segment.ramp_rate_C_per_s
                     )
                 else:
-                    # Recipe complete
+                    # Recipe complete — record the final summary before
+                    # stop_recipe() clears the run id.
+                    self._last_run_summary = {
+                        "is_running": False,
+                        "run_id": self._run_id,
+                        "recipe_name": self._current_recipe.recipe_name,
+                        "current_segment": self._current_segment_index,
+                        "total_segments": num_segments,
+                        "elapsed_time_s": elapsed,
+                        "progress_pct": 100.0,
+                        "current_temp_C": self.thermal_plant.wafer_temp_C,
+                        "target_temp_C": self.thermal_plant.setpoint_C,
+                        "overshoot_pct": self.thermal_plant.get_overshoot(),
+                    }
                     await self.stop_recipe()
 
         return {
