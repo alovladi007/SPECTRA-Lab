@@ -1,0 +1,186 @@
+# MinIO object storage (k8s parity for the compose `minio` + `minio-init`
+# services, Session 6.1). analysis, lims, and celery-worker write CSV
+# exports + telemetry blobs here via OBJECT_STORE_* env.
+#
+# Single-replica StatefulSet: MinIO in standalone mode. For HA object
+# storage, swap OBJECT_STORE_ENDPOINT for a managed S3 bucket instead of
+# scaling this — the app speaks plain S3 either way.
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+  namespace: spectra-lab
+  labels:
+    app: minio
+    app.kubernetes.io/part-of: spectra-lab
+spec:
+  serviceName: minio
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: minio
+          # Tracks the compose stack (minio/minio:latest). Pin a RELEASE.*
+          # digest here once a cluster exists and upgrades become deliberate.
+          image: minio/minio:latest
+          args: ["server", "/data"]
+          ports:
+            - name: s3
+              containerPort: 9000
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: root-user
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: root-password
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: s3
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: s3
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: spectra-lab
+  labels:
+    app: minio
+spec:
+  type: ClusterIP
+  ports:
+    - port: 9000
+      targetPort: s3
+      name: s3
+  selector:
+    app: minio
+---
+# Bucket + lifecycle bootstrap (k8s twin of the compose `minio-init`
+# one-shot). `mc ilm import` REPLACES the bucket's lifecycle config, so
+# re-running the Job is idempotent. The JSON below mirrors the canonical
+# policy in infra/minio/lifecycle.json — keep the two in sync.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init
+  namespace: spectra-lab
+  labels:
+    app: minio-init
+    app.kubernetes.io/part-of: spectra-lab
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: minio-init
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mc
+          image: minio/mc:latest
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: root-user
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: root-password
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mc alias set spectra http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+              mc mb --ignore-existing spectra/spectra-lab
+              mc ilm import spectra/spectra-lab <<'POLICY'
+              {
+                "Rules": [
+                  {
+                    "ID": "expire-telemetry-blobs-after-90d",
+                    "Status": "Enabled",
+                    "Filter": { "Prefix": "telemetry/" },
+                    "Expiration": { "Days": 90 }
+                  },
+                  {
+                    "ID": "expire-export-files-after-7d",
+                    "Status": "Enabled",
+                    "Filter": { "Prefix": "exports/" },
+                    "Expiration": { "Days": 7 }
+                  },
+                  {
+                    "ID": "abort-incomplete-multipart-after-1d",
+                    "Status": "Enabled",
+                    "Filter": { "Prefix": "" },
+                    "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+                  }
+                ]
+              }
+              POLICY
+              echo "bucket + lifecycle ready"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"

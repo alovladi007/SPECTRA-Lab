@@ -1,0 +1,286 @@
+# Background workers (k8s parity for the compose `celery-worker`,
+# `celery-beat`, and `pc-worker` services). Without these, async analysis
+# runs (CVD/diffusion/oxidation), scheduled tasks, and process-control job
+# execution simply never happen in a cluster — the APIs would accept jobs
+# that no one consumes.
+#
+# Identity: the analysis-side workers run the analysis image and reuse
+# analysis-sa; pc-worker runs the process-control image and reuses
+# process-control-sa. Broker DB 2 matches compose (DB 0 is cache).
+---
+# ============================================================================
+# Celery worker — analysis run queues
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-worker
+  namespace: spectra-lab
+  labels:
+    app: celery-worker
+    app.kubernetes.io/part-of: spectra-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: celery-worker
+  template:
+    metadata:
+      labels:
+        app: celery-worker
+        version: v1
+    spec:
+      serviceAccountName: analysis-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: celery-worker
+          image: ghcr.io/spectra-lab/analysis:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - app.tasks
+            - worker
+            - --loglevel=info
+            - --concurrency=4
+            - --queues=cvd_runs,diffusion_runs,oxidation_runs,monitoring,default
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: postgres-url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: redis-credentials
+                  key: redis-url
+            - name: CELERY_BROKER_URL
+              value: "redis://redis:6379/2"
+            - name: CELERY_RESULT_BACKEND
+              value: "redis://redis:6379/2"
+            - name: OBJECT_STORE_ENDPOINT
+              value: "http://minio:9000"
+            - name: OBJECT_STORE_BUCKET
+              value: "spectra-lab"
+            - name: OBJECT_STORE_REGION
+              value: "us-east-1"
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: root-user
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-credentials
+                  key: root-password
+            # Same default as the API: retention sweeps report, never delete,
+            # until explicitly flipped.
+            - name: RETENTION_DRY_RUN
+              value: "true"
+            - name: ENVIRONMENT
+              value: "production"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "2Gi"
+              cpu: "1"
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - celery -A app.tasks inspect ping -d "celery@$HOSTNAME"
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# ============================================================================
+# Celery beat — schedule ticker (exactly one replica; two beats would
+# double-fire every periodic task)
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-beat
+  namespace: spectra-lab
+  labels:
+    app: celery-beat
+    app.kubernetes.io/part-of: spectra-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: celery-beat
+  template:
+    metadata:
+      labels:
+        app: celery-beat
+        version: v1
+    spec:
+      serviceAccountName: analysis-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: celery-beat
+          image: ghcr.io/spectra-lab/analysis:latest
+          imagePullPolicy: Always
+          # --schedule under /tmp: the root filesystem is read-only and beat
+          # persists its schedule DB next to CWD by default.
+          command:
+            - celery
+            - -A
+            - app.tasks
+            - beat
+            - --loglevel=info
+            - --schedule=/tmp/celerybeat-schedule
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: postgres-url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: redis-credentials
+                  key: redis-url
+            - name: CELERY_BROKER_URL
+              value: "redis://redis:6379/2"
+            - name: CELERY_RESULT_BACKEND
+              value: "redis://redis:6379/2"
+            - name: ENVIRONMENT
+              value: "production"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+          # No probes: beat has no ping endpoint and the scheduler loop either
+          # runs or the process exits (restartPolicy covers the latter).
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# ============================================================================
+# Process-control worker — ion/rtp job execution
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pc-worker
+  namespace: spectra-lab
+  labels:
+    app: pc-worker
+    app.kubernetes.io/part-of: spectra-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pc-worker
+  template:
+    metadata:
+      labels:
+        app: pc-worker
+        version: v1
+    spec:
+      serviceAccountName: process-control-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pc-worker
+          image: ghcr.io/spectra-lab/process-control:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - app.celery_app
+            - worker
+            - --loglevel=info
+            - --concurrency=2
+            - --queues=ion,rtp,default
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: postgres-url
+            # Compose parity: pc-worker's REDIS_URL IS the broker DB (2),
+            # unlike the API services which use DB 0.
+            - name: REDIS_URL
+              value: "redis://redis:6379/2"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: jwt-secret
+                  key: secret-key
+            - name: SIMULATION_MODE
+              value: "true"
+            - name: ENVIRONMENT
+              value: "production"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - celery -A app.celery_app inspect ping -d "celery@$HOSTNAME"
+            initialDelaySeconds: 30
+            periodSeconds: 60
+            timeoutSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

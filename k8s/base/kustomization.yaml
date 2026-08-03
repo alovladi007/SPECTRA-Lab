@@ -8,6 +8,8 @@ resources:
   - serviceaccounts.yaml
   - analysis-deployment.yaml
   - services.yaml  # lims, process_control, web (frontend), redis — Phase 5.2
+  - workers.yaml  # celery-worker, celery-beat, pc-worker — prod parity
+  - minio.yaml  # object storage + bucket/lifecycle init — prod parity
   - postgresql.yaml
   - ingress.yaml
   - backup  # Session 6.3 — pg_dump + mc-mirror CronJobs
@@ -36,6 +38,11 @@ secretGenerator:
   - name: redis-credentials
     literals:
       - redis-url=redis://redis:6379/0
+
+  - name: minio-credentials
+    literals:
+      - root-user=spectra-minio-admin
+      - root-password=CHANGE_ME_IN_PRODUCTION
 
 commonLabels:
   app.kubernetes.io/managed-by: kustomize
