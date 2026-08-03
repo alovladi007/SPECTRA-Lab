@@ -488,9 +488,7 @@ class IonImplantHILDriver(IonImplantDriver):
     async def get_beam_position(self) -> Tuple[float, float]:
         # Add jitter to position
         if self._last_update_time:
-            dt = (
-                datetime.now() - self._last_update_time
-            ).total_seconds() * self.time_acceleration
+            dt = (datetime.now() - self._last_update_time).total_seconds() * self.time_acceleration
             jittered_pos = self.physics.simulate_beam_jitter(self._beam_steering, dt)
             self._last_update_time = datetime.now()
             return jittered_pos

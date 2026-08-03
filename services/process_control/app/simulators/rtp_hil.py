@@ -139,7 +139,9 @@ class ThermalPlantModel:
                 step = rate * dt
                 delta = self.target_C - self.setpoint_C
                 self.setpoint_C = (
-                    self.target_C if abs(delta) <= step else self.setpoint_C + math.copysign(step, delta)
+                    self.target_C
+                    if abs(delta) <= step
+                    else self.setpoint_C + math.copysign(step, delta)
                 )
 
         # Calculate target temperature based on setpoint and PID
