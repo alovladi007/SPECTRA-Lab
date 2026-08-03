@@ -338,11 +338,18 @@ class IonImplantHILDriver(IonImplantDriver):
     """Hardware-in-Loop driver with physics simulation."""
 
     def __init__(
-        self, equipment_id: str, random_seed: Optional[int] = None, wafer_diameter_mm: float = 300.0
+        self,
+        equipment_id: str,
+        random_seed: Optional[int] = None,
+        wafer_diameter_mm: float = 300.0,
+        time_acceleration: float = 1.0,
     ):
         super().__init__(equipment_id)
         self.physics = SRIMPhysicsModel(random_seed=random_seed)
         self.wafer_diameter_mm = wafer_diameter_mm
+        # Virtual clock (Phase 4.4): dose/beam time advances at
+        # time_acceleration x wall time. 1.0 = real time (production).
+        self.time_acceleration = time_acceleration
 
         # State variables
         self._source_params: Optional[SourceParameters] = None
@@ -481,7 +488,7 @@ class IonImplantHILDriver(IonImplantDriver):
     async def get_beam_position(self) -> Tuple[float, float]:
         # Add jitter to position
         if self._last_update_time:
-            dt = (datetime.now() - self._last_update_time).total_seconds()
+            dt = (datetime.now() - self._last_update_time).total_seconds() * self.time_acceleration
             jittered_pos = self.physics.simulate_beam_jitter(self._beam_steering, dt)
             self._last_update_time = datetime.now()
             return jittered_pos
@@ -641,7 +648,9 @@ class IonImplantHILDriver(IonImplantDriver):
             }
 
         if self.status == ImplantStatus.RUNNING and self._implant_start_time:
-            elapsed = (datetime.now() - self._implant_start_time).total_seconds()
+            elapsed = (
+                datetime.now() - self._implant_start_time
+            ).total_seconds() * self.time_acceleration
 
             # Simulate dose accumulation with noise
             ideal_dose_rate = (
@@ -668,7 +677,7 @@ class IonImplantHILDriver(IonImplantDriver):
         )
         integrated_charge = self._current_dose * self._dose_params.wafer_area_cm2 * 1.6e-19
         elapsed = (
-            (datetime.now() - self._implant_start_time).total_seconds()
+            (datetime.now() - self._implant_start_time).total_seconds() * self.time_acceleration
             if self._implant_start_time
             else 0.0
         )

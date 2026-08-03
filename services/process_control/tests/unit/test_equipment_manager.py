@@ -486,11 +486,6 @@ async def test_equipment_handler_ignores_unsupported_streams(
         await server.stop()
 
 
-@pytest.mark.skip(
-    reason="Async-timing flake: handler-exit await races the closed-connection "
-    "signal (CancelledError/TimeoutError under load). Tracked in Phase 4.4 — "
-    "needs a deterministic close-event instead of sleep-based settling."
-)
 async def test_equipment_handler_exits_when_connection_closes(
     db_session: Session,
     session_factory,

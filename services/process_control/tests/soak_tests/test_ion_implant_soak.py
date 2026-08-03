@@ -38,7 +38,12 @@ class SoakTestConfig:
 async def ion_implant_system():
     """Create ion implant HIL system for testing."""
     driver = IonImplantHILDriver(
-        equipment_id="SOAK-TEST-ION-01", random_seed=42, wafer_diameter_mm=300.0  # Deterministic
+        equipment_id="SOAK-TEST-ION-01",
+        random_seed=42,  # Deterministic
+        wafer_diameter_mm=300.0,
+        # Virtual clock: dose integrates over simulated time, so per-wafer
+        # budgets like "60 simulated seconds" are actually 60ms of wall time.
+        time_acceleration=SoakTestConfig.TIME_ACCELERATION,
     )
 
     telemetry_manager = IonImplantTelemetryManager(
@@ -181,10 +186,6 @@ async def test_ion_implant_12h_stability(ion_implant_system):
 @pytest.mark.asyncio
 @pytest.mark.soak
 @pytest.mark.timeout(120)  # Real-time timeout for 24h accelerated test
-@pytest.mark.xfail(
-    reason="Phase 4.4: timing-coupled accelerated-time sim — outcome varies with host scheduling (observed both pass and fail across identical clean runs at seed 42); needs a virtual-clock rework to be deterministic",
-    strict=False,
-)
 async def test_ion_implant_24h_multiple_wafers(ion_implant_system):
     """
     24-hour soak test: Multiple wafer processing.
@@ -323,10 +324,6 @@ async def test_ion_implant_24h_multiple_wafers(ion_implant_system):
 @pytest.mark.soak
 @pytest.mark.slow
 @pytest.mark.timeout(300)  # Real-time timeout for 72h accelerated test
-@pytest.mark.xfail(
-    reason="Phase 4.4: timing-coupled accelerated-time sim — outcome varies with host scheduling (observed both pass and fail across identical clean runs at seed 42); needs a virtual-clock rework to be deterministic",
-    strict=False,
-)
 async def test_ion_implant_72h_stress(ion_implant_system):
     """
     72-hour stress test: Extreme conditions and recovery.
