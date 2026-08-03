@@ -57,7 +57,14 @@ kubectl get nodes
 
 ## 2. Install cluster add-ons
 
-Three controllers the manifests assume:
+One command (installs all three controllers, the ClusterIssuer, and the
+namespace, then prints the ingress IP for step 3):
+
+```bash
+./scripts/provision/install_addons.sh you@yourdomain.com
+```
+
+What it does, if you prefer it by hand:
 
 ```bash
 # NGINX ingress controller (the Ingress uses nginx.ingress.* annotations)
@@ -123,6 +130,17 @@ applies from the repo.
 
 ## 5. Provision secrets
 
+Application secrets are one command (generates strong values, seals them
+against this cluster, writes committable manifests + kustomization under
+`k8s/overlays/production/sealed/`):
+
+```bash
+./scripts/provision/make_sealed_secrets.sh
+```
+
+Only the ghcr pull secret needs your hands (the PAT is yours to create) —
+the script prints the exact command. The manual flow, for reference:
+
 The namespace must exist first:
 
 ```bash
@@ -173,6 +191,15 @@ This single secret flips the CD `Deploy` job from its no-op notice to a
 live `kubectl apply -k` + tagged-image rollout.
 
 ## 7. Deploy
+
+Steps 6+7 in one command (sets KUBE_CONFIG from your current kubectl
+context via gh, tags, and pushes):
+
+```bash
+./scripts/provision/wire_github_and_deploy.sh v0.1.1
+```
+
+Or by hand:
 
 ```bash
 git tag -a v0.1.1 -m "first cluster deploy" && git push origin v0.1.1
