@@ -125,6 +125,7 @@ def test_tenant_tables_list_matches_metadata():
         src_0019 = fh.read()
     covered |= set(_re.findall(r'"((?:pvd|cmp)_\w+)"', src_0019))
     covered |= {_load("20260716_1200_0021_notifications.py").TABLE}  # Phase 6.2
+    covered |= {_load("20260803_1000_0024_password_reset_tokens.py").TABLE}  # Phase 7
 
     tenant_in_migration = covered
 

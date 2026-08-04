@@ -1178,6 +1178,57 @@ export const processControlAPI = {
 
 // ==================== Helper Functions ====================
 
+// ==================== Auth API (Phase 7 — account lifecycle) ====================
+// Bespoke (not fetchAPI): these endpoints return 204 No Content on success,
+// and their error bodies carry a `detail` the user must actually see
+// ("Current password is incorrect"), not a generic statusText.
+
+export interface AuthMe {
+  id: string
+  email: string
+  name: string
+  role: string
+  organization_id: string
+}
+
+async function authFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const response = await fetch(endpoint, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeader(),
+      ...options.headers,
+    },
+  })
+  if (!response.ok) {
+    // NOT handleUnauthorized() here: a 403 from change-password is a wrong
+    // current password, not a dead session.
+    let detail = response.statusText
+    try {
+      const body = await response.json()
+      if (typeof body?.detail === 'string') detail = body.detail
+    } catch {
+      /* non-JSON body — keep statusText */
+    }
+    if (response.status === 401) handleUnauthorized()
+    throw new APIError(response.status, detail)
+  }
+  return response
+}
+
+export const authAPI = {
+  me: async (): Promise<AuthMe> => {
+    const r = await authFetch('/api/v1/lims/auth/me')
+    return r.json()
+  },
+  changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+    await authFetch('/api/v1/lims/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    })
+  },
+}
+
 export function isAPIError(error: unknown): error is APIError {
   return error instanceof APIError
 }

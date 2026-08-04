@@ -103,6 +103,16 @@ export default function LoginPage() {
               {loading ? 'Signing in...' : 'Sign in'}
             </button>
           </div>
+
+          <p className="text-center text-sm">
+            <a
+              href="/forgot-password"
+              data-testid="forgot-password-link"
+              className="font-medium text-indigo-600 hover:text-indigo-500"
+            >
+              Forgot your password?
+            </a>
+          </p>
         </form>
 
         {/* SSO entry point (Phase 6.6). Rendered only when the deploy sets

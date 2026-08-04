@@ -17,26 +17,88 @@ because the shared ``get_current_user`` looks the ``sub`` up in the DB and
 found nothing. Login identity now == DB identity, by construction.
 """
 
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from services.shared.auth.jwt import create_token_pair, decode_token, verify_password
+from services.shared.auth.jwt import (
+    create_token_pair,
+    decode_token,
+    hash_password,
+    verify_password,
+)
 from services.shared.auth.revocation import revoke_jti
 from services.shared.db.deps import get_current_user, get_db
-from services.shared.db.models import User
+from services.shared.db.models import PasswordResetToken, User
+from services.shared.mailer import app_base_url, send_email
 from services.shared.middleware.rate_limit import login_limit
 from services.shared.tenancy import with_admin_tenancy
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
+# Matches bootstrap_admin.py's floor — one policy everywhere.
+MIN_PASSWORD_LEN = 12
+
+RESET_TOKEN_TTL = timedelta(minutes=30)
+INVITE_TOKEN_TTL = timedelta(days=7)
+
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str = Field(min_length=1)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=1)
+
+
+def _hash_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _validate_new_password(pw: str) -> None:
+    if len(pw) < MIN_PASSWORD_LEN:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Password must be at least {MIN_PASSWORD_LEN} characters",
+        )
+
+
+def issue_password_token(db: Session, user: User, *, purpose: str = "reset") -> str:
+    """Create a single-use password token row and return the RAW token.
+
+    Shared by forgot-password (purpose='reset') and the admin invite flow
+    (purpose='invite'). The raw token goes into the emailed link only —
+    the DB stores its SHA-256.
+    """
+    raw = secrets.token_urlsafe(32)
+    ttl = INVITE_TOKEN_TTL if purpose == "invite" else RESET_TOKEN_TTL
+    db.add(
+        PasswordResetToken(
+            organization_id=user.organization_id,
+            user_id=user.id,
+            token_hash=_hash_token(raw),
+            purpose=purpose,
+            expires_at=datetime.now(timezone.utc) + ttl,
+        )
+    )
+    return raw
 
 
 class LogoutRequest(BaseModel):
@@ -193,6 +255,116 @@ async def logout(
         except JWTError:
             pass
 
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/forgot-password", status_code=status.HTTP_204_NO_CONTENT)
+@login_limit
+async def forgot_password(
+    request: Request,
+    body: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    """Start self-service password recovery.
+
+    ALWAYS returns 204, whether or not the email matches a user —
+    anything else is an account-enumeration oracle. When it does match an
+    active password-auth user, a 30-minute single-use token is created and
+    the reset link is emailed (or logged, when SMTP is unconfigured — the
+    dev flow reads the link from the lims log). Rate-limited like login:
+    this endpoint sends email on attacker-controlled input.
+    """
+    with with_admin_tenancy(db):
+        user = db.query(User).filter(User.email == body.email, User.is_active.is_(True)).first()
+        # OIDC users have no password to reset — their IdP owns recovery.
+        if user is not None and user.password_hash:
+            raw = issue_password_token(db, user, purpose="reset")
+            db.commit()
+            send_email(
+                to=user.email,
+                subject="SPECTRA-Lab password reset",
+                body_text=(
+                    f"Hello {user.name},\n\n"
+                    f"A password reset was requested for this address. The link below\n"
+                    f"is valid for 30 minutes and can be used once:\n\n"
+                    f"{app_base_url()}/reset-password?token={raw}\n\n"
+                    f"If you did not request this, ignore this email — your password\n"
+                    f"is unchanged."
+                ),
+            )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+@login_limit
+async def reset_password(
+    request: Request,
+    body: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    """Set a new password with a valid reset/invite token.
+
+    One generic 400 for unknown, expired, and already-used tokens — the
+    error must not reveal which. On success the token is consumed and the
+    user's password hash replaced; existing sessions stay valid until
+    their tokens expire (revocation is per-jti, and we don't know them).
+    """
+    _validate_new_password(body.new_password)
+    now = datetime.now(timezone.utc)
+    with with_admin_tenancy(db):
+        token = (
+            db.query(PasswordResetToken)
+            .filter(PasswordResetToken.token_hash == _hash_token(body.token))
+            .first()
+        )
+        expires_at = token.expires_at if token else None
+        if (
+            token is None
+            or token.used_at is not None
+            or (
+                expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at
+            )
+            < now
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired reset token",
+            )
+        user = db.query(User).filter(User.id == token.user_id, User.is_active.is_(True)).first()
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired reset token",
+            )
+        user.password_hash = hash_password(body.new_password)
+        token.used_at = now
+        db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    body: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Authenticated password change: verify the current password, set the
+    new one. OIDC-only accounts (no password_hash) get an explicit 400 —
+    their identity provider owns the password.
+    """
+    if not current_user.password_hash:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This account signs in via SSO and has no local password",
+        )
+    if not verify_password(body.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Current password is incorrect",
+        )
+    _validate_new_password(body.new_password)
+    current_user.password_hash = hash_password(body.new_password)
+    db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
