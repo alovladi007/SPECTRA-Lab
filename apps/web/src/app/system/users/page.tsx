@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Users, Search, Shield, CheckCircle2, XCircle,
-  Eye, Key, Clock, Loader2, AlertCircle
+  Eye, Key, Clock, Loader2, AlertCircle, UserPlus, Mail
 } from 'lucide-react'
 import { limsAPI, getErrorMessage, type LimsUser } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
@@ -58,6 +58,49 @@ export default function UsersPage() {
   const [filterStatus, setFilterStatus] = useState<string>('all')
   const [selectedUser, setSelectedUser] = useState<UserVM | null>(null)
   const [showDetailsDialog, setShowDetailsDialog] = useState(false)
+
+  // Phase 7b: admin actions (invite + role/status changes). The backend
+  // enforces admin-only and self-protection; UI errors surface verbatim.
+  const queryClient = useQueryClient()
+  const [showInviteDialog, setShowInviteDialog] = useState(false)
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteName, setInviteName] = useState('')
+  const [inviteRole, setInviteRole] = useState('viewer')
+  const [inviteSent, setInviteSent] = useState(false)
+  const [actionError, setActionError] = useState('')
+
+  const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: ['lims', 'users'] })
+
+  const inviteMutation = useMutation({
+    mutationFn: () =>
+      limsAPI.users.create({ email: inviteEmail, name: inviteName, role: inviteRole }),
+    onSuccess: () => {
+      setInviteSent(true)
+      setActionError('')
+      invalidateUsers()
+    },
+    onError: (err) => setActionError(getErrorMessage(err)),
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: (vars: { id: string; data: { role?: string; is_active?: boolean } }) =>
+      limsAPI.users.update(vars.id, vars.data),
+    onSuccess: (updated) => {
+      setActionError('')
+      setSelectedUser(toUserVM(updated))
+      invalidateUsers()
+    },
+    onError: (err) => setActionError(getErrorMessage(err)),
+  })
+
+  const openInvite = () => {
+    setInviteEmail('')
+    setInviteName('')
+    setInviteRole('viewer')
+    setInviteSent(false)
+    setActionError('')
+    setShowInviteDialog(true)
+  }
 
   // Real users from the LIMS service (read-only list).
   const {
@@ -145,6 +188,10 @@ export default function UsersPage() {
             <p className="text-gray-600 mt-1">Manage user accounts and permissions</p>
           </div>
         </div>
+        <Button onClick={openInvite} data-testid="invite-user-button">
+          <UserPlus className="w-4 h-4 mr-2" />
+          Invite user
+        </Button>
       </div>
 
       {/* Statistics */}
@@ -364,8 +411,127 @@ export default function UsersPage() {
             </div>
           )}
 
+          {selectedUser && (
+            <div className="border-t pt-4 space-y-3">
+              <Label className="text-gray-600">Admin actions</Label>
+              {actionError && (
+                <div className="rounded-md bg-red-50 p-3 text-sm text-red-800" data-testid="admin-action-error">
+                  {actionError}
+                </div>
+              )}
+              <div className="flex items-center gap-3">
+                <Select
+                  value={selectedUser.role}
+                  onValueChange={(role) =>
+                    updateMutation.mutate({ id: selectedUser.id, data: { role } })
+                  }
+                >
+                  <SelectTrigger className="w-44" data-testid="role-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {['admin', 'pi', 'engineer', 'technician', 'viewer'].map((r) => (
+                      <SelectItem key={r} value={r}>{titleCase(r)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant={selectedUser.status === 'Active' ? 'destructive' : 'default'}
+                  disabled={updateMutation.isPending}
+                  data-testid="toggle-active-button"
+                  onClick={() =>
+                    updateMutation.mutate({
+                      id: selectedUser.id,
+                      data: { is_active: selectedUser.status !== 'Active' },
+                    })
+                  }
+                >
+                  {selectedUser.status === 'Active' ? 'Deactivate' : 'Reactivate'}
+                </Button>
+              </div>
+              <p className="text-xs text-gray-500">
+                Role and status changes apply immediately. You cannot demote or
+                deactivate your own account.
+              </p>
+            </div>
+          )}
+
           <DialogFooter>
             <Button onClick={() => setShowDetailsDialog(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Invite Dialog (Phase 7b) */}
+      <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Invite a user</DialogTitle>
+          </DialogHeader>
+          {inviteSent ? (
+            <div className="rounded-md bg-green-50 p-4 text-sm text-green-800" data-testid="invite-sent">
+              <Mail className="w-4 h-4 inline mr-1" />
+              Invitation created for <strong>{inviteEmail}</strong>. They&apos;ll
+              receive a set-password link valid for 7 days.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {actionError && (
+                <div className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+                  {actionError}
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="invite-email">Email</Label>
+                <Input
+                  id="invite-email"
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="person@yourlab.com"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="invite-name">Name</Label>
+                <Input
+                  id="invite-name"
+                  value={inviteName}
+                  onChange={(e) => setInviteName(e.target.value)}
+                  placeholder="Full name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Role</Label>
+                <Select value={inviteRole} onValueChange={setInviteRole}>
+                  <SelectTrigger data-testid="invite-role-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {['admin', 'pi', 'engineer', 'technician', 'viewer'].map((r) => (
+                      <SelectItem key={r} value={r}>{titleCase(r)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            {inviteSent ? (
+              <Button onClick={() => setShowInviteDialog(false)}>Done</Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => setShowInviteDialog(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  disabled={!inviteEmail || !inviteName || inviteMutation.isPending}
+                  onClick={() => inviteMutation.mutate()}
+                  data-testid="send-invite-button"
+                >
+                  {inviteMutation.isPending ? 'Inviting…' : 'Send invite'}
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

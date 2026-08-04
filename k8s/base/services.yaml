@@ -153,6 +153,42 @@ spec:
                 secretKeyRef:
                   name: minio-credentials
                   key: root-password
+            # Outbound email (Phase 7 — account lifecycle). APP_BASE_URL is
+            # the public web URL used in reset/invite links — set it to your
+            # real host (runbook step 4). SMTP creds come from the OPTIONAL
+            # smtp-credentials secret: absent = emails logged, not sent.
+            - name: APP_BASE_URL
+              value: "https://spectra-lab.example.com"
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-credentials
+                  key: host
+                  optional: true
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-credentials
+                  key: port
+                  optional: true
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-credentials
+                  key: username
+                  optional: true
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-credentials
+                  key: password
+                  optional: true
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: smtp-credentials
+                  key: from
+                  optional: true
           resources:
             requests:
               memory: "256Mi"

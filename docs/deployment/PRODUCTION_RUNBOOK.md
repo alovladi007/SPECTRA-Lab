@@ -26,6 +26,7 @@ Related docs: [SECRETS.md](SECRETS.md) (Sealed Secrets flow),
 | Object storage | Start with in-cluster MinIO (ships in `k8s/base/minio.yaml`). Swap `OBJECT_STORE_ENDPOINT` to managed S3 later — the app speaks plain S3 either way. |
 | SSO | Skip at first (`OIDC_ENABLED=false`, built-in auth). Add Keycloak later per AUTH.md. |
 | Domain | You need one you control, plus the ability to add DNS records. |
+| Email (SMTP) | Optional at first: without an `smtp-credentials` secret, reset/invite emails are logged by the lims pod instead of sent. Any relay works (SES, Mailgun, your org's). See `k8s/base/secrets/smtp-credentials-template.yaml`. |
 
 Rough monthly cost at the small end (DO): 3-node cluster (~$72) +
 load balancer (~$12) + volumes (~$5) ≈ **$90/month**.
