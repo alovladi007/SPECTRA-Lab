@@ -258,6 +258,16 @@ services:
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - JWT_ALGORITHM=HS256
       - JWT_ISSUER=spectra-lab
+      # Outbound email (Phase 7 — account lifecycle). Unset SMTP_HOST =
+      # dev mode: emails are logged, not sent (reset links readable via
+      # `docker logs spectra-lims`).
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_STARTTLS=${SMTP_STARTTLS:-true}
+      - SMTP_FROM=${SMTP_FROM:-no-reply@spectra-lab.local}
+      - APP_BASE_URL=${APP_BASE_URL:-http://localhost:3012}
       # Phase 6.6: env-driven SSO. Off by default; flip via .env — see
       # infra/keycloak/README.md. Issuer/JWKS use the compose-internal
       # keycloak DNS so in-container JWKS fetches work; override for k8s.

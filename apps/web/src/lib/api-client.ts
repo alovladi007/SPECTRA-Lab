@@ -810,6 +810,21 @@ export const limsAPI = {
   // Users & roles directory (org-scoped). Backend: services/lims/app/api/users.py
   users: {
     list: () => fetchAPI<LimsUser[]>('lims', '/api/v1/lims/users'),
+    // Phase 7b: admin-only. Create = invite (backend emails the
+    // set-password link); update covers name/role/is_active.
+    create: (data: { email: string; name: string; role: string }) =>
+      fetchAPI<LimsUser>('lims', '/api/v1/lims/users', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (
+      userId: string,
+      data: { name?: string; role?: string; is_active?: boolean }
+    ) =>
+      fetchAPI<LimsUser>('lims', `/api/v1/lims/users/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
   },
 
   // 21 CFR Part 11 e-signature ledger. Backend: services/lims/app/api/signatures.py
