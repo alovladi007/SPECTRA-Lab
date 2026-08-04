@@ -1,0 +1,164 @@
+'use client'
+
+/**
+ * My Account (Phase 7 — account lifecycle).
+ *
+ * Personal account page: identity summary from /api/auth/me plus the
+ * change-password form (POST /api/auth/change-password). Org-level admin
+ * lives in /system/users; this page is strictly the caller's own account.
+ */
+
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { KeyRound, Loader2, ShieldCheck, UserCircle2 } from 'lucide-react'
+import { authAPI, getErrorMessage } from '@/lib/api-client'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+
+const MIN_LEN = 12
+
+export default function AccountPage() {
+  const { data: me, isLoading } = useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: authAPI.me,
+  })
+
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setSaved(false)
+    if (next.length < MIN_LEN) {
+      setError(`New password must be at least ${MIN_LEN} characters.`)
+      return
+    }
+    if (next !== confirm) {
+      setError('New passwords do not match.')
+      return
+    }
+    setSaving(true)
+    try {
+      await authAPI.changePassword(current, next)
+      setSaved(true)
+      setCurrent('')
+      setNext('')
+      setConfirm('')
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="p-6 max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <UserCircle2 className="w-7 h-7 text-gray-500" />
+          My Account
+        </h1>
+        <p className="text-sm text-gray-500 mt-1">
+          Your identity and credentials on this SPECTRA-Lab organization
+        </p>
+      </div>
+
+      <Card className="p-6">
+        {isLoading ? (
+          <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+        ) : me ? (
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div>
+              <dt className="text-gray-500">Name</dt>
+              <dd className="font-medium text-gray-900">{me.name}</dd>
+            </div>
+            <div>
+              <dt className="text-gray-500">Email</dt>
+              <dd className="font-medium text-gray-900">{me.email}</dd>
+            </div>
+            <div>
+              <dt className="text-gray-500">Role</dt>
+              <dd className="font-medium text-gray-900 flex items-center gap-1">
+                <ShieldCheck className="w-4 h-4 text-green-600" />
+                {me.role}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-gray-500">Organization</dt>
+              <dd className="font-mono text-xs text-gray-700">{me.organization_id}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-sm text-red-600">Could not load your account.</p>
+        )}
+      </Card>
+
+      <Card className="p-6">
+        <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
+          <KeyRound className="w-5 h-5 text-gray-500" />
+          Change password
+        </h2>
+        <form onSubmit={submit} className="space-y-4">
+          {error && (
+            <div className="rounded-md bg-red-50 p-3 text-sm text-red-800" data-testid="pw-error">
+              {error}
+            </div>
+          )}
+          {saved && (
+            <div className="rounded-md bg-green-50 p-3 text-sm text-green-800" data-testid="pw-saved">
+              Password changed.
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="current-password">Current password</Label>
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              disabled={saving}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="new-password">New password (min {MIN_LEN} characters)</Label>
+            <Input
+              id="new-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={MIN_LEN}
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              disabled={saving}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirm-new-password">Confirm new password</Label>
+            <Input
+              id="confirm-new-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={MIN_LEN}
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              disabled={saving}
+            />
+          </div>
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Saving…' : 'Change password'}
+          </Button>
+        </form>
+      </Card>
+    </div>
+  )
+}

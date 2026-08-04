@@ -213,6 +213,7 @@ const navigation: NavItem[] = [
     children: [
       { name: 'Instruments', href: '/system/instruments' },
       { name: 'Users & Roles', href: '/system/users' },
+      { name: 'My Account', href: '/system/account' },
       { name: 'Settings', href: '/system/settings' },
     ],
   },

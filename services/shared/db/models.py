@@ -1198,6 +1198,42 @@ class Notification(Base, UUIDMixin, TimestampMixin):
         return f"<Notification(type='{self.type}', title='{self.title}')>"
 
 
+class PasswordResetToken(Base, UUIDMixin, TimestampMixin):
+    """Single-use token for password reset and user-invite flows (Phase 7).
+
+    Only the SHA-256 hash of the token is stored — the raw value goes into
+    the emailed link and is never persisted. ``purpose`` distinguishes a
+    forgot-password reset (30-minute expiry) from an admin invite
+    (7-day expiry); both terminate in the same set-password endpoint.
+    ``used_at`` non-NULL means consumed. RLS (tenant_isolation, migration
+    0024) scopes rows; the pre-auth reset endpoints run in admin tenancy
+    exactly like login does.
+    """
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (Index("ix_password_reset_tokens_hash", "token_hash", unique=True),)
+
+    organization_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token_hash = Column(String(64), nullable=False)
+    purpose = Column(String(20), nullable=False, default="reset")  # reset | invite
+    expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
+    used_at = Column(TIMESTAMP(timezone=True), nullable=True)
+
+    def __repr__(self):
+        return f"<PasswordResetToken(user_id='{self.user_id}', purpose='{self.purpose}')>"
+
+
 # ============================================================================
 # Audit Trail
 # ============================================================================

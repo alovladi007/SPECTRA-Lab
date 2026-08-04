@@ -18,7 +18,7 @@ import { useTokenRefresh } from '@/hooks/useTokenRefresh';
 // a session — the
 // app's home (/) just redirects to /dashboard. Listed here so the guard below
 // can let the login page through without a redirect loop.
-const PUBLIC_PATHS = new Set(['/login', '/auth/callback']);
+const PUBLIC_PATHS = new Set(['/login', '/auth/callback', '/forgot-password', '/reset-password']);
 
 // Session 7.1: AuthProvider removed. The auth store hydrates from
 // localStorage at module load time (services/web/src/stores/useAuthStore.ts).
