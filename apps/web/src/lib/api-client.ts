@@ -1231,6 +1231,15 @@ async function authFetch(endpoint: string, options: RequestInit = {}): Promise<R
   return response
 }
 
+export interface AuthSession {
+  id: string
+  created_at: string
+  last_seen_at: string | null
+  expires_at: string
+  user_agent: string | null
+  ip_address: string | null
+}
+
 export const authAPI = {
   me: async (): Promise<AuthMe> => {
     const r = await authFetch('/api/v1/lims/auth/me')
@@ -1240,6 +1249,19 @@ export const authAPI = {
     await authFetch('/api/v1/lims/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    })
+  },
+  sessions: async (): Promise<AuthSession[]> => {
+    const r = await authFetch('/api/v1/lims/auth/sessions')
+    return r.json()
+  },
+  revokeSession: async (sessionId: string): Promise<void> => {
+    await authFetch(`/api/v1/lims/auth/sessions/${sessionId}`, { method: 'DELETE' })
+  },
+  changeEmail: async (newEmail: string, currentPassword: string): Promise<void> => {
+    await authFetch('/api/v1/lims/auth/change-email', {
+      method: 'POST',
+      body: JSON.stringify({ new_email: newEmail, current_password: currentPassword }),
     })
   },
 }

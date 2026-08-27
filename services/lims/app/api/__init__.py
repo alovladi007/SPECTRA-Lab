@@ -1,5 +1,6 @@
 """LIMS API routes."""
 
+from .account import router as account_router
 from .auth import router as auth_router
 from .samples import router as samples_router
 from .recipes import router as recipes_router

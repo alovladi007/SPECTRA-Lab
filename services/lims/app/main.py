@@ -16,6 +16,7 @@ from slowapi.errors import RateLimitExceeded
 from starlette.middleware.sessions import SessionMiddleware
 
 from .api import (
+    account_router,
     auth_router,
     samples_router,
     recipes_router,
@@ -82,6 +83,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(account_router)
 app.include_router(oidc_router)
 app.include_router(samples_router)
 app.include_router(recipes_router)
