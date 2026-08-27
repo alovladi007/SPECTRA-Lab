@@ -6,11 +6,24 @@
 import Link from 'next/link'
 import { PageShell, SectionHead } from '@/components/marketing/Shell'
 
-const METHODS: Array<[string, string[]]> = [
-  ['Electrical', ['Four-point probe', 'Hall effect', 'I-V / C-V profiling', 'BJT + MOSFET analysis', 'Solar cell testing', 'DLTS', 'EBIC', 'PCD lifetime']],
-  ['Optical', ['UV-Vis-NIR (Tauc)', 'FTIR', 'Raman', 'Spectroscopic ellipsometry', 'Photoluminescence']],
-  ['Structural', ['XRD (Bragg / Scherrer)', 'SEM · TEM · AFM', 'Optical microscopy', 'ISO-4287 roughness']],
-  ['Chemical', ['XPS', 'XRF', 'SIMS', 'RBS', 'NAA', 'Etch analysis']],
+const METHODS: Array<[string, string, Array<[string, string]>]> = [
+  ['Electrical', 'EL', [
+    ['4PP', 'Four-point probe'], ['HALL', 'Hall effect'], ['IV', 'I-V sweep'],
+    ['CV', 'C-V profiling'], ['BJT', 'BJT analysis'], ['MOS', 'MOSFET analysis'],
+    ['PV', 'Solar cell testing'], ['DLTS', 'DLTS'], ['EBIC', 'EBIC'], ['PCD', 'PCD lifetime'],
+  ]],
+  ['Optical', 'OP', [
+    ['UVN', 'UV-Vis-NIR (Tauc)'], ['FTIR', 'FTIR'], ['RAM', 'Raman'],
+    ['SE', 'Spectroscopic ellipsometry'], ['PL', 'Photoluminescence'],
+  ]],
+  ['Structural', 'ST', [
+    ['XRD', 'XRD (Bragg / Scherrer)'], ['SEM', 'SEM'], ['TEM', 'TEM'],
+    ['AFM', 'AFM'], ['OM', 'Optical microscopy'], ['RGH', 'ISO-4287 roughness'],
+  ]],
+  ['Chemical', 'CH', [
+    ['XPS', 'XPS'], ['XRF', 'XRF'], ['SIMS', 'SIMS'],
+    ['RBS', 'RBS'], ['NAA', 'NAA'], ['ETCH', 'Etch analysis'],
+  ]],
 ]
 
 const PROCESS = [
@@ -47,13 +60,21 @@ export default function PlatformPage() {
           Characterization coverage
         </h3>
         <div className="mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-          {METHODS.map(([family, list]) => (
+          {METHODS.map(([family, prefix, list]) => (
             <div key={family} className="bg-[#0e1117] p-6">
-              <p className="font-semibold text-white">{family}</p>
-              <ul className="mt-4 space-y-1.5">
-                {list.map((m) => (
-                  <li key={m} className="text-[13px] text-zinc-400">
-                    {m}
+              <div className="flex items-baseline justify-between">
+                <p className="font-semibold text-white">{family}</p>
+                <p className="font-mono text-[10px] tracking-wider text-zinc-600">
+                  {list.length} METHODS
+                </p>
+              </div>
+              <ul className="mt-4 space-y-2">
+                {list.map(([code, name]) => (
+                  <li key={code} className="flex items-baseline gap-2.5 text-[13px]">
+                    <span className="w-11 shrink-0 font-mono text-[10.5px] tracking-wide text-zinc-600">
+                      {prefix}-{code}
+                    </span>
+                    <span className="text-zinc-300">{name}</span>
                   </li>
                 ))}
               </ul>

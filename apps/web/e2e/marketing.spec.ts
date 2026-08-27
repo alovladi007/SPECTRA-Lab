@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test'
 
 const PAGES: Array<[string, string]> = [
-  ['/', 'The instrument-to-insight platform'],
+  ['/', 'engineered as one system'],
   ['/platform', 'From raw signal to signed record'],
   ['/security', 'Built like the audit is tomorrow'],
   ['/pricing', 'Priced like infrastructure'],
