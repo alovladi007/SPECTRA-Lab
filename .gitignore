@@ -65,3 +65,4 @@ htmlcov/
 # Playwright artifacts (e2e smoke)
 apps/web/test-results/
 apps/web/playwright-report/
+celerybeat-schedule
