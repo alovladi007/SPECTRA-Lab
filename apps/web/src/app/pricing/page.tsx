@@ -34,7 +34,7 @@ const TIERS = [
 export default function PricingPage() {
   return (
     <PageShell>
-      <section className="mx-auto max-w-6xl px-6 pb-4 pt-20">
+      <section className="mx-auto max-w-6xl px-6 pb-4 pt-16">
         <SectionHead
           kicker="Pricing"
           title="Priced like infrastructure, sold like a project."
@@ -45,21 +45,21 @@ export default function PricingPage() {
       <section className="mx-auto max-w-6xl px-6 py-14">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {TIERS.map((t) => (
-            <div key={t.name} className="flex flex-col rounded-xl border border-white/10 bg-[#0e1117] p-8">
-              <p className="text-sm font-medium uppercase tracking-[0.15em] text-zinc-500">{t.name}</p>
-              <p className="mt-1 text-lg font-semibold text-white">{t.who}</p>
-              <p className="mt-4 text-sm leading-relaxed text-zinc-400">{t.desc}</p>
+            <div key={t.name} className="flex flex-col rounded-md border border-[#e7e4dc] bg-white p-7">
+              <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#4338ca]">{t.name}</p>
+              <p className="mt-1 text-[16px] font-semibold text-zinc-900">{t.who}</p>
+              <p className="mt-3 text-[13px] leading-relaxed text-zinc-600">{t.desc}</p>
               <ul className="mt-6 flex-1 space-y-2">
                 {t.includes.map((i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-zinc-300">
-                    <span aria-hidden className="mt-[7px] h-1 w-3 shrink-0 bg-zinc-600" />
+                  <li key={i} className="flex items-start gap-2 text-[13px] text-zinc-700">
+                    <span aria-hidden className="mt-[7px] h-[3px] w-3 shrink-0 bg-[#4338ca]/50" />
                     {i}
                   </li>
                 ))}
               </ul>
               <Link
                 href="/contact"
-                className="mt-8 rounded-md border border-white/15 px-4 py-2.5 text-center text-sm text-zinc-200 transition-colors hover:border-white/40 hover:text-white"
+                className="mt-7 rounded-[4px] border border-zinc-300 bg-white px-4 py-2.5 text-center text-[13.5px] font-medium text-zinc-800 transition-colors hover:border-[#4338ca] hover:text-[#4338ca]"
               >
                 {t.cta}
               </Link>
@@ -68,8 +68,8 @@ export default function PricingPage() {
         </div>
 
         <div className="mt-14 max-w-2xl">
-          <h3 className="font-medium text-white">Why no price table?</h3>
-          <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+          <h3 className="text-[15px] font-semibold text-zinc-900">Why no price table?</h3>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-zinc-600">
             Because a real quote depends on things a table can&apos;t know:
             how many instruments, which compliance regime, whose cluster, and
             how much integration engineering your first method needs. A pilot

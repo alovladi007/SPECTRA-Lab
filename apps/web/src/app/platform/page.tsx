@@ -1,10 +1,11 @@
 'use client'
 
-/** Platform page — the deep tour. Same copy policy as the landing page:
- *  everything here is verifiable in the repository. */
+/** Platform page — the full catalogue. Same copy policy as the landing
+ *  page: everything here is verifiable in the repository. */
 
 import Link from 'next/link'
 import { PageShell, SectionHead } from '@/components/marketing/Shell'
+import { SPCChart, WaferMap } from '@/components/marketing/visuals'
 
 const METHODS: Array<[string, string, Array<[string, string]>]> = [
   ['Electrical', 'EL', [
@@ -37,103 +38,110 @@ const PROCESS = [
 ]
 
 const ARCH = [
-  ['Three services, one schema', 'Analysis (8001), LIMS (8002), and process control (8003) — FastAPI services over a shared PostgreSQL schema with Alembic migrations. One login authorizes all three.'],
+  ['Three services, one schema', 'Analysis, LIMS, and process control — FastAPI services over a shared PostgreSQL schema with Alembic migrations. One login authorizes all three.'],
   ['Async where it matters', 'Celery workers execute long-running process jobs and scheduled sweeps; WebSocket telemetry streams live runs to the console.'],
-  ['Next.js front end', 'A single App-Router application: 87 pages, typed API clients, runtime-env proxy so the same image runs in dev, compose, and Kubernetes.'],
-  ['Deploy anywhere', 'Tag-triggered CD builds four images, scans them to zero HIGH/CRITICAL CVEs, and applies Kustomize manifests covering every workload — services, workers, MinIO, Postgres, redis, backups.'],
+  ['One front end', 'A single Next.js application: 87 pages, typed API clients, runtime-env proxy so the same image runs in dev, compose, and Kubernetes.'],
+  ['Deploy anywhere', 'Tag-triggered CD builds four images, scans them to zero high/critical CVEs, and applies manifests covering every workload — services, workers, object storage, database, backups.'],
 ]
 
 export default function PlatformPage() {
   return (
     <PageShell>
-      <section className="mx-auto max-w-6xl px-6 pb-4 pt-20">
+      <section className="mx-auto max-w-6xl px-6 pb-4 pt-16">
         <SectionHead
           kicker="Platform"
           title="From raw signal to signed record."
-          lede="SPECTRA-Lab is the system of record for a working lab: the measurement, the physics that interpreted it, the SPC verdict on it, and the signature that approved it — all one traceable chain."
+          lede="SPECTRA-Lab is the system of record for a working lab: the measurement, the physics that interpreted it, the SPC verdict on it, and the signature that approved it — one traceable chain."
         />
       </section>
 
-      {/* methods */}
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <h3 className="text-sm font-medium uppercase tracking-[0.18em] text-zinc-500">
-          Characterization coverage
-        </h3>
-        <div className="mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+      {/* methods catalogue */}
+      <section className="mx-auto max-w-6xl px-6 py-14">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">
+            Characterization coverage
+          </p>
+          <p className="font-mono text-[12px] text-zinc-400">27 METHODS · 4 FAMILIES</p>
+        </div>
+        <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {METHODS.map(([family, prefix, list]) => (
-            <div key={family} className="bg-[#0e1117] p-6">
+            <div key={family} className="rounded-md border border-[#e7e4dc] bg-white p-6">
               <div className="flex items-baseline justify-between">
-                <p className="font-semibold text-white">{family}</p>
-                <p className="font-mono text-[10px] tracking-wider text-zinc-600">
-                  {list.length} METHODS
-                </p>
+                <p className="text-[15px] font-semibold text-zinc-900">{family}</p>
+                <p className="font-mono text-[11px] text-zinc-400">{list.length}</p>
               </div>
               <ul className="mt-4 space-y-2">
                 {list.map(([code, name]) => (
-                  <li key={code} className="flex items-baseline gap-2.5 text-[13px]">
-                    <span className="w-11 shrink-0 font-mono text-[10.5px] tracking-wide text-zinc-600">
+                  <li key={code} className="flex items-baseline gap-2.5 border-t border-[#f1efe9] pt-2 text-[13px] first:border-t-0 first:pt-0">
+                    <span className="w-12 shrink-0 font-mono text-[10.5px] tracking-wide text-zinc-400">
                       {prefix}-{code}
                     </span>
-                    <span className="text-zinc-300">{name}</span>
+                    <span className="text-zinc-700">{name}</span>
                   </li>
                 ))}
               </ul>
             </div>
           ))}
         </div>
-        <p className="mt-4 text-[13px] text-zinc-600">
+        <p className="mt-4 text-[12.5px] text-zinc-500">
           Each method ships with a real physics backend and unit tests — not a form that stores numbers.
         </p>
       </section>
 
       {/* process modules */}
-      <section className="border-y border-white/10 bg-[#0e1117]">
-        <div className="mx-auto max-w-6xl px-6 py-16">
-          <h3 className="text-sm font-medium uppercase tracking-[0.18em] text-zinc-500">
-            Process control &amp; MES
-          </h3>
-          <div className="mt-6 grid grid-cols-1 gap-x-12 gap-y-6 md:grid-cols-2">
-            {PROCESS.map(([name, desc]) => (
-              <div key={name} className="flex gap-4 border-l border-white/10 pl-4">
-                <div>
-                  <p className="font-medium text-white">{name}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-zinc-400">{desc}</p>
+      <section className="border-y border-[#e7e4dc] bg-[#f1efe9]">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-6 py-16 lg:grid-cols-[1.15fr_0.85fr]">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">
+              Process control &amp; MES
+            </p>
+            <div className="mt-5 grid grid-cols-1 gap-x-10 gap-y-5 md:grid-cols-2">
+              {PROCESS.map(([name, desc]) => (
+                <div key={name} className="border-l-2 border-[#4338ca]/30 pl-4">
+                  <p className="text-[14px] font-semibold text-zinc-900">{name}</p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">{desc}</p>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <p className="mt-7 max-w-2xl text-[13px] leading-relaxed text-zinc-500">
+              Until your tools are connected, hardware-in-the-loop simulators
+              drive every module with deterministic, virtual-clock physics —
+              operators train on, and integrators test against, the real
+              workflows.
+            </p>
           </div>
-          <p className="mt-8 max-w-2xl text-sm leading-relaxed text-zinc-500">
-            Until your tools are connected, hardware-in-the-loop simulators
-            drive every module with deterministic, virtual-clock physics — so
-            operators train on, and integrators test against, the real
-            workflows.
-          </p>
+          <div className="space-y-3">
+            <div className="overflow-hidden rounded-lg border border-[#dedbd2] shadow-sm">
+              <SPCChart className="block w-full" />
+            </div>
+            <div className="mx-auto w-3/4 overflow-hidden rounded-lg border border-[#dedbd2] bg-[#101319] p-4 shadow-sm">
+              <WaferMap className="w-full" />
+            </div>
+          </div>
         </div>
       </section>
 
       {/* architecture */}
       <section className="mx-auto max-w-6xl px-6 py-16">
-        <h3 className="text-sm font-medium uppercase tracking-[0.18em] text-zinc-500">
-          Architecture
-        </h3>
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500">Architecture</p>
+        <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
           {ARCH.map(([t, d]) => (
-            <div key={t} className="rounded-xl border border-white/10 bg-[#0e1117] p-6">
-              <p className="font-medium text-white">{t}</p>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{d}</p>
+            <div key={t} className="rounded-md border border-[#e7e4dc] bg-white p-6">
+              <p className="text-[14.5px] font-semibold text-zinc-900">{t}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-zinc-600">{d}</p>
             </div>
           ))}
         </div>
-        <div className="mt-12 flex flex-wrap items-center gap-4">
+        <div className="mt-10 flex flex-wrap items-center gap-3">
           <Link
             href="/security"
-            className="rounded-md border border-white/15 px-5 py-2.5 text-sm text-zinc-200 transition-colors hover:border-white/30"
+            className="rounded-[4px] border border-zinc-300 bg-white px-5 py-2.5 text-[13.5px] font-medium text-zinc-800 transition-colors hover:border-zinc-400"
           >
             Read the security page
           </Link>
           <Link
             href="/contact"
-            className="rounded-md bg-white px-5 py-2.5 text-sm font-medium text-zinc-900 transition-colors hover:bg-zinc-200"
+            className="rounded-[4px] bg-[#4338ca] px-5 py-2.5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#3730a3]"
           >
             Request a pilot
           </Link>
