@@ -1262,6 +1262,41 @@ class PasswordResetToken(Base, UUIDMixin, TimestampMixin):
         return f"<PasswordResetToken(user_id='{self.user_id}', purpose='{self.purpose}')>"
 
 
+class UserSession(Base, UUIDMixin, TimestampMixin):
+    """One row per live login session, keyed by the REFRESH token's jti.
+
+    Written at login, rotated at refresh (old jti row replaced), removed
+    at logout/revoke. Powers the My Account "active sessions" list and
+    per-session revocation (revoke_jti + row delete). Absence of a row
+    does NOT invalidate a token — the jti blacklist stays authoritative;
+    this table is the human-facing ledger. RLS via migration 0025.
+    """
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (Index("ix_user_sessions_jti", "refresh_jti", unique=True),)
+
+    organization_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    refresh_jti = Column(String(64), nullable=False)
+    user_agent = Column(String(400), nullable=True)
+    ip_address = Column(String(64), nullable=True)
+    last_seen_at = Column(TIMESTAMP(timezone=True), nullable=True)
+    expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
+
+    def __repr__(self):
+        return f"<UserSession(user_id='{self.user_id}')>"
+
+
 # ============================================================================
 # Audit Trail
 # ============================================================================

@@ -41,7 +41,7 @@ from services.shared.auth.lockout import (
 )
 from services.shared.auth.revocation import revoke_jti
 from services.shared.db.deps import get_current_user, get_db
-from services.shared.db.models import PasswordResetToken, User
+from services.shared.db.models import PasswordResetToken, User, UserSession
 from services.shared.mailer import app_base_url, send_email
 from services.shared.middleware.rate_limit import login_limit
 from services.shared.tenancy import with_admin_tenancy
@@ -104,6 +104,41 @@ def issue_password_token(db: Session, user: User, *, purpose: str = "reset") -> 
         )
     )
     return raw
+
+
+def _record_session(db: Session, request: Request, user: User, pair: dict) -> None:
+    """Persist the human-facing session row for a freshly-minted pair.
+
+    Keyed by the refresh token's jti. Never raises — the ledger is a
+    convenience; the jti blacklist stays authoritative for validity.
+    """
+    try:
+        payload = decode_token(pair["refresh_token"])
+        db.add(
+            UserSession(
+                organization_id=user.organization_id,
+                user_id=user.id,
+                refresh_jti=payload.get("jti", ""),
+                user_agent=(request.headers.get("user-agent") or "")[:400] or None,
+                ip_address=(request.client.host if request.client else None),
+                last_seen_at=datetime.now(timezone.utc),
+                expires_at=datetime.fromtimestamp(payload["exp"], tz=timezone.utc),
+            )
+        )
+        db.commit()
+    except Exception:  # noqa: BLE001 - login must not fail on ledger writes
+        db.rollback()
+
+
+def _drop_session(db: Session, jti: "str | None") -> None:
+    """Remove the ledger row for a rotated/revoked refresh jti."""
+    if not jti:
+        return
+    try:
+        db.query(UserSession).filter(UserSession.refresh_jti == jti).delete()
+        db.commit()
+    except Exception:  # noqa: BLE001
+        db.rollback()
 
 
 class LogoutRequest(BaseModel):
@@ -173,16 +208,18 @@ async def login(
         )
     clear_failed_logins(form_data.username)
 
-    return create_token_pair(
+    pair = create_token_pair(
         user_id=str(user.id),
         org_id=str(user.organization_id),
         role=user.role.value,
         email=user.email,
     )
+    _record_session(db, request, user, pair)
+    return pair
 
 
 @router.post("/refresh")
-async def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
+async def refresh(request: Request, body: RefreshRequest, db: Session = Depends(get_db)):
     """Exchange a valid refresh token for a fresh access + refresh pair.
 
     Enables silent session renewal: the web client calls this shortly before its
@@ -235,6 +272,10 @@ async def refresh(body: RefreshRequest, db: Session = Depends(get_db)):
     # stayed valid for its full 7-day window — a leaked one could mint
     # sessions long after the client had rotated past it.
     revoke_jti(payload.get("jti"), payload.get("exp"))
+    # Rotate the session ledger row alongside the jti.
+    with with_admin_tenancy(db):
+        _drop_session(db, payload.get("jti"))
+    _record_session(db, request, user, pair)
     return pair
 
 
@@ -243,6 +284,7 @@ async def logout(
     request: Request,
     body: Optional[LogoutRequest] = None,
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     """Server-side logout: revoke the caller's tokens by jti.
 
@@ -269,6 +311,7 @@ async def logout(
             payload = decode_token(body.refresh_token)
             if payload.get("type") == "refresh":
                 revoke_jti(payload.get("jti"), payload.get("exp"))
+                _drop_session(db, payload.get("jti"))
         except JWTError:
             pass
 

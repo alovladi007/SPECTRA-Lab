@@ -9,8 +9,8 @@
  */
 
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { KeyRound, Loader2, ShieldCheck, UserCircle2 } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { KeyRound, Loader2, MailPlus, MonitorSmartphone, ShieldCheck, UserCircle2, XCircle } from 'lucide-react'
 import { authAPI, getErrorMessage } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -159,6 +159,142 @@ export default function AccountPage() {
           </Button>
         </form>
       </Card>
+
+      <ChangeEmailCard />
+      <SessionsCard />
     </div>
+  )
+}
+
+function ChangeEmailCard() {
+  const [newEmail, setNewEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setSaving(true)
+    try {
+      await authAPI.changeEmail(newEmail, password)
+      setSent(true)
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card className="p-6">
+      <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
+        <MailPlus className="w-5 h-5 text-gray-500" />
+        Change email
+      </h2>
+      {sent ? (
+        <div className="rounded-md bg-green-50 p-3 text-sm text-green-800" data-testid="email-sent">
+          Confirmation sent to <strong>{newEmail}</strong>. The change applies
+          once you open the link there (valid 30 minutes). Your current email
+          was notified.
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          {error && (
+            <div className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="new-email">New email</Label>
+            <Input
+              id="new-email"
+              type="email"
+              required
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              disabled={saving}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="email-current-password">Current password</Label>
+            <Input
+              id="email-current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={saving}
+            />
+          </div>
+          <Button type="submit" disabled={saving || !newEmail || !password}>
+            {saving ? 'Sending…' : 'Send confirmation'}
+          </Button>
+        </form>
+      )}
+    </Card>
+  )
+}
+
+function SessionsCard() {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState('')
+  const { data: sessions, isLoading } = useQuery({
+    queryKey: ['auth', 'sessions'],
+    queryFn: authAPI.sessions,
+  })
+  const revoke = useMutation({
+    mutationFn: (id: string) => authAPI.revokeSession(id),
+    onSuccess: () => {
+      setError('')
+      queryClient.invalidateQueries({ queryKey: ['auth', 'sessions'] })
+    },
+    onError: (err) => setError(getErrorMessage(err)),
+  })
+
+  return (
+    <Card className="p-6">
+      <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-1">
+        <MonitorSmartphone className="w-5 h-5 text-gray-500" />
+        Active sessions
+      </h2>
+      <p className="text-xs text-gray-500 mb-4">
+        Everywhere this account is signed in. Revoking a session signs that
+        device out within 15 minutes.
+      </p>
+      {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-800 mb-3">{error}</div>}
+      {isLoading ? (
+        <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+      ) : !sessions || sessions.length === 0 ? (
+        <p className="text-sm text-gray-500">No active sessions.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100" data-testid="sessions-list">
+          {sessions.map((s) => (
+            <li key={s.id} className="py-3 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm text-gray-900 truncate">
+                  {s.user_agent || 'Unknown device'}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {s.ip_address || 'unknown IP'} · last active{' '}
+                  {s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : 'unknown'} ·
+                  expires {new Date(s.expires_at).toLocaleDateString()}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={revoke.isPending}
+                onClick={() => revoke.mutate(s.id)}
+                data-testid="revoke-session"
+              >
+                <XCircle className="w-4 h-4 mr-1" />
+                Revoke
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }
