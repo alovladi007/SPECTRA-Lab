@@ -160,7 +160,21 @@ def is_locked_out(email: str) -> bool:
 
 
 def reset_store_for_tests() -> None:
-    """Drop the cached backend so tests can isolate state."""
+    """Drop the cached backend AND its persisted counters.
+
+    With the Redis backend (CI sets REDIS_URL), dropping the client
+    object alone leaves the counters in Redis — tests then bleed into
+    each other and lock shared fixture emails. Deleting the prefixed
+    keys makes the reset real for both backends.
+    """
     global _store
     with _store_lock:
+        if _store is not None:
+            client = getattr(_store, "_client", None)
+            if client is not None:
+                try:
+                    for key in client.scan_iter(_PREFIX + "*"):
+                        client.delete(key)
+                except Exception:  # noqa: BLE001 - reset must never fail a test run
+                    pass
         _store = None
