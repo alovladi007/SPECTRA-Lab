@@ -70,3 +70,19 @@ def _auth_header(token_pair: dict) -> dict:
 def auth_header():
     """Helper to convert a token_pair into a Bearer auth header dict."""
     return _auth_header
+
+
+@pytest.fixture(autouse=True)
+def _fresh_login_throttles():
+    """Both login throttles live in process-wide stores: the per-IP rate
+    limiter (5/min — all TestClient calls share one "IP") and the
+    account-lockout counters (Phase 7c). Without a per-test reset, any
+    login-heavy test starves LATER tests into 429s/423s depending on
+    suite ordering."""
+    from services.shared.auth import lockout
+    from services.shared.middleware.rate_limit import limiter
+
+    lockout.reset_store_for_tests()
+    limiter.reset()
+    yield
+    lockout.reset_store_for_tests()

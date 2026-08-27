@@ -34,6 +34,11 @@ from services.shared.auth.jwt import (
     hash_password,
     verify_password,
 )
+from services.shared.auth.lockout import (
+    clear_failed_logins,
+    is_locked_out,
+    record_failed_login,
+)
 from services.shared.auth.revocation import revoke_jti
 from services.shared.db.deps import get_current_user, get_db
 from services.shared.db.models import PasswordResetToken, User
@@ -148,13 +153,25 @@ async def login(
       - tech@demo.lab     / tech123    (technician)
       - viewer@demo.lab   / view123    (viewer)
     """
+    # Account lockout (keyed on the submitted email whether or not it
+    # exists — the 423 must not become an account-enumeration oracle).
+    # Checked BEFORE password verification so a locked account rejects
+    # even the correct password until the window passes.
+    if is_locked_out(form_data.username):
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail=("Too many failed sign-in attempts. " "Try again later or reset your password."),
+        )
+
     user = _authenticate(db, form_data.username, form_data.password)
     if user is None:
+        record_failed_login(form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    clear_failed_logins(form_data.username)
 
     return create_token_pair(
         user_id=str(user.id),
