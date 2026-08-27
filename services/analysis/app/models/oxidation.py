@@ -4,6 +4,7 @@ Thermal oxidation processes with furnace management, recipes, runs, and SPC
 """
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     String,
     Float,
@@ -152,6 +153,14 @@ class OxidationRecipe(Base):
     """
 
     __tablename__ = "oxidation_recipes"
+    __table_args__ = (
+        # Mirrors migration 0006 — alembic >=1.19 compares CHECKs. Vocabulary
+        # is uppercase here (this model predates the lowercase convention).
+        CheckConstraint(
+            "status IN ('DRAFT', 'APPROVED', 'DEPRECATED')",
+            name="ck_oxidation_recipes_status",
+        ),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column("organization_id", UUID(as_uuid=True), nullable=False, index=True)
