@@ -11,6 +11,7 @@ NOTE: For CVD tool drivers and HIL simulators, see:
 """
 
 from sqlalchemy import (
+    CheckConstraint,
     Index,
     Column,
     String,
@@ -218,6 +219,11 @@ class CVDRecipe(Base):
     __table_args__ = (
         Index("ix_cvd_recipes_org", "organization_id"),
         Index("ix_cvd_recipes_process_mode", "process_mode_id"),
+        # Mirrors migration 0006 — alembic >=1.19 compares CHECKs.
+        CheckConstraint(
+            "status IN ('draft', 'approved', 'deprecated', 'archived')",
+            name="ck_cvd_recipes_status",
+        ),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

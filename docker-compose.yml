@@ -5,6 +5,10 @@
 services:
   # PostgreSQL Database
   db:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: postgres:15-alpine
     container_name: spectra-db
     environment:
@@ -25,6 +29,10 @@ services:
 
   # Redis (for future sessions - caching, Celery)
   redis:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: redis:7-alpine
     container_name: spectra-redis
     ports:
@@ -46,6 +54,10 @@ services:
   # but state is lost on container removal. Production uses
   # `start --optimized` with an external Postgres. See docs/deployment/AUTH.md.
   keycloak:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: quay.io/keycloak/keycloak:25.0
     container_name: spectra-keycloak
     profiles: ["auth"]
@@ -104,6 +116,10 @@ services:
 
   # Analysis Service (FastAPI)
   analysis:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/analysis/Dockerfile
@@ -162,6 +178,10 @@ services:
 
   # Celery Worker (CVD Background Tasks)
   celery-worker:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/analysis/Dockerfile
@@ -204,6 +224,10 @@ services:
 
   # Celery Beat (Scheduled Tasks)
   celery-beat:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/analysis/Dockerfile
@@ -228,6 +252,10 @@ services:
 
   # Flower (Celery Monitoring)
   flower:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/analysis/Dockerfile
@@ -248,6 +276,10 @@ services:
 
   # LIMS Service (FastAPI)
   lims:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/lims/Dockerfile
@@ -314,6 +346,10 @@ services:
   # operate in SIMULATION_MODE=true by default for local dev (real
   # hardware paths are imported but not wired to the wire).
   process_control:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/process_control/Dockerfile
@@ -359,6 +395,10 @@ services:
   # the API via the pc_jobs table (migration 0016), which is what makes the
   # worker's progress updates visible to /api/v1/jobs.
   pc-worker:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/process_control/Dockerfile
@@ -393,6 +433,10 @@ services:
   # The production image is built from apps/web/Dockerfile; this dev compose
   # entry uses apps/web/Dockerfile.dev.
   web:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     # DoD fix: this used to run the DEV server (Dockerfile.dev + `npm run
     # dev`) which listens on 3000 — while compose mapped 3012:3012, so the
     # containerized web was unreachable. Now it runs the PRODUCTION
@@ -418,6 +462,10 @@ services:
 
   # MinIO (Object Storage - for Session 18)
   minio:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: minio/minio:latest
     container_name: spectra-minio
     environment:
@@ -498,6 +546,10 @@ services:
   # on port 9540. Reads broker state directly from Redis. Sidesteps
   # the need to expose /metrics from the worker container itself.
   celery-exporter:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: danihodovic/celery-exporter:latest
     container_name: spectra-celery-exporter
     environment:
@@ -513,6 +565,10 @@ services:
 
   # Prometheus (Metrics)
   prometheus:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: prom/prometheus:latest
     container_name: spectra-prometheus
     ports:
@@ -534,6 +590,10 @@ services:
   # for local dev). Production wiring lives in
   # docs/deployment/ALERTING.md.
   alertmanager:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: prom/alertmanager:latest
     container_name: spectra-alertmanager
     ports:
@@ -548,6 +608,10 @@ services:
 
   # Grafana (Dashboards)
   grafana:
+    # Self-revive with Docker Desktop / daemon restarts (a stopped
+    # stack also stops squatting risk: SPECTRA re-claims its published
+    # ports before another project can race for them).
+    restart: unless-stopped
     image: grafana/grafana:latest
     container_name: spectra-grafana
     ports:

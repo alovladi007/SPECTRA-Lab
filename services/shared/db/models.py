@@ -18,6 +18,7 @@ Includes:
 
 from sqlalchemy import (
     text,
+    CheckConstraint,
     Column,
     String,
     Integer,
@@ -231,7 +232,15 @@ class Instrument(Base, UUIDMixin, TimestampMixin):
     """Registered instrument."""
 
     __tablename__ = "instruments"
-    __table_args__ = (Index("idx_instruments_org_name", "organization_id", "name", unique=True),)
+    __table_args__ = (
+        Index("idx_instruments_org_name", "organization_id", "name", unique=True),
+        # Mirrors migration 0006 — alembic >=1.19 compares CHECKs in
+        # autogenerate, so the model must declare what the DB enforces.
+        CheckConstraint(
+            "status IN ('online', 'offline', 'maintenance', 'error')",
+            name="ck_instruments_status",
+        ),
+    )
 
     organization_id = Column(
         UUID(as_uuid=True),
@@ -267,7 +276,12 @@ class Calibration(Base, UUIDMixin, TimestampMixin):
     """Instrument calibration certificate."""
 
     __tablename__ = "calibrations"
-    __table_args__ = {"extend_existing": True}
+    __table_args__ = (
+        # Mirror migrations 0001 (cert dates) + 0006 (status vocabulary).
+        CheckConstraint("expires_at > issued_at", name="check_cert_dates"),
+        CheckConstraint("status IN ('valid', 'expired')", name="ck_calibrations_status"),
+        {"extend_existing": True},
+    )
 
     organization_id = Column(
         UUID(as_uuid=True),
@@ -498,6 +512,13 @@ class Run(Base, UUIDMixin, TimestampMixin):
     """Experiment execution."""
 
     __tablename__ = "runs"
+    __table_args__ = (
+        # Mirrors migration 0001.
+        CheckConstraint(
+            "finished_at IS NULL OR finished_at >= started_at",
+            name="check_run_times",
+        ),
+    )
 
     organization_id = Column(
         UUID(as_uuid=True),
@@ -793,6 +814,13 @@ class SPCAlert(Base, UUIDMixin, TimestampMixin):
     """SPC alert/violation."""
 
     __tablename__ = "spc_alerts"
+    __table_args__ = (
+        # Mirrors migration 0006.
+        CheckConstraint(
+            "severity IN ('info', 'warning', 'critical')",
+            name="ck_spc_alerts_severity",
+        ),
+    )
 
     organization_id = Column(
         UUID(as_uuid=True),
