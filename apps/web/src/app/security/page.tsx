@@ -47,7 +47,7 @@ const ROWS: Array<[string, string, string]> = [
 export default function SecurityPage() {
   return (
     <PageShell>
-      <section className="mx-auto max-w-6xl px-6 pb-4 pt-20">
+      <section className="mx-auto max-w-6xl px-6 pb-4 pt-16">
         <SectionHead
           kicker="Security & compliance"
           title="Built like the audit is tomorrow."
@@ -55,22 +55,22 @@ export default function SecurityPage() {
         />
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 py-14">
-        <div className="overflow-hidden rounded-xl border border-white/10">
+      <section className="mx-auto max-w-6xl px-6 py-12">
+        <div className="overflow-hidden rounded-md border border-[#e7e4dc]">
           {ROWS.map(([area, claim, how], i) => (
             <div
               key={area}
               className={`grid grid-cols-1 gap-3 p-6 md:grid-cols-[180px_1fr_1.4fr] md:gap-8 ${
-                i % 2 ? 'bg-[#0e1117]' : 'bg-[#101319]'
+                i % 2 ? 'bg-white' : 'bg-[#fbfaf7]'
               }`}
             >
-              <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">{area}</p>
-              <p className="font-medium leading-snug text-white">{claim}</p>
-              <p className="text-sm leading-relaxed text-zinc-400">{how}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">{area}</p>
+              <p className="text-[14.5px] font-semibold leading-snug text-zinc-900">{claim}</p>
+              <p className="text-[13px] leading-relaxed text-zinc-600">{how}</p>
             </div>
           ))}
         </div>
-        <p className="mt-4 text-[13px] text-zinc-600">
+        <p className="mt-4 text-[12.5px] text-zinc-500">
           The platform is self-hosted; formal certifications (e.g., SOC 2) are
           an organizational program of the operating lab, not a property we
           claim on its behalf.
@@ -78,7 +78,7 @@ export default function SecurityPage() {
         <div className="mt-10">
           <Link
             href="/contact"
-            className="rounded-md bg-white px-5 py-2.5 text-sm font-medium text-zinc-900 transition-colors hover:bg-zinc-200"
+            className="rounded-[4px] bg-[#4338ca] px-5 py-2.5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#3730a3]"
           >
             Talk to us about your audit posture
           </Link>
