@@ -7,6 +7,7 @@ conversion for ion implantation processes.
 import math
 
 import numpy as np
+from scipy.integrate import trapezoid  # numpy 2.0 removed np.trapz
 from typing import Optional, List
 from dataclasses import dataclass
 from enum import Enum
@@ -257,7 +258,7 @@ class SRIMEstimator:
             / (eps_grid + 0.01321 * eps_grid**0.21226 + 0.19593 * np.sqrt(eps_grid))
         )
         s_e = k_e * np.sqrt(eps_grid)
-        rho = float(np.trapz(1.0 / (s_n + s_e), eps_grid))  # reduced range
+        rho = float(trapezoid(1.0 / (s_n + s_e), eps_grid))  # reduced range
 
         # Reduced range -> real range -> projected range.
         a_cm = a_TF * 1e-8
