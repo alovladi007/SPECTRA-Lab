@@ -37,5 +37,15 @@ receivers:
   # Slack/PagerDuty/Opsgenie webhook.
   - name: webhook-default
     webhook_configs:
-      - url: '${ALERTMANAGER_WEBHOOK_URL:-http://127.0.0.1:9093/-/ready}'
+      # NOT '${ALERTMANAGER_WEBHOOK_URL:-...}'. Alertmanager does no
+      # environment substitution in its config file, so that literal string was
+      # parsed as a URL and rejected ("first path segment in URL cannot contain
+      # colon"). The container crash-looped from the day it was written, which
+      # means alerting has never once worked — see docs/AUDIT_2026-09-15.md.
+      #
+      # The loopback default below is a valid URL, so Alertmanager starts and
+      # alerts are visible in its UI and logs. To deliver somewhere real, mount
+      # your own config over this file (compose/k8s both mount it) pointing at
+      # a Slack/PagerDuty/Opsgenie webhook.
+      - url: 'http://127.0.0.1:9093/-/ready'
         send_resolved: true
