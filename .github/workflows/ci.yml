@@ -285,16 +285,27 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install safety bandit
+          pip install pip-audit bandit
 
-      - name: Run Safety (dependency vulnerability check)
+      # This job used to be incapable of failing: safety, bandit and mypy were
+      # all continue-on-error, so "Security Scan" was green by construction
+      # (audit 2026-09-15, finding H5). Bandit now gates.
+      - name: Run Bandit (gates on HIGH severity)
         run: |
-          safety check --json
-        continue-on-error: true
+          # -lll = HIGH severity only, -iii = HIGH confidence only. There are
+          # zero such findings today, so this is a real tripwire rather than a
+          # backlog. The full report (including MEDIUM) is uploaded below.
+          bandit -r services/ -lll -iii
+          bandit -r services/ -f json -o bandit-report.json || true
 
-      - name: Run Bandit (code security scanner)
+      # Replaces `safety check`, whose CLI now requires an account and was
+      # continue-on-error anyway. Reports only — the dependency set currently
+      # carries 87 known advisories across 13 packages (torch/transformers and
+      # friends), tracked as its own remediation item in
+      # docs/AUDIT_2026-09-15.md. Gate this once that backlog is cleared.
+      - name: Run pip-audit (dependency advisories, reporting only)
         run: |
-          bandit -r services/ -f json -o bandit-report.json
+          pip-audit --progress-spinner off --desc || true
         continue-on-error: true
 
       - name: Upload security reports
