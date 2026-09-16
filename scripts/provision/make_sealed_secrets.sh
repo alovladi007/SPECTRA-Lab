@@ -57,6 +57,18 @@ resources:
 EOF
 echo "   wrote: $OUT/kustomization.yaml"
 
+# Wire the sealed secrets into the production overlay. Without this the
+# manifests are committed but nothing references them — exactly the gap the
+# 2026-09-15 audit found (pods used hashed generator names while the sealed
+# secrets sat unused).
+OVERLAY_KUSTOMIZATION="k8s/overlays/production/kustomization.yaml"
+if ! grep -q "^  - sealed$" "$OVERLAY_KUSTOMIZATION"; then
+  awk '/^resources:/ { print; print "  - sealed"; next } { print }' \
+    "$OVERLAY_KUSTOMIZATION" > "$OVERLAY_KUSTOMIZATION.tmp"
+  mv "$OVERLAY_KUSTOMIZATION.tmp" "$OVERLAY_KUSTOMIZATION"
+  echo "   wired: sealed/ added to $OVERLAY_KUSTOMIZATION"
+fi
+
 echo
 echo "✅ Sealed. Remaining by hand:"
 echo "   1. Reference '- sealed' in k8s/overlays/production/kustomization.yaml resources,"
