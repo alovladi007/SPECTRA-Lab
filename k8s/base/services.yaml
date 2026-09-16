@@ -377,7 +377,11 @@ spec:
           imagePullPolicy: Always
           ports:
             - name: http
-              containerPort: 3000
+              # The web image sets ENV PORT=3012 and EXPOSEs 3012
+              # (apps/web/Dockerfile). Declaring 3000 here meant the readiness
+              # probe hit a closed port, the pod never became Ready, and the
+              # ingress had no backend (audit 2026-09-15, finding H7).
+              containerPort: 3012
           env:
             # Rewrite destinations for the standalone server (Phase 3.3/5.1):
             # in-cluster Service DNS, not localhost.

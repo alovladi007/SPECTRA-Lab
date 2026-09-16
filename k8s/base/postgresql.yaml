@@ -1,19 +1,4 @@
 ---
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: postgres-pvc
-  namespace: spectra-lab
-  labels:
-    app: postgres
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 100Gi
-  storageClassName: fast-ssd
----
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -39,6 +24,11 @@ spec:
       containers:
         - name: postgres
           image: postgres:15-alpine
+          # The tuned postgres-config ConfigMap is mounted at
+          # /etc/postgresql/postgresql.conf but Postgres never read it: without
+          # -c config_file it uses the one inside PGDATA, so every tuning value
+          # in that ConfigMap was inert (audit finding H7).
+          args: ["-c", "config_file=/etc/postgresql/postgresql.conf"]
           imagePullPolicy: IfNotPresent
 
           ports:
@@ -101,9 +91,10 @@ spec:
             failureThreshold: 3
 
       volumes:
-        - name: postgres-data
-          persistentVolumeClaim:
-            claimName: postgres-pvc
+        # `postgres-data` is provided by the volumeClaimTemplate below. It was
+        # ALSO declared here as a PVC reference, so the template won, the
+        # separate 100Gi postgres-pvc was provisioned and never mounted, and
+        # the cluster paid for 200Gi to use 100 (audit finding H7).
         - name: postgres-config
           configMap:
             name: postgres-config
@@ -113,6 +104,9 @@ spec:
         name: postgres-data
       spec:
         accessModes: ["ReadWriteOnce"]
+        # Without a class the cluster default is used, which on most clouds is
+        # not the SSD tier this database wants. Set explicitly.
+        storageClassName: fast-ssd
         resources:
           requests:
             storage: 100Gi

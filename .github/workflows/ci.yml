@@ -509,8 +509,15 @@ jobs:
       - name: kustomize build both overlays
         run: |
           kubectl kustomize k8s/base > /dev/null
+          kubectl kustomize k8s/overlays/staging > /dev/null
           kubectl kustomize k8s/overlays/production > /dev/null
-          echo "both overlays render"
+          # Production must never ship a placeholder secret. It used to render
+          # CHANGE_ME_IN_PRODUCTION as the JWT signing key (audit finding H7).
+          if kubectl kustomize k8s/overlays/production | grep -q CHANGE_ME; then
+            echo "::error::the production overlay renders a CHANGE_ME placeholder"
+            exit 1
+          fi
+          echo "all overlays render, production carries no placeholders"
 
   # ============================================================================
   # Status Check
