@@ -137,6 +137,10 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     )
     # Unique token id → enables server-side revocation (logout, rotation).
     to_encode.setdefault("jti", str(uuid4()))
+    # Explicit kind, so the pair is self-describing instead of "refresh is
+    # labelled and access is whatever is left". Consumers deny
+    # `type == "refresh"` (services/shared/db/deps.py).
+    to_encode.setdefault("type", "access")
 
     encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
     return encoded_jwt
