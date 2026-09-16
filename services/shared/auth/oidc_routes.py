@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import os
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -42,6 +43,67 @@ logger = logging.getLogger(__name__)
 # login. Defaults to local Next.js port; override in production via env.
 APP_REDIRECT_URL = os.getenv("APP_REDIRECT_URL", "http://localhost:3012")
 APP_LOGOUT_REDIRECT_URL = os.getenv("APP_LOGOUT_REDIRECT_URL", APP_REDIRECT_URL)
+
+
+def _allowed_redirect_origins() -> set:
+    """Origins a post-login/logout redirect is permitted to target.
+
+    The configured app URLs' own origins, plus anything explicitly listed in
+    OIDC_ALLOWED_REDIRECT_ORIGINS (comma-separated). Deliberately closed by
+    default: the callback appends the access AND refresh tokens to the
+    redirect URL's fragment, so an unvalidated destination hands an attacker
+    a full token pair after an otherwise legitimate SSO login.
+    """
+    origins = set()
+    candidates = [APP_REDIRECT_URL, APP_LOGOUT_REDIRECT_URL]
+    candidates += os.getenv("OIDC_ALLOWED_REDIRECT_ORIGINS", "").split(",")
+    for raw in candidates:
+        raw = (raw or "").strip()
+        if not raw:
+            continue
+        parsed = urlparse(raw)
+        if parsed.scheme and parsed.netloc:
+            origins.add(f"{parsed.scheme}://{parsed.netloc}")
+    return origins
+
+
+def validate_redirect(candidate: Optional[str], *, default: str) -> str:
+    """Return a safe redirect target, or raise 400.
+
+    Relative paths ("/dashboard") are always safe. Absolute URLs must match
+    an allowlisted origin. Protocol-relative URLs ("//evil.tld") are rejected
+    outright — browsers treat them as absolute, which is exactly the bypass
+    a naive startswith("/") check would let through.
+    """
+    if not candidate:
+        return default
+
+    if candidate.startswith("//"):
+        logger.warning("oidc.redirect.rejected reason=protocol_relative")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="redirect target is not allowed",
+        )
+
+    parsed = urlparse(candidate)
+    if not parsed.scheme and not parsed.netloc:
+        if not candidate.startswith("/"):
+            logger.warning("oidc.redirect.rejected reason=not_absolute_path")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="redirect target is not allowed",
+            )
+        return candidate
+
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    if origin not in _allowed_redirect_origins():
+        logger.warning("oidc.redirect.rejected origin=%s", origin)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="redirect target is not allowed",
+        )
+    return candidate
+
 
 # When OIDC issues a user via Keycloak, we need an Organization row to
 # associate them with. In the simplest single-tenant setup, the host
@@ -84,7 +146,7 @@ async def oidc_login(request: Request, redirect_to: Optional[str] = None):
     # Stash state + nonce + post-login redirect on the session.
     request.session["oidc_state"] = state
     request.session["oidc_nonce"] = nonce
-    request.session["oidc_redirect_to"] = redirect_to or APP_REDIRECT_URL
+    request.session["oidc_redirect_to"] = validate_redirect(redirect_to, default=APP_REDIRECT_URL)
 
     url = oidc.authorization_url(state=state, nonce=nonce)
     logger.info(
@@ -131,7 +193,9 @@ async def oidc_callback(
         raise HTTPException(status_code=400, detail="State parameter mismatch (possible CSRF)")
 
     expected_nonce = request.session.get("oidc_nonce")
-    redirect_to = request.session.get("oidc_redirect_to") or APP_REDIRECT_URL
+    redirect_to = validate_redirect(
+        request.session.get("oidc_redirect_to"), default=APP_REDIRECT_URL
+    )
 
     # Clear state/nonce from session as soon as they're consumed.
     request.session.pop("oidc_state", None)
@@ -202,14 +266,18 @@ async def oidc_logout(request: Request, post_logout_redirect_uri: Optional[str] 
     """
     request.session.clear()
 
+    safe_logout_redirect = validate_redirect(
+        post_logout_redirect_uri, default=APP_LOGOUT_REDIRECT_URL
+    )
+
     if not OIDC_ENABLED:
         # Dev mode — just redirect to home.
         return RedirectResponse(
-            url=post_logout_redirect_uri or APP_LOGOUT_REDIRECT_URL,
+            url=safe_logout_redirect,
             status_code=status.HTTP_302_FOUND,
         )
 
     end_url = oidc.end_session_url(
-        post_logout_redirect_uri=post_logout_redirect_uri or APP_LOGOUT_REDIRECT_URL,
+        post_logout_redirect_uri=safe_logout_redirect,
     )
     return RedirectResponse(url=end_url, status_code=status.HTTP_302_FOUND)

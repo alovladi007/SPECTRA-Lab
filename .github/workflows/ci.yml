@@ -585,6 +585,14 @@ jobs:
           python seed_demo.py
 
       - name: Start backends
+        # Long-running services connect as the NOBYPASSRLS role, exactly as
+        # production does: the migrate/seed steps above use the owner role,
+        # everything else uses spectra_app so Postgres actually enforces the
+        # tenant_isolation policies. Running E2E as a superuser is precisely
+        # what let the RLS bypass (audit finding C1) sit unnoticed — the
+        # policies were tested in isolation while the app bypassed them.
+        env:
+          DATABASE_URL: postgresql://spectra_app:spectra_app@localhost:5432/spectra_test
         run: |
           PYTHONPATH="services/analysis:$(pwd)" nohup python -m uvicorn app.main:app \
             --host 127.0.0.1 --port 8001 --log-level warning > /tmp/analysis.log 2>&1 &

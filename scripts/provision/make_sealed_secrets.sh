@@ -30,7 +30,11 @@ PG_PASS=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
 
 seal jwt-secret            --from-literal=secret-key="$(openssl rand -base64 48)"
 seal postgres-credentials  --from-literal=username=spectra --from-literal=password="$PG_PASS"
-seal database-credentials  --from-literal=postgres-url="postgresql+psycopg://spectra:${PG_PASS}@postgres:5432/spectra"
+# The application connects as the NOBYPASSRLS role so Postgres enforces
+# tenant_isolation; the owner role is only used for migrations.
+APP_PASS=$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)
+seal database-credentials  --from-literal=postgres-url="postgresql+psycopg://spectra_app:${APP_PASS}@postgres:5432/spectra"
+seal spectra-app-db        --from-literal=password="${APP_PASS}"
 seal redis-credentials     --from-literal=redis-url="redis://redis:6379/0"
 seal minio-credentials     --from-literal=root-user=spectra-minio-admin \
                            --from-literal=root-password="$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)"

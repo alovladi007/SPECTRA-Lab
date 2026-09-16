@@ -100,6 +100,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Runs as the OWNER role (`spectra`) on purpose: this service performs
+    # DDL and seeding. Every long-running service instead connects as
+    # `spectra_app` (NOBYPASSRLS) so Postgres actually enforces the
+    # tenant_isolation policies — a superuser silently bypasses RLS even
+    # with FORCE ROW LEVEL SECURITY, which made the platform's headline
+    # isolation control inert in every shipped config.
     # No volume mounts: Phase 5.1 bakes alembic.ini, alembic/, the shared
     # package and seed_demo.py into the analysis image, so migrate runs the
     # image as-built (and the old file-over-dir nested binds broke on
@@ -125,7 +131,7 @@ services:
       dockerfile: services/analysis/Dockerfile
     container_name: spectra-analysis
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra_app:${SPECTRA_APP_DB_PASSWORD:-spectra_app}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -187,7 +193,7 @@ services:
       dockerfile: services/analysis/Dockerfile
     container_name: spectra-celery-worker
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra_app:${SPECTRA_APP_DB_PASSWORD:-spectra_app}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -233,7 +239,7 @@ services:
       dockerfile: services/analysis/Dockerfile
     container_name: spectra-celery-beat
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra_app:${SPECTRA_APP_DB_PASSWORD:-spectra_app}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
@@ -256,21 +262,24 @@ services:
     # stack also stops squatting risk: SPECTRA re-claims its published
     # ports before another project can race for them).
     restart: unless-stopped
-    build:
-      context: .
-      dockerfile: services/analysis/Dockerfile
+    # Uses the official Flower image rather than building from the analysis
+    # Dockerfile: `celery -A app.tasks flower` crash-looped with "No such
+    # command 'flower'" because the flower package is in no requirements file,
+    # so the monitor the README advertises on :5555 had never run. Adding the
+    # dependency would also ship a dev-only tool inside the production analysis
+    # image; Flower only needs the broker, not our code.
+    image: mher/flower:2.0
     container_name: spectra-flower
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - FLOWER_PORT=5555
     ports:
       - "5555:5555"
     depends_on:
       - redis
       - celery-worker
-    volumes:
-      - ./services/analysis:/app
-    command: celery -A app.tasks flower --port=5555
+    command: celery flower --port=5555
     networks:
       - spectra-network
 
@@ -285,7 +294,7 @@ services:
       dockerfile: services/lims/Dockerfile
     container_name: spectra-lims
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra_app:${SPECTRA_APP_DB_PASSWORD:-spectra_app}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/1
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - JWT_ALGORITHM=HS256
@@ -355,7 +364,7 @@ services:
       dockerfile: services/process_control/Dockerfile
     container_name: spectra-process_control
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra_app:${SPECTRA_APP_DB_PASSWORD:-spectra_app}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/2
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - SIMULATION_MODE=true
@@ -404,7 +413,7 @@ services:
       dockerfile: services/process_control/Dockerfile
     container_name: spectra-pc-worker
     environment:
-      - DATABASE_URL=postgresql+psycopg://spectra:${POSTGRES_PASSWORD}@db:5432/spectra
+      - DATABASE_URL=postgresql+psycopg://spectra_app:${SPECTRA_APP_DB_PASSWORD:-spectra_app}@db:5432/spectra
       - REDIS_URL=redis://redis:6379/2
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET env var is required (see .env.example)}
       - SIMULATION_MODE=true
