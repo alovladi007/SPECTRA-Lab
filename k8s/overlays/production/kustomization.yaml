@@ -20,15 +20,16 @@ replicas:
   - name: lims-service
     count: 2
 
-images:
-  - name: ghcr.io/spectra-lab/analysis
-    newTag: v1.0.0
-
-  - name: ghcr.io/spectra-lab/process-control
-    newTag: v1.0.0
-
-  - name: ghcr.io/spectra-lab/lims
-    newTag: v1.0.0
+# No `images:` block here on purpose.
+#
+# It used to pin `ghcr.io/spectra-lab/<svc>` to v1.0.0, but the BASE already
+# renames those to ghcr.io/alovladi007/spectra-lab/<svc>, so the selectors
+# matched nothing and every workload rendered `:latest` regardless — while
+# looking pinned. It also pinned a tag that was never released (only v0.1.0
+# exists) and omitted `web` entirely (audit 2026-09-15, finding H7).
+#
+# The release tag is applied at deploy time by cd.yml (`kubectl set image`),
+# which is the only place that knows which tag is being rolled out.
 
 configMapGenerator:
   - name: analysis-config

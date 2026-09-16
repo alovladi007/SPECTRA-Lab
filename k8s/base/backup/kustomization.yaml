@@ -30,9 +30,19 @@ configMapGenerator:
     literals:
       - BACKUP_BUCKET=spectra-backups-CHANGEME
       - BACKUP_S3_ENDPOINT=
-      - PUSHGATEWAY_URL=http://pushgateway.spectra-lab.svc.cluster.local:9091
+      # Left EMPTY deliberately. No Pushgateway (or Prometheus, or
+      # Alertmanager) is deployed to Kubernetes at all — they exist only in
+      # docker-compose — so this pointed at a service that cannot resolve, and
+      # the metric push would fail the job under `set -e` AFTER a successful
+      # backup. backup_postgres.sh skips the push when this is unset. Set it
+      # once a monitoring stack is deployed (audit 2026-09-15, finding H7).
+      - PUSHGATEWAY_URL=
       - AWS_REGION=us-east-1
-      - MINIO_SOURCE_ENDPOINT=http://minio.spectra-lab.svc.cluster.local:9000
+      # Namespace-relative on purpose: the fully-qualified form hardcoded
+      # `spectra-lab`, which does not resolve in the production overlay's
+      # `spectra-lab-production` namespace. A bare service name resolves in
+      # whichever namespace the pod runs in.
+      - MINIO_SOURCE_ENDPOINT=http://minio:9000
       - MINIO_SOURCE_BUCKET=spectra-lab
       - MINIO_DEST_ENDPOINT=https://minio-backup.example.com
       - MINIO_DEST_BUCKET=spectra-lab-backup

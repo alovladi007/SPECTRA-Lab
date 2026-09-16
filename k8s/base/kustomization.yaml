@@ -21,28 +21,18 @@ configMapGenerator:
       - ENVIRONMENT=production
       - METRICS_ENABLED=true
 
-secretGenerator:
-  - name: jwt-secret
-    literals:
-      - secret-key=CHANGE_ME_IN_PRODUCTION
-
-  - name: postgres-credentials
-    literals:
-      - username=spectra
-      - password=CHANGE_ME_IN_PRODUCTION
-
-  - name: database-credentials
-    literals:
-      - postgres-url=postgresql+psycopg://spectra_app:CHANGE_ME@postgres:5432/spectra
-
-  - name: redis-credentials
-    literals:
-      - redis-url=redis://redis:6379/0
-
-  - name: minio-credentials
-    literals:
-      - root-user=spectra-minio-admin
-      - root-password=CHANGE_ME_IN_PRODUCTION
+# NOTE: no secretGenerator here.
+#
+# It used to live in the base, which meant the production overlay inherited
+# CHANGE_ME_IN_PRODUCTION as the real JWT signing key. Worse, kustomize appends
+# a content hash to generated names, so pods referenced `jwt-secret-ghh46cg4ck`
+# while the SealedSecrets provisioned out of band were named `jwt-secret` — they
+# were never referenced by anything, and the overlay comment claiming otherwise
+# was wrong (audit 2026-09-15, finding H7).
+#
+# Placeholder secrets now live in k8s/overlays/staging (with stable names), and
+# production gets real SealedSecrets wired in by
+# scripts/provision/make_sealed_secrets.sh.
 
 commonLabels:
   app.kubernetes.io/managed-by: kustomize

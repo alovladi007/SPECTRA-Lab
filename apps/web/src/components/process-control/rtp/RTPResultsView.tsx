@@ -135,6 +135,7 @@ export const RTPResultsView: React.FC<RTPResultsViewProps> = ({
   apiEndpoint = ''
 }) => {
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [thermalProfile, setThermalProfile] = useState<ThermalProfileData[]>([])
   const [tempMetrics, setTempMetrics] = useState<TemperatureMetrics | null>(null)
   const [vmPredictions, setVmPredictions] = useState<VMPredictions | null>(null)
@@ -159,186 +160,43 @@ export const RTPResultsView: React.FC<RTPResultsViewProps> = ({
 
         const data = await response.json()
 
-        // Generate mock data if backend doesn't provide it yet
-        setThermalProfile(generateMockThermalProfile())
-        setTempMetrics(generateMockTempMetrics())
-        setVmPredictions(generateMockVMPredictions())
-        setControllerPerf(generateMockControllerPerf())
-        setTuningSuggestions(generateMockTuningSuggestions())
-        setSpcMetrics(generateMockSPCMetrics())
-        setQualityGates(generateMockQualityGates())
+        // Render what the run actually returned. Anything the API does not
+        // provide stays null/empty and shows as unavailable.
+        //
+        // This block previously fetched the run, DISCARDED the response, and
+        // rendered seven generateMock*() panels — thermal profile, temperature
+        // metrics, VM predictions, controller performance, tuning suggestions,
+        // SPC metrics and quality gates were all invented, including on the
+        // error path, so a backend outage looked like a healthy run
+        // (audit 2026-09-15, finding H2).
+        setThermalProfile(Array.isArray(data?.thermal_profile) ? data.thermal_profile : [])
+        setTempMetrics(data?.temperature_metrics ?? null)
+        setVmPredictions(data?.vm_predictions ?? null)
+        setControllerPerf(data?.controller_performance ?? null)
+        setTuningSuggestions(
+          Array.isArray(data?.tuning_suggestions) ? data.tuning_suggestions : []
+        )
+        setSpcMetrics(data?.spc_metrics ?? null)
+        setQualityGates(Array.isArray(data?.quality_gates) ? data.quality_gates : [])
 
+        setError(null)
         setIsLoading(false)
-      } catch (error) {
-        console.error('Failed to fetch results:', error)
-        // Load mock data on error
-        setThermalProfile(generateMockThermalProfile())
-        setTempMetrics(generateMockTempMetrics())
-        setVmPredictions(generateMockVMPredictions())
-        setControllerPerf(generateMockControllerPerf())
-        setTuningSuggestions(generateMockTuningSuggestions())
-        setSpcMetrics(generateMockSPCMetrics())
-        setQualityGates(generateMockQualityGates())
+      } catch (err) {
+        console.error('Failed to fetch results:', err)
+        setError(err instanceof Error ? err.message : 'Failed to load run results')
+        setThermalProfile([])
+        setTempMetrics(null)
+        setVmPredictions(null)
+        setControllerPerf(null)
+        setTuningSuggestions([])
+        setSpcMetrics(null)
+        setQualityGates([])
         setIsLoading(false)
       }
     }
 
     fetchResults()
   }, [runId, apiEndpoint])
-
-  // Mock data generators
-  const generateMockThermalProfile = (): ThermalProfileData[] => {
-    const profile: ThermalProfileData[] = []
-
-    // Ramp up: 400°C → 1000°C in 30s
-    for (let t = 0; t <= 30; t++) {
-      const setpoint = 400 + (600 / 30) * t
-      const measured = setpoint + (Math.sin(t * 0.5) * 3) + (Math.random() - 0.5) * 2
-      profile.push({
-        time_s: t,
-        setpoint_c: setpoint,
-        measured_c: measured,
-        error_c: measured - setpoint,
-        lamp_power_pct: 40 + (50 / 30) * t
-      })
-    }
-
-    // Dwell: 1000°C for 60s
-    for (let t = 31; t <= 90; t++) {
-      const measured = 1000 + (Math.random() - 0.5) * 4
-      profile.push({
-        time_s: t,
-        setpoint_c: 1000,
-        measured_c: measured,
-        error_c: measured - 1000,
-        lamp_power_pct: 85 + (Math.random() - 0.5) * 5
-      })
-    }
-
-    // Cooldown: 1000°C → 400°C in 45s
-    for (let t = 91; t <= 135; t++) {
-      const setpoint = 1000 - (600 / 45) * (t - 90)
-      const measured = setpoint + (Math.random() - 0.5) * 3
-      profile.push({
-        time_s: t,
-        setpoint_c: setpoint,
-        measured_c: measured,
-        error_c: measured - setpoint,
-        lamp_power_pct: 85 - (75 / 45) * (t - 90)
-      })
-    }
-
-    return profile
-  }
-
-  const generateMockTempMetrics = (): TemperatureMetrics => ({
-    max_overshoot_c: 8.2,
-    max_undershoot_c: 3.1,
-    avg_ramp_error_c: 1.8,
-    max_ramp_error_c: 8.2,
-    settling_time_s: 12.5,
-    zone_uniformity_sigma_c: 2.3,
-    total_thermal_budget_c_s: 94500,
-    peak_temperature_c: 1008.2,
-    total_duration_s: 135
-  })
-
-  const generateMockVMPredictions = (): VMPredictions => ({
-    activation_pct: 94.2,
-    junction_depth_nm: 145,
-    diffusion_depth_nm: 180,
-    oxide_thickness_nm: 12.5,
-    sheet_resistance_ohm_sq: 85.3,
-    carrier_concentration_cm3: 2.1e19,
-    confidence_interval: {
-      lower: 0.92,
-      upper: 0.98
-    }
-  })
-
-  const generateMockControllerPerf = (): ControllerPerformance => ({
-    controller_type: 'PID',
-    iae: 245.6,
-    ise: 1852.3,
-    max_overshoot_pct: 0.82,
-    settling_time_s: 12.5,
-    steady_state_error_c: 0.3,
-    pid_gains: {
-      kp: 2.5,
-      ki: 0.1,
-      kd: 0.05
-    }
-  })
-
-  const generateMockTuningSuggestions = (): TuningSuggestion[] => [
-    {
-      parameter: 'Kp (Proportional Gain)',
-      current_value: 2.5,
-      suggested_value: 2.8,
-      reason: 'Increase Kp to reduce settling time by ~15%',
-      impact: 'medium'
-    },
-    {
-      parameter: 'Ki (Integral Gain)',
-      current_value: 0.1,
-      suggested_value: 0.08,
-      reason: 'Decrease Ki to reduce overshoot',
-      impact: 'high'
-    },
-    {
-      parameter: 'Kd (Derivative Gain)',
-      current_value: 0.05,
-      suggested_value: 0.07,
-      reason: 'Increase Kd to dampen oscillations',
-      impact: 'low'
-    }
-  ]
-
-  const generateMockSPCMetrics = (): SPCMetrics => ({
-    cpk: 1.58,
-    cp: 1.72,
-    alerts_count: 2,
-    out_of_control: false,
-    nelson_rules_triggered: ['Rule 2: 9 points in a row on same side of center']
-  })
-
-  const generateMockQualityGates = (): QualityGate[] => [
-    {
-      name: 'Temperature Overshoot',
-      status: 'warning',
-      measured_value: '8.2°C',
-      spec_limit: '<5°C'
-    },
-    {
-      name: 'Thermal Budget',
-      status: 'pass',
-      measured_value: '94.5k °C·s',
-      spec_limit: '<100k °C·s'
-    },
-    {
-      name: 'Zone Uniformity',
-      status: 'pass',
-      measured_value: '±2.3°C',
-      spec_limit: '<±5°C'
-    },
-    {
-      name: 'Process Capability (Cpk)',
-      status: 'pass',
-      measured_value: '1.58',
-      spec_limit: '>1.33'
-    }
-  ]
-
-  // Download handlers
-  const handleDownloadPDF = () => {
-    console.log('Downloading PDF report...')
-    // TODO: Implement PDF generation
-  }
-
-  const handleDownloadCSV = () => {
-    console.log('Downloading CSV data...')
-    // TODO: Implement CSV export
-  }
 
   if (isLoading) {
     return (
@@ -353,6 +211,16 @@ export const RTPResultsView: React.FC<RTPResultsViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* A failed load is shown, not papered over with invented panels. */}
+      {error && (
+        <div className="rounded-md border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-medium text-red-800">
+            Could not load results for this run
+          </p>
+          <p className="mt-1 text-sm text-red-700">{error}</p>
+        </div>
+      )}
+
       {/* Header */}
       <Card>
         <CardHeader>
@@ -366,12 +234,26 @@ export const RTPResultsView: React.FC<RTPResultsViewProps> = ({
                 Run ID: {runId} • Completed at {new Date().toLocaleString()}
               </CardDescription>
             </div>
+            {/* Export is not implemented. These handlers were
+                `console.log(...)` + TODO behind enabled buttons, so the user
+                got silence and assumed a download had started. Disabled and
+                labelled until there is a real exporter. */}
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={handleDownloadCSV}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                title="CSV export is not implemented yet"
+              >
                 <Download className="w-4 h-4 mr-2" />
                 CSV
               </Button>
-              <Button variant="outline" size="sm" onClick={handleDownloadPDF}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                title="PDF report generation is not implemented yet"
+              >
                 <FileText className="w-4 h-4 mr-2" />
                 PDF Report
               </Button>

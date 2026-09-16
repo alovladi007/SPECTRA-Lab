@@ -1,0 +1,44 @@
+# Staging overlay.
+#
+# Carries the PLACEHOLDER secrets that used to sit in the base. They are
+# obviously-fake values for a throwaway environment; production never inherits
+# them (see the note in ../../base/kustomization.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: spectra-lab
+
+resources:
+  - ../../base
+
+# Stable names: with the default hash suffix, pods reference
+# `jwt-secret-<hash>` and any secret you provision by its plain name is
+# silently ignored.
+generatorOptions:
+  disableNameSuffixHash: true
+
+secretGenerator:
+  - name: jwt-secret
+    literals:
+      - secret-key=CHANGE_ME_IN_PRODUCTION
+
+  - name: postgres-credentials
+    literals:
+      - username=spectra
+      - password=CHANGE_ME_IN_PRODUCTION
+
+  - name: database-credentials
+    literals:
+      # Database name must match POSTGRES_DB in k8s/base/postgresql.yaml
+      # (`spectra_lab`). It said `spectra`, so every backend would have
+      # failed to connect on a first deploy (audit finding H7).
+      - postgres-url=postgresql+psycopg://spectra_app:CHANGE_ME@postgres:5432/spectra_lab
+
+  - name: redis-credentials
+    literals:
+      - redis-url=redis://redis:6379/0
+
+  - name: minio-credentials
+    literals:
+      - root-user=spectra-minio-admin
+      - root-password=CHANGE_ME_IN_PRODUCTION

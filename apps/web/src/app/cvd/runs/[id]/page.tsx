@@ -154,71 +154,33 @@ export default function RunDetailPage() {
     );
   }
 
-  // Mock data (replace with real data from API)
-  const mockRun = {
-    id: runId,
-    run_id: "CVD_RUN_20251114_103045",
-    recipe_name: "Si3N4 Standard",
-    tool: "CVD-01",
-    status: "running",
-    progress: 67,
-    started_at: "2025-11-14T10:30:45",
-    wafer_id: "W12345",
-    target_thickness_nm: 100,
-    current_thickness_nm: 67.5,
-    predicted_final_thickness_nm: 101.2,
-    thickness_uniformity: 2.3,
-    current_stress_mpa: -185,
-    target_stress_mpa: -200,
-    predicted_final_stress_mpa: -192,
-    adhesion_score: 88,
-    target_adhesion_score: 85,
-    temperature_c: 800,
-    pressure_torr: 0.5,
-    precursor_flow_sccm: 80,
-    carrier_gas_flow_sccm: 500,
-    ...run,
+  // This page rendered `runData` — a hardcoded run — while the real `run`
+  // query result above sat completely unused, so every run looked
+  // identical (audit 2026-09-15, finding H2). Now it renders the run the
+  // API returned, or says it could not be found.
+  if (!run) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          Run not found.
+        </div>
+      </div>
+    );
+  }
+  const runData: any = run;
+
+  // `telemetry || { …fabricated series… }` drew invented charts whenever
+  // the query was empty (audit 2026-09-15, finding H2). Empty series now
+  // render as empty charts.
+  const telemetryData: any = telemetry ?? {
+    thickness: [],
+    temperature: [],
+    pressure: [],
+    flow_rates: [],
+    stress: [],
   };
 
-  // Mock telemetry data
-  const mockTelemetry: any = telemetry || {
-    thickness: Array.from({ length: 20 }, (_, i) => ({
-      time: i * 6,
-      value: (i + 1) * 5,
-      predicted: (i + 1) * 5.1,
-    })),
-    temperature: Array.from({ length: 20 }, (_, i) => ({
-      time: i * 6,
-      value: 800 + Math.sin(i * 0.5) * 5,
-      setpoint: 800,
-    })),
-    pressure: Array.from({ length: 20 }, (_, i) => ({
-      time: i * 6,
-      value: 0.5 + Math.sin(i * 0.3) * 0.02,
-      setpoint: 0.5,
-    })),
-    flow_rates: Array.from({ length: 20 }, (_, i) => ({
-      time: i * 6,
-      precursor: 80 + Math.sin(i * 0.4) * 2,
-      carrier: 500 + Math.sin(i * 0.6) * 10,
-    })),
-    stress: Array.from({ length: 20 }, (_, i) => ({
-      time: i * 6,
-      value: -180 - (i * 1.5) + Math.sin(i * 0.5) * 5,
-    })),
-  };
-
-  const mockAlerts = alerts || [
-    {
-      id: "1",
-      severity: "warning",
-      title: "Elevated Stress Detected",
-      message: "Compressive stress approaching warning threshold",
-      timestamp: "2025-11-14T10:45:30",
-      source: "stress",
-      details: { current_stress: -185, threshold: -200 },
-    },
-  ];
+  const alertList = alerts ?? [];
 
   const getStatusBadge = () => {
     const configs = {
@@ -229,13 +191,13 @@ export default function RunDetailPage() {
       cancelled: { variant: "secondary" as const, icon: Pause, className: "bg-gray-100 text-gray-800" },
     };
 
-    const config = configs[mockRun.status as keyof typeof configs];
+    const config = configs[runData.status as keyof typeof configs];
     const Icon = config.icon;
 
     return (
       <Badge variant={config.variant} className={config.className}>
         <Icon className="h-4 w-4 mr-1" />
-        {mockRun.status.charAt(0).toUpperCase() + mockRun.status.slice(1)}
+        {runData.status.charAt(0).toUpperCase() + runData.status.slice(1)}
       </Badge>
     );
   };
@@ -251,9 +213,9 @@ export default function RunDetailPage() {
             </Link>
           </Button>
           <div>
-            <h1 className="text-3xl font-bold">{mockRun.run_id}</h1>
+            <h1 className="text-3xl font-bold">{runData.run_id}</h1>
             <p className="text-muted-foreground mt-1">
-              {mockRun.recipe_name} • {mockRun.tool} • Wafer {mockRun.wafer_id}
+              {runData.recipe_name} • {runData.tool} • Wafer {runData.wafer_id}
             </p>
           </div>
         </div>
@@ -267,21 +229,21 @@ export default function RunDetailPage() {
       </div>
 
       {/* Progress (if running) */}
-      {mockRun.status === "running" && (
+      {runData.status === "running" && (
         <Card className="bg-blue-50 dark:bg-blue-950 border-blue-200">
           <CardContent className="pt-6">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">Deposition Progress</span>
-                <span className="text-muted-foreground">{mockRun.progress}%</span>
+                <span className="text-muted-foreground">{runData.progress}%</span>
               </div>
-              <Progress value={mockRun.progress} className="h-3" />
+              <Progress value={runData.progress} className="h-3" />
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Started: {new Date(mockRun.started_at).toLocaleString()}</span>
+                <span>Started: {new Date(runData.started_at).toLocaleString()}</span>
                 <span>
                   Est. completion: {new Date(
-                    new Date(mockRun.started_at).getTime() +
-                    (120 * 1000 * (100 / mockRun.progress))
+                    new Date(runData.started_at).getTime() +
+                    (120 * 1000 * (100 / runData.progress))
                   ).toLocaleTimeString()}
                 </span>
               </div>
@@ -294,15 +256,15 @@ export default function RunDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Thickness Gauge */}
         <ThicknessGauge
-          actual={mockRun.current_thickness_nm}
-          target={mockRun.target_thickness_nm}
-          uniformity={mockRun.thickness_uniformity}
+          actual={runData.current_thickness_nm}
+          target={runData.target_thickness_nm}
+          uniformity={runData.thickness_uniformity}
           tolerance={5}
         />
 
         {/* Stress Bar */}
         <StressBar
-          stress={mockRun.current_stress_mpa}
+          stress={runData.current_stress_mpa}
           safeZoneMin={-400}
           safeZoneMax={300}
         />
@@ -317,13 +279,13 @@ export default function RunDetailPage() {
               <Label className="text-xs text-muted-foreground">Adhesion Score</Label>
               <div className="mt-2">
                 <AdhesionDetail
-                  score={mockRun.adhesion_score}
+                  score={runData.adhesion_score}
                   testMethod={{ name: "Tape Test", description: "ASTM D3359", standard: "ASTM D3359" }}
                 />
               </div>
-              {mockRun.status === "completed" && (
+              {runData.status === "completed" && (
                 <div className="mt-2 text-xs text-muted-foreground">
-                  Target: {mockRun.target_adhesion_score} • Actual: {mockRun.adhesion_score}
+                  Target: {runData.target_adhesion_score} • Actual: {runData.adhesion_score}
                 </div>
               )}
             </div>
@@ -331,10 +293,10 @@ export default function RunDetailPage() {
             <div>
               <Label className="text-xs text-muted-foreground">Active Alerts</Label>
               <div className="mt-2">
-                {mockAlerts.length > 0 ? (
+                {alertList.length > 0 ? (
                   <Badge variant="destructive">
                     <AlertCircle className="h-3 w-3 mr-1" />
-                    {mockAlerts.length} alert{mockAlerts.length > 1 ? "s" : ""}
+                    {alertList.length} alert{alertList.length > 1 ? "s" : ""}
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="bg-green-50 text-green-700">
@@ -345,7 +307,7 @@ export default function RunDetailPage() {
               </div>
             </div>
 
-            {mockRun.status === "running" && (
+            {runData.status === "running" && (
               <Button variant="outline" className="w-full" size="sm">
                 View Live Results →
               </Button>
@@ -355,9 +317,9 @@ export default function RunDetailPage() {
       </div>
 
       {/* Real-Time Monitor (if running) */}
-      {mockRun.status === "running" && (
+      {runData.status === "running" && (
         <RealTimeMonitor
-          runId={mockRun.run_id}
+          runId={runData.run_id}
           onProgressUpdate={(progress) => {
             // Could update local state here
             console.log("Progress update:", progress);
@@ -409,7 +371,7 @@ export default function RunDetailPage() {
               <TabsTrigger value="telemetry">Telemetry</TabsTrigger>
               <TabsTrigger value="predictions">Predictions</TabsTrigger>
               <TabsTrigger value="wafer-map">Wafer Map</TabsTrigger>
-              <TabsTrigger value="alerts">Alerts ({mockAlerts.length})</TabsTrigger>
+              <TabsTrigger value="alerts">Alerts ({alertList.length})</TabsTrigger>
               <TabsTrigger value="parameters">Parameters</TabsTrigger>
             </TabsList>
 
@@ -418,7 +380,7 @@ export default function RunDetailPage() {
               <div>
                 <h3 className="text-sm font-semibold mb-3">Thickness Growth</h3>
                 <ResponsiveContainer width="100%" height={250}>
-                  <AreaChart data={mockTelemetry.thickness}>
+                  <AreaChart data={telemetryData.thickness}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis
                       dataKey="time"
@@ -449,7 +411,7 @@ export default function RunDetailPage() {
               <div>
                 <h3 className="text-sm font-semibold mb-3">Temperature</h3>
                 <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={mockTelemetry.temperature}>
+                  <LineChart data={telemetryData.temperature}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="time" label={{ value: "Time (s)", position: "insideBottom", offset: -5 }} />
                     <YAxis domain={[795, 805]} label={{ value: "Temperature (°C)", angle: -90, position: "insideLeft" }} />
@@ -465,7 +427,7 @@ export default function RunDetailPage() {
               <div>
                 <h3 className="text-sm font-semibold mb-3">Pressure</h3>
                 <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={mockTelemetry.pressure}>
+                  <LineChart data={telemetryData.pressure}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="time" label={{ value: "Time (s)", position: "insideBottom", offset: -5 }} />
                     <YAxis domain={[0.45, 0.55]} label={{ value: "Pressure (Torr)", angle: -90, position: "insideLeft" }} />
@@ -481,7 +443,7 @@ export default function RunDetailPage() {
               <div>
                 <h3 className="text-sm font-semibold mb-3">Stress Evolution</h3>
                 <ResponsiveContainer width="100%" height={200}>
-                  <AreaChart data={mockTelemetry.stress}>
+                  <AreaChart data={telemetryData.stress}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="time" label={{ value: "Time (s)", position: "insideBottom", offset: -5 }} />
                     <YAxis label={{ value: "Stress (MPa)", angle: -90, position: "insideLeft" }} />
@@ -500,9 +462,9 @@ export default function RunDetailPage() {
                     <CardTitle className="text-sm">Predicted Final Thickness</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{mockRun.predicted_final_thickness_nm} nm</div>
+                    <div className="text-2xl font-bold">{runData.predicted_final_thickness_nm} nm</div>
                     <div className="text-xs text-muted-foreground mt-1">
-                      Target: {mockRun.target_thickness_nm} nm ({((mockRun.predicted_final_thickness_nm - mockRun.target_thickness_nm) / mockRun.target_thickness_nm * 100).toFixed(1)}%)
+                      Target: {runData.target_thickness_nm} nm ({((runData.predicted_final_thickness_nm - runData.target_thickness_nm) / runData.target_thickness_nm * 100).toFixed(1)}%)
                     </div>
                   </CardContent>
                 </Card>
@@ -512,9 +474,9 @@ export default function RunDetailPage() {
                     <CardTitle className="text-sm">Predicted Final Stress</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{mockRun.predicted_final_stress_mpa} MPa</div>
+                    <div className="text-2xl font-bold">{runData.predicted_final_stress_mpa} MPa</div>
                     <div className="text-xs text-muted-foreground mt-1">
-                      Target: {mockRun.target_stress_mpa} MPa
+                      Target: {runData.target_stress_mpa} MPa
                     </div>
                   </CardContent>
                 </Card>
@@ -555,20 +517,20 @@ export default function RunDetailPage() {
             </TabsContent>
 
             <TabsContent value="alerts" className="mt-6">
-              <AlertList alerts={mockAlerts} maxVisible={10} />
+              <AlertList alerts={alertList} maxVisible={10} />
             </TabsContent>
 
             <TabsContent value="parameters" className="mt-6">
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <ParamCard label="Recipe" value={mockRun.recipe_name} />
-                <ParamCard label="Tool" value={mockRun.tool} />
-                <ParamCard label="Wafer ID" value={mockRun.wafer_id} />
-                <ParamCard label="Temperature" value={`${mockRun.temperature_c} °C`} />
-                <ParamCard label="Pressure" value={`${mockRun.pressure_torr} Torr`} />
-                <ParamCard label="Precursor Flow" value={`${mockRun.precursor_flow_sccm} sccm`} />
-                <ParamCard label="Carrier Gas" value={`${mockRun.carrier_gas_flow_sccm} sccm`} />
-                <ParamCard label="Target Thickness" value={`${mockRun.target_thickness_nm} nm`} />
-                <ParamCard label="Target Stress" value={`${mockRun.target_stress_mpa} MPa`} />
+                <ParamCard label="Recipe" value={runData.recipe_name} />
+                <ParamCard label="Tool" value={runData.tool} />
+                <ParamCard label="Wafer ID" value={runData.wafer_id} />
+                <ParamCard label="Temperature" value={`${runData.temperature_c} °C`} />
+                <ParamCard label="Pressure" value={`${runData.pressure_torr} Torr`} />
+                <ParamCard label="Precursor Flow" value={`${runData.precursor_flow_sccm} sccm`} />
+                <ParamCard label="Carrier Gas" value={`${runData.carrier_gas_flow_sccm} sccm`} />
+                <ParamCard label="Target Thickness" value={`${runData.target_thickness_nm} nm`} />
+                <ParamCard label="Target Stress" value={`${runData.target_stress_mpa} MPa`} />
               </div>
             </TabsContent>
           </Tabs>

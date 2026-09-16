@@ -158,30 +158,17 @@ export const IonResultsView: React.FC<IonResultsViewProps> = ({
           completed_at: data.completed_at,
           artifacts: data.artifacts || [],
 
-          // Generate mock depth profile if not provided
-          depth_profile: generateMockDepthProfile(data.recipe),
-
-          // Generate mock uniformity metrics if not provided
-          uniformity_metrics: {
-            mean_dose: data.final_dose_atoms_cm2 || data.recipe.dose_atoms_cm2,
-            std_dev: (data.recipe.dose_atoms_cm2 || 1e15) * 0.02,
-            range_pct: 4.5,
-            within_spec: true,
-            uniformity_pct: 96.5,
-            three_sigma_pct: 97.2,
-          },
-
-          // Use VM prediction if provided, otherwise generate mock
-          vm_prediction: data.vm_prediction || generateMockVMPrediction(data.recipe),
-
-          // Generate mock SPC metrics if not provided
-          spc_metrics: {
-            cpk: 1.45,
-            cp: 1.67,
-            alerts_count: data.spc_alerts_count || 0,
-            out_of_control: false,
-            nelson_rules_triggered: [],
-          },
+          // Only what the run actually reported. These four used to be
+          // fabricated when the API omitted them: a mock depth profile, fixed
+          // uniformity figures (96.5% / 97.2% / within_spec: true), a random
+          // VM prediction, and fixed capability indices (cpk 1.45, cp 1.67,
+          // out_of_control: false). uniformity/capability/"within spec" are
+          // engineering judgments — inventing them is the most dangerous kind
+          // of placeholder (audit 2026-09-15, finding H2).
+          depth_profile: data.depth_profile ?? undefined,
+          uniformity_metrics: data.uniformity_metrics ?? undefined,
+          vm_prediction: data.vm_prediction ?? undefined,
+          spc_metrics: data.spc_metrics ?? undefined,
         }
 
         setResults(transformedResults)
@@ -197,40 +184,8 @@ export const IonResultsView: React.FC<IonResultsViewProps> = ({
   }, [runId, apiEndpoint])
 
   // Generate mock depth profile
-  const generateMockDepthProfile = (recipe: any): DepthProfile => {
-    const Rp = (recipe.energy_kev || 40) * 0.3 // Projected range (nm)
-    const deltaRp = (recipe.energy_kev || 40) * 0.1 // Straggle (nm)
-    const dose = recipe.dose_atoms_cm2 || 1e15
-
-    const depth_nm: number[] = []
-    const concentration_cm3: number[] = []
-
-    for (let d = 0; d <= Rp * 3; d += Rp / 50) {
-      depth_nm.push(d)
-      const gaussValue = Math.exp(-Math.pow(d - Rp, 2) / (2 * deltaRp * deltaRp))
-      const concentration = (dose / (deltaRp * 1e-7 * Math.sqrt(2 * Math.PI))) * gaussValue
-      concentration_cm3.push(concentration)
-    }
-
-    return { depth_nm, concentration_cm3 }
-  }
 
   // Generate mock VM prediction
-  const generateMockVMPrediction = (recipe: any): VMPrediction => {
-    const baseDose = recipe.dose_atoms_cm2 || 1e15
-    const energy = recipe.energy_kev || 40
-
-    return {
-      sheet_resistance_ohm_sq: 50 + Math.random() * 10,
-      junction_depth_nm: energy * 0.35,
-      activation_pct: 85 + Math.random() * 10,
-      peak_carrier_concentration_cm3: baseDose * 0.8,
-      confidence_interval: {
-        lower: 0.92,
-        upper: 1.08,
-      },
-    }
-  }
 
   const handleDownloadReport = async (format: 'pdf' | 'csv') => {
     alert(`Download ${format.toUpperCase()} report for ${runId} - Feature coming soon`)
@@ -322,10 +277,24 @@ export const IonResultsView: React.FC<IonResultsViewProps> = ({
             <div className="space-y-1">
               <div className="text-sm text-muted-foreground">Uniformity</div>
               <div className="text-2xl font-bold">
-                {results.uniformity_metrics?.uniformity_pct.toFixed(1)}%
+                {results.uniformity_metrics
+                  ? `${results.uniformity_metrics.uniformity_pct.toFixed(1)}%`
+                  : '—'}
               </div>
-              <Badge variant={results.uniformity_metrics?.within_spec ? "default" : "destructive"}>
-                {results.uniformity_metrics?.within_spec ? 'Pass' : 'Fail'}
+              <Badge
+                variant={
+                  results.uniformity_metrics === undefined
+                    ? "outline"
+                    : results.uniformity_metrics.within_spec
+                      ? "default"
+                      : "destructive"
+                }
+              >
+                {results.uniformity_metrics === undefined
+                  ? 'Not reported'
+                  : results.uniformity_metrics.within_spec
+                    ? 'Pass'
+                    : 'Fail'}
               </Badge>
             </div>
 

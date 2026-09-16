@@ -81,65 +81,14 @@ export default function CVDRunsPage() {
     refetchInterval: 5000, // Refresh every 5s for real-time updates
   });
 
-  // Mock data
-  const mockRuns: Run[] = runs || [
-    {
-      id: "1",
-      run_id: "CVD_RUN_20251114_103045",
-      recipe_name: "Si3N4 Standard",
-      tool: "CVD-01",
-      status: "running",
-      progress: 67,
-      started_at: "2025-11-14T10:30:45",
-      current_thickness_nm: 67.5,
-      target_thickness_nm: 100,
-      current_stress_mpa: -185,
-    },
-    {
-      id: "2",
-      run_id: "CVD_RUN_20251114_093022",
-      recipe_name: "TiN Barrier Layer",
-      tool: "CVD-02",
-      status: "completed",
-      progress: 100,
-      started_at: "2025-11-14T09:30:22",
-      completed_at: "2025-11-14T10:15:30",
-      current_thickness_nm: 20.3,
-      target_thickness_nm: 20,
-      current_stress_mpa: -105,
-      adhesion_score: 91,
-    },
-    {
-      id: "3",
-      run_id: "CVD_RUN_20251114_082015",
-      recipe_name: "W Fill",
-      tool: "CVD-03",
-      status: "completed",
-      progress: 100,
-      started_at: "2025-11-14T08:20:15",
-      completed_at: "2025-11-14T09:05:45",
-      current_thickness_nm: 198.7,
-      target_thickness_nm: 200,
-      current_stress_mpa: 142,
-      adhesion_score: 74,
-      alerts_count: 1,
-    },
-    {
-      id: "4",
-      run_id: "CVD_RUN_20251113_163012",
-      recipe_name: "Si3N4 Standard",
-      tool: "CVD-01",
-      status: "failed",
-      progress: 42,
-      started_at: "2025-11-13T16:30:12",
-      current_thickness_nm: 42.8,
-      target_thickness_nm: 100,
-      alerts_count: 3,
-    },
-  ];
+  // `runs || [ …4 fabricated runs… ]` meant an empty or failed query
+  // rendered invented runs — with refetchInterval labelled "real-time"
+  // updates (audit 2026-09-15, finding H2). Undefined data is now an
+  // empty list, and the page shows its empty state.
+  const runList: Run[] = runs ?? [];
 
   // Filter runs
-  const filteredRuns = mockRuns.filter(run => {
+  const filteredRuns = runList.filter(run => {
     const matchesStatus = statusFilter === "all" || run.status === statusFilter;
     const matchesSearch = searchQuery === "" ||
       run.run_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -247,6 +196,13 @@ export default function CVDRunsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {filteredRuns.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                    No runs to show.
+                  </TableCell>
+                </TableRow>
+              )}
               {filteredRuns.map((run) => {
                 const thicknessDeviation = run.current_thickness_nm
                   ? ((run.current_thickness_nm - run.target_thickness_nm) / run.target_thickness_nm) * 100
