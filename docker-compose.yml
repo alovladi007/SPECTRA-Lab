@@ -256,21 +256,24 @@ services:
     # stack also stops squatting risk: SPECTRA re-claims its published
     # ports before another project can race for them).
     restart: unless-stopped
-    build:
-      context: .
-      dockerfile: services/analysis/Dockerfile
+    # Uses the official Flower image rather than building from the analysis
+    # Dockerfile: `celery -A app.tasks flower` crash-looped with "No such
+    # command 'flower'" because the flower package is in no requirements file,
+    # so the monitor the README advertises on :5555 had never run. Adding the
+    # dependency would also ship a dev-only tool inside the production analysis
+    # image; Flower only needs the broker, not our code.
+    image: mher/flower:2.0
     container_name: spectra-flower
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/2
       - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - FLOWER_PORT=5555
     ports:
       - "5555:5555"
     depends_on:
       - redis
       - celery-worker
-    volumes:
-      - ./services/analysis:/app
-    command: celery -A app.tasks flower --port=5555
+    command: celery flower --port=5555
     networks:
       - spectra-network
 
