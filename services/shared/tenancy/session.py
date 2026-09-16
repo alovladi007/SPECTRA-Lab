@@ -18,10 +18,10 @@ integration test job (CI) does exercise it.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Iterator
+from typing import Iterator, Optional
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
 # The Postgres custom-GUC name used by every `tenant_isolation` policy.
@@ -38,6 +38,37 @@ TENANT_GUC = "spectra.current_org_id"
 # The policy SQL checks for this literal string before applying the
 # org_id filter.
 ADMIN_TENANT_VALUE = "admin"
+
+# Key under which a Session remembers the tenant in force for its request.
+#
+# `SET LOCAL` is bounded by the transaction, which is what we want for safety —
+# but SQLAlchemy releases its connection on commit() and takes a fresh one for
+# the next statement. So any endpoint doing `add → commit → refresh` ran the
+# refresh in a NEW transaction with no GUC, RLS filtered the just-written row
+# out, and the request failed with "Could not refresh instance". That was
+# invisible while the app connected as a superuser (RLS bypassed); enforcing
+# RLS surfaced the whole class at once.
+#
+# The value lives on `Session.info` rather than a ContextVar because FastAPI
+# runs sync endpoints and sync dependencies in DIFFERENT worker threads: a
+# ContextVar set inside the dependency's thread is not visible in the
+# endpoint's. The Session instance, by contrast, is the one object shared by
+# both. Fail-closed by construction: no key means no GUC, and RLS then returns
+# zero rows.
+SESSION_TENANT_KEY = "spectra_tenant"
+
+
+@event.listens_for(Session, "after_begin")
+def _reapply_tenant_guc(session, transaction, connection) -> None:  # noqa: ANN001
+    """Re-apply the request's tenant GUC to each new transaction."""
+    value = session.info.get(SESSION_TENANT_KEY)
+    if value is None:
+        return
+    if connection.dialect.name != "postgresql":
+        return
+    # `value` only ever reaches here via set_session_tenant(), which has
+    # already validated it as a UUID or the admin sentinel.
+    connection.exec_driver_sql(f"SET LOCAL {TENANT_GUC} = '{value}'")
 
 
 def _is_postgres(session: Session) -> bool:
@@ -65,6 +96,10 @@ def set_session_tenant(session: Session, value: str) -> None:
     if value != ADMIN_TENANT_VALUE:
         # Validate as UUID — raises ValueError on bad input.
         UUID(value)
+    # Remembered for the rest of the request so the GUC survives commits
+    # (see _reapply_tenant_guc). Set before the dialect short-circuit so the
+    # contract is identical on SQLite.
+    session.info[SESSION_TENANT_KEY] = value
     if not _is_postgres(session):
         return
     # Safe: value is now either a UUID's str() form or the literal admin sentinel.
@@ -77,6 +112,7 @@ def clear_session_tenant(session: Session) -> None:
     With the GUC unset or empty, every RLS-protected table returns
     zero rows, which is the safe default outside of a request scope.
     """
+    session.info.pop(SESSION_TENANT_KEY, None)
     if not _is_postgres(session):
         return
     session.execute(text(f"SET LOCAL {TENANT_GUC} = ''"))
@@ -111,5 +147,19 @@ def with_admin_tenancy(session: Session) -> Iterator[Session]:
         yield session
         return
 
+    # The remembered tenant must be restored on the way out. SET LOCAL used to
+    # make this self-cleaning (it died with the transaction), but now that the
+    # value is re-applied to each new transaction, leaving it as "admin" would
+    # silently disable RLS for the REST OF THE REQUEST. Only the contextvar is
+    # restored here — deliberately no SQL in `finally`, because issuing
+    # SET LOCAL on an aborted transaction raises InFailedSqlTransaction and
+    # masks the real error.
+    previous = session.info.get(SESSION_TENANT_KEY)
     set_session_tenant(session, ADMIN_TENANT_VALUE)
-    yield session
+    try:
+        yield session
+    finally:
+        if previous is None:
+            session.info.pop(SESSION_TENANT_KEY, None)
+        else:
+            session.info[SESSION_TENANT_KEY] = previous
