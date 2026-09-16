@@ -59,6 +59,7 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
   apiEndpoint = ''
 }) => {
   const [calibrations, setCalibrations] = useState<CalibrationInfo[]>([])
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -80,71 +81,24 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
       if (response.ok) {
         const data = await response.json()
         setCalibrations(data)
+        setLoadError(null)
       } else {
-        // Load mock data
-        setCalibrations(generateMockCalibrations())
+        // Calibration status is compliance-relevant: a fabricated "calibrated"
+        // badge during an outage could let someone run an out-of-calibration
+        // instrument. Show nothing rather than something reassuring and false
+        // (audit 2026-09-15, finding H2).
+        setCalibrations([])
+        setLoadError(`Calibration status unavailable (HTTP ${response.status})`)
       }
     } catch (error) {
       console.error('Failed to fetch calibrations:', error)
-      setCalibrations(generateMockCalibrations())
+      setCalibrations([])
+      setLoadError('Calibration status unavailable')
     } finally {
       setIsLoading(false)
     }
   }
 
-  const generateMockCalibrations = (): CalibrationInfo[] => {
-    const today = new Date()
-
-    return [
-      {
-        equipment_id: 'ION-001',
-        equipment_name: 'Ion Implanter A',
-        equipment_type: 'ion_implanter',
-        last_calibration_date: new Date(today.getTime() - 20 * 24 * 60 * 60 * 1000).toISOString(),
-        next_calibration_due: new Date(today.getTime() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-        calibration_interval_days: 30,
-        status: 'due_soon',
-        certificate_url: '/certificates/ION-001-2025-01.pdf',
-        calibrated_by: 'Metrology Team',
-        notes: 'Faraday cup and beam current monitor calibrated'
-      },
-      {
-        equipment_id: 'RTP-001',
-        equipment_name: 'RTP Chamber 1',
-        equipment_type: 'rtp',
-        last_calibration_date: new Date(today.getTime() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-        next_calibration_due: new Date(today.getTime() + 55 * 24 * 60 * 60 * 1000).toISOString(),
-        calibration_interval_days: 60,
-        status: 'current',
-        certificate_url: '/certificates/RTP-001-2025-01.pdf',
-        calibrated_by: 'Service Engineer',
-        notes: 'Pyrometer and thermocouple calibration'
-      },
-      {
-        equipment_id: 'METRO-001',
-        equipment_name: 'Four-Point Probe',
-        equipment_type: 'metrology',
-        last_calibration_date: new Date(today.getTime() - 95 * 24 * 60 * 60 * 1000).toISOString(),
-        next_calibration_due: new Date(today.getTime() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-        calibration_interval_days: 90,
-        status: 'overdue',
-        calibrated_by: 'Metrology Team',
-        notes: 'Standard resistor verification'
-      },
-      {
-        equipment_id: 'FURNACE-001',
-        equipment_name: 'Diffusion Furnace 3',
-        equipment_type: 'furnace',
-        last_calibration_date: new Date(today.getTime() - 15 * 24 * 60 * 60 * 1000).toISOString(),
-        next_calibration_due: new Date(today.getTime() + 75 * 24 * 60 * 60 * 1000).toISOString(),
-        calibration_interval_days: 90,
-        status: 'current',
-        certificate_url: '/certificates/FURNACE-001-2024-12.pdf',
-        calibrated_by: 'Metrology Team',
-        notes: 'Temperature profile verification across all zones'
-      }
-    ]
-  }
 
   // Calculate days until calibration
   const getDaysUntilCalibration = (nextDue: string): number => {
@@ -364,6 +318,11 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
 
   return (
     <div className="space-y-3">
+      {loadError && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {loadError}
+        </div>
+      )}
       {calibrations.map(renderExpandedCard)}
     </div>
   )

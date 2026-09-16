@@ -83,6 +83,7 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
   apiEndpoint = ''
 }) => {
   const [searchQuery, setSearchQuery] = useState('')
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [lots, setLots] = useState<Lot[]>([])
   const [recentWafers, setRecentWafers] = useState<Wafer[]>([])
   const [selectedWafers, setSelectedWafers] = useState<Set<string>>(new Set())
@@ -111,13 +112,18 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
       if (response.ok) {
         const data = await response.json()
         setLots(data)
+        setLoadError(null)
       } else {
-        // Load mock data
-        setLots(generateMockLots())
+        // An outage must look like an outage. This used to swap in
+        // generateMockLots(), so a failed request rendered as healthy data
+        // (audit 2026-09-15, finding H2).
+        setLots([])
+        setLoadError(`Could not load lots (HTTP ${response.status})`)
       }
     } catch (error) {
       console.error('Failed to fetch lots:', error)
-      setLots(generateMockLots())
+      setLots([])
+      setLoadError('Could not load lots')
     }
   }
 
@@ -132,106 +138,18 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
       if (response.ok) {
         const data = await response.json()
         setRecentWafers(data)
+        setLoadError(null)
       } else {
-        // Load mock data
-        setRecentWafers(generateMockRecentWafers())
+        setRecentWafers([])
+        setLoadError(`Could not load recent wafers (HTTP ${response.status})`)
       }
     } catch (error) {
       console.error('Failed to fetch recent wafers:', error)
-      setRecentWafers(generateMockRecentWafers())
+      setRecentWafers([])
+      setLoadError('Could not load recent wafers')
     }
   }
 
-  // Mock data generators
-  const generateMockLots = (): Lot[] => [
-    {
-      lot_id: 'LOT-2025-001',
-      lot_name: 'CMOS Process Development',
-      wafer_count: 5,
-      wafers: [
-        {
-          wafer_id: 'W12345',
-          lot_id: 'LOT-2025-001',
-          substrate_type: 'Si (100)',
-          diameter_mm: 200,
-          thickness_um: 725,
-          status: 'in_process',
-          current_step: 'Ion Implantation',
-          process_steps: [
-            { step_id: '1', step_name: 'Oxidation', process_type: 'oxide', status: 'completed', started_at: '2025-01-08T10:00:00Z', completed_at: '2025-01-08T11:30:00Z', operator: 'Alice' },
-            { step_id: '2', step_name: 'Ion Implant', process_type: 'ion', status: 'running', started_at: '2025-01-08T14:00:00Z' }
-          ],
-          created_at: '2025-01-08T09:00:00Z',
-          location: 'Bay 3'
-        },
-        {
-          wafer_id: 'W12346',
-          lot_id: 'LOT-2025-001',
-          substrate_type: 'Si (100)',
-          diameter_mm: 200,
-          thickness_um: 725,
-          status: 'completed',
-          process_steps: [
-            { step_id: '1', step_name: 'Oxidation', process_type: 'oxide', status: 'completed', started_at: '2025-01-08T10:00:00Z', completed_at: '2025-01-08T11:30:00Z' },
-            { step_id: '2', step_name: 'Ion Implant', process_type: 'ion', status: 'completed', started_at: '2025-01-08T14:00:00Z', completed_at: '2025-01-08T15:00:00Z' },
-            { step_id: '3', step_name: 'RTP Anneal', process_type: 'rtp', status: 'completed', started_at: '2025-01-08T15:30:00Z', completed_at: '2025-01-08T15:45:00Z' }
-          ],
-          created_at: '2025-01-08T09:00:00Z',
-          location: 'Storage'
-        }
-      ],
-      created_at: '2025-01-08T09:00:00Z',
-      owner: 'Dr. Smith',
-      status: 'active'
-    },
-    {
-      lot_id: 'LOT-2025-002',
-      lot_name: 'Power Device Test',
-      wafer_count: 3,
-      wafers: [
-        {
-          wafer_id: 'W12350',
-          lot_id: 'LOT-2025-002',
-          substrate_type: 'Si (111)',
-          diameter_mm: 150,
-          thickness_um: 650,
-          status: 'available',
-          process_steps: [],
-          created_at: '2025-01-09T08:00:00Z',
-          location: 'Cleanroom A'
-        }
-      ],
-      created_at: '2025-01-09T08:00:00Z',
-      owner: 'Dr. Johnson',
-      status: 'active'
-    }
-  ]
-
-  const generateMockRecentWafers = (): Wafer[] => [
-    {
-      wafer_id: 'W12345',
-      lot_id: 'LOT-2025-001',
-      substrate_type: 'Si (100)',
-      diameter_mm: 200,
-      thickness_um: 725,
-      status: 'in_process',
-      current_step: 'Ion Implantation',
-      process_steps: [],
-      created_at: '2025-01-08T09:00:00Z'
-    },
-    {
-      wafer_id: 'W12340',
-      lot_id: 'LOT-2024-099',
-      substrate_type: 'Si (100)',
-      diameter_mm: 200,
-      thickness_um: 725,
-      status: 'completed',
-      process_steps: [],
-      created_at: '2025-01-07T14:00:00Z'
-    }
-  ]
-
-  // Filter wafers based on current filters
   const filteredLots = lots.filter(lot => {
     if (searchQuery) {
       const query = searchQuery.toLowerCase()
@@ -324,6 +242,11 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
 
   return (
     <div className="space-y-4">
+      {loadError && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {loadError}
+        </div>
+      )}
       {/* Search and Filters */}
       <Card>
         <CardHeader>
