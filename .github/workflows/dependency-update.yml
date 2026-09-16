@@ -11,38 +11,52 @@ jobs:
     name: Update Python Dependencies
     runs-on: ubuntu-latest
     steps:
+      # `ref: develop` — a branch that has never existed on this repo. Every
+      # scheduled run failed on checkout, GitHub disabled the workflow for
+      # inactivity in February, and no dependency or CVE update has landed
+      # since (audit 2026-09-15, finding H3).
       - uses: actions/checkout@v4
         with:
-          ref: develop
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install pip-tools
+      # Reclaim the ~20 GB of unused preinstalled toolchains — requirements.txt
+      # pulls torch, which otherwise exhausts the runner's disk.
+      - name: Free runner disk space
         run: |
-          pip install pip-tools
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+                      /usr/local/lib/android /usr/local/share/boost \
+                      "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache/CodeQL}" || true
 
-      - name: Update dependencies
+      - name: Install tooling
         run: |
-          pip-compile --upgrade requirements.txt
-        continue-on-error: true
+          pip install pip-audit
 
-      - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v5
+      # Reports what is currently vulnerable and how to fix it, rather than
+      # running pip-compile against a requirements.txt that is not a .in file.
+      # The dependency set currently carries 87 known advisories across 13
+      # packages, so this is the input to that remediation rather than an
+      # automatic bump.
+      - name: Audit dependencies
+        run: |
+          pip install -r requirements.txt
+          pip-audit --progress-spinner off --desc --format markdown \
+            --output dependency-audit.md || true
+          {
+            echo "## Dependency advisories"
+            echo
+            cat dependency-audit.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the advisory report
+        uses: actions/upload-artifact@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: 'chore: Update Python dependencies'
-          title: '🔄 Update Python dependencies'
-          body: |
-            Automated dependency update
-
-            This PR updates Python dependencies to their latest versions.
-
-            Please review the changes and ensure all tests pass before merging.
-          branch: dependency-updates/python
-          labels: dependencies
+          name: dependency-audit
+          path: dependency-audit.md
 
   security-audit:
     name: Security Audit
@@ -55,25 +69,25 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+                      /usr/local/lib/android /usr/local/share/boost \
+                      "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache/CodeQL}" || true
+
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install safety pip-audit
+          pip install pip-audit
 
-      - name: Run safety check
-        run: |
-          safety check --json --output safety-report.json
-        continue-on-error: true
-
+      # `safety check` is gone: its CLI now requires an account, and it was
+      # continue-on-error here anyway. pip-audit covers the same ground.
       - name: Run pip-audit
         run: |
-          pip-audit --format json --output pip-audit-report.json
-        continue-on-error: true
+          pip-audit --format json --output pip-audit-report.json || true
 
       - name: Upload reports
         uses: actions/upload-artifact@v4
         with:
           name: security-audit-reports
-          path: |
-            safety-report.json
-            pip-audit-report.json
+          path: pip-audit-report.json
