@@ -67,6 +67,14 @@ help: ## Show this help message
 .PHONY: dev-up dev-down dev-logs dev-status
 dev-up: ## Start all services (db, redis, analysis, lims, web, etc.) via docker compose
 	@printf "$(BLUE)Starting SPECTRA-Lab development stack...$(NC)\n"
+	@# alembic/ is BAKED into the migrate image (see docker-compose.yml), so a
+	@# migration applied from the host leaves the image behind and `alembic
+	@# upgrade head` fails with "Can't locate revision ...". The migrate service
+	@# gates analysis, lims, process_control, pc-worker and web via
+	@# service_completed_successfully, so that one failure means five services
+	@# never start. Rebuilding first is cached and cheap when nothing changed.
+	@printf "$(BLUE)Ensuring the migrate image matches alembic/...$(NC)\n"
+	$(COMPOSE) build migrate
 	$(COMPOSE) up -d
 	@printf "$(GREEN)Stack started. See TROUBLESHOOTING.md for service URLs.$(NC)\n"
 
@@ -122,7 +130,7 @@ db-reset: ## Drop and recreate the Postgres volume (DESTROYS DATA)
 # ----------------------------------------------------------------------------
 
 .PHONY: migrate migrate-status migrate-rollback migrate-down migrate-base migration seed-db init-db
-migrate: ## Apply all pending Alembic migrations
+migrate: ## Apply all pending Alembic migrations (host alembic; run `make dev-up` afterwards so the containerised migrate image catches up)
 	@printf "$(BLUE)Applying migrations...$(NC)\n"
 	@DATABASE_URL=$(DB_URL) alembic upgrade head
 	@printf "$(GREEN)Migrations applied$(NC)\n"
