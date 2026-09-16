@@ -108,15 +108,17 @@ export default function SettingsPage() {
     setSaveStatus('idle')
   }
 
+  // There is no settings API yet. This used to fake a network call with
+  // setTimeout, write to localStorage, and report "Saved" — so an
+  // administrator changing security, database, email or API settings believed
+  // they had changed the platform when nothing left the browser
+  // (audit 2026-09-15, finding H2). The values are still kept locally, but the
+  // UI now says exactly what happened.
   const handleSave = () => {
-    setSaveStatus('saving')
-    // Simulate API call
-    setTimeout(() => {
-      localStorage.setItem('spectra-settings', JSON.stringify(settings))
-      setSaveStatus('saved')
-      setHasChanges(false)
-      setTimeout(() => setSaveStatus('idle'), 2000)
-    }, 1000)
+    localStorage.setItem('spectra-settings', JSON.stringify(settings))
+    setSaveStatus('saved')
+    setHasChanges(false)
+    setTimeout(() => setSaveStatus('idle'), 4000)
   }
 
   const handleReset = () => {
@@ -152,9 +154,11 @@ export default function SettingsPage() {
 
         <div className="flex gap-3">
           {saveStatus === 'saved' && (
-            <div className="flex items-center gap-2 text-green-600 mr-2">
-              <CheckCircle2 className="w-5 h-5" />
-              <span className="text-sm font-medium">Settings saved</span>
+            <div className="flex items-center gap-2 text-amber-700 mr-2">
+              <AlertTriangle className="w-5 h-5" />
+              <span className="text-sm font-medium">
+                Saved in this browser only — not applied to the platform
+              </span>
             </div>
           )}
           {saveStatus === 'error' && (
