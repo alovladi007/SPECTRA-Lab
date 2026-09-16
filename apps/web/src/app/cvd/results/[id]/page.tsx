@@ -70,71 +70,16 @@ export default function ResultsDeepDivePage() {
     );
   }
 
-  // Mock data for demonstration
-  const mockResults = results || {
-    run_id: "CVD_RUN_20251114_103045",
-    recipe_name: "Si3N4 Standard",
-    tool: "CVD-01",
-    wafer_id: "W12345",
-    completed_at: "2025-11-14T11:35:00",
-
-    // Wafer map data (9-point measurement)
-    wafer_measurements: generateWaferPoints.ninePoint(150).map((p: any, i: number) => ({
-      ...p,
-      value: 100 + (Math.random() - 0.5) * 4, // Thickness variation
-    })),
-
-    // Thickness statistics
-    thickness_stats: {
-      mean: 100.2,
-      std_dev: 1.8,
-      min: 96.5,
-      max: 103.1,
-      uniformity: 1.8,
-      cpk: 1.45,
-    },
-
-    // Stress statistics
-    stress_stats: {
-      mean: -192,
-      std_dev: 18,
-      min: -225,
-      max: -165,
-    },
-
-    // Adhesion test results
-    adhesion_tests: [
-      { location: "Center", score: 92, test_method: "ASTM D3359", result: "5B" },
-      { location: "North", score: 89, test_method: "ASTM D3359", result: "5B" },
-      { location: "East", score: 90, test_method: "ASTM D3359", result: "5B" },
-      { location: "South", score: 87, test_method: "ASTM D3359", result: "4B" },
-      { location: "West", score: 91, test_method: "ASTM D3359", result: "5B" },
-    ],
-    adhesion_mean: 89.8,
-
-    // SPC data
-    spc_data: Array.from({ length: 30 }, (_, i) => ({
-      run_number: i + 1,
-      thickness: 100 + (Math.random() - 0.5) * 5,
-      ucl: 105,
-      lcl: 95,
-      target: 100,
-    })),
-
-    // VM residuals
-    vm_residuals: Array.from({ length: 50 }, (_, i) => ({
-      predicted: 100 + (Math.random() - 0.5) * 8,
-      actual: 100 + (Math.random() - 0.5) * 8,
-    })).map((p: any) => ({
-      ...p,
-      residual: p.actual - p.predicted,
-    })),
-  };
+  // `results || { … }` rendered a complete fabricated result set —
+  // including thickness maps and VM predictions built from Math.random —
+  // whenever the query returned nothing (audit 2026-09-15, finding H2).
+  // The page now renders only what the API returned.
+  const resultData = results;
 
   // Generate histogram data
   const thicknessHistogram = Array.from({ length: 15 }, (_, i) => {
     const binCenter = 95 + i * 1;
-    const count = Math.exp(-Math.pow((binCenter - mockResults.thickness_stats.mean) / mockResults.thickness_stats.std_dev, 2) / 2) * 10;
+    const count = Math.exp(-Math.pow((binCenter - resultData.thickness_stats.mean) / resultData.thickness_stats.std_dev, 2) / 2) * 10;
     return {
       bin: `${binCenter.toFixed(0)}-${(binCenter + 1).toFixed(0)}`,
       count: Math.round(count),
@@ -143,7 +88,7 @@ export default function ResultsDeepDivePage() {
 
   const stressHistogram = Array.from({ length: 15 }, (_, i) => {
     const binCenter = -250 + i * 10;
-    const count = Math.exp(-Math.pow((binCenter - mockResults.stress_stats.mean) / mockResults.stress_stats.std_dev, 2) / 2) * 8;
+    const count = Math.exp(-Math.pow((binCenter - resultData.stress_stats.mean) / resultData.stress_stats.std_dev, 2) / 2) * 8;
     return {
       bin: `${binCenter}`,
       count: Math.round(count),
@@ -161,9 +106,9 @@ export default function ResultsDeepDivePage() {
             </Link>
           </Button>
           <div>
-            <h1 className="text-3xl font-bold">Results: {mockResults.run_id}</h1>
+            <h1 className="text-3xl font-bold">Results: {resultData.run_id}</h1>
             <p className="text-muted-foreground mt-1">
-              {mockResults.recipe_name} • {mockResults.tool} • Wafer {mockResults.wafer_id}
+              {resultData.recipe_name} • {resultData.tool} • Wafer {resultData.wafer_id}
             </p>
           </div>
         </div>
@@ -188,9 +133,9 @@ export default function ResultsDeepDivePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{mockResults.thickness_stats.mean} nm</div>
+            <div className="text-2xl font-bold">{resultData.thickness_stats.mean} nm</div>
             <div className="text-xs text-muted-foreground mt-1">
-              ±{mockResults.thickness_stats.std_dev} nm (σ)
+              ±{resultData.thickness_stats.std_dev} nm (σ)
             </div>
           </CardContent>
         </Card>
@@ -202,7 +147,7 @@ export default function ResultsDeepDivePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">±{mockResults.thickness_stats.uniformity}%</div>
+            <div className="text-2xl font-bold">±{resultData.thickness_stats.uniformity}%</div>
             <div className="text-xs text-green-600 mt-1">
               <CheckCircle className="h-3 w-3 inline mr-1" />
               Excellent
@@ -217,9 +162,9 @@ export default function ResultsDeepDivePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{mockResults.stress_stats.mean} MPa</div>
+            <div className="text-2xl font-bold">{resultData.stress_stats.mean} MPa</div>
             <div className="text-xs text-muted-foreground mt-1">
-              ±{mockResults.stress_stats.std_dev} MPa (σ)
+              ±{resultData.stress_stats.std_dev} MPa (σ)
             </div>
           </CardContent>
         </Card>
@@ -231,7 +176,7 @@ export default function ResultsDeepDivePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{mockResults.adhesion_mean.toFixed(1)}/100</div>
+            <div className="text-2xl font-bold">{resultData.adhesion_mean.toFixed(1)}/100</div>
             <div className="text-xs text-green-600 mt-1">
               <CheckCircle className="h-3 w-3 inline mr-1" />
               Excellent
@@ -254,7 +199,7 @@ export default function ResultsDeepDivePage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Thickness Map */}
             <WaferMap
-              points={mockResults.wafer_measurements}
+              points={resultData.wafer_measurements}
               parameter="Thickness"
               unit="nm"
               colorScale="viridis"
@@ -266,7 +211,7 @@ export default function ResultsDeepDivePage() {
 
             {/* Stress Map (generate from thickness with correlation) */}
             <WaferMap
-              points={mockResults.wafer_measurements.map((p: any) => ({
+              points={resultData.wafer_measurements.map((p: any) => ({
                 ...p,
                 value: -192 + (p.value - 100) * -5, // Stress correlation
               }))}
@@ -296,8 +241,8 @@ export default function ResultsDeepDivePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {mockResults.wafer_measurements.map((point: WaferPoint, i: number) => {
-                    const deviation = point.value - mockResults.thickness_stats.mean;
+                  {resultData.wafer_measurements.map((point: WaferPoint, i: number) => {
+                    const deviation = point.value - resultData.thickness_stats.mean;
                     return (
                       <TableRow key={i}>
                         <TableCell className="font-medium">{point.label || `Point ${i + 1}`}</TableCell>
@@ -323,7 +268,7 @@ export default function ResultsDeepDivePage() {
             <CardHeader>
               <CardTitle>Thickness Distribution</CardTitle>
               <CardDescription>
-                Normal distribution: μ = {mockResults.thickness_stats.mean} nm, σ = {mockResults.thickness_stats.std_dev} nm
+                Normal distribution: μ = {resultData.thickness_stats.mean} nm, σ = {resultData.thickness_stats.std_dev} nm
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -339,19 +284,19 @@ export default function ResultsDeepDivePage() {
               <div className="grid grid-cols-4 gap-4 mt-4 text-sm">
                 <div>
                   <div className="text-muted-foreground">Min</div>
-                  <div className="font-semibold">{mockResults.thickness_stats.min} nm</div>
+                  <div className="font-semibold">{resultData.thickness_stats.min} nm</div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Max</div>
-                  <div className="font-semibold">{mockResults.thickness_stats.max} nm</div>
+                  <div className="font-semibold">{resultData.thickness_stats.max} nm</div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Range</div>
-                  <div className="font-semibold">{(mockResults.thickness_stats.max - mockResults.thickness_stats.min).toFixed(1)} nm</div>
+                  <div className="font-semibold">{(resultData.thickness_stats.max - resultData.thickness_stats.min).toFixed(1)} nm</div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Cpk</div>
-                  <div className="font-semibold text-green-600">{mockResults.thickness_stats.cpk}</div>
+                  <div className="font-semibold text-green-600">{resultData.thickness_stats.cpk}</div>
                 </div>
               </div>
             </CardContent>
@@ -362,7 +307,7 @@ export default function ResultsDeepDivePage() {
             <CardHeader>
               <CardTitle>Stress Distribution</CardTitle>
               <CardDescription>
-                Normal distribution: μ = {mockResults.stress_stats.mean} MPa, σ = {mockResults.stress_stats.std_dev} MPa
+                Normal distribution: μ = {resultData.stress_stats.mean} MPa, σ = {resultData.stress_stats.std_dev} MPa
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -378,15 +323,15 @@ export default function ResultsDeepDivePage() {
               <div className="grid grid-cols-3 gap-4 mt-4 text-sm">
                 <div>
                   <div className="text-muted-foreground">Min</div>
-                  <div className="font-semibold">{mockResults.stress_stats.min} MPa</div>
+                  <div className="font-semibold">{resultData.stress_stats.min} MPa</div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Max</div>
-                  <div className="font-semibold">{mockResults.stress_stats.max} MPa</div>
+                  <div className="font-semibold">{resultData.stress_stats.max} MPa</div>
                 </div>
                 <div>
                   <div className="text-muted-foreground">Range</div>
-                  <div className="font-semibold">{(mockResults.stress_stats.max - mockResults.stress_stats.min).toFixed(0)} MPa</div>
+                  <div className="font-semibold">{(resultData.stress_stats.max - resultData.stress_stats.min).toFixed(0)} MPa</div>
                 </div>
               </div>
             </CardContent>
@@ -412,7 +357,7 @@ export default function ResultsDeepDivePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {mockResults.adhesion_tests.map((test: any, i: number) => (
+                  {resultData.adhesion_tests.map((test: any, i: number) => (
                     <TableRow key={i}>
                       <TableCell className="font-medium">{test.location}</TableCell>
                       <TableCell className="text-xs">{test.test_method}</TableCell>
@@ -440,7 +385,7 @@ export default function ResultsDeepDivePage() {
                       All Tests Passed
                     </div>
                     <div className="text-sm text-green-700 dark:text-green-200 mt-1">
-                      Mean adhesion score: {mockResults.adhesion_mean.toFixed(1)}/100 (Excellent).
+                      Mean adhesion score: {resultData.adhesion_mean.toFixed(1)}/100 (Excellent).
                       No delamination or adhesion failures detected.
                     </div>
                   </div>
@@ -456,7 +401,7 @@ export default function ResultsDeepDivePage() {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={mockResults.adhesion_tests}>
+                <BarChart data={resultData.adhesion_tests}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="location" />
                   <YAxis domain={[0, 100]} label={{ value: "Score", angle: -90, position: "insideLeft" }} />
@@ -475,11 +420,11 @@ export default function ResultsDeepDivePage() {
           <Card>
             <CardHeader>
               <CardTitle>SPC Control Chart - Thickness</CardTitle>
-              <CardDescription>Last 30 runs (Cpk = {mockResults.thickness_stats.cpk})</CardDescription>
+              <CardDescription>Last 30 runs (Cpk = {resultData.thickness_stats.cpk})</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={400}>
-                <LineChart data={mockResults.spc_data}>
+                <LineChart data={resultData.spc_data}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="run_number" label={{ value: "Run Number", position: "insideBottom", offset: -5 }} />
                   <YAxis domain={[90, 110]} label={{ value: "Thickness (nm)", angle: -90, position: "insideLeft" }} />
@@ -496,7 +441,7 @@ export default function ResultsDeepDivePage() {
                 <Card className="bg-blue-50 dark:bg-blue-950">
                   <CardContent className="pt-4">
                     <div className="text-muted-foreground">Process Capability</div>
-                    <div className="text-2xl font-bold mt-1">{mockResults.thickness_stats.cpk}</div>
+                    <div className="text-2xl font-bold mt-1">{resultData.thickness_stats.cpk}</div>
                     <div className="text-xs text-green-600 mt-1">Capable (Cpk &gt; 1.33)</div>
                   </CardContent>
                 </Card>
@@ -535,7 +480,7 @@ export default function ResultsDeepDivePage() {
                   <XAxis dataKey="predicted" name="Predicted" unit=" nm" label={{ value: "Predicted Thickness (nm)", position: "insideBottom", offset: -5 }} />
                   <YAxis dataKey="actual" name="Actual" unit=" nm" label={{ value: "Actual Thickness (nm)", angle: -90, position: "insideLeft" }} />
                   <RechartsTooltip cursor={{ strokeDasharray: "3 3" }} />
-                  <Scatter name="Measurements" data={mockResults.vm_residuals} fill="#3b82f6" />
+                  <Scatter name="Measurements" data={resultData.vm_residuals} fill="#3b82f6" />
                   <ReferenceLine y={100} stroke="#94a3b8" strokeDasharray="3 3" />
                   <ReferenceLine x={100} stroke="#94a3b8" strokeDasharray="3 3" />
                 </ScatterChart>
@@ -553,7 +498,7 @@ export default function ResultsDeepDivePage() {
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={Array.from({ length: 11 }, (_, i) => {
                   const bin = -5 + i;
-                  const count = mockResults.vm_residuals.filter((r: any) =>
+                  const count = resultData.vm_residuals.filter((r: any) =>
                     r.residual >= bin - 0.5 && r.residual < bin + 0.5
                   ).length;
                   return { bin: bin.toFixed(0), count };

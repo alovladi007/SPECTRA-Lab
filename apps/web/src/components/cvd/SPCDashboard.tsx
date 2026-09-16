@@ -93,11 +93,20 @@ export default function SPCDashboard({
   const [availableRecipes, setAvailableRecipes] = useState<
     { id: string; name: string }[]
   >([]);
-  const [dashboardStats, setDashboardStats] = useState({
+  // `chartsInControl` / `chartsOutOfControl` are null until the API exposes a
+  // point-level control evaluation. They used to be Math.floor(n * 0.85) and
+  // Math.ceil(n * 0.15) — a fabricated split that also drove a fabricated
+  // out-of-control ALARM (audit 2026-09-15, finding H2).
+  const [dashboardStats, setDashboardStats] = useState<{
+    totalCharts: number;
+    activeCharts: number;
+    chartsInControl: number | null;
+    chartsOutOfControl: number | null;
+  }>({
     totalCharts: 0,
     activeCharts: 0,
-    chartsInControl: 0,
-    chartsOutOfControl: 0,
+    chartsInControl: null,
+    chartsOutOfControl: null,
   });
 
   useEffect(() => {
@@ -153,14 +162,15 @@ export default function SPCDashboard({
       const series = await cvdApi.getSPCSeries(params);
       setAllSeries(series);
 
-      // Calculate statistics
-      // In a real implementation, we would load points for each series
-      // and calculate actual in-control status
+      // Only counts the series endpoint actually returns. Determining
+      // in/out-of-control requires evaluating each series' points against its
+      // limits, which this endpoint does not provide — so it is reported as
+      // unknown rather than guessed.
       setDashboardStats({
         totalCharts: series.length,
         activeCharts: series.filter((s) => s.is_active).length,
-        chartsInControl: Math.floor(series.length * 0.85), // Mock: 85% in control
-        chartsOutOfControl: Math.ceil(series.length * 0.15), // Mock: 15% out of control
+        chartsInControl: null,
+        chartsOutOfControl: null,
       });
     } catch (err) {
       console.error("Failed to load SPC series:", err);
@@ -290,8 +300,11 @@ export default function SPCDashboard({
                     In Control
                   </CardDescription>
                 </div>
-                <CardTitle className="text-2xl text-green-600">
-                  {dashboardStats.chartsInControl}
+                <CardTitle
+                  className="text-2xl text-green-600"
+                  title="Requires point-level control evaluation, which this endpoint does not provide yet."
+                >
+                  {dashboardStats.chartsInControl ?? "—"}
                 </CardTitle>
               </CardHeader>
             </Card>
@@ -304,8 +317,11 @@ export default function SPCDashboard({
                     Out of Control
                   </CardDescription>
                 </div>
-                <CardTitle className="text-2xl text-red-600">
-                  {dashboardStats.chartsOutOfControl}
+                <CardTitle
+                  className="text-2xl text-red-600"
+                  title="Requires point-level control evaluation, which this endpoint does not provide yet."
+                >
+                  {dashboardStats.chartsOutOfControl ?? "—"}
                 </CardTitle>
               </CardHeader>
             </Card>
@@ -314,12 +330,12 @@ export default function SPCDashboard({
       </Card>
 
       {/* Alerts */}
-      {dashboardStats.chartsOutOfControl > 0 && (
+      {(dashboardStats.chartsOutOfControl ?? 0) > 0 && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             {dashboardStats.chartsOutOfControl} chart
-            {dashboardStats.chartsOutOfControl > 1 ? "s are" : " is"} currently
+            {(dashboardStats.chartsOutOfControl ?? 0) > 1 ? "s are" : " is"} currently
             showing out-of-control conditions. Review charts below for details.
           </AlertDescription>
         </Alert>
@@ -381,17 +397,13 @@ export default function SPCDashboard({
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {filteredSeries.slice(0, 6).map((series) => {
-                // Mock Cpk calculation (would be calculated from actual data)
-                const cpk = 1.33 + Math.random() * 0.5;
-                const cpkColor =
-                  cpk >= 1.67
-                    ? "text-green-600"
-                    : cpk >= 1.33
-                    ? "text-blue-600"
-                    : cpk >= 1.0
-                    ? "text-yellow-600"
-                    : "text-red-600";
-
+                // Cpk was `1.33 + Math.random() * 0.5` — a randomised process
+                // capability index, re-rolled on every render, that also drove
+                // a "Capable / Needs Improvement" verdict. Cpk is the number an
+                // engineer uses to decide whether a process is capable, so a
+                // fabricated one is the most dangerous value on this page
+                // (audit 2026-09-15, finding H2). The series endpoint returns
+                // limits, not capability, so it is shown as not computed.
                 return (
                   <div
                     key={series.id}
@@ -407,7 +419,12 @@ export default function SPCDashboard({
                       </div>
                       <div>
                         <span className="text-gray-600">Cpk:</span>{" "}
-                        <span className={cpkColor}>{cpk.toFixed(2)}</span>
+                        <span
+                          className="text-gray-400"
+                          title="Not computed: capability requires the series' measurement points, which this endpoint does not return."
+                        >
+                          —
+                        </span>
                       </div>
                       <div>
                         <span className="text-gray-600">UCL:</span>{" "}
@@ -419,21 +436,9 @@ export default function SPCDashboard({
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
-                      {cpk >= 1.33 ? (
-                        <>
-                          <CheckCircle className="h-3 w-3 text-green-600" />
-                          <span className="text-xs text-green-600">
-                            Capable
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <AlertCircle className="h-3 w-3 text-yellow-600" />
-                          <span className="text-xs text-yellow-600">
-                            Needs Improvement
-                          </span>
-                        </>
-                      )}
+                      <span className="text-xs text-gray-500">
+                        Capability not computed
+                      </span>
                     </div>
                   </div>
                 );

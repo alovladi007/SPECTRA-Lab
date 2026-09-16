@@ -18,20 +18,39 @@ References:
 import numpy as np
 from typing import Tuple, Union
 
+# Deal-Grove constants, corrected 2026-09-15 (audit finding H6).
+#
+# This module is the one wired to POST /api/v1/simulation/oxidation and to
+# tasks/oxidation_tasks.py. A second, CORRECT implementation already lived in
+# app/physics/oxidation_physics.py — the Phase 4.4 fix was applied there, to a
+# module with one non-test caller, while the API kept serving these values:
+#
+#   B0_DRY  7.72e5  ->  7.72e2   (1000x high)
+#   B0_WET  3.86e8  ->  3.86e2   (1e6 x high)
+#   EA_B_DRY   2.0  ->  1.23     (was the LINEAR activation energy applied
+#                                 to the PARABOLIC constant)
+#   BA0_DRY 3.71e6  ->  6.23e6
+#   BA0_WET 6.23e8  ->  1.63e8   (had the dry mantissa copy-pasted)
+#   EA_BA_DRY 1.96  ->  2.00
+#
+# Wet oxidation at 1000 C for 1 hour returned ~4.8 um against a true ~0.5 um:
+# A came out ~6.6e4 um, so the model never reached the parabolic regime at all.
+# Values match Deal & Grove (1965) as used in oxidation_physics.py.
+
 # Activation energies (eV)
-EA_B_DRY = 2.0  # Dry oxidation parabolic rate
+EA_B_DRY = 1.23  # Dry oxidation parabolic rate
 EA_B_WET = 0.78  # Wet oxidation parabolic rate
-EA_BA_DRY = 1.96  # Dry oxidation linear term
+EA_BA_DRY = 2.00  # Dry oxidation linear term
 EA_BA_WET = 2.05  # Wet oxidation linear term
 
 # Pre-exponential factors at 1 atm
 # B values in μm²/hr
-B0_DRY = 7.72e5  # Dry O2
-B0_WET = 3.86e8  # H2O (wet)
+B0_DRY = 7.72e2  # Dry O2
+B0_WET = 3.86e2  # H2O (wet)
 
 # B/A values in μm/hr
-BA0_DRY = 3.71e6  # Dry O2
-BA0_WET = 6.23e8  # H2O (wet)
+BA0_DRY = 6.23e6  # Dry O2
+BA0_WET = 1.63e8  # H2O (wet)
 
 # Physical constants
 K_B = 8.617333e-5  # Boltzmann constant (eV/K)

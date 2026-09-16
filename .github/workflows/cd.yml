@@ -97,23 +97,30 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: Build and push
-        id: build
+      # Build LOCALLY first. This used to be a single `push: true` step with
+      # the Trivy gate after it, so a failing image was already published to
+      # GHCR and tagged `latest` before the gate fired — the gate protected the
+      # deploy but not the registry (audit 2026-09-15, finding H5). Scanning a
+      # locally-loaded image means nothing vulnerable reaches the registry at
+      # all. The push below re-uses the same build cache, so it is a fast
+      # re-tag rather than a second build.
+      - name: Build (local, not pushed)
+        id: build_local
         uses: docker/build-push-action@v5
         with:
           context: ${{ matrix.service.context }}
           file: ${{ matrix.service.dockerfile }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          push: false
+          load: true
+          tags: ${{ matrix.service.name }}:scan
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.service.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service.name }}
-          provenance: true
 
-      - name: Trivy vulnerability scan
+      - name: Trivy vulnerability scan (gates the push)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.service.name }}@${{ steps.build.outputs.digest }}
+          image-ref: ${{ matrix.service.name }}:scan
           format: sarif
           output: trivy-${{ matrix.service.name }}.sarif
           severity: HIGH,CRITICAL
@@ -130,6 +137,19 @@ jobs:
         with:
           sarif_file: trivy-${{ matrix.service.name }}.sarif
           category: trivy-${{ matrix.service.name }}
+
+      # Only now — the image has passed the HIGH/CRITICAL gate above.
+      - name: Push (only after the scan passes)
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ matrix.service.context }}
+          file: ${{ matrix.service.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service.name }}
+          provenance: true
 
       - name: Generate + attach SBOM
         uses: anchore/sbom-action@v0
@@ -228,7 +248,14 @@ jobs:
       - name: Apply manifests + migrate + roll out
         if: steps.guard.outputs.deploy == 'true'
         env:
-          OVERLAY: ${{ (github.event.inputs.environment || 'production') == 'staging' && 'k8s/base' || 'k8s/overlays/production' }}
+          OVERLAY: ${{ (github.event.inputs.environment || 'production') == 'staging' && 'k8s/overlays/staging' || 'k8s/overlays/production' }}
+          # Must match the overlay's `namespace:`. Every kubectl call here
+          # hardcoded `spectra-lab` while the production overlay deploys into
+          # `spectra-lab-production`, so `set image` targeted a namespace the
+          # workloads were not in — and `|| true` swallowed the failure, which
+          # then surfaced as a rollout timeout after a partial apply
+          # (audit 2026-09-15, finding H7).
+          NAMESPACE: ${{ (github.event.inputs.environment || 'production') == 'staging' && 'spectra-lab' || 'spectra-lab-production' }}
           TAG: ${{ github.ref_name }}
         run: |
           # Pin the just-built tag, apply, and wait. The analysis Deployment's
@@ -238,16 +265,16 @@ jobs:
           for d in analysis-service lims-service process-control-service frontend-service; do
             kubectl set image "deployment/$d" \
               "*=${{ env.IMAGE_PREFIX }}/$(echo "$d" | sed 's/-service//;s/frontend/web/'):${TAG}" \
-              -n spectra-lab || true
+              -n "$NAMESPACE"
           done
           # Workers share the service images (celery-worker/beat run analysis,
           # pc-worker runs process-control) — pin them to the same tag or they
           # drift onto :latest.
           for d in celery-worker celery-beat; do
             kubectl set image "deployment/$d" \
-              "*=${{ env.IMAGE_PREFIX }}/analysis:${TAG}" -n spectra-lab || true
+              "*=${{ env.IMAGE_PREFIX }}/analysis:${TAG}" -n "$NAMESPACE"
           done
           kubectl set image deployment/pc-worker \
-            "*=${{ env.IMAGE_PREFIX }}/process-control:${TAG}" -n spectra-lab || true
-          kubectl rollout status deployment/analysis-service -n spectra-lab --timeout=10m
-          kubectl rollout status deployment/celery-worker -n spectra-lab --timeout=10m
+            "*=${{ env.IMAGE_PREFIX }}/process-control:${TAG}" -n "$NAMESPACE"
+          kubectl rollout status deployment/analysis-service -n "$NAMESPACE" --timeout=10m
+          kubectl rollout status deployment/celery-worker -n "$NAMESPACE" --timeout=10m
