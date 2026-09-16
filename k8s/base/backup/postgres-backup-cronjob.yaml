@@ -110,6 +110,11 @@ spec:
               args:
                 - |
                   set -e
+                  # postgres:15-alpine ships pg_dump/psql/gzip but not bash,
+                  # aws-cli or curl, and the backup script needs all three
+                  # (bash shebang + `[[ ]]`, `aws s3 cp` for the upload itself,
+                  # curl for the Pushgateway metric). Installing them needs
+                  # root — see the securityContext note below.
                   apk add --no-cache aws-cli curl bash
                   exec bash /usr/local/bin/spectra-backup
 
@@ -122,9 +127,18 @@ spec:
                   memory: 1Gi
 
               securityContext:
+                # Runs as root ON PURPOSE, and this is the whole finding: the
+                # job declared runAsNonRoot/runAsUser 999 while its first
+                # command is `apk add`, which root alone can do. Every
+                # scheduled backup therefore failed — silently, because no
+                # monitoring stack is deployed to notice (audit 2026-09-15,
+                # finding H7). A non-root job would need those tools baked into
+                # a purpose-built backup image; until that exists, running this
+                # short-lived maintenance pod as root is the honest trade, and
+                # it still drops every capability.
                 allowPrivilegeEscalation: false
-                runAsNonRoot: true
-                runAsUser: 999
+                runAsNonRoot: false
+                runAsUser: 0
                 readOnlyRootFilesystem: false
                 capabilities:
                   drop: [ALL]
