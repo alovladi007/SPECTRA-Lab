@@ -34,8 +34,8 @@ const ROWS: Array<[string, string, string]> = [
   ],
   [
     'Supply chain',
-    'Zero HIGH/CRITICAL CVEs in shipped images',
-    'Every release is Trivy-gated in CD; runtime images ship without package managers; SPDX SBOMs are published with each release.',
+    'No known HIGH/CRITICAL CVEs in shipped images',
+    'Every image is Trivy-scanned before it is pushed, so the gate protects the registry and not just the deploy. Base-OS packages are patched at build time, and an SPDX SBOM is published with each release.',
   ],
   [
     'Your infrastructure',
