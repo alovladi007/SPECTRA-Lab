@@ -33,7 +33,7 @@ secretGenerator:
 
   - name: database-credentials
     literals:
-      - postgres-url=postgresql+psycopg://spectra:CHANGE_ME@postgres:5432/spectra
+      - postgres-url=postgresql+psycopg://spectra_app:CHANGE_ME@postgres:5432/spectra
 
   - name: redis-credentials
     literals:

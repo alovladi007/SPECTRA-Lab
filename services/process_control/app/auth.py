@@ -269,12 +269,23 @@ def decode_token(token: str) -> TokenData:
 
     Raises HTTPException(401) if neither path validates.
     """
+    # A refresh token must never authenticate a request (rationale in
+    # services/shared/db/deps.py). The shared-token branch below is wrapped in
+    # a bare `except Exception: pass`, so raising inside it would be silently
+    # swallowed and fall through to the legacy path — record the rejection
+    # here and raise after the branch instead.
+    presented_refresh_token = False
+
     # Primary: canonical shared token.
     try:
         from services.shared.auth.jwt import decode_token as shared_decode
 
         payload = shared_decode(token)
-        sub = payload.get("sub")
+        if payload.get("type") == "refresh":
+            presented_refresh_token = True
+            sub = None
+        else:
+            sub = payload.get("sub")
         if sub:
             raw_role = str(payload.get("role", "viewer")).lower()
             return TokenData(
@@ -287,6 +298,13 @@ def decode_token(token: str) -> TokenData:
     except Exception:
         # Not a valid shared token — fall through to the legacy shape.
         pass
+
+    if presented_refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh tokens cannot be used to authenticate requests",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     # Fallback: legacy process_control token.
     try:
