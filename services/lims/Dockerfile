@@ -6,7 +6,14 @@
 FROM python:3.11-slim
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# `apt-get upgrade` matters: the base image's own packages (perl, libpq5,
+# linux-libc-dev and friends) are what a Trivy scan actually flags. Six weeks
+# after v0.1.0 shipped "zero HIGH/CRITICAL", the same images carried 12
+# CRITICAL + 200 HIGH — every one of them FIXABLE, i.e. a patched Debian
+# package already existed. The web image has always done this (apk upgrade);
+# the backend images never did (audit 2026-09-15, finding H3).
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
         build-essential \
         libpq-dev \
         curl \

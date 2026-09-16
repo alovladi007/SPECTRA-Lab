@@ -66,3 +66,6 @@ htmlcov/
 apps/web/test-results/
 apps/web/playwright-report/
 celerybeat-schedule
+
+# Per-developer local compose overrides (port collisions etc.)
+docker-compose.override.yml

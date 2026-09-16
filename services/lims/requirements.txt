@@ -52,10 +52,15 @@ opentelemetry-exporter-otlp>=1.25.0
 opentelemetry-instrumentation-fastapi>=0.46b0
 opentelemetry-instrumentation-sqlalchemy>=0.46b0
 
-# CVE hygiene (v0.1.0 Trivy gate): pinned alongside the jose 3.5
-# upgrade; 44.0.1 carries the CVE-2024-12797 fix and ships working
-# wheels on every platform we build for.
-cryptography==48.0.1
+# CVE hygiene (Trivy gate): 50.x is the floor that clears both
+# CVE-2026-69247 (PKCS#7 EnvelopedData Bleichenbacher oracle, fixed in
+# 50.0.0) and CVE-2026-69249 (exponential cert path-building, fixed in
+# 49.0.0). These were the only HIGH findings left in the backend images
+# once the base OS was patched (audit 2026-09-15, finding H3).
+# 50.x publishes no x86_64 macOS wheel: on an Intel Mac pip falls back to
+# a source build needing a working OpenSSL toolchain. Linux — containers,
+# CI, production — uses the manylinux wheel and is unaffected.
+cryptography==50.0.1
 msgpack>=1.2.1
 # something in the dependency tree downgrades setuptools below the
 # CVE-2025-47273 fix; pin the floor explicitly.
