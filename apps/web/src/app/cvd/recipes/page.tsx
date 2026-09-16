@@ -110,67 +110,9 @@ export default function CVDRecipesPage() {
     }
   };
 
-  // Mock data for demonstration
-  const mockRecipes: Recipe[] = recipes || [
-    {
-      id: "1",
-      name: "Si3N4 Standard",
-      description: "Standard silicon nitride deposition",
-      mode: "thermal",
-      temperature_c: 800,
-      pressure_torr: 0.5,
-      precursor_flow_sccm: 80,
-      carrier_gas_flow_sccm: 500,
-      film_material: "Si3N4",
-      target_thickness_nm: 100,
-      target_stress_mpa: -200,
-      target_adhesion_class: "excellent",
-      expected_thickness_range: [95, 105],
-      expected_stress_range: [-250, -150],
-      expected_adhesion_score: 88,
-      total_runs: 145,
-      last_used: "2025-11-14T10:30:00",
-    },
-    {
-      id: "2",
-      name: "TiN Barrier Layer",
-      description: "Titanium nitride barrier for Cu metallization",
-      mode: "plasma",
-      temperature_c: 350,
-      pressure_torr: 5.0,
-      precursor_flow_sccm: 50,
-      carrier_gas_flow_sccm: 500,
-      rf_power_w: 100,
-      film_material: "TiN",
-      target_thickness_nm: 20,
-      target_stress_mpa: -100,
-      target_adhesion_class: "excellent",
-      expected_thickness_range: [18, 22],
-      expected_stress_range: [-150, -50],
-      expected_adhesion_score: 92,
-      total_runs: 89,
-      last_used: "2025-11-13T15:20:00",
-    },
-    {
-      id: "3",
-      name: "W Fill",
-      description: "Tungsten fill for vias and contacts",
-      mode: "thermal",
-      temperature_c: 400,
-      pressure_torr: 80.0,
-      precursor_flow_sccm: 100,
-      carrier_gas_flow_sccm: 1000,
-      film_material: "W",
-      target_thickness_nm: 200,
-      target_stress_mpa: 150,
-      target_adhesion_class: "good",
-      expected_thickness_range: [190, 210],
-      expected_stress_range: [100, 200],
-      expected_adhesion_score: 75,
-      total_runs: 67,
-      last_used: "2025-11-12T09:45:00",
-    },
-  ];
+  // `recipes || [ …fabricated recipes… ]` showed invented recipes whenever
+  // the query was empty (audit 2026-09-15, finding H2).
+  const recipeList: Recipe[] = recipes ?? [];
 
   if (isLoading) {
     return (
@@ -199,7 +141,7 @@ export default function CVDRecipesPage() {
       {/* Recipe Table */}
       <Card>
         <CardHeader>
-          <CardTitle>All Recipes ({mockRecipes.length})</CardTitle>
+          <CardTitle>All Recipes ({recipeList.length})</CardTitle>
           <CardDescription>
             Recipes with target thickness, stress, and adhesion specifications
           </CardDescription>
@@ -220,7 +162,7 @@ export default function CVDRecipesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {mockRecipes.map((recipe) => (
+              {recipeList.map((recipe) => (
                 <TableRow key={recipe.id} className="cursor-pointer hover:bg-muted/50">
                   <TableCell className="font-medium">
                     <div>
@@ -339,9 +281,14 @@ function RecipeEditorDialog({
         (params.target_stress_mpa || -200) - stressVariation,
         (params.target_stress_mpa || -200) + stressVariation,
       ] as [number, number],
-      adhesion: 85 + Math.random() * 10,
+      // Adhesion and uniformity were `85 + Math.random() * 10` and
+      // `2 + Math.random() * 2` — random numbers presented as predicted
+      // process windows, re-rolled on every keystroke. There is no model
+      // behind them, so they are reported as unavailable rather than
+      // invented (audit 2026-09-15, finding H2).
+      adhesion: null as number | null,
       deposition_rate: 50 + (params.temperature_c || 800) * 0.05,
-      uniformity: 2 + Math.random() * 2,
+      uniformity: null as number | null,
     };
   };
 
@@ -552,9 +499,13 @@ function RecipeEditorDialog({
                   <div className="space-y-1">
                     <Label className="text-xs">Expected Adhesion Score</Label>
                     <div className="text-2xl font-bold">
-                      {expectedWindows.adhesion.toFixed(1)}/100
+                      {expectedWindows.adhesion === null
+                        ? "—"
+                        : `${expectedWindows.adhesion.toFixed(1)}/100`}
                     </div>
-                    <AdhesionChip score={expectedWindows.adhesion} size="sm" />
+                    {expectedWindows.adhesion !== null && (
+                      <AdhesionChip score={expectedWindows.adhesion} size="sm" />
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -567,10 +518,18 @@ function RecipeEditorDialog({
                   <div className="space-y-1">
                     <Label className="text-xs">WIW Uniformity</Label>
                     <div className="text-2xl font-bold">
-                      ±{expectedWindows.uniformity.toFixed(2)}%
+                      {expectedWindows.uniformity === null
+                        ? "—"
+                        : `±${expectedWindows.uniformity.toFixed(2)}%`}
                     </div>
-                    <div className="text-xs text-green-600">
-                      {expectedWindows.uniformity < 2 ? "Excellent" : expectedWindows.uniformity < 5 ? "Good" : "Fair"}
+                    <div className="text-xs text-muted-foreground">
+                      {expectedWindows.uniformity === null
+                        ? "Not predicted"
+                        : expectedWindows.uniformity < 2
+                          ? "Excellent"
+                          : expectedWindows.uniformity < 5
+                            ? "Good"
+                            : "Fair"}
                     </div>
                   </div>
                 </div>
