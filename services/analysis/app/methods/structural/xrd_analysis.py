@@ -594,10 +594,15 @@ class XRDAnalyzer:
 
             if ref_peak:
                 # Calculate strain
-                delta_2theta = peak.position - ref_peak["position"]
+                # Δ2θ must be in RADIANS here. It was fed in degrees while
+                # cot(θ) is dimensionless, so every strain — and the stress
+                # derived from it — came out 180/π ≈ 57.3x too large
+                # (audit 2026-09-15, finding H6).
+                delta_2theta = np.radians(peak.position - ref_peak["position"])
                 theta_rad = np.radians(peak.position / 2)
 
                 if np.tan(theta_rad) != 0:
+                    # ε = -(Δ2θ / 2) · cot(θ)   (differential Bragg)
                     strain = -delta_2theta * np.cos(theta_rad) / np.sin(theta_rad) / 2
                     strains.append(strain)
 
