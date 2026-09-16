@@ -84,6 +84,19 @@ def get_current_user_optional(
         from services.shared.auth.jwt import decode_token
 
         payload = decode_token(credentials.credentials)
+
+        # A refresh token is a 7-day credential whose only job is minting new
+        # access tokens at /api/auth/refresh. Without this guard it
+        # authenticates like an access token on every endpoint in all three
+        # services, nullifying the 15-minute access window the revocation
+        # design rests on. Access tokens carry no `type` claim and OIDC
+        # tokens carry their provider's, so this denies the one type that
+        # must never authenticate rather than requiring a specific value.
+        # This variant's contract is "None when not authenticated", so a
+        # refresh token is treated as anonymous rather than an error.
+        if payload.get("type") == "refresh":
+            return None
+
         user_id: str = payload.get("sub")
         if user_id is None:
             return None
@@ -132,6 +145,21 @@ def get_current_user(
         from services.shared.auth.jwt import decode_token
 
         payload = decode_token(credentials.credentials)
+
+        # A refresh token is a 7-day credential whose only job is minting new
+        # access tokens at /api/auth/refresh. Without this guard it
+        # authenticates like an access token on every endpoint in all three
+        # services, nullifying the 15-minute access window the revocation
+        # design rests on. Access tokens carry no `type` claim and OIDC
+        # tokens carry their provider's, so this denies the one type that
+        # must never authenticate rather than requiring a specific value.
+        if payload.get("type") == "refresh":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Refresh tokens cannot be used to authenticate requests",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
         user_id: str = payload.get("sub")
         if user_id is None:
             raise HTTPException(

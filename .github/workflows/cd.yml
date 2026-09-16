@@ -97,23 +97,30 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: Build and push
-        id: build
+      # Build LOCALLY first. This used to be a single `push: true` step with
+      # the Trivy gate after it, so a failing image was already published to
+      # GHCR and tagged `latest` before the gate fired — the gate protected the
+      # deploy but not the registry (audit 2026-09-15, finding H5). Scanning a
+      # locally-loaded image means nothing vulnerable reaches the registry at
+      # all. The push below re-uses the same build cache, so it is a fast
+      # re-tag rather than a second build.
+      - name: Build (local, not pushed)
+        id: build_local
         uses: docker/build-push-action@v5
         with:
           context: ${{ matrix.service.context }}
           file: ${{ matrix.service.dockerfile }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          push: false
+          load: true
+          tags: ${{ matrix.service.name }}:scan
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.service.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service.name }}
-          provenance: true
 
-      - name: Trivy vulnerability scan
+      - name: Trivy vulnerability scan (gates the push)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.service.name }}@${{ steps.build.outputs.digest }}
+          image-ref: ${{ matrix.service.name }}:scan
           format: sarif
           output: trivy-${{ matrix.service.name }}.sarif
           severity: HIGH,CRITICAL
@@ -130,6 +137,19 @@ jobs:
         with:
           sarif_file: trivy-${{ matrix.service.name }}.sarif
           category: trivy-${{ matrix.service.name }}
+
+      # Only now — the image has passed the HIGH/CRITICAL gate above.
+      - name: Push (only after the scan passes)
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ matrix.service.context }}
+          file: ${{ matrix.service.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service.name }}
+          provenance: true
 
       - name: Generate + attach SBOM
         uses: anchore/sbom-action@v0

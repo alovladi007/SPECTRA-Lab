@@ -20,6 +20,8 @@ from scipy.signal import find_peaks
 from scipy.integrate import trapezoid as trapz  # scipy>=1.14 removed the `trapz` alias
 from scipy.special import wofz
 import warnings
+from fastapi import Depends, status
+from services.shared.db.deps import get_current_user
 
 warnings.filterwarnings("ignore")
 
@@ -826,78 +828,55 @@ class XRFAnalysisRequest(BaseModel):
     threshold: float = 100.0
 
 
+# ---------------------------------------------------------------------------
+# Audit 2026-09-15, finding C3.
+#
+# These /analyze endpoints accepted an identifier for a stored measurement,
+# ignored it completely, and ran real analysis math over a HARDCODED synthetic
+# profile — then returned {"status": "success"} with no indication the data was
+# invented. A request for a profile that does not exist returned a confident
+# result instead of a 404, and because the numbers came from real physics over
+# fake input they were self-consistent and undetectable as fabricated.
+#
+# There is no measurement-loading pipeline behind them yet, so the honest
+# answer is 501: the platform's convention is a truthful error over a
+# plausible-looking number. The labelled simulators remain available at
+# /api/simulator/* for anyone who explicitly wants synthetic spectra.
+# ---------------------------------------------------------------------------
+_PIPELINE_NOT_WIRED = (
+    "{method} analysis is not wired to a measurement store yet: there is no "
+    "pipeline that can load the requested profile, so no real result can be "
+    "produced. This endpoint previously returned analysis of hardcoded "
+    "synthetic data, which is worse than an error. For explicitly synthetic "
+    "spectra use GET /api/simulator/{sim} instead."
+)
+
+
+def _not_wired(method: str, sim: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail=_PIPELINE_NOT_WIRED.format(method=method, sim=sim),
+    )
+
+
 @app.post("/api/xps/analyze")
-async def analyze_xps(request: XPSAnalysisRequest):
-    """Analyze XPS spectrum with peak fitting and quantification"""
-    try:
-        # Generate test spectrum
-        spectrum = simulator.simulate_xps_spectrum(element="Si", orbital="2p", peak_position=99.0)
+async def analyze_xps(request: XPSAnalysisRequest, current_user=Depends(get_current_user)):
+    """XPS analysis — not wired to a measurement store (audit C3).
 
-        # Background subtraction
-        if request.background_type == "shirley":
-            background = xps_analyzer.shirley_background(spectrum)
-        else:
-            background = np.zeros_like(spectrum.intensity)
-
-        # Fit peaks
-        peaks = xps_analyzer.fit_multiple_peaks(
-            spectrum, request.peak_positions, background=background
-        )
-
-        # Assign elements
-        for i, peak in enumerate(peaks):
-            peak.element = "Si"
-            peak.orbital = "2p"
-
-        # Quantify
-        quant = xps_analyzer.quantify(peaks)
-
-        return {
-            "status": "success",
-            "peaks": [
-                {
-                    "position": p.position,
-                    "area": p.area,
-                    "fwhm": p.fwhm,
-                    "height": p.height,
-                    "element": p.element,
-                }
-                for p in peaks
-            ],
-            "composition": quant.composition,
-            "uncertainty": quant.uncertainty,
-        }
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    Authenticated so it cannot be used as an anonymous compute sink, and
+    honest about the missing pipeline rather than fabricating a result.
+    """
+    raise _not_wired("XPS", "xps")
 
 
 @app.post("/api/xrf/analyze")
-async def analyze_xrf(request: XRFAnalysisRequest):
-    """Analyze XRF spectrum with element identification"""
-    try:
-        # Generate test spectrum
-        spectrum = simulator.simulate_xrf_spectrum(elements=["Ti", "Cu"], concentrations=[60, 40])
+async def analyze_xrf(request: XRFAnalysisRequest, current_user=Depends(get_current_user)):
+    """XRF analysis — not wired to a measurement store (audit C3).
 
-        # Identify peaks
-        peaks = xrf_analyzer.identify_peaks(spectrum, threshold=request.threshold)
-
-        # Quantify
-        quant = xrf_analyzer.fundamental_parameters(peaks)
-
-        return {
-            "status": "success",
-            "identified_peaks": [
-                {"energy": p.energy, "element": p.element, "line": p.line, "intensity": p.intensity}
-                for p in peaks
-            ],
-            "composition": quant.composition,
-            "uncertainty": quant.uncertainty,
-            "method": quant.method,
-        }
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    Authenticated so it cannot be used as an anonymous compute sink, and
+    honest about the missing pipeline rather than fabricating a result.
+    """
+    raise _not_wired("XRF", "xrf")
 
 
 @app.get("/api/simulator/xps")
