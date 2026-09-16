@@ -22,6 +22,8 @@ from scipy.signal import find_peaks
 from scipy.integrate import trapezoid as trapz  # scipy>=1.14 removed the `trapz` alias
 from scipy.ndimage import gaussian_filter1d
 import warnings
+from fastapi import Depends, status
+from services.shared.db.deps import get_current_user
 
 warnings.filterwarnings("ignore")
 
@@ -1526,167 +1528,75 @@ class NAAAnalysisRequest(BaseModel):
     element: str
 
 
+# ---------------------------------------------------------------------------
+# Audit 2026-09-15, finding C3.
+#
+# These /analyze endpoints accepted an identifier for a stored measurement,
+# ignored it completely, and ran real analysis math over a HARDCODED synthetic
+# profile — then returned {"status": "success"} with no indication the data was
+# invented. A request for a profile that does not exist returned a confident
+# result instead of a 404, and because the numbers came from real physics over
+# fake input they were self-consistent and undetectable as fabricated.
+#
+# There is no measurement-loading pipeline behind them yet, so the honest
+# answer is 501: the platform's convention is a truthful error over a
+# plausible-looking number. The labelled simulators remain available at
+# /api/simulator/* for anyone who explicitly wants synthetic spectra.
+# ---------------------------------------------------------------------------
+_PIPELINE_NOT_WIRED = (
+    "{method} analysis is not wired to a measurement store yet: there is no "
+    "pipeline that can load the requested profile, so no real result can be "
+    "produced. This endpoint previously returned analysis of hardcoded "
+    "synthetic data, which is worse than an error. For explicitly synthetic "
+    "spectra use GET /api/simulator/{sim} instead."
+)
+
+
+def _not_wired(method: str, sim: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail=_PIPELINE_NOT_WIRED.format(method=method, sim=sim),
+    )
+
+
 @app.post("/api/sims/analyze")
-async def analyze_sims(request: SIMSAnalysisRequest):
-    """Analyze SIMS depth profile"""
-    try:
-        # In production, load profile from database
-        # For demo, create test data
-        profile = simulator.simulate_sims_profile(
-            element="B", matrix="Si", peak_depth=100, dose=1e15
-        )
+async def analyze_sims(request: SIMSAnalysisRequest, current_user=Depends(get_current_user)):
+    """SIMS analysis — not wired to a measurement store (audit C3).
 
-        # Convert time to depth
-        depth = sims_analyzer.convert_time_to_depth(profile)
-        profile.depth = depth
-
-        # Quantify
-        method = MatrixEffect[request.method]
-        concentration = sims_analyzer.quantify_profile(profile, method=method)
-        profile.concentration = concentration
-
-        # Find interfaces
-        interfaces = sims_analyzer.find_interfaces(profile)
-
-        # Calculate dose
-        dose = sims_analyzer.calculate_dose(profile)
-
-        # Detection limit
-        det_limit = sims_analyzer.estimate_detection_limit(profile)
-
-        return {
-            "status": "success",
-            "depth": depth.tolist(),
-            "concentration": concentration.tolist(),
-            "interfaces": interfaces,
-            "total_dose": dose,
-            "detection_limit": det_limit,
-            "metadata": profile.metadata,
-        }
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    Authenticated so it cannot be used as an anonymous compute sink, and
+    honest about the missing pipeline rather than fabricating a result.
+    """
+    raise _not_wired("SIMS", "sims")
 
 
 @app.post("/api/rbs/analyze")
-async def analyze_rbs(request: RBSAnalysisRequest):
-    """Analyze RBS spectrum"""
-    try:
-        # Create test spectrum
-        test_layers = [("Hf", 0.5, 20), ("O", 0.5, 20)]
-        spectrum = simulator.simulate_rbs_spectrum(test_layers, substrate="Si")
+async def analyze_rbs(request: RBSAnalysisRequest, current_user=Depends(get_current_user)):
+    """RBS analysis — not wired to a measurement store (audit C3).
 
-        # Parse layer guess from request
-        initial_layers = []
-        for layer_dict in request.layers:
-            initial_layers.append(
-                RBSLayer(
-                    element=layer_dict["element"],
-                    atomic_fraction=layer_dict["fraction"],
-                    thickness=layer_dict["thickness"],
-                )
-            )
-
-        # Fit spectrum
-        result = rbs_analyzer.fit_spectrum(
-            spectrum,
-            initial_layers,
-            fit_range=request.fit_range,
-            fix_composition=request.fix_composition,
-        )
-
-        # Format results
-        fitted_layers = []
-        for layer in result.layers:
-            fitted_layers.append(
-                {
-                    "element": layer.element,
-                    "atomic_fraction": layer.atomic_fraction,
-                    "thickness": layer.thickness,
-                    "thickness_nm": layer.thickness_nm(),
-                }
-            )
-
-        return {
-            "status": "success",
-            "fitted_layers": fitted_layers,
-            "simulated_spectrum": result.simulated_spectrum.tolist(),
-            "chi_squared": result.chi_squared,
-            "r_factor": result.r_factor,
-            "metadata": result.metadata,
-        }
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    Authenticated so it cannot be used as an anonymous compute sink, and
+    honest about the missing pipeline rather than fabricating a result.
+    """
+    raise _not_wired("RBS", "rbs")
 
 
 @app.post("/api/naa/analyze")
-async def analyze_naa(request: NAAAnalysisRequest):
-    """Analyze NAA data using comparator method"""
-    try:
-        # Create test decay curves
-        sample_curve = simulator.simulate_naa_decay(element=request.element, initial_activity=5000)
-        standard_curve = simulator.simulate_naa_decay(
-            element=request.element, initial_activity=10000
-        )
+async def analyze_naa(request: NAAAnalysisRequest, current_user=Depends(get_current_user)):
+    """NAA analysis — not wired to a measurement store (audit C3).
 
-        # Quantify using comparator method
-        result = naa_analyzer.comparator_method(
-            sample_curve,
-            standard_curve,
-            request.standard_mass,
-            request.sample_mass,
-            request.standard_concentration,
-            request.element,
-        )
-
-        return {
-            "status": "success",
-            "element": result.element,
-            "concentration": result.concentration,
-            "uncertainty": result.uncertainty,
-            "detection_limit": result.detection_limit,
-            "isotope": result.isotope,
-            "activity": result.activity,
-            "metadata": result.metadata,
-        }
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    Authenticated so it cannot be used as an anonymous compute sink, and
+    honest about the missing pipeline rather than fabricating a result.
+    """
+    raise _not_wired("NAA", "naa")
 
 
 @app.post("/api/etch/analyze")
-async def analyze_etch():
-    """Analyze chemical etch loading effects"""
-    try:
-        # Create test etch profile
-        profile = simulator.simulate_etch_profile(model="linear", nominal_rate=100, alpha=0.3)
+async def analyze_etch(current_user=Depends(get_current_user)):
+    """Chemical etch analysis — not wired to a measurement store (audit C3).
 
-        # Fit loading effect
-        loading = etch_analyzer.fit_loading_effect(profile, model="linear")
-
-        # Calculate uniformity (for spatial case)
-        uniformity = etch_analyzer.calculate_uniformity(profile)
-
-        return {
-            "status": "success",
-            "loading_effect": {
-                "nominal_rate": loading.nominal_rate,
-                "max_reduction": loading.max_reduction,
-                "critical_density": loading.critical_density,
-                "model": loading.model_type,
-                "r_squared": loading.r_squared,
-                "coefficients": loading.coefficients,
-            },
-            "uniformity": uniformity,
-            "profile": {
-                "pattern_density": profile.pattern_density.tolist(),
-                "etch_rate": profile.etch_rate.tolist(),
-            },
-        }
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    Authenticated so it cannot be used as an anonymous compute sink, and
+    honest about the missing pipeline rather than fabricating a result.
+    """
+    raise _not_wired("Chemical etch", "sims")
 
 
 @app.get("/api/simulator/sims")
