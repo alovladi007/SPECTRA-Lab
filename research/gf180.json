@@ -1,0 +1,38 @@
+{
+  "LICENSE": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/LICENSE",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "design.ngspice": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/design.ngspice",
+    "sha256": "8d9721a5bf8f079d3fddbd03339af9a0c84d4feb06db8e06465fbd02c7500508"
+  },
+  "models_regression.py": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/regression/mos_iv_vgs/models_regression.py",
+    "sha256": "e71528011944a80bb3b76fd1b93b114dfed439327c315f708fe80d6a7984ae81"
+  },
+  "nmos_3p3_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/nmos_3p3_iv.nl_out.xlsx",
+    "sha256": "d122c5eda7a6e69a67d16eba4e5d2056efbed26110881b0fdb68334500c0d18a"
+  },
+  "nmos_6p0_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/nmos_6p0_iv.nl_out.xlsx",
+    "sha256": "c6ec44a9e1ec4e200998f4e0a17785e3783ff789b46e251f88354147da3a459f"
+  },
+  "nmos_6p0_nat_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/nmos_6p0_nat_iv.nl_out.xlsx",
+    "sha256": "1c056342eb270919a499346e128f1a77ffbbf087fd16c768175af046f3378b22"
+  },
+  "pmos_3p3_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/pmos_3p3_iv.nl_out.xlsx",
+    "sha256": "8d4a23f6f4badb0c583dbc7490af0fa1872edca42ca12977d004e98716c8ef30"
+  },
+  "pmos_6p0_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/pmos_6p0_iv.nl_out.xlsx",
+    "sha256": "6da92b96eb1259b2f53741615baa7fa7f12646f55065657a6d2a27c7a13fefd1"
+  },
+  "sm141064.ngspice": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/sm141064.ngspice",
+    "sha256": "73fc67d38747d95ce03f3c2ba5f0a25c98f56a293363a9df4c971a3a28a3dcda"
+  }
+}
