@@ -4,6 +4,12 @@ A semiconductor characterization and manufacturing-execution platform. Combines 
 
 > **Project status (2026-08-04): production-ready.** The remediation pass, the production-completion plan (Phases 0–6), and the account-lifecycle phase are all complete and merged. [Release v0.1.0](https://github.com/alovladi007/SPECTRA-Lab/releases/tag/v0.1.0) exists with all four service images built, Trivy-scanned to **zero HIGH/CRITICAL findings**, and pushed to ghcr by the tag-triggered CD pipeline; the Kubernetes manifests deploy every workload (services, celery workers, MinIO, Postgres, redis, backups) and are render-validated in CI. What stands between this repo and a live deployment is provisioning only — a cluster, a domain, and secret values — with the exact sequence in [`docs/deployment/PRODUCTION_RUNBOOK.md`](docs/deployment/PRODUCTION_RUNBOOK.md) and one-command helpers in [`scripts/provision/`](scripts/provision/).
 
+## Semiconductor research studio
+
+Visit **Dashboard → Research studio** at `/dashboard/research` after signing in. This research branch adds a read-only analysis API, thirteen work areas, tested local exports and a portable edition. The historical deployment status above covers the earlier release. These new calculations, models and workflows are experimental.
+
+[Run, validate and reproduce the studio](research/README.md) · [Read the engineering review and research findings](docs/SPECTRA-Research-Report.md)
+
 ## Architecture
 
 ```

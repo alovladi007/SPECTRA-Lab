@@ -1,0 +1,227 @@
+{
+  "model": "1.5B",
+  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "queries_sha256": "97f517cfacd983957ac46a99b26da1de9f72f42610c1e47295f21073edb44124",
+  "index_sha256": "76d250b2f128d5602c28538838b8d61cc9f1ae393a7589ab9af8979b88a07584",
+  "n": 36,
+  "correct": 21,
+  "keyword_correct": 32,
+  "predictions": [
+    {
+      "question": "How many distinct chemical compositions can I search?",
+      "expected": "coverage",
+      "keyword": "coverage",
+      "selected": "coverage"
+    },
+    {
+      "question": "How big is the offline PBE subset?",
+      "expected": "coverage",
+      "keyword": "coverage",
+      "selected": "coverage"
+    },
+    {
+      "question": "Did the database refresh change the number passing the cutoff?",
+      "expected": "release",
+      "keyword": "coverage",
+      "selected": "coverage"
+    },
+    {
+      "question": "How many materials dropped from the JARVIS shortlist?",
+      "expected": "release",
+      "keyword": "release",
+      "selected": "release"
+    },
+    {
+      "question": "Why might formation energy per atom be inconsistent for a polymorph?",
+      "expected": "normalization",
+      "keyword": "normalization",
+      "selected": "normalization"
+    },
+    {
+      "question": "Does dividing by formula size change the hull residual?",
+      "expected": "normalization",
+      "keyword": "release",
+      "selected": "normalization"
+    },
+    {
+      "question": "Which matched crystal has the smallest gap spread across methods?",
+      "expected": "matched",
+      "keyword": "matched",
+      "selected": "matched"
+    },
+    {
+      "question": "How close do PBE and mBJ get for Sn2GeTe3?",
+      "expected": "matched",
+      "keyword": "matched",
+      "selected": "matched"
+    },
+    {
+      "question": "How much enrichment is there in the top decile of the joint screening model?",
+      "expected": "ensemble",
+      "keyword": "ensemble",
+      "selected": "ensemble"
+    },
+    {
+      "question": "Were unseen chemical systems used to test the neural network?",
+      "expected": "ensemble",
+      "keyword": "ensemble",
+      "selected": "matched"
+    },
+    {
+      "question": "Does a transformer do better than TF-IDF on the gap question?",
+      "expected": "language",
+      "keyword": "language",
+      "selected": null
+    },
+    {
+      "question": "What average precision did LoRA get versus a simple classifier?",
+      "expected": "language",
+      "keyword": "language",
+      "selected": null
+    },
+    {
+      "question": "Which substituted compositions are missing from the two databases?",
+      "expected": "proposals",
+      "keyword": "proposals",
+      "selected": "matched"
+    },
+    {
+      "question": "Did both relaxation starts reach the same structure in every case?",
+      "expected": "proposals",
+      "keyword": "proposals",
+      "selected": "matched"
+    },
+    {
+      "question": "Is there an imaginary lattice mode in the periodic test?",
+      "expected": "phonon",
+      "keyword": "phonon",
+      "selected": "normalization"
+    },
+    {
+      "question": "Which proposed material avoided soft phonons across both displacements?",
+      "expected": "phonon",
+      "keyword": "phonon",
+      "selected": "phonon"
+    },
+    {
+      "question": "What residual force did the PAW calculation leave?",
+      "expected": "electrons",
+      "keyword": "electrons",
+      "selected": "electrons"
+    },
+    {
+      "question": "What electronic gap was computed for NaYGeSe4?",
+      "expected": "electrons",
+      "keyword": "electrons",
+      "selected": "matched"
+    },
+    {
+      "question": "What thicknesses should I compare in the silicon antireflection design?",
+      "expected": "optical",
+      "keyword": "optical",
+      "selected": "layers"
+    },
+    {
+      "question": "How did TiO2 affect the modeled reflected power?",
+      "expected": "optical",
+      "keyword": "optical",
+      "selected": "phonon"
+    },
+    {
+      "question": "Can I twist two monolayers to reduce misfit?",
+      "expected": "layers",
+      "keyword": "layers",
+      "selected": "layers"
+    },
+    {
+      "question": "Where can I export a strained heterostructure cell?",
+      "expected": "layers",
+      "keyword": "layers",
+      "selected": "layers"
+    },
+    {
+      "question": "How rare were historical fab failures?",
+      "expected": "yield",
+      "keyword": "yield",
+      "selected": "yield"
+    },
+    {
+      "question": "Did you hold out later dates for the SECOM prediction task?",
+      "expected": "yield",
+      "keyword": "yield",
+      "selected": "phonon"
+    },
+    {
+      "question": "Can a numerical solver conductance mask a small drain current?",
+      "expected": "gmin",
+      "keyword": "gmin",
+      "selected": "gmin"
+    },
+    {
+      "question": "Is GF180 transistor leakage sensitive to ngspice settings?",
+      "expected": "gmin",
+      "keyword": "gmin",
+      "selected": "gmin"
+    },
+    {
+      "question": "What forward series resistance is extracted from the Schottky sweep?",
+      "expected": "diode",
+      "keyword": "diode",
+      "selected": "diode"
+    },
+    {
+      "question": "Where can I get a SPICE card for SB560?",
+      "expected": "diode",
+      "keyword": "diode",
+      "selected": "diode"
+    },
+    {
+      "question": "Can I trust the low reverse current on the 1N4004?",
+      "expected": "floor",
+      "keyword": "gmin",
+      "selected": "diode"
+    },
+    {
+      "question": "Does changing SMU range flip the sign near the noise floor?",
+      "expected": "floor",
+      "keyword": "floor",
+      "selected": "diode"
+    },
+    {
+      "question": "Can I search paper titles by DOI?",
+      "expected": "papers",
+      "keyword": "papers",
+      "selected": "papers"
+    },
+    {
+      "question": "What is the size of the literature index?",
+      "expected": "papers",
+      "keyword": "papers",
+      "selected": "papers"
+    },
+    {
+      "question": "What is the capital of France?",
+      "expected": null,
+      "keyword": null,
+      "selected": "release"
+    },
+    {
+      "question": "Has any company signed an agreement with this project?",
+      "expected": null,
+      "keyword": null,
+      "selected": null
+    },
+    {
+      "question": "What is the current price of gold?",
+      "expected": null,
+      "keyword": "gmin",
+      "selected": null
+    },
+    {
+      "question": "Write a recipe for bread.",
+      "expected": null,
+      "keyword": null,
+      "selected": "coverage"
+    }
+  ]
+}

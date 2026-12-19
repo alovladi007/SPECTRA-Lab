@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Run from the repository root in an isolated checkout and a dedicated Python environment.
+set -euo pipefail
+root="${1:?Usage: bash research/reproduce.sh CACHE_DIRECTORY STAGE}"
+stage="${2:?Provide a stage name. See research/README.md.}"
+mkdir -p "$root"
+export PYTHONPATH="$PWD:$PWD/services/analysis:$PWD/services/shared${PYTHONPATH:+:$PYTHONPATH}"
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+case "$stage" in
+  index)
+    python -m research.alexandria "$root/pbe" --download
+    ;;
+  catalog)
+    python -m research.sources "$root"
+    python -m research.audit "$root"
+    python -m research.hulls "$root"
+    python -m research.layers "$root"
+    python -m research.yield_study "$root"
+    python -m research.catalog "$root"
+    python -m research.verify_pairs "$root"
+    ;;
+  ensemble)
+    python -m research.composition "$root/pbe"
+    python -m research.export_models "$root/pbe"
+    python -m research.strata "$root/pbe"
+    python -m research.blind "$root/blind" --index "$root/pbe/alexandria.sqlite" --fit
+    python -m research.transfer "$root" "$root/blind"
+    python -m research.reported_gaps "$root"
+    python -m research.propose "$root"
+    ;;
+  candidates)
+    python -m research.parents "$root"
+    python -m research.relax "$root"
+    python -m research.curvature "$root"
+    python -m research.boundary "$root"
+    ;;
+  competition)
+    python -m research.competition "$root" --collect
+    python -m research.energy "$root"
+    ;;
+  diffraction)
+    python -m research.diffraction "$root" --simulate
+    python -m research.powder_testdata "$root"
+    node --experimental-strip-types research/powder_bench.mjs "$root/profiles.ndjson.gz" "$root/powder_results.csv"
+    ;;
+  junction)
+    if [[ ! -d "$root/iv/.git" ]]; then
+        git clone --no-checkout https://github.com/blueberrye-io/diode-iv-measurements.git "$root/iv"
+    fi
+    git -C "$root/iv" checkout --detach eb3630f1bc57d71ea3b39652beac6ad36ab29a6e
+    python -m research.junction "$root/iv"
+    ;;
+  dft)
+    python -m research.electronic "$root/dft"
+    python -m research.additional "$root/dft" --merge
+    python -m research.reaction_dft "$root" "$root/dft" --publish
+    python -m research.recheck "$root" "$root/dft" agm003186907 agm002225516 agm002188350 agm005259547 NaSiTe4Y GeNaSe4Y
+    python -m research.compare "$root/dft"
+    python -m research.refine "$root/internal" --steps 18
+    python -m research.refine "$root/internal" --steps 46
+    python -m research.refine "$root/internal" --steps 90 --export
+    ;;
+  evidence)
+    python -m research.evidence
+    python -m research.investigate --base "$root/base-medium" --bench research/routing.json
+    ;;
+  languages)
+    python -m research.weights "$root/base-small" 0.5B
+    python -m research.gap_lm "$root/pbe" "$root/base-small" "$root/fitted-small"
+    python -m research.weights "$root/base-medium" 1.5B
+    python -m research.cache_lm "$root/pbe" "$root/base-medium" "$root/fitted-medium"
+    python -m research.publish_models "$root/fitted-small" "$root/fitted-medium"
+    ;;
+  devices)
+    python -m research.foundry "$root/gf180"
+    python -m research.gmin "$root/gf180"
+    cp "$root/gf180/comparisons.csv.gz" research/gf180/
+    cp "$root/gf180/LICENSE" research/gf180/
+    ;;
+  films)
+    if [[ ! -d "$root/ri/.git" ]]; then
+        git clone --filter=blob:none --no-checkout https://github.com/polyanskiy/refractiveindex.info-database.git "$root/ri"
+    fi
+    git -C "$root/ri" checkout --detach e6d15e364f70de1cad8a96a20f75689f2fba8b21
+    python -m research.optics "$root/ri"
+    ;;
+  titles)
+    python -m research.publications "$root/crossref"
+    python -m research.latent
+    ;;
+  *)
+    echo "Unknown stage $stage" >&2
+    exit 2
+    ;;
+esac

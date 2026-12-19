@@ -1,0 +1,25 @@
+# Separate regeneration environment, CPython 3.12. Install torch 2.16.0
+# for your hardware first. The recorded runs used the CPU build.
+torch==2.16.0
+numpy==2.3.5
+scipy==1.17.0
+scikit-learn==1.8.0
+pandas==3.1.2
+pymatgen==2026.10.24
+pymatgen-core==2026.12.15
+ase==3.30.0
+chgnet==0.4.2
+openpyxl==3.1.5
+PyYAML==6.0.3
+transformers==4.57.3
+tokenizers==0.22.2
+peft==0.18.0
+accelerate==1.16.0
+safetensors==0.8.0
+rich==15.0.0
+pytest>=8,<10
+playwright==1.53.0
+# Optional local PostgreSQL for the full service smoke test
+pgserver==0.1.4
+# Optional electronic-structure jobs additionally require a working
+# installation of GPAW 25.7.0, gpaw-data 1.2.1, BLAS/LAPACK and libxc.

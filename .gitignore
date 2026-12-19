@@ -69,3 +69,8 @@ celerybeat-schedule
 
 # Per-developer local compose overrides (port collisions etc.)
 docker-compose.override.yml
+
+# Reproducible local research data and offline export
+/data-local/
+/SPECTRA-Alexandria-PBE.tar.xz
+/SPECTRA-Studio.html
