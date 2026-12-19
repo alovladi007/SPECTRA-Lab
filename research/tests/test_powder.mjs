@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {
-  readScan,
+  parseScan,
   traceCsv,
   solve,
   synthetic,
@@ -25,7 +25,7 @@ for (const [a, b, portion, shift] of [
   ['Cu2O', 'GaN', 0.4, -0.05],
 ]) {
   const raw = synthetic(data, a, b, portion, shift, 0.02)
-  const scan = readScan(traceCsv(raw))
+  const scan = parseScan(traceCsv(raw)).raw
   assert(raw.every((v, i) => Math.abs(v - scan[i]) < 1e-7))
   const { hits, best, gain, fit, y } = solve(data, scan)
   assert.deepEqual(
@@ -47,8 +47,32 @@ for (const bad of [
   raw.slice(0, 80),
   traceCsv(Array(1701).fill(0)),
 ])
-  assert.throws(() => readScan(bad))
+  assert.throws(() => parseScan(bad))
 assert.throws(() => solve(data, Array(1701).fill(0.5)))
 console.log(
   'Diffraction scan parsing, two-phase inversions, shifts and residual checks passed',
 )
+const partial = synthetic(data, 'GaN', 'AlN', 0.3, 0.15, 0.02)
+const restricted = solve(data, partial, 0.1, 6, [160, 1350])
+assert.equal(restricted.best.shift, 3)
+assert.deepEqual(
+  [restricted.best.a, restricted.best.b]
+    .map((i) => data.reference[i][0])
+    .sort(),
+  ['AlN', 'GaN'],
+)
+assert.deepEqual(
+  solve(
+    data,
+    partial.map((v, i) => (i < 160 || i > 1350 ? 1e9 : v)),
+    0.1,
+    6,
+    [160, 1350],
+  ),
+  restricted,
+)
+assert.throws(() => solve(data, partial, 0.1, 6, [0, 500]))
+
+const masked = parseScan(traceCsv(partial, [160, 1350]))
+assert.deepEqual(masked.span, [160, 1350])
+assert.throws(() => parseScan(traceCsv(partial, [160, 750])))

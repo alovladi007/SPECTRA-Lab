@@ -17,6 +17,7 @@ peft==0.18.0
 accelerate==1.16.0
 safetensors==0.8.0
 rich==15.0.0
+stream-unzip==0.0.101
 pytest>=8,<10
 playwright==1.53.0
 # Optional local PostgreSQL for the full service smoke test

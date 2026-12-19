@@ -1,5 +1,13 @@
+import { Measured, Example, Measurements } from './Measured'
 import React, { useMemo, useState } from 'react'
-import { solve, synthetic, readScan, traceCsv, PowderData } from './powderModel'
+import {
+  solve,
+  synthetic,
+  parseScan,
+  Window,
+  traceCsv,
+  PowderData,
+} from './powderModel'
 import { Reference, fmt, pct, Stat, Export, Range, save } from './common'
 
 interface Cohort {
@@ -19,7 +27,7 @@ export interface PowderCheck {
   gain_threshold: number
   score_threshold: number
 }
-function Plot({ y, fit }: { y: number[]; fit: number[] }) {
+function Plot({ y, fit, span }: { y: number[]; fit: number[]; span: Window }) {
   const hi = Math.max(...y, ...fit)
   const points = (a: number[], base: number) =>
     a
@@ -70,6 +78,22 @@ function Plot({ y, fit }: { y: number[]; fit: number[] }) {
         strokeWidth="1.25"
         fill="none"
       />
+      <rect
+        x={52}
+        width={(span[0] / 1700) * 776}
+        y="14"
+        height="290"
+        fill="#e5edf3"
+        opacity=".95"
+      />
+      <rect
+        x={52 + (span[1] / 1700) * 776}
+        width={((1700 - span[1]) / 1700) * 776}
+        y="14"
+        height="290"
+        fill="#e5edf3"
+        opacity=".95"
+      />
       <g fontSize="13" fill="#345065">
         <text x="7" y="20">
           I
@@ -87,33 +111,75 @@ function Plot({ y, fit }: { y: number[]; fit: number[] }) {
 export function Powder({
   data,
   check,
+  measurements,
 }: {
   data: PowderData
   check: PowderCheck
+  measurements: Measurements
 }) {
   const [a, setA] = useState('GaN'),
     [b, setB] = useState('AlN'),
     [fraction, portion] = useState(30),
     [shift, offset] = useState(3),
     [noise, disturb] = useState(2)
-  const [scan, setScan] = useState<number[] | null>(null),
+  const [scan, setScan] = useState<{
+      raw: number[]
+      span: Window
+      example?: Example
+    } | null>(null),
     [message, notice] = useState(''),
     [width, setWidth] = useState(100),
     [maxShift, limit] = useState(6),
     [mixed, pair] = useState(true)
   const raw = useMemo(
     () =>
-      scan ?? synthetic(data, a, b, fraction / 100, shift * 0.05, noise / 100),
+      scan?.raw ??
+      synthetic(data, a, b, fraction / 100, shift * 0.05, noise / 100),
     [scan, data, a, b, fraction, shift, noise],
   )
+  const span = useMemo<Window>(() => scan?.span ?? [0, 1700], [scan])
+  const [mode, selectIndex] = useState('xbandgap')
+  const internal = mode !== 'xbandgap'
+  const source = scan?.example
+  const subset = useMemo(
+    () =>
+      measurements.index.filter(([id, key]) =>
+        mode === 'omit'
+          ? key !== source?.key
+          : mode === 'repeat'
+            ? id !== source?.source
+            : true,
+      ),
+    [measurements, mode, source],
+  )
+  const bank = useMemo<PowderData>(
+    () =>
+      internal
+        ? {
+            ...data,
+            doi: measurements.doi,
+            sha256: measurements.source_sha256,
+            reference: subset.map(([, key, points]) => [key, 0, points]),
+          }
+        : data,
+    [internal, data, measurements, subset],
+  )
   const result = useMemo(
-    () => solve(data, raw, width / 1000, maxShift),
-    [data, raw, width, maxShift],
+    () => solve(bank, raw, width / 1000, maxShift, span),
+    [bank, raw, width, maxShift, span],
   )
   const { best, hits, fit, firstFit, y, gain } = result
   const usePair = mixed && gain >= check.gain_threshold && best.b >= 0
   const top = hits[0]
-  const name = (i: number) => data.reference[i][0]
+  const name = (i: number) => bank.reference[i][0]
+  const gate = measurements.calibration[internal ? 'opxrd' : 'xbandgap']
+  const calibrated = !usePair && width === 100 && maxShift === 6
+  const evidence = calibrated && top.score > gate.threshold
+  const warning = calibrated
+    ? evidence
+      ? 'Single-reference score exceeds the missing-formula cutoff. Confirm against a second measurement.'
+      : 'Inconclusive. A missing formula can produce a score this high.'
+    : 'No missing-formula cutoff applies to pairs or modified search settings.'
   const method = usePair ? name(best.a) + ' + ' + name(best.b) : name(top.index)
   const displacement = usePair ? best.shift : top.shift
   const deg = (s: number) => (s * 0.05).toFixed(2) + '°'
@@ -126,8 +192,9 @@ export function Powder({
     notice('')
     try {
       if (file.size > 2000000) throw Error('Choose a scan under 2 MB.')
-      const profile = readScan(await file.text())
-      solve(data, profile, width / 1000, maxShift)
+      const profile = parseScan(await file.text())
+      solve(data, profile.raw, width / 1000, maxShift, profile.span)
+      selectIndex('xbandgap')
       setScan(profile)
     } catch (e) {
       notice((e as Error).message + ' Previous scan retained.')
@@ -138,9 +205,20 @@ export function Powder({
       'SPECTRA-diffraction.json',
       JSON.stringify(
         {
-          source: scan
-            ? 'Local scan'
-            : 'Simulated from XBandgap source profiles',
+          source: scan?.example
+            ? 'opXRD'
+            : scan
+              ? 'Local scan'
+              : 'Simulated from XBandgap source profiles',
+          experimentalSource: scan?.example
+            ? {
+                doi: measurements.doi,
+                file: scan.example.source,
+                structureFormula: scan.example.key,
+                primaryAngstrom: scan.example.wavelength,
+                secondaryAngstrom: scan.example.secondary,
+              }
+            : undefined,
           simulation: scan
             ? undefined
             : {
@@ -151,20 +229,32 @@ export function Powder({
                 noisePercent: noise,
               },
           wavelengthAngstrom: data.wavelength,
-          sourceSha256: data.sha256,
-          doi: data.doi,
+          sourceSha256: bank.sha256,
+          doi: bank.doi,
+          referenceMode: mode,
+          screen: {
+            cutoff: calibrated ? gate.threshold : null,
+            exceeds: calibrated ? evidence : null,
+            statement: warning,
+          },
           settings: {
             widthDeg: width / 1000,
             offsetLimitDeg: maxShift * 0.05,
             allowPair: mixed,
             gainThreshold: check.gain_threshold,
           },
-          axis: { min: 5, step: 0.05, unit: '2theta_deg' },
-          input: raw,
-          corrected: y,
-          fit: usePair ? fit : firstFit,
+          axis: {
+            min: 5 + span[0] / 20,
+            max: 5 + span[1] / 20,
+            step: 0.05,
+            unit: '2theta_deg',
+          },
+          input: raw.slice(span[0], span[1] + 1),
+          corrected: y.slice(span[0], span[1] + 1),
+          fit: (usePair ? fit : firstFit).slice(span[0], span[1] + 1),
           candidates: hits.map((h) => ({
             formula: name(h.index),
+            sourceFile: internal ? subset[h.index][0] : undefined,
             score: h.score,
             offsetDeg: h.shift * 0.05,
           })),
@@ -186,7 +276,7 @@ export function Powder({
         <div>
           <h2>Powder diffraction</h2>
           <p>
-            Search {fmt(data.reference.length)} recomputed powder references at{' '}
+            Search {fmt(bank.reference.length)} recomputed powder references at{' '}
             {data.wavelength} Å. Scan data stays in this browser.
           </p>
         </div>
@@ -195,7 +285,12 @@ export function Powder({
       <div className="sp-layout">
         <section className="sp-panel">
           <h3>
-            {scan ? 'Imported scan' : 'Simulated scan'} · {method}
+            {scan?.example
+              ? 'Measured scan'
+              : scan
+                ? 'Imported scan'
+                : 'Simulated scan'}{' '}
+            · {method}
           </h3>
           <div className="sp-stats">
             <Stat label="Fit cosine" value={match.toFixed(3)} />
@@ -211,7 +306,32 @@ export function Powder({
             <b style={{ color: '#ac5100' }}>Reference fit</b> ·{' '}
             <b style={{ color: '#526593' }}>Residual × 0.25</b>
           </p>
-          <Plot y={y} fit={usePair ? fit : firstFit} />
+          {scan?.example && (
+            <p className="sp-warning">
+              opXRD · {scan.example.source} · supplied formula{' '}
+              {scan.example.key} · {scan.example.wavelength} Å.{' '}
+              {internal
+                ? mode === 'omit'
+                  ? 'Same-formula references are withheld.'
+                  : mode === 'repeat'
+                    ? 'Own file withheld. Another structure may be equivalent.'
+                    : 'Library includes supplied structures. This is an internal consistency check.'
+                : scan.example.represented
+                  ? 'The library has a matching formula. Check the phase and scan conditions.'
+                  : 'No matching formula exists in this library. Treat the result as a false match.'}
+            </p>
+          )}
+          {scan && (
+            <small>
+              Observed 2θ range {(5 + span[0] / 20).toFixed(2)}–
+              {(5 + span[1] / 20).toFixed(2)}°. Shaded regions are excluded.
+            </small>
+          )}
+          <Plot span={span} y={y} fit={usePair ? fit : firstFit} />
+          <p className={evidence ? 'sp-readout' : 'sp-warning'}>
+            {warning}
+            {calibrated ? ' Cutoff · ' + gate.threshold.toFixed(4) : ''}
+          </p>
           {match < check.score_threshold && (
             <p className="sp-warning">
               Weak match. Check for texture, a different structure, incompatible
@@ -237,7 +357,7 @@ export function Powder({
                   <th>Single reference</th>
                   <th>Cosine</th>
                   <th>Offset</th>
-                  <th>Source agreement</th>
+                  <th>{internal ? 'Source file' : 'Source agreement'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -246,7 +366,11 @@ export function Powder({
                     <td>{name(row.index)}</td>
                     <td>{row.score.toFixed(4)}</td>
                     <td>{deg(row.shift)}</td>
-                    <td>{data.reference[row.index][1].toFixed(4)}</td>
+                    <td>
+                      {internal
+                        ? subset[row.index][0]
+                        : data.reference[row.index][1].toFixed(4)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -255,6 +379,35 @@ export function Powder({
         </section>
         <section className="sp-panel sp-tools">
           <h3>Scan source</h3>
+          <label>
+            Structure library
+            <select
+              value={mode}
+              onChange={(e) => {
+                selectIndex(e.target.value)
+                pair(false)
+                setWidth(100)
+                limit(6)
+              }}
+            >
+              <option value="xbandgap">
+                XBandgap · {fmt(data.reference.length)}
+              </option>
+              <option value="opxrd">
+                opXRD · {fmt(measurements.index.length)}
+              </option>
+              {source && (
+                <>
+                  <option value="repeat">opXRD · omit source file</option>
+                  <option value="omit">opXRD · omit formula</option>
+                </>
+              )}
+            </select>
+          </label>
+          <small>
+            Changing libraries restores the benchmark single-phase settings.
+            Imports and examples start in XBandgap.
+          </small>
           <label>
             Import 2θ scan
             <input
@@ -267,18 +420,21 @@ export function Powder({
             />
           </label>
           <small>
-            CSV with columns two_theta_deg,intensity. Cover 5° to 90° in steps
-            up to 0.1°, with nonnegative intensity. Limit 2 MB.
+            CSV with columns two_theta_deg,intensity. Cover at least 30° within
+            5–90° in steps up to 0.1°, with nonnegative intensity. Limit 2 MB.
           </small>
           {message && <p role="alert">{message}</p>}
           <Export
             label="Export scan CSV"
-            action={() => save('SPECTRA-scan.csv', traceCsv(raw), 'text/csv')}
+            action={() =>
+              save('SPECTRA-scan.csv', traceCsv(raw, span), 'text/csv')
+            }
           />
           {scan ? (
             <button
               className="sp-link"
               onClick={() => {
+                selectIndex('xbandgap')
                 setScan(null)
                 notice('')
               }}
@@ -355,8 +511,28 @@ export function Powder({
           </label>
         </section>
       </div>
+      <Measured
+        audit={measurements}
+        choose={(example) => {
+          const raw = Array(1701).fill(0)
+          selectIndex('xbandgap')
+          raw.splice(example.start, example.values.length, ...example.values)
+          setScan({
+            raw,
+            span: [example.start, example.start + example.values.length - 1],
+            example,
+          })
+          setWidth(100)
+          limit(6)
+          pair(false)
+          notice('')
+          document
+            .querySelector('.sp-work h2')
+            ?.scrollIntoView({ block: 'start' })
+        }}
+      />
       <section className="sp-panel">
-        <h3>How reliable is the match?</h3>
+        <h3>Simulated recovery tests</h3>
         <p>
           With simulated single phases, the correct reference ranked first in{' '}
           {fmt(check.pure.top1)} of {fmt(check.pure.n)} searches. The two-phase
@@ -385,9 +561,9 @@ export function Powder({
           <p>
             The benchmark uses the supplied simulations with a sloped
             background, uniform noise up to 2.5% and offsets up to ±0.30°.
-            Original and recomputed profiles use the same structures.
-            Performance on real instruments, thin films, texture, strain and
-            unseen polymorphs remains untested. Use an independent standard for
+            Original and recomputed profiles use the same structures. Transfer
+            to production tools, thin films, texture, strain and unseen
+            polymorphs remains untested. Use an independent standard for
             calibration.
           </p>
           <p>

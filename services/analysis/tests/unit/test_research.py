@@ -25,7 +25,7 @@ def client(monkeypatch):
 
 
 def test_all_research_endpoints_require_auth(client):
-    for path in ("/status", "/atlas/optics", "/record/agm1"):
+    for path in ("/status", "/atlas/optics", "/sky130/0", "/record/agm1"):
         assert client.get("/api/v1/research" + path).status_code in (401, 403)
     assert client.post("/api/v1/research/screen", json={}).status_code in (401, 403)
 
@@ -93,3 +93,15 @@ def test_allowed_new_artifacts(client):
         assert response.status_code == 200
         assert response.json()
         assert "private" in response.headers["cache-control"]
+
+
+def test_sky_pair_delivery_and_bounds(client):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    sky = client.get("/api/v1/research/atlas/sky").json()
+    assert len(sky["pairs"]) == 518
+    example = sky["examples"][0]
+    for i in [-1, 518]:
+        assert client.get(f"/api/v1/research/sky130/{i}").status_code == 404
+    assert client.get("/api/v1/research/sky130/nope").status_code == 422
+    assert client.get(f"/api/v1/research/sky130/{example['id']}").json() == example
+    assert "#VG" in client.get("/api/v1/research/sky130/517").json()["files"][1]

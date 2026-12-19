@@ -15,6 +15,7 @@ from pathlib import Path
 
 from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
+from research.experimental_checks import check_sem, check_patterns,check_sky
 
 HOME = Path(__file__).resolve().parent
 BASE = HOME.parent
@@ -131,6 +132,9 @@ def verify(dbfile=None):
         == transfer["rows"] - len(transfer["omitted"]),
         "Transfer total",
     )
+    check_sky()
+    check_sem()
+    check_patterns()
     powder = data("powder")
     refs = powder["reference"]
     audit = data("powder_validation")
@@ -182,6 +186,15 @@ def verify(dbfile=None):
         check(
             step["converged"] == (step["max_force"] < trajectory["params"]["force_limit"]),
             "Ionic stopping status",
+        )
+    if "matched" in trajectory:
+        from research.relaxed_gap import reconcile
+
+        matched = trajectory["matched"]
+        baseline = data("electronic")[trajectory["formula"]]["coarse"]
+        check(
+            reconcile(runs[0], trajectory, baseline, matched["final"]) == matched,
+            "Inconsistent geometry comparison",
         )
     comp = data("competition")
     check(set(comp["reactions"]) == passed, "Missing candidate competition")

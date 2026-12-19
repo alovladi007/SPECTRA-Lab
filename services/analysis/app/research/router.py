@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import gzip
+import json
+import hashlib
+import zipfile
 import os
 import sqlite3
 import time
@@ -40,6 +43,10 @@ Dataset = Literal[
     "reported",
     "powder",
     "powder_validation",
+    "measured",
+    "sem",
+    "sem_audit",
+    "sky",
     "strata",
     "geometry",
     "proposals",
@@ -89,6 +96,28 @@ def atlas(key: Dataset):
         media_type="application/json",
         headers={"Cache-Control": "private, max-age=300"},
     )
+
+
+@lru_cache(maxsize=1)
+def sky_pairs():
+    return json.loads(payload("sky"))["pairs"]
+
+
+@router.get("/sky130/{pair_id}")
+def sky130(pair_id: int):
+    pairs = sky_pairs()
+    if not 0 <= pair_id < len(pairs):
+        raise HTTPException(404, "Unknown SKY130 measurement pair")
+    row = pairs[pair_id]
+    try:
+        with zipfile.ZipFile(ATLAS / "sky130.zip") as archive:
+            name = row["path"]
+            raw = [archive.read(n) for n in [name, name.replace("IDVD", "IDVG")]]
+        if [hashlib.sha256(b).hexdigest() for b in raw] != row["hashes"]:
+            raise ValueError("Mismatched pair")
+        return {"id": pair_id, "files": [b.decode("ascii") for b in raw]}
+    except (OSError, zipfile.BadZipFile, KeyError, ValueError) as exc:
+        raise HTTPException(503, "Unavailable or inconsistent SKY130 archive") from exc
 
 
 class Screen(BaseModel):

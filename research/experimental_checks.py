@@ -1,0 +1,172 @@
+"""Reconcile scan, source, formula-omission and edge results without ML packages."""
+
+import base64
+import gzip
+import hashlib
+import json
+import math
+import zipfile
+from pathlib import Path
+from urllib.parse import urlsplit
+from research.alexandria import digest
+from research.sources import ATLAS
+
+HERE = Path(__file__).resolve().parent
+
+
+def check(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def check_sem():
+    manifest = json.loads((HERE / "sem_sources.json").read_bytes())
+    raw = json.loads((ATLAS / "sem.json").read_bytes())
+    audit = json.loads((ATLAS / "sem_audit.json").read_bytes())
+    check(audit["sha256"] == digest(ATLAS / "sem.json"), "SEM audit fingerprint")
+    frames = {im["dose"]: im for im in raw["images"]}
+    table = dict(raw["curve"])
+    for im in raw["images"]:
+        name = Path(urlsplit(im["url"]).path).name
+        check(
+            manifest[name]
+            == im["sha256"]
+            == hashlib.sha256(base64.b64decode(im["bmp"], validate=True)).hexdigest(),
+            name,
+        )
+        check(im["bar"] == list(range(443, 594, 15)), "SEM scale")
+    check(manifest[Path(urlsplit(raw["table"]).path).name] == raw["table_sha256"], "SEM table")
+    expected = {
+        (d, c, b) for d in [50, 60, 70, 80] for c in [0.35, 0.5, 0.65] for b in [1, 2, 4, 8]
+    }
+    for row in audit["rows"]:
+        d = row["dose"]
+        expected.remove((d, row["cut"], row["block"]))
+        ref = frames[d]["checks"][[0.35, 0.5, 0.65].index(row["cut"])]
+        check(
+            math.isclose(ref["width"] * 1000 / 150, row["cd"], abs_tol=1e-7)
+            and math.isclose(ref["pitch"] * 1000 / 150, row["pitch"], abs_tol=1e-7)
+            and row["reported"] == table[d],
+            "SEM independent profile",
+        )
+        check(
+            row["n"] >= 12
+            and row["n"] >= row["total"] * 0.8
+            and row["withheld"] <= 1
+            and row["trims"][0]["withheld"] == row["withheld"]
+            and [r["trim"] for r in row["trims"]] == [0, 16, 40, 80, 128],
+            "SEM pooling",
+        )
+    check(not expected, "Missing SEM settings")
+
+
+def partition(formula):
+    key = "".join(x for x in formula if not x.isdigit())
+    return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) % 2
+
+
+def check_patterns():
+    data = json.loads((ATLAS / "measured.json").read_bytes())
+    output = HERE / "opxrd_results.ndjson.gz"
+    check(
+        digest(output) == data["results_sha256"]
+        and digest(ATLAS / "powder.json") == data["powder_sha256"],
+        "Pattern provenance",
+    )
+    library = {file: key for file, key, _ in data["index"]}
+    check(len(library) == len(data["index"]) == data["recomputed"], "Duplicate pattern source")
+    with gzip.open(output, "rt") as stream:
+        rows = list(map(json.loads, stream))
+    independent = [r for r in rows if r["mode"] in {"external", "outside"}]
+    check(
+        len({r["source"] for r in independent}) == len(independent) == data["counts"]["accepted"]
+        and len({r["formula"] for r in independent}) == data["formulas"],
+        "Source pattern counts",
+    )
+    for mode, counts in data["summary"].items():
+        cohort = [r for r in rows if r["mode"] == mode]
+        check(
+            len(cohort) == counts["n"] == len({r["source"] for r in cohort}), "Scored pattern count"
+        )
+        for r in cohort:
+            check(
+                0 <= r["score"] <= 1 and r["correct"] == (r["formula"] == r.get("winnerKey")),
+                "Pattern score",
+            )
+            if mode in {"unseen", "outside"}:
+                check(not r["correct"], "Omission leaked")
+            if mode == "repeat":
+                check(r["source"] != r["winner"], "Own pattern leaked")
+            if mode in {"within", "unseen", "repeat"}:
+                check(
+                    r["formula"] == library[r["source"]] and r["winnerKey"] == library[r["winner"]],
+                    "Pattern lookup",
+                )
+        check(
+            sum(r["correct"] for r in cohort) == counts["top1"]
+            and sum(r["score"] >= 0.8 and not r["correct"] for r in cohort) == counts["wrongAbove"],
+            "Summary score",
+        )
+    for label, missing, available in [
+        ("opxrd", "unseen", "within"),
+        ("xbandgap", "outside", "external"),
+    ]:
+        info = data["calibration"][label]
+        high = {}
+        for row in rows:
+            if row["mode"] == missing:
+                key = row["formula"]
+                high[key] = max(high.get(key, 0), row["score"])
+        cal = sorted(x for k, x in high.items() if not partition(k))
+        test = [x for k, x in high.items() if partition(k)]
+        matched = [r for r in rows if r["mode"] == available and partition(r["formula"])]
+        check(
+            len(cal) == info["n"]
+            and info["rank"] == math.ceil(0.95 * (len(cal) + 1))
+            and cal[info["rank"] - 1] == info["threshold"],
+            "Calibration cutoff",
+        )
+        for variant, t in [("baseline", 0.8), ("test", info["threshold"])]:
+            check(
+                info[variant]
+                == dict(
+                    falseAlarms=sum(x > t for x in test),
+                    held=len(test),
+                    positives=len(matched),
+                    accepted=sum(r["score"] > t for r in matched),
+                    correct=sum(r["score"] > t and r["correct"] for r in matched),
+                ),
+                "Calibration score",
+            )
+
+
+def check_sky():
+    sky=json.loads((ATLAS/"sky.json").read_bytes())
+    bundle=ATLAS/"sky130.zip"
+    check(sky["sha256"]==digest(bundle),"SkyWater archive changed")
+    samples={row["id"]:row["files"] for row in sky["examples"]}
+    names={"AUTHORS","LICENSE"}
+    n=0
+    with zipfile.ZipFile(bundle) as archive:
+        for i,row in enumerate(sky["pairs"]):
+            name=row["path"]
+            check(name.startswith("sky130_fd_pr/cells/") and ".." not in name and name.endswith(".mdm"),"Unexpected device file")
+            for j,key in enumerate([name,name.replace("IDVD","IDVG")]):
+                raw=archive.read(key)
+                check(key not in names and hashlib.sha256(raw).hexdigest()==row["hashes"][j],key)
+                names.add(key)
+                n+=raw.count(b"BEGIN_DB")
+                if i in samples:
+                    check(samples[i][j].encode("ascii")==raw,"Portable sample differs")
+        check(len(names)==len(archive.namelist()) and set(archive.namelist())==names,"Archive inventory")
+    check(n==sky["counts"]["blocks"] and sum(r["points"] for r in sky["pairs"])==sky["counts"]["points"],"SKY130 block totals")
+    check(sum(r["crossings"] for r in sky["pairs"])==sum(b["n"] for b in sky["bands"]),"Crossing count")
+    transfer=sky["transfer"]
+    for k in ("n","improved"):
+        check(sum(v[k] for v in transfer["families"].values())==transfer["overall"][k],"Transfer set")
+
+
+if __name__ == "__main__":
+    check_sky()
+    check_sem()
+    check_patterns()

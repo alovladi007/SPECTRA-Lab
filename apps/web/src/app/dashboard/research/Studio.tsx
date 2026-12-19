@@ -1,10 +1,17 @@
 'use client'
 import type { Reports } from './Reported'
 import type { TransferData } from './Transfer'
+import { SkyBench } from './Sky'
+import type { Sky } from './skyModel'
+import { Sem, SemAudit } from './Sem'
+import type { SemAtlas } from './semModel'
 import { Powder, PowderCheck } from './Powder'
+import type { Measurements } from './Measured'
 import type { PowderData } from './powderModel'
 import React, { useEffect, useState } from 'react'
 import {
+  Radio,
+  Microscope,
   Cpu,
   ChartSpline,
   ClipboardCheck,
@@ -42,6 +49,10 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  sky: Sky
+  sem: SemAtlas
+  sem_audit: SemAudit
+  measured: Measurements
   powder: PowderData
   powder_validation: PowderCheck
   competition: Competition
@@ -118,8 +129,10 @@ const tabs = [
   {
     label: 'Diffraction',
     icon: ChartSpline,
-    need: ['powder', 'powder_validation'],
+    need: ['powder', 'powder_validation', 'measured'],
   },
+  { label: 'SEM metrology', icon: Microscope, need: ['sem', 'sem_audit'] },
+  { label: 'SKY130', icon: Radio, need: ['sky'] },
 ] as const
 export function Studio({
   fetcher,
@@ -214,8 +227,16 @@ export function Studio({
               }}
             />
           )}
+          {tab === 14 && (
+            <SkyBench data={data.sky} offline={offline} fetcher={fetcher} />
+          )}
+          {tab === 13 && <Sem data={data.sem} audit={data.sem_audit} />}
           {tab === 12 && (
-            <Powder data={data.powder} check={data.powder_validation} />
+            <Powder
+              measurements={data.measured}
+              data={data.powder}
+              check={data.powder_validation}
+            />
           )}
           {tab === 10 && <Junction data={data.junction} />}
           {tab === 8 && <Overlay />}

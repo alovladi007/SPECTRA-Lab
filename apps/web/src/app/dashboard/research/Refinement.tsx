@@ -1,7 +1,22 @@
 import React from 'react'
 import { Range } from './common'
 
+type ElectronicStep = {
+  gap_eV: number
+  direct_eV: number
+  max_force: number
+  params: { mesh: number[] }
+  grid: number[]
+}
 export type Trajectory = {
+  matched?: {
+    initial: ElectronicStep
+    final: ElectronicStep
+    step: number
+    delta_eV: number
+    delta_gamma_eV: number
+    delta_meV_atom: number
+  }
   formula: string
   params: {
     h: number
@@ -140,6 +155,50 @@ export function Refinement({
         miss the band extrema and change the forces. Compare with the
         independent k meshes below.
       </p>
+      {data.matched && (
+        <div>
+          <h3>Fixed-mesh comparison · steps 0 and {data.matched.step}</h3>
+          <p>
+            We recalculated both geometries on a{' '}
+            {data.matched.initial.params.mesh.join(' × ')} k mesh with identical{' '}
+            {data.matched.initial.grid.join(' × ')} integration grids. This
+            table always compares the endpoints.
+          </p>
+          <div className="sp-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Geometry</th>
+                  <th>Gap</th>
+                  <th>Direct gap</th>
+                  <th>Peak force</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[data.matched.initial, data.matched.final].map((r, i) => (
+                  <tr key={i}>
+                    <td>{i ? 'After Γ relaxation' : 'Initial'}</td>
+                    <td>{r.gap_eV.toFixed(4)} eV</td>
+                    <td>{r.direct_eV.toFixed(4)} eV</td>
+                    <td>{r.max_force.toFixed(3)} eV/Å</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Gap change on the shared mesh · {data.matched.delta_eV.toFixed(4)}{' '}
+            eV. At Γ only · {data.matched.delta_gamma_eV.toFixed(4)} eV. Energy
+            change on the shared mesh · {data.matched.delta_meV_atom.toFixed(2)}{' '}
+            meV/atom.
+          </p>
+          <p className="sp-note">
+            The final structure was optimized using Γ alone. Its forces can
+            remain substantial on this mesh. The calculation omits spin–orbit
+            coupling and excited-state corrections.
+          </p>
+        </div>
+      )}
     </section>
   )
 }

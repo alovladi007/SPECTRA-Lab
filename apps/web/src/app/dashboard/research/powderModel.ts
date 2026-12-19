@@ -20,14 +20,17 @@ const unit = (x: number[]) => {
 const dot = (x: number[], y: number[]) => x.reduce((a, b, i) => a + b * y[i], 0)
 const axis = (i: number) => 5 + i / 20
 
-export function traceCsv(y: number[]) {
+export function traceCsv(y: number[], span: Window = full) {
   return (
     'two_theta_deg,intensity\n' +
-    y.map((v, i) => axis(i).toFixed(2) + ',' + v.toPrecision(9)).join('\n') +
+    y
+      .slice(span[0], span[1] + 1)
+      .map((v, i) => axis(i + span[0]).toFixed(2) + ',' + v.toPrecision(9))
+      .join('\n') +
     '\n'
   )
 }
-export function readScan(csv: string) {
+export function parseScan(csv: string) {
   if (csv.length > 2000000) throw Error('Choose a CSV under 2 MB.')
   const lines = csv.trim().split(/\r?\n/)
   if (lines[0].trim().replace(/^\uFEFF/, '') !== 'two_theta_deg,intensity')
@@ -56,10 +59,13 @@ export function readScan(csv: string) {
     x.push(angle)
     y.push(value)
   })
-  if (x.length < 2 || x[0] > 5 || x[x.length - 1] < 90)
-    throw Error('Scan must span 5 to 90 degrees in 2θ.')
+  const lo = Math.max(0, Math.ceil((x[0] - 5) * 20 - 1e-8)),
+    hi = Math.min(n - 1, Math.floor((x[x.length - 1] - 5) * 20 + 1e-8))
+  if (x.length < 2 || hi - lo < 600)
+    throw Error('Include at least 30° of continuous data within 5–90° 2θ.')
   let j = 1
   const sampled = Array.from({ length: n }, (_, i) => {
+    if (i < lo || i > hi) return 0
     const angle = axis(i)
     while (j < x.length - 1 && x[j] < angle) j++
     if (x[j] - x[j - 1] > 0.100001)
@@ -68,9 +74,10 @@ export function readScan(csv: string) {
       y[j - 1] + ((y[j] - y[j - 1]) * (angle - x[j - 1])) / (x[j] - x[j - 1])
     )
   })
-  if (Math.max(...sampled) === Math.min(...sampled))
+  const measured = sampled.slice(lo, hi + 1)
+  if (Math.max(...measured) === Math.min(...measured))
     throw Error('Flat scan. No peaks to match.')
-  return sampled
+  return { raw: sampled, span: [lo, hi] as Window }
 }
 
 export function synthetic(
@@ -115,14 +122,25 @@ function kernel(width: number) {
     Math.exp(-0.5 * ((i - radius) / sigma) ** 2),
   )
 }
-export function profile(ref: Reference, shift: number, width: number) {
+export type Window = readonly [number, number]
+const full: Window = [0, n - 1]
+export function profile(
+  ref: Reference,
+  shift: number,
+  width: number,
+  span: Window = full,
+) {
   const g = kernel(width),
     r = (g.length - 1) / 2,
     y = Array(n).fill(0)
   const p = ref[2]
   for (let i = 0; i < p.length; i += 2) {
     const center = p[i] + shift
-    for (let j = Math.max(-r, -center); j <= Math.min(n - 1 - center, r); j++)
+    for (
+      let j = Math.max(-r, span[0] - center);
+      j <= Math.min(span[1] - center, r);
+      j++
+    )
       y[center + j] += p[i + 1] * g[j + r]
   }
   return unit(y)
@@ -137,6 +155,7 @@ function candidates(
   y: number[],
   width: number,
   maxShift: number,
+  span: Window,
 ) {
   const g = kernel(width),
     r = (g.length - 1) / 2
@@ -151,7 +170,10 @@ function candidates(
   for (let i = 0; i < data.reference.length; i++) {
     const p = data.reference[i][2]
     let sum = 0
-    for (let j = 1; j < p.length; j += 2) sum += p[j] * p[j]
+    for (let j = 1; j < p.length; j += 2) {
+      if (p[j - 1] >= span[0] && p[j - 1] <= span[1]) sum += p[j] * p[j]
+    }
+    if (!sum) continue
     let best = -1,
       shift = 0
     for (let s = -maxShift; s <= maxShift; s++) {
@@ -176,7 +198,7 @@ function candidates(
         j <= Math.min(maxShift, shift + 1);
         j++
       ) {
-        const score = dot(profile(data.reference[index], j, width), y)
+        const score = dot(profile(data.reference[index], j, width, span), y)
         if (score > best.score)
           best = { index, shift: j, score: Math.min(score, 1) }
       }
@@ -190,8 +212,14 @@ export function solve(
   raw: number[],
   width = 0.1,
   maxShift = 6,
+  span: Window = full,
 ) {
   if (
+    !Number.isInteger(span[0]) ||
+    !Number.isInteger(span[1]) ||
+    span[0] < 0 ||
+    span[1] >= n ||
+    span[1] - span[0] < 600 ||
     raw.length !== n ||
     raw.some((v) => !Number.isFinite(v) || v < 0) ||
     !Number.isInteger(maxShift) ||
@@ -200,16 +228,23 @@ export function solve(
     !(width >= 0.06 && width <= 0.5)
   )
     throw Error('Invalid profile or fit parameters.')
-  const y = baseline(raw)
+  const y = [
+    ...Array(span[0]).fill(0),
+    ...baseline(raw.slice(span[0], span[1] + 1)),
+    ...Array(n - span[1] - 1).fill(0),
+  ] as number[]
   if (norm(y) === 0)
     throw Error('No resolved features after background removal.')
-  const hits = candidates(data, y, width, maxShift)
+  const hits = candidates(data, y, width, maxShift, span)
+  if (!hits.length) throw Error('No overlapping reference peaks.')
   const top = hits[0],
-    v = profile(data.reference[top.index], top.shift, width)
+    v = profile(data.reference[top.index], top.shift, width, span)
   const firstFit = v.map((x) => x * top.score)
   const residual = y.map((x, i) => Math.max(0, x - firstFit[i]))
   const other =
-    norm(residual) > 1e-7 ? candidates(data, residual, width, maxShift) : []
+    norm(residual) > 1e-7
+      ? candidates(data, residual, width, maxShift, span)
+      : []
   const pool = Array.from(
     new Set([...hits.slice(0, 8), ...other.slice(0, 8)].map((x) => x.index)),
   )
@@ -225,7 +260,7 @@ export function solve(
   // Exact two-column NNLS at each shared offset for the shortlist.
   // The boundary solution is the best single component.
   for (let s = -maxShift; s <= maxShift; s++) {
-    const traces = pool.map((i) => profile(data.reference[i], s, width))
+    const traces = pool.map((i) => profile(data.reference[i], s, width, span))
     const rhs = traces.map((t) => dot(t, y))
     for (let i = 0; i < pool.length; i++)
       for (let j = i + 1; j < pool.length; j++) {

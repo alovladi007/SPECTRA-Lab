@@ -302,6 +302,73 @@ def exercise(browser, url, user=None, tokens=None):
     upload(download("Export scan CSV"))
     studio.get_by_text("Imported scan", exact=False).first.wait_for()
     assert json.loads(download("Export diffraction fit"))["source"] == "Local scan"
+    lines = download("Export scan CSV").splitlines()
+    upload("\n".join([lines[0], *lines[161:1352]]))
+    studio.get_by_text("13.00–72.50°", exact=False).first.wait_for()
+    cropped = json.loads(download("Export diffraction fit"))
+    assert len(cropped["input"]) == 1191 and cropped["axis"]["min"] == 13
+    studio.get_by_role("button", name="Ga2O3 · in library", exact=False).first.click()
+    ref = json.loads(download("Export diffraction fit"))
+    assert ref["source"] == "opXRD" and ref["experimentalSource"]["structureFormula"] == "Ga2O3"
+    for mode in ["opxrd", "repeat", "omit"]:
+        studio.get_by_label("Structure library").select_option(mode)
+        result = json.loads(download("Export diffraction fit"))
+        assert result["referenceMode"] == mode and result["screen"]["cutoff"] > 0.8
+        if mode != "opxrd":
+            assert all(
+                c["sourceFile"] != ref["experimentalSource"]["file"] for c in result["candidates"]
+            )
+        if mode == "omit":
+            assert all(c["formula"] != "Ga2O3" for c in result["candidates"])
+    go("SEM metrology", "SEM linewidth metrology")
+    result = json.loads(download("Export SEM analysis"))
+    assert abs(result["model"]["withheld"] - 0.36498156) < 1e-6
+    assert len(json.loads(download("Export sensitivity sweep"))["rows"]) == 48
+    studio.get_by_label("Bath exposure").select_option("0")
+    studio.get_by_role("button", name="Hide edges").click()
+    assert json.loads(download("Export SEM analysis"))["measurement"]["vertical"]
+    studio.get_by_label("Trim each end").select_option("128")
+    assert json.loads(download("Export SEM analysis"))["endTrim"] == 128
+    import base64
+
+    original = json.loads((ROOT / "services/analysis/app/research/atlas/sem.json").read_bytes())[
+        "images"
+    ][1]
+    studio.get_by_label("Open local grating").set_input_files(
+        {"name": "local.bmp", "mimeType": "image/bmp", "buffer": base64.b64decode(original["bmp"])}
+    )
+    studio.get_by_label("Bottom margin").fill("60")
+    studio.get_by_label("Manual scale").fill("6.5")
+    local = json.loads(download("Export SEM analysis"))
+    assert local["input"] == {"local": "local.bmp"} and local["pixel_nm"] == 6.5
+    go("SKY130", "SKY130 terminal measurements")
+    first_pair = json.loads(download("Export terminal analysis"))
+    assert len(first_pair["source"]["sha256"]) == 2 and first_pair["analysis"]["prediction"]
+    select = studio.get_by_role("combobox",name="Device pair")
+    if tokens:
+        assert select.locator("option").count() == 519
+        select.select_option("517")
+        studio.get_by_role("heading", name="Measurement pair").wait_for()
+        studio.get_by_role("heading", name="pfet_", exact=False).first.wait_for()
+    else:
+        assert select.locator("option").count() == 5
+        select.select_option("172")
+    other = json.loads(download("Export terminal analysis"))
+    assert first_pair["source"]["sha256"] != other["source"]["sha256"]
+    inputs = [
+        {
+            "name": k + ".mdm",
+            "mimeType": "text/plain",
+            "buffer": download(k + " sweep MDM").encode(),
+        }
+        for k in ["Gate", "Drain"]
+    ]
+    studio.get_by_label("Local MDM pair").set_input_files(inputs)
+    studio.get_by_role("heading", name="Local IC-CAP pair", exact=True).wait_for()
+    actual = json.loads(download("Export terminal analysis"))
+    assert actual["intersections"] == other["intersections"]
+    studio.get_by_role("combobox",name="Drain sweep").select_option("1")
+    assert json.loads(download("Export terminal analysis"))["selected"] == 1
     go("Evidence", "Research evidence")
     studio.get_by_role("searchbox").fill("GMIN")
     studio.get_by_role("button", name="+ Save evidence", exact=True).first.click()

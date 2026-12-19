@@ -19,7 +19,7 @@
     "services/analysis/app/research/atlas/blind-73.npz": "57ccabccfd3e91ee46f9159728e8b03278c97282d77ef1533ad8ea88544b0bf7",
     "services/analysis/app/research/atlas/blind.json": "b225f2982eca81d49bdfb5ea88abe5be0e9298eab659e3f529d2d3dc720c8174",
     "services/analysis/app/research/atlas/boundary.json": "89d89fecdad33c4749f3bc8dab7635bbf060745d78c5a38a2d4faf269bf02a9d",
-    "services/analysis/app/research/atlas/competition.json": "227f6c5b354ce19d04fbc9c6dda507ff89773343e0c876a13829a40531df120b",
+    "services/analysis/app/research/atlas/competition.json": "13da1288d56a763334312706b795b8685a737c8aca5088c0e4dc76dc2b91824a",
     "services/analysis/app/research/atlas/crystal-17.npz": "443b8df8dcca61dc5cc1bdcf287ccd06d49a89ba489541eb15ea036fa58884ef",
     "services/analysis/app/research/atlas/crystal-37.npz": "9bbcfe2fe358af2ff248ec1f310ccfad7650f905d02cb0eeff77a8f2b6248136",
     "services/analysis/app/research/atlas/crystal-73.npz": "95f5f948d86a4e65416dfee6e478632fd110635ab679d0d68e2c1b3ca8df1eb8",
@@ -35,6 +35,7 @@
     "services/analysis/app/research/atlas/latent.json": "cf7e96f5794fff3dc72af0a2ce31548ceae44dd670b1ef2441b0d15d62a807ff",
     "services/analysis/app/research/atlas/layers.json": "ad6a743d12e935900c53d6c80e895e374ed080067d6f8e61cd36f643d7e5473b",
     "services/analysis/app/research/atlas/links.json": "2037a9e78e10f9801ea37917ffaf58540cc47075781f35d18d2ab52640b93714",
+    "services/analysis/app/research/atlas/measured.json": "034bf76f5fa7f9e022afc5fa11dc1115d0f63d417143aeae1687fd7f60091974",
     "services/analysis/app/research/atlas/modes.json": "8f1e6d61e75793bca611575d9977c06e53d0e91e5c54fda5a25c7f396ce68f59",
     "services/analysis/app/research/atlas/optics.json": "14ccb9c4598ee97171fd2e80d729259d279bdfd0057d2571d4da24ea4b50b69a",
     "services/analysis/app/research/atlas/population.json": "fbd2496ce64c60e02f33dc2b7e0d9706c521a740bb713625d4e5d4fffee6f083",
@@ -46,8 +47,12 @@
     "services/analysis/app/research/atlas/relax.json": "e26822e6d77435cdf629592c93b4fe760c2d4646116166e2b662a2b9c8dc3f9f",
     "services/analysis/app/research/atlas/reported.json": "7b49fdef684a6a8b8e378323d20b6ebfe99b2d5ef62a7013a5bd9b0cc3f586fc",
     "services/analysis/app/research/atlas/secom.json": "ed739fda03cb1dee5b93ae818dc4647c92ee1320948e528f4859e9ebf8350879",
+    "services/analysis/app/research/atlas/sem.json": "e458c8cdb43c25f8ab2f9b8a50b9e562a7d0b30032d548716ef325d99513eb21",
+    "services/analysis/app/research/atlas/sem_audit.json": "2d2f6687ab04c6f0670885b78e8ecc3452fe1f23bb55e34e8a3d0803c6ecde69",
+    "services/analysis/app/research/atlas/sky.json": "20bfb01f0f4336f1076c073949f692cdd467c770dbb254f67cd90f44e4e3c2ab",
+    "services/analysis/app/research/atlas/sky130.zip": "fe7319e3716adc2b20679384f24d3d64e7b75fae4ae006fefc9d7d388c81d26e",
     "services/analysis/app/research/atlas/strata.json": "b0d08dc81186537f0e26f168442d9fd197e2363004e68e537eaf4d66efb0cb31",
-    "services/analysis/app/research/atlas/trajectory.json": "ce3090be1ebc39f016d46cae34eef83d0f0876d804a4d67ab63901da80fdef8d",
+    "services/analysis/app/research/atlas/trajectory.json": "3bcbd01221aa2d433866851d7dca8b6917a1ab95978279e061a2514d444120f1",
     "services/analysis/app/research/atlas/transfer.json": "06d6f372d8fb16e4762f96e89307a2a708ce577d1844190e78a82e32daeb24e3"
   }
 }
