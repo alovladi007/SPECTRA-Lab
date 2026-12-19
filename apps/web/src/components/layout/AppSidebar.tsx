@@ -19,6 +19,7 @@ interface NavItem {
 }
 
 const navigation: NavItem[] = [
+  { name: 'Research studio', href: '/dashboard/research', icon: Atom },
   {
     name: 'Dashboard',
     href: '/dashboard',

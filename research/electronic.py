@@ -17,7 +17,7 @@ from ase.dft.bandgap import bandgap
 
 from research.sources import ATLAS
 
-LEVELS = {"coarse": (0.22, [2, 2, 1]), "fine": (0.18, [4, 4, 2]), "dense": (0.18, [6, 6, 2])}
+LEVELS = {"coarse": (0.22, [2, 2, 1]), "fine": (0.18, [3, 3, 1]), "dense": (0.18, [6, 6, 2])}
 
 
 def calculation(path, s, level):

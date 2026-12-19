@@ -42,6 +42,7 @@ Dataset = Literal[
     "modes",
     "boundary",
     "electronic",
+    "trajectory",
     "publications",
     "latent",
     "devices",

@@ -39,7 +39,7 @@ const VERBATIM: Array<[Service, string[]]> = [
       '/api/v1/calibrations/', '/api/v1/fair/', '/api/v1/automl/', '/api/v1/ab-testing/',
       '/api/v1/explainability/', '/api/v1/monitoring/', '/api/sims/', '/api/rbs/',
       '/api/naa/', '/api/etch/', '/api/xps/', '/api/xrf/', '/api/simulator/',
-      '/api/v1/analysis-spc/',
+      '/api/v1/analysis-spc/', '/api/v1/research/',
     ],
   ],
   [

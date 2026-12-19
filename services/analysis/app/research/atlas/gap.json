@@ -1,0 +1,76 @@
+[
+  {
+    "seed": 731,
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "weights_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+    "train_rows": 8192,
+    "train_systems": 7745,
+    "test_systems": 1823,
+    "parameters": 494032768,
+    "trainable": 135168,
+    "data_sha256": "1727b8acc66e1f99ca104761e45b03484ab8c220905e31852b7e32f15bcac5f7",
+    "validation": [
+      {
+        "n": 2048,
+        "positive": 158,
+        "prevalence": 0.0771484375,
+        "roc_auc": 0.9305388118679259,
+        "ap": 0.4689546217096783,
+        "precision_at_10pct": 0.45588235294117646
+      },
+      {
+        "n": 2048,
+        "positive": 158,
+        "prevalence": 0.0771484375,
+        "roc_auc": 0.9354179224432388,
+        "ap": 0.491181359142756,
+        "precision_at_10pct": 0.45588235294117646
+      }
+    ],
+    "selected_epoch": 2,
+    "lora": {
+      "n": 2048,
+      "positive": 156,
+      "prevalence": 0.076171875,
+      "roc_auc": 0.9324432834607254,
+      "ap": 0.5137110369532523,
+      "precision_at_10pct": 0.46078431372549017
+    },
+    "ngram": {
+      "n": 2048,
+      "positive": 156,
+      "prevalence": 0.076171875,
+      "roc_auc": 0.9355586274190926,
+      "ap": 0.5486140117965309,
+      "precision_at_10pct": 0.5196078431372549
+    },
+    "adapter_sha256": "5aa991aacb6cda693575aa7d6722014eb403b34f55f9085a47d0c5186e553067",
+    "baseline": {
+      "n": 2048,
+      "positive": 156,
+      "prevalence": 0.076171875,
+      "roc_auc": 0.4729292025803654,
+      "ap": 0.07152324967451551,
+      "precision_at_10pct": 0.05392156862745098
+    },
+    "base": "Qwen/Qwen2.5-0.5B-Instruct",
+    "batch": 16,
+    "epochs": 2,
+    "bootstrap": {
+      "lora_ap": [
+        0.43325077710981386,
+        0.5996069745542043
+      ],
+      "gain_over_base": [
+        0.36410568744225624,
+        0.5232565279264753
+      ],
+      "gain_over_ngram": [
+        -0.0911773592955527,
+        0.025159281283561385
+      ]
+    },
+    "test_sha256": "b8ad9e4471e64ea14bd7b17f56143ae3f751d4690a8e2ff16db2bb48520b8e9a",
+    "config_sha256": "616e007a80d862960d9ef8e575d31cfa3fa496b85599fe64fff6ed83789b2626"
+  }
+]
