@@ -110,15 +110,17 @@ export function Screen({
     setRemote(null)
     show('')
   }
-  function byElement(comp: string) {
-    return !el || (comp.match(/[A-Z][a-z]?/g) ?? ([] as string[])).includes(el)
-  }
-  function byName(id: string, formula: string) {
-    return (
-      !q || id.toLowerCase().includes(q) || formula.toLowerCase().includes(q)
-    )
-  }
   const results = useMemo(() => {
+    function byElement(comp: string) {
+      return (
+        !el || (comp.match(/[A-Z][a-z]?/g) ?? ([] as string[])).includes(el)
+      )
+    }
+    function byName(id: string, formula: string) {
+      return (
+        !q || id.toLowerCase().includes(q) || formula.toLowerCase().includes(q)
+      )
+    }
     if (mode === 0)
       return links
         .filter(

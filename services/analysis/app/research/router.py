@@ -46,6 +46,7 @@ Dataset = Literal[
     "publications",
     "latent",
     "devices",
+    "junction",
 ]
 
 

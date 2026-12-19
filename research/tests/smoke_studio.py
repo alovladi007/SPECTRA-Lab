@@ -223,6 +223,12 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_role("combobox", name="Transistor", exact=True).select_option("4")
     sweep = json.loads(download("Export sweep"))
     assert sweep["rows"][-1][0] == -6
+    go("Diodes", "Junction characterization")
+    assert ".model SPECTRA_D D(" in download("Export SPICE model")
+    assert json.loads(download("Export fit"))["fit"]["n"] == 81
+    studio.get_by_label("Bench trace").select_option("sb560_forward")
+    upload(download("Export readings"))
+    studio.get_by_text("49 of 120 finite points", exact=False).wait_for()
     if not tokens:
         p.set_viewport_size({"width": 390, "height": 844})
         buttons = studio.locator("nav button")
