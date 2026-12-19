@@ -130,6 +130,20 @@ def stack_psi_delta(
     (complex index array over wavelength, thickness_nm). ``substrate_n`` is
     the substrate's complex index array.
     """
+    r_s, r_p = stack_amplitudes(wavelength_nm, angle_of_incidence_deg, layers, substrate_n)
+    rho = r_p / r_s
+    psi = np.degrees(np.arctan(np.abs(rho)))
+    delta = np.degrees(np.angle(rho)) % 360.0
+    return psi, delta
+
+
+def stack_amplitudes(
+    wavelength_nm: Sequence[float],
+    angle_of_incidence_deg: float,
+    layers: Sequence[tuple[np.ndarray, float]],
+    substrate_n: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Complex s and p reflection amplitudes for a coherent planar film stack."""
     lam = np.asarray(wavelength_nm, dtype=float)
     phi = math.radians(angle_of_incidence_deg)
     n0_sin = math.sin(phi)  # ambient N=1
@@ -157,10 +171,7 @@ def stack_psi_delta(
         r_s = (r_s_top + r_s * phase) / (1.0 + r_s_top * r_s * phase)
         r_p = (r_p_top + r_p * phase) / (1.0 + r_p_top * r_p * phase)
 
-    rho = r_p / r_s
-    psi = np.degrees(np.arctan(np.abs(rho)))
-    delta = np.degrees(np.angle(rho)) % 360.0
-    return psi, delta
+    return r_s, r_p
 
 
 def _cauchy_n(lam_nm: np.ndarray, a: float, b_um2: float, k: float) -> np.ndarray:

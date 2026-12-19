@@ -1,0 +1,225 @@
+{
+  "excluded": 0,
+  "normalization": {
+    "prior": {
+      "groups": 5797,
+      "within_0_12_meV": [
+        5767,
+        0
+      ],
+      "median_residual_meV": [
+        0.040000000000040004,
+        159.00000000000003
+      ]
+    },
+    "current": {
+      "groups": 5797,
+      "within_0_12_meV": [
+        0,
+        5386
+      ],
+      "median_residual_meV": [
+        159.55999999999992,
+        0.046666666666694834
+      ]
+    }
+  },
+  "matched": {
+    "formation": {
+      "n": 75993,
+      "median_absolute_eV": 1.4420875,
+      "within_1_meV": 3205,
+      "within_10_meV": 4005
+    },
+    "total": {
+      "n": 75993,
+      "median_absolute_eV": 1.44255,
+      "within_1_meV": 3228,
+      "within_10_meV": 4007
+    },
+    "divided_total": {
+      "n": 75993,
+      "median_absolute_eV": 0.009079999999999977,
+      "within_1_meV": 17822,
+      "within_10_meV": 39055
+    },
+    "divided_formation": {
+      "n": 75993,
+      "median_absolute_eV": 1.3856159999999997,
+      "within_1_meV": 2121,
+      "within_10_meV": 2592
+    }
+  },
+  "additional": {
+    "formation": {
+      "n": 17909,
+      "median_absolute_eV": 1.8355,
+      "within_1_meV": 557,
+      "within_10_meV": 708
+    },
+    "total": {
+      "n": 17909,
+      "median_absolute_eV": 1.8355,
+      "within_1_meV": 564,
+      "within_10_meV": 716
+    },
+    "divided_total": {
+      "n": 17909,
+      "median_absolute_eV": 0.01154726,
+      "within_1_meV": 3137,
+      "within_10_meV": 8665
+    },
+    "divided_formation": {
+      "n": 17909,
+      "median_absolute_eV": 1.63131625,
+      "within_1_meV": 144,
+      "within_10_meV": 242
+    }
+  },
+  "examples": [
+    {
+      "id": "JVASP-1174",
+      "formula": "GaAs",
+      "composition": "As1Ga1",
+      "sg": 216,
+      "gap": 0.085,
+      "mbj": 1.321,
+      "hull": 0.4579,
+      "formation": -0.33458,
+      "total": -1.58486,
+      "old_hull": 0.0,
+      "divided_total": -0.79243,
+      "divided_formation": -0.16729,
+      "above_formation": 0.0,
+      "mixture": [
+        [
+          "JVASP-1174",
+          1.0
+        ]
+      ],
+      "above_total": 0.0,
+      "above_divided_total": 0.45785,
+      "above_divided_formation": 0.0
+    },
+    {
+      "id": "JVASP-107",
+      "formula": "SiC",
+      "composition": "C1Si1",
+      "sg": 186,
+      "gap": 2.495,
+      "mbj": 3.232,
+      "hull": 2.928,
+      "formation": -0.24337,
+      "total": -6.34204,
+      "old_hull": 0.0008,
+      "divided_total": -3.17102,
+      "divided_formation": -0.121685,
+      "above_formation": 0.0008,
+      "mixture": [
+        [
+          "JVASP-8158",
+          1.0
+        ]
+      ],
+      "above_total": 0.0008,
+      "above_divided_total": 2.931955,
+      "above_divided_formation": 0.0004
+    },
+    {
+      "id": "JVASP-8169",
+      "formula": "GaN",
+      "composition": "Ga1N1",
+      "sg": 216,
+      "gap": 1.786,
+      "mbj": 2.903,
+      "hull": 1.2852,
+      "formation": -0.56774,
+      "total": -3.70586,
+      "old_hull": 0.0033,
+      "divided_total": -1.85293,
+      "divided_formation": -0.28387,
+      "above_formation": 0.00332,
+      "mixture": [
+        [
+          "JVASP-30",
+          1.0
+        ]
+      ],
+      "above_total": 0.00332,
+      "above_divided_total": 1.292935,
+      "above_divided_formation": 0.00166
+    },
+    {
+      "id": "JVASP-39",
+      "formula": "AlN",
+      "composition": "Al1N1",
+      "sg": 186,
+      "gap": 4.474,
+      "mbj": 5.197,
+      "hull": 1.4526,
+      "formation": -1.64948,
+      "total": -6.20417,
+      "old_hull": 0.0,
+      "divided_total": -3.102085,
+      "divided_formation": -0.82474,
+      "above_formation": 0.0,
+      "mixture": [
+        [
+          "JVASP-39",
+          1.0
+        ]
+      ],
+      "above_total": 0.0,
+      "above_divided_total": 1.460355,
+      "above_divided_formation": 0.0
+    },
+    {
+      "id": "JVASP-30",
+      "formula": "GaN",
+      "composition": "Ga1N1",
+      "sg": 186,
+      "gap": 1.943,
+      "mbj": 3.084,
+      "hull": 1.2835,
+      "formation": -0.57106,
+      "total": -3.70918,
+      "old_hull": 0.0,
+      "divided_total": -1.85459,
+      "divided_formation": -0.28553,
+      "above_formation": 0.0,
+      "mixture": [
+        [
+          "JVASP-30",
+          1.0
+        ]
+      ],
+      "above_total": 0.0,
+      "above_divided_total": 1.291275,
+      "above_divided_formation": 0.0
+    },
+    {
+      "id": "JVASP-1002",
+      "formula": "Si",
+      "composition": "Si1",
+      "sg": 227,
+      "gap": 0.731,
+      "mbj": 1.277,
+      "hull": 0.0047,
+      "formation": -0.0,
+      "total": -4.16906,
+      "old_hull": 0.0,
+      "divided_total": -4.16906,
+      "divided_formation": -0.0,
+      "above_formation": 0.00475,
+      "mixture": [
+        [
+          "JVASP-148350",
+          1.0
+        ]
+      ],
+      "above_total": 0.00474,
+      "above_divided_total": 0.00474,
+      "above_divided_formation": 0.00475
+    }
+  ]
+}

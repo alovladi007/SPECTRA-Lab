@@ -1,0 +1,11 @@
+{
+  "shards": 58,
+  "manifest_sha256": "630761b03bdb56d2080046987006c33860bb4fcda095139cfcddccec6c4e7c75",
+  "rows": 5777914,
+  "numeric_fields": 28889568,
+  "pbe_positive": 462047,
+  "neg_hull": 2,
+  "composition_count": 3258894,
+  "portable": 58546,
+  "direct_window": 115560
+}

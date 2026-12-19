@@ -1,0 +1,75 @@
+{
+  "reference": 75993,
+  "current": 93902,
+  "retired": 0,
+  "reasons": {
+    "new_id": 17909
+  },
+  "all_pairs": {
+    "threshold": 0.05,
+    "paired": 75993,
+    "prior": 40326,
+    "current": 7833,
+    "both": 5118,
+    "dropped": 35208,
+    "added": 2715
+  },
+  "screen": [
+    {
+      "threshold": 0.025,
+      "paired": 12104,
+      "prior": 7099,
+      "current": 1454,
+      "both": 1025,
+      "dropped": 6074,
+      "added": 429
+    },
+    {
+      "threshold": 0.05,
+      "paired": 12104,
+      "prior": 8112,
+      "current": 1588,
+      "both": 1227,
+      "dropped": 6885,
+      "added": 361
+    },
+    {
+      "threshold": 0.1,
+      "paired": 12104,
+      "prior": 9487,
+      "current": 1773,
+      "both": 1521,
+      "dropped": 7966,
+      "added": 252
+    },
+    {
+      "threshold": 0.2,
+      "paired": 12104,
+      "prior": 10703,
+      "current": 2102,
+      "both": 1922,
+      "dropped": 8781,
+      "added": 180
+    }
+  ],
+  "both_gaps": {
+    "threshold": 0.05,
+    "paired": 3286,
+    "prior": 2422,
+    "current": 463,
+    "both": 382,
+    "dropped": 2040,
+    "added": 81
+  },
+  "unchanged_formation": 12104,
+  "inputs": {
+    "3d": [
+      "https://ndownloader.figshare.com/files/38521619",
+      "d4c64660e9e1fa45c82bd8868a96ec10162195eed69636445972c05550d8d0d6"
+    ],
+    "bulk": [
+      "https://ndownloader.figshare.com/files/64391379",
+      "f9e0a3309f0000d5de1ec9e49c93963109ea45e63f451103f8f6595d2eabf7f5"
+    ]
+  }
+}
