@@ -5,7 +5,7 @@ init:
 	python -m venv .venv && . .venv/bin/activate && pip install --upgrade pip && pip install -r requirements.txt
 
 sft:
-	python src/train_sft.py --config configs/sft.yaml
+	python -m app.ml.rlhf.train_sft --config config/rlhf/sft.yaml
 
 rm:
 	python src/train_rm.py --config configs/rlhf.yaml

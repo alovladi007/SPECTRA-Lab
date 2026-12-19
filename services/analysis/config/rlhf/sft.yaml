@@ -9,4 +9,4 @@ lr: 1.5e-05
 epochs: 1
 fp16: true
 packing: false
-deepspeed: configs/ds_zero3.json
+deepspeed: config/ds_zero3.json
