@@ -2036,6 +2036,114 @@
           "d1d97a8ca964d3f5d5ad5418f7b791d0b06dd85f3ea947ef243036cae74f8e41"
         ]
       ]
+    },
+    {
+      "name": "indexes/atlas-index/manifest.json",
+      "size": 7215,
+      "sha256": "d6001345b6d8887a487e46fbdf94f7baaef191e838bfb10db8fe12e3812d5601",
+      "parts": [
+        [
+          "artifacts/indexes/atlas-index/manifest.json",
+          7215,
+          "d6001345b6d8887a487e46fbdf94f7baaef191e838bfb10db8fe12e3812d5601"
+        ]
+      ]
+    },
+    {
+      "name": "indexes/atlas-index/test.u32",
+      "size": 2329276,
+      "sha256": "6172defdfe0ea4dbe2a16f297e3bbc47d2042372b8c745ab119242294ebbb4e1",
+      "parts": [
+        [
+          "artifacts/indexes/atlas-index/test.u32",
+          2329276,
+          "6172defdfe0ea4dbe2a16f297e3bbc47d2042372b8c745ab119242294ebbb4e1"
+        ]
+      ]
+    },
+    {
+      "name": "indexes/atlas-index/train.u32",
+      "size": 18452516,
+      "sha256": "ca9358f8f479032b9c218136b22021781760aa7b79e6bf84dc8d5a864840b379",
+      "parts": [
+        [
+          "artifacts/indexes/atlas-index/train.u32",
+          18452516,
+          "ca9358f8f479032b9c218136b22021781760aa7b79e6bf84dc8d5a864840b379"
+        ]
+      ]
+    },
+    {
+      "name": "indexes/atlas-index/validation.u32",
+      "size": 2329864,
+      "sha256": "9a6a5a1ed007f630b0b0e056d89a459746ca138b226ec71c4555b31403563de4",
+      "parts": [
+        [
+          "artifacts/indexes/atlas-index/validation.u32",
+          2329864,
+          "9a6a5a1ed007f630b0b0e056d89a459746ca138b226ec71c4555b31403563de4"
+        ]
+      ]
+    },
+    {
+      "name": "indexes/contrast-index/manifest.json",
+      "size": 33582,
+      "sha256": "51ebdd252b9e7c4c52b170e1b8f70511702e8efccf5b5299891ef19d1f5210c6",
+      "parts": [
+        [
+          "artifacts/indexes/contrast-index/manifest.json",
+          33582,
+          "51ebdd252b9e7c4c52b170e1b8f70511702e8efccf5b5299891ef19d1f5210c6"
+        ]
+      ]
+    },
+    {
+      "name": "indexes/contrast-index/test.u32",
+      "size": 2329272,
+      "sha256": "91b57408b4a0f8d512d4fd6d8ba0dff2cae12cf9f754a64f0ee85e280efb6d57",
+      "parts": [
+        [
+          "artifacts/indexes/contrast-index/test.u32",
+          2329272,
+          "91b57408b4a0f8d512d4fd6d8ba0dff2cae12cf9f754a64f0ee85e280efb6d57"
+        ]
+      ]
+    },
+    {
+      "name": "indexes/contrast-index/train.u32",
+      "size": 18452512,
+      "sha256": "0e75a3a1933d6631226c17138dd44439cd57232dbd684c0b523f5566a7d9ce3d",
+      "parts": [
+        [
+          "artifacts/indexes/contrast-index/train.u32",
+          18452512,
+          "0e75a3a1933d6631226c17138dd44439cd57232dbd684c0b523f5566a7d9ce3d"
+        ]
+      ]
+    },
+    {
+      "name": "indexes/contrast-index/validation.u32",
+      "size": 2329864,
+      "sha256": "9a6a5a1ed007f630b0b0e056d89a459746ca138b226ec71c4555b31403563de4",
+      "parts": [
+        [
+          "artifacts/indexes/contrast-index/validation.u32",
+          2329864,
+          "9a6a5a1ed007f630b0b0e056d89a459746ca138b226ec71c4555b31403563de4"
+        ]
+      ]
+    },
+    {
+      "name": "studio/SPECTRA-Studio.html",
+      "size": 10362095,
+      "sha256": "af9addd6b8c4c5d6b21ae22e3dd976d88e6c5f6505c9e234fcee5c16d584c613",
+      "parts": [
+        [
+          "artifacts/studio/SPECTRA-Studio.html",
+          10362095,
+          "af9addd6b8c4c5d6b21ae22e3dd976d88e6c5f6505c9e234fcee5c16d584c613"
+        ]
+      ]
     }
   ],
   "database": {
