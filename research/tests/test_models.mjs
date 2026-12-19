@@ -6,7 +6,11 @@ import {
   match,
   det,
 } from '../../apps/web/src/app/dashboard/research/stack.ts'
-import { predict } from '../../apps/web/src/app/dashboard/research/crystal.ts'
+import {
+  predict,
+  unknownGroup,
+  compositionOnly,
+} from '../../apps/web/src/app/dashboard/research/crystal.ts'
 const load = (name) =>
   JSON.parse(
     fs.readFileSync(
@@ -66,3 +70,25 @@ for (const layer of [bottom, film, ...layers.filter((_, i) => i % 33 === 0)]) {
   }
 }
 console.log('Ensemble parity and supercell geometry checks passed', cells)
+const transfer = load('transfer')
+for (const sample of transfer.examples) {
+  const value = unknownGroup(net, sample.formula)
+  assert(
+    Math.abs(
+      compositionOnly(net, load('blind'), sample.formula)[0].mean -
+        sample.blind,
+    ) < 1e-7,
+  )
+  assert.equal(value.scores.length, transfer.groups)
+  for (const name of ['uniform', 'empirical'])
+    assert(Math.abs(value[name] - sample[name]) < 1e-7)
+}
+assert.equal(unknownGroup(net, 'Bad'), null)
+assert.equal(
+  unknownGroup(net, 'SiC').empirical,
+  unknownGroup(net, 'CSi').empirical,
+)
+console.log(
+  'Checked both space-group priors against NumPy',
+  transfer.examples.length,
+)

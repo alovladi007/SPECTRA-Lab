@@ -1,6 +1,8 @@
+import { Reported, Reports } from './Reported'
+import { Transfer, TransferData } from './Transfer'
 import React, { useState } from 'react'
 import { pct, fmt, Stat, Export, save } from './common'
-import { predict, Ensemble, LM, Metrics, Metric } from './crystal'
+import { predict, Ensemble, LM, Metrics, Metric, BlindNet } from './crystal'
 export interface Strata {
   controls: {
     cluster_95_interval: number[]
@@ -13,11 +15,17 @@ export interface Strata {
 const tasks = ['PBE gap ≥ 0.5 eV', 'Hull ≤ 50 meV/atom', 'Both criteria']
 export function Models({
   net,
+  transfer,
+  blind,
+  reported,
   report,
   lms,
   strata,
 }: {
   net: Ensemble
+  transfer: TransferData
+  blind: BlindNet
+  reported: Reports
   report: Metrics
   lms: LM[]
   strata: Strata
@@ -194,6 +202,8 @@ export function Models({
           </div>
         </details>
       </section>
+      <Transfer blind={blind} formula={formula} net={net} report={transfer} />
+      <Reported reports={reported} formula={formula} />
       {lms.map((lm) => (
         <section key={lm.base} className="sp-panel">
           <h3>{lm.base} · gap ranking</h3>

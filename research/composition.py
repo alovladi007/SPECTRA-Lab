@@ -112,9 +112,12 @@ def evaluate(labels, scores):
     return report
 
 
-def train(root, seeds, epochs):
+def train(root, seeds, epochs, *, blind=False, output=ATLAS):
     torch.set_num_threads(2)
     data = torch.from_numpy(np.load(root / "training.npy"))
+    if blind:
+        # Same network, seed and batches with one constant symmetry embedding.
+        data[:, -4] = 0
     train_idx = torch.where(data[:, -3] >= 2)[0]
     valid = data[data[:, -3] == 1]
     test = data[data[:, -3] == 0]
@@ -159,11 +162,11 @@ def train(root, seeds, epochs):
         model.load_state_dict(state)
         deltas.append(predict(model, test))
         np.savez_compressed(
-            ATLAS / f"crystal-{seed}.npz", **{k: v.numpy() for k, v in state.items()}
+            output / f"crystal-{seed}.npz", **{k: v.numpy() for k, v in state.items()}
         )
     report["metrics"] = evaluate(targets(test).numpy(), np.mean(deltas, axis=0))
-    report["weights"] = {str(s): digest(ATLAS / f"crystal-{s}.npz") for s in seeds}
-    (ATLAS / "crystal.json").write_text(json.dumps(report, indent=2) + "\n")
+    report["weights"] = {str(s): digest(output / f"crystal-{s}.npz") for s in seeds}
+    (output / "crystal.json").write_text(json.dumps(report, indent=2) + "\n")
     print(report["metrics"], flush=True)
 
 

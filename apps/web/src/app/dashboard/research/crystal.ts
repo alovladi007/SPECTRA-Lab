@@ -99,3 +99,40 @@ export function predict(net: Ensemble, formula: string, sg: number) {
     }
   })
 }
+
+// No structure information. Keep both priors explicit and return each SG score.
+export function unknownGroup(net: Ensemble, formula: string) {
+  const scores: { sg: number; count: number; score: number }[] = []
+  for (let sg = 1; sg <= 230; sg++) {
+    const count = net.space_group_rows[sg]
+    if (!count) continue
+    const result = predict(net, formula, sg)
+    if (!result) return null
+    scores.push({ sg, count, score: result[0].mean })
+  }
+  if (!scores.length) return null
+  const empirical =
+    scores.reduce((a, v) => a + v.count * v.score, 0) /
+    scores.reduce((a, v) => a + v.count, 0)
+  const uniform = scores.reduce((a, v) => a + v.score, 0) / scores.length
+  return {
+    empirical,
+    uniform,
+    flip: empirical >= 0.5 !== uniform >= 0.5,
+    scores,
+  }
+}
+export type BlindNet = Pick<Ensemble, 'models'> & { metrics: Metrics }
+export function compositionOnly(
+  net: Ensemble,
+  blind: BlindNet,
+  formula: string,
+) {
+  // A single trained, constant embedding occupies index zero. Map to one
+  // only for the validated input path of the shared predictor.
+  const models = blind.models.map((w) => ({
+    ...w,
+    'sg.weight': [[], w['sg.weight'][0]],
+  }))
+  return predict({ ...net, models, space_group_rows: [0, 1] }, formula, 1)
+}
