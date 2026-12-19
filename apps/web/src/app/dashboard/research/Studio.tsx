@@ -1,7 +1,12 @@
 'use client'
+import type { Reports } from './Reported'
+import type { TransferData } from './Transfer'
+import { Powder, PowderCheck } from './Powder'
+import type { PowderData } from './powderModel'
 import React, { useEffect, useState } from 'react'
 import {
   Cpu,
+  ChartSpline,
   ClipboardCheck,
   Activity,
   Crosshair,
@@ -31,12 +36,14 @@ import { Yield, Study } from './Yield'
 import { Screen, LinkRow, Population, Row } from './Screen'
 import { Interface } from './Interface'
 import { Models, Strata } from './Models'
-import type { Ensemble, LM, Metrics } from './crystal'
+import type { Ensemble, LM, Metrics, BlindNet } from './crystal'
 import type { Layer } from './stack'
 import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  powder: PowderData
+  powder_validation: PowderCheck
   competition: Competition
   evidence: Card[]
   trajectory: Trajectory
@@ -59,6 +66,9 @@ type Dataset = {
   layers: Layer[]
   crystal: Metrics
   ensemble: Ensemble
+  transfer: TransferData
+  blind: BlindNet
+  reported: Reports
   strata: Strata
   gap: LM[]
   geometry: Record<string, { geometry: string; volume_ratio: number }>
@@ -77,7 +87,15 @@ const tabs = [
   {
     label: 'Models',
     icon: Network,
-    need: ['crystal', 'ensemble', 'strata', 'gap'],
+    need: [
+      'crystal',
+      'ensemble',
+      'transfer',
+      'reported',
+      'blind',
+      'strata',
+      'gap',
+    ],
   },
   {
     label: 'Hypotheses',
@@ -97,6 +115,11 @@ const tabs = [
   { label: 'Transistors', icon: Cpu, need: ['devices'] },
   { label: 'Diodes', icon: Activity, need: ['junction'] },
   { label: 'Evidence', icon: ClipboardCheck, need: ['evidence'] },
+  {
+    label: 'Diffraction',
+    icon: ChartSpline,
+    need: ['powder', 'powder_validation'],
+  },
 ] as const
 export function Studio({
   fetcher,
@@ -191,6 +214,9 @@ export function Studio({
               }}
             />
           )}
+          {tab === 12 && (
+            <Powder data={data.powder} check={data.powder_validation} />
+          )}
           {tab === 10 && <Junction data={data.junction} />}
           {tab === 8 && <Overlay />}
           {tab === 7 && (
@@ -211,6 +237,9 @@ export function Studio({
             <Models
               report={data.crystal}
               net={data.ensemble}
+              transfer={data.transfer}
+              blind={data.blind}
+              reported={data.reported}
               lms={data.gap}
               strata={data.strata}
             />

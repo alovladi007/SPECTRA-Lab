@@ -1,7 +1,7 @@
 """Interactive checks for the standalone file and optionally the real Next/FastAPI route.
 
 Run this outside pytest, on an isolated checkout. The live variant creates
-only a temporary SQLite file and ephemeral local JWT credentials.
+a temporary SQLite or PostgreSQL login database and local JWT credentials.
 """
 
 import argparse
@@ -17,7 +17,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -60,10 +60,16 @@ def server(command, cwd, url):
 
 
 @contextmanager
-def live(db):
-    with tempfile.TemporaryDirectory() as work:
+def live(db, stack=False):
+    with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
+        database = "sqlite:///" + work + "/test.db"
+        if stack:
+            from local_postgres import local_database
+
+            database = cleanup.enter_context(local_database(work, port()))
         os.environ.update(
-            DATABASE_URL="sqlite:///" + work + "/test.db",
+            DATABASE_URL=database,
+            SIMULATION_MODE="true",
             JWT_SECRET=secrets.token_hex(32),
             NEXT_TELEMETRY_DISABLED="1",
             SPECTRA_ALEXANDRIA_DB=str(db.resolve()),
@@ -74,7 +80,7 @@ def live(db):
         )
         from services.shared.auth.jwt import create_token_pair
         from services.shared.db.base import get_engine
-        from services.shared.db.models import Organization, User
+        from services.shared.db.models import Organization, User, Notification
         import uuid
 
         user = dict(
@@ -87,6 +93,7 @@ def live(db):
         engine = get_engine()
         Organization.__table__.create(engine)
         User.__table__.create(engine)
+        Notification.__table__.create(engine)
         with engine.begin() as conn:
             conn.execute(
                 Organization.__table__.insert().values(
@@ -95,6 +102,31 @@ def live(db):
             )
             conn.execute(User.__table__.insert().values(**user, is_active=True))
         engine.dispose()
+        if stack:
+            for service, variable in (
+                ("lims", "LIMS_INTERNAL_URL"),
+                ("process_control", "PC_INTERNAL_URL"),
+            ):
+                n = port()
+                os.environ[variable] = f"http://127.0.0.1:{n}"
+                cleanup.enter_context(
+                    server(
+                        [
+                            sys.executable,
+                            "-m",
+                            "uvicorn",
+                            "app.main:app",
+                            "--app-dir",
+                            str(ROOT / "services" / service),
+                            "--host",
+                            "127.0.0.1",
+                            "--port",
+                            str(n),
+                        ],
+                        ROOT,
+                        os.environ[variable] + "/health",
+                    )
+                )
         api = port()
         base = f"http://127.0.0.1:{api}"
         os.environ["ANALYSIS_INTERNAL_URL"] = base
@@ -127,9 +159,21 @@ def live(db):
 
 def exercise(browser, url, user=None, tokens=None):
     errors = []
+    failures = []
     p = browser.new_page(viewport={"width": 1360, "height": 940}, accept_downloads=True)
     p.set_default_timeout(90000 if tokens else 15000)
     p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("crash", lambda _: print("Browser page crashed", flush=True))
+    p.on(
+        "requestfailed",
+        lambda r: (
+            print("Request failed", r.url.split("?")[0], r.failure, flush=True)
+            if r.resource_type == "script"
+            else None
+        ),
+    )
+    if tokens and os.environ.get("PC_INTERNAL_URL"):
+        p.on("response", lambda r: failures.append((r.status, r.url)) if r.status >= 500 else None)
     if tokens:
         root = url.split("/dashboard/")[0] + "/api/v1/research"
         assert p.request.get(root + "/status").status == 401
@@ -141,6 +185,15 @@ def exercise(browser, url, user=None, tokens=None):
         )
         auth = {"Authorization": "Bearer " + tokens["access_token"]}
         assert p.request.get(root + "/status", headers=auth).json() == {"full_index": True}
+        if os.environ.get("PC_INTERNAL_URL"):
+            for path in (
+                "/healthz/lims",
+                "/healthz/process-control",
+                "/healthz/analysis",
+                "/api/v1/lims/notifications?limit=20",
+            ):
+                check = p.request.get(url.split("/dashboard/")[0] + path, headers=auth)
+                assert check.status == 200, (path, check.status)
         res = p.request.get(root + "/record/agm003195681", headers=auth)
         assert res.ok and len(res.json()["sha256"]) == 64
         p.add_init_script(
@@ -151,6 +204,13 @@ def exercise(browser, url, user=None, tokens=None):
             + ")"
         )
     p.goto(url, wait_until="domcontentloaded")
+    if tokens:
+        try:
+            p.locator(".sp-studio").wait_for(timeout=20000)
+        except Exception:
+            print("Render failed", p.url.split("?")[0], errors, failures, flush=True)
+            print("Document state", p.locator("body").inner_text(timeout=2000)[:180], flush=True)
+            raise
     studio = p.locator(".sp-studio")
 
     def go(tab, title):
@@ -188,10 +248,15 @@ def exercise(browser, url, user=None, tokens=None):
     go("Hull audit", "Release sensitivity audit")
     assert "12,104" in studio.inner_text()
     go("Models", "Composition models")
+    studio.get_by_role("heading", name="Reported gaps · GaN").wait_for()
+    assert "3.400 eV" in studio.inner_text()
     studio.get_by_label("Formula", exact=True).fill("Og")
     assert studio.get_by_role("alert").count() == 1
     studio.get_by_role("button", name="Si", exact=True).click()
     assert len(json.loads(download("Export scores"))["scores"]) == 3
+    studio.get_by_role("button", name="Training frequency").click()
+    weights = json.loads(download("Export group scores"))
+    assert weights["method"] == "empirical" and len(weights["scores"]) == 227
     go("Hypotheses", "Substitution hypotheses")
     assert "Direct" in download("Export POSCAR")
     assert len(json.loads(download("Export calculation"))["boundary"][0]["grid"]) == 8
@@ -229,6 +294,14 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_label("Bench trace").select_option("sb560_forward")
     upload(download("Export readings"))
     studio.get_by_text("49 of 120 finite points", exact=False).wait_for()
+    go("Diffraction", "Powder diffraction")
+    fit = json.loads(download("Export diffraction fit"))
+    assert (
+        set(fit["selected"].split(" + ")) == {"AlN", "GaN"} and abs(fit["offsetDeg"] - 0.15) < 1e-7
+    )
+    upload(download("Export scan CSV"))
+    studio.get_by_text("Imported scan", exact=False).first.wait_for()
+    assert json.loads(download("Export diffraction fit"))["source"] == "Local scan"
     go("Evidence", "Research evidence")
     studio.get_by_role("searchbox").fill("GMIN")
     studio.get_by_role("button", name="+ Save evidence", exact=True).first.click()
@@ -242,6 +315,7 @@ def exercise(browser, url, user=None, tokens=None):
             buttons.nth(i).click()
             studio.locator("h2").wait_for()
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), i
+    assert not failures, failures
     assert not errors, errors
     p.close()
 
@@ -250,21 +324,36 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("file", type=Path)
     parser.add_argument("--db", type=Path)
+    parser.add_argument(
+        "--stack",
+        action="store_true",
+        help="Use temporary PostgreSQL, real LIMS and simulated process-control services",
+    )
     parser.add_argument("--browser", type=Path)
+    parser.add_argument("--live-only", action="store_true")
     args = parser.parse_args()
-    with sync_playwright() as tool:
-        browser = tool.chromium.launch(
-            executable_path=str(args.browser.resolve()) if args.browser else None
-        )
-        try:
-            exercise(browser, args.file.resolve().as_uri())
-            if args.db:
-                if not shutil.which("node") or not args.db.is_file():
-                    raise ValueError("Node and extracted database required")
-                with live(args.db) as params:
-                    exercise(browser, *params)
-        finally:
-            browser.close()
+    if (args.stack or args.live_only) and not args.db:
+        parser.error("--db is required for a live session")
+
+    def browser_run(*params):
+        with sync_playwright() as tool:
+            browser = tool.chromium.launch(
+                executable_path=str(args.browser.resolve()) if args.browser else None
+            )
+            try:
+                exercise(browser, *params)
+            finally:
+                browser.close()
+
+    if not args.live_only:
+        browser_run(args.file.resolve().as_uri())
+    if args.db:
+        if not shutil.which("node") or not args.db.is_file():
+            raise ValueError("Node and extracted database required")
+        with live(args.db, args.stack) as params:
+            with urllib.request.urlopen(params[0], timeout=90) as r:
+                assert r.status == 200
+            browser_run(*params)
 
 
 if __name__ == "__main__":

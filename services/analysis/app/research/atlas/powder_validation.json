@@ -1,0 +1,39 @@
+{
+  "reference_sha256": "cc06a0ff44424e8206e746885af57a687ae21859200b0f05629f7ae709b5c3d4",
+  "seed": 3953,
+  "gain_threshold": 0.04,
+  "score_threshold": 0.8,
+  "pure": {
+    "n": 3567,
+    "top1": 3543,
+    "top5": 3567,
+    "both": 0,
+    "offset": 3553,
+    "gain_cut": 201,
+    "match_cut": 3563,
+    "correct_support": 3343,
+    "mean_cosine": 0.9049677665367761
+  },
+  "mixed": {
+    "n": 3567,
+    "top1": 3524,
+    "top5": 3567,
+    "both": 3495,
+    "offset": 3566,
+    "gain_cut": 3519,
+    "match_cut": 1967,
+    "correct_support": 3455,
+    "mean_cosine": 0.8006878702203178
+  },
+  "missing": {
+    "n": 714,
+    "top1": 0,
+    "top5": 0,
+    "both": 0,
+    "offset": 142,
+    "gain_cut": 583,
+    "match_cut": 147,
+    "correct_support": 0,
+    "mean_cosine": 0.647804303542061
+  }
+}
