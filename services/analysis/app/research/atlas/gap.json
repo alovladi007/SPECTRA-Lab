@@ -72,5 +72,73 @@
     },
     "test_sha256": "b8ad9e4471e64ea14bd7b17f56143ae3f751d4690a8e2ff16db2bb48520b8e9a",
     "config_sha256": "616e007a80d862960d9ef8e575d31cfa3fa496b85599fe64fff6ed83789b2626"
+  },
+  {
+    "seed": 731,
+    "base": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "weights_sha256": "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee",
+    "batch": 24,
+    "micro": 4,
+    "epochs": 1,
+    "train_rows": 4096,
+    "train_systems": 3989,
+    "test_systems": 1823,
+    "parameters": 1543714304,
+    "trainable": 155648,
+    "data_sha256": "1727b8acc66e1f99ca104761e45b03484ab8c220905e31852b7e32f15bcac5f7",
+    "validation": [
+      {
+        "n": 1024,
+        "positive": 77,
+        "prevalence": 0.0751953125,
+        "roc_auc": 0.9096600337360634,
+        "ap": 0.4720097681697383,
+        "precision_at_10pct": 0.4411764705882353
+      }
+    ],
+    "cached_layers": 24,
+    "selected_epoch": 1,
+    "baseline": {
+      "n": 2048,
+      "positive": 156,
+      "prevalence": 0.076171875,
+      "roc_auc": 0.5430947444028841,
+      "ap": 0.08417536072085155,
+      "precision_at_10pct": 0.09803921568627451
+    },
+    "lora": {
+      "n": 2048,
+      "positive": 156,
+      "prevalence": 0.076171875,
+      "roc_auc": 0.8950845665961944,
+      "ap": 0.4122481116449922,
+      "precision_at_10pct": 0.4264705882352941
+    },
+    "ngram": {
+      "n": 2048,
+      "positive": 156,
+      "prevalence": 0.076171875,
+      "roc_auc": 0.9234767170813682,
+      "ap": 0.5258105081946431,
+      "precision_at_10pct": 0.5
+    },
+    "adapter_sha256": "2a7928abc048e0a1414d69ee4d96f1099d67cd3f5d8089812f04c6a104102e04",
+    "bootstrap": {
+      "lora_ap": [
+        0.34152095803744775,
+        0.490103558993973
+      ],
+      "gain_over_base": [
+        0.26122287036303743,
+        0.404322934863172
+      ],
+      "gain_over_ngram": [
+        -0.17535709880653644,
+        -0.05035227964882381
+      ]
+    },
+    "test_sha256": "f9a32c5f5aecd080dcce9031775b1e9df8bc794e07b28b2ce32e6bf91aa670a4",
+    "config_sha256": "91b9f9fd6c0de13eed26065b4be75e15bb66a457d03946a37f079fd139302c0f"
   }
 ]

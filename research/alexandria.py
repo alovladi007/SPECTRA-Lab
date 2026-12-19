@@ -114,15 +114,26 @@ def prepare(job):
         partial = root / (name + ".part")
         with urllib.request.urlopen(BASE + name, timeout=180) as r, partial.open("wb") as out:
             shutil.copyfileobj(r, out)
+        if expected and digest(partial) != expected["sha256"]:
+            partial.unlink()
+            raise ValueError(f"Downloaded checksum mismatch for {name}")
         partial.replace(path)
     checksum = digest(path)
-    if expected and expected["sha256"] != checksum:
+    if expected and (expected["file"] != name or expected["sha256"] != checksum):
         raise ValueError(f"Checksum mismatch for {path}")
     dest = root / f"{shard:05}.csv"
     stamp = dest.with_suffix(".json")
     if dest.exists() and stamp.exists():
-        cached = json.loads(stamp.read_text())
-        if cached["sha256"] == checksum and cached["projection"] == digest(dest):
+        try:
+            cached = json.loads(stamp.read_text())
+        except json.JSONDecodeError:
+            cached = None
+        if (
+            isinstance(cached, dict)
+            and expected
+            and cached == expected
+            and cached["projection"] == digest(dest)
+        ):
             return cached
     tmp = dest.with_suffix(".partial")
     count = 0
@@ -133,9 +144,13 @@ def prepare(job):
             count += 1
     if not count or (expected and count != expected["rows"]):
         raise ValueError(f"Unexpected row count: {count}")
+    meta = dict(file=name, sha256=checksum, rows=count, projection=digest(tmp))
+    if expected and expected != meta:
+        raise ValueError(f"Projection mismatch for {name}")
     tmp.replace(dest)
-    meta = dict(file=name, sha256=checksum, rows=count, projection=digest(dest))
-    stamp.write_text(json.dumps(meta))
+    partial = stamp.with_suffix(".stamp")
+    partial.write_text(json.dumps(meta))
+    partial.replace(stamp)
     print(name, count, flush=True)
     return meta
 

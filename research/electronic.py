@@ -20,12 +20,14 @@ from research.sources import ATLAS
 LEVELS = {"coarse": (0.22, [2, 2, 1]), "fine": (0.18, [3, 3, 1]), "dense": (0.18, [6, 6, 2])}
 
 
-def calculation(path, s, level):
+def calculation(path, s, level, custom_mesh=None):
     import gpaw
     from gpaw import GPAW, FermiDirac
     from importlib.metadata import version
 
     h, mesh = LEVELS[level]
+    if custom_mesh is not None:
+        mesh = custom_mesh
     params = dict(
         gpaw=gpaw.__version__,
         gpaw_data=version("gpaw-data"),

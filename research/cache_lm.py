@@ -91,7 +91,11 @@ class Cached:
                 assert f.metadata()["cohort"] == fingerprint
                 lower = int(f.metadata()["depth"])
                 assert 0 <= lower <= self.start
-                state = {int(k): f.get_tensor(k).clone() for k in f.keys()}
+                # A complete prefix is read only. Let the OS evict old pages during training.
+                state = {
+                    int(k): f.get_tensor(k) if lower == self.start else f.get_tensor(k).clone()
+                    for k in f.keys()
+                }
         else:
             with safe_open(self.weights, framework="pt", device="cpu") as f:
                 for length, items in groups.items():
@@ -206,6 +210,7 @@ def run(args):
         revision=rev,
         weights_sha256=sha,
         batch=args.batch,
+        micro=args.micro,
         epochs=args.epochs,
         train_rows=len(a),
         train_systems=len(sets[0]),
@@ -218,7 +223,7 @@ def run(args):
     )
     print(report, flush=True)
     with model.peft.disable_adapter():
-        base = model.score(c, args.batch)
+        base = model.score(c, args.micro)
     opt = torch.optim.AdamW([p for p in model.net.parameters() if p.requires_grad], lr=0.0003)
     best = -1
     start = time.time()
@@ -226,10 +231,16 @@ def run(args):
         model.net.train()
         for i, job in enumerate(model.batches(a, args.batch, True)):
             opt.zero_grad()
-            loss = torch.nn.functional.cross_entropy(model.logits(job), torch.tensor(labels(job)))
-            if not torch.isfinite(loss):
-                raise ValueError("Non-finite loss")
-            (loss * (len(job) / args.batch)).backward()
+            error = 0.0
+            for j in range(0, len(job), args.micro):
+                part = job[j : j + args.micro]
+                loss = torch.nn.functional.cross_entropy(
+                    model.logits(part), torch.tensor(labels(part))
+                )
+                if not torch.isfinite(loss):
+                    raise ValueError("Non-finite loss")
+                (loss * (len(part) / args.batch)).backward()
+                error += loss.item() * len(part)
             torch.nn.utils.clip_grad_norm_(
                 [p for p in model.net.parameters() if p.requires_grad], 1.0
             )
@@ -239,11 +250,11 @@ def run(args):
                     "fit",
                     epoch,
                     i,
-                    round(loss.item(), 4),
+                    round(error / len(job), 4),
                     round(time.time() - start, 1),
                     flush=True,
                 )
-        val = metrics(labels(b), model.score(b, args.batch))
+        val = metrics(labels(b), model.score(b, args.micro))
         print("validation", val, flush=True)
         report["validation"].append(val)
         if val["ap"] > best:
@@ -253,7 +264,7 @@ def run(args):
                 args.out, save_embedding_layers=False, safe_serialization=True
             )
     set_peft_model_state_dict(model.peft, load_file(args.out / "adapter_model.safetensors"))
-    tuned = model.score(c, args.batch)
+    tuned = model.score(c, args.micro)
     vec = TfidfVectorizer(analyzer="char", ngram_range=(1, 4), lowercase=False)
     clf = LogisticRegression(max_iter=500).fit(vec.fit_transform(r[1] for r in train), labels(a))
     linear = clf.decision_function(vec.transform(r[1] for r in test))
@@ -274,6 +285,8 @@ if __name__ == "__main__":
     for key in ("data", "base", "out"):
         p.add_argument(key, type=Path)
     p.add_argument("--size", choices=list(MODELS), default="1.5B")
-    for key, value in dict(n=4096, valid=1024, layers=4, threads=4, batch=24, epochs=1).items():
+    for key, value in dict(
+        n=4096, valid=1024, layers=4, threads=4, batch=24, micro=4, epochs=1
+    ).items():
         p.add_argument("--" + key, type=int, default=value)
     run(p.parse_args())
