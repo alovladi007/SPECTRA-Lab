@@ -9,7 +9,7 @@ concurrency: spectra-archive
 jobs:
   restore:
     if: github.repository == 'alovladi007/SPECTRA-Lab'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -42,15 +42,13 @@ jobs:
           python3 -m research.restore_assets studio --offline
           python3 -m research.restore_assets indexes --check
           python3 -m research.restore_assets studio --check
-      - name: Verify recovery tests and exercise the offline studio in matching Chromium
+      - name: Run archive recovery tests
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/qa"
           source "$RUNNER_TEMP/qa/bin/activate"
-          python -m pip install --disable-pip-version-check pytest==8.4.2 playwright==1.55.0
+          python -m pip install --disable-pip-version-check pytest==8.4.2
           python -m pytest -q -o addopts='' research/tests/test_restore_assets.py
-          python -m playwright install --only-shell chromium
-          python research/tests/smoke_studio.py artifacts/studio/SPECTRA-Studio.html
       - name: Add only the checked deliverables to the artifact branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,3 +62,10 @@ jobs:
             gh auth setup-git
             git push origin HEAD:refs/heads/artifacts/semiconductor-discovery
           fi
+      - name: Exercise the offline studio in matching Chromium
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/qa/bin/activate"
+          python -m pip install --disable-pip-version-check playwright==1.55.0
+          python -m playwright install --only-shell chromium
+          python research/tests/smoke_studio.py artifacts/studio/SPECTRA-Studio.html
