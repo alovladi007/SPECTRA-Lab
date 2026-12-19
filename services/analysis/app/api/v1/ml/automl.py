@@ -53,7 +53,7 @@ class AutoMLConfig(BaseModel):
     data_path: Optional[str] = Field(
         None, description="Path to training data CSV (for custom data)"
     )
-    target_column: str = Field("target", description="Target variable column name")
+    target_column: Optional[str] = Field(None, description="CSV target, defaults to last column")
 
     # Pipeline stages (matching frontend booleans)
     model_selection: bool = Field(True, description="Run automated model selection")

@@ -28,7 +28,7 @@ class ModelCandidate:
     model: Any
     cv_score: float
     train_score: float
-    test_score: float
+    test_score: Optional[float]
     inference_time: float
     complexity: int
     params: Dict[str, Any]
@@ -155,16 +155,18 @@ class AutoModelSelector:
                     n_jobs=-1,
                 )
                 cv_score = np.mean(cv_scores)
+                if not np.isfinite(cv_score):
+                    raise ValueError("Non-finite validation score")
 
                 # Train the model
                 import time
 
-                start_time = time.time()
                 model.fit(X_train, y_train)
-                inference_time = time.time() - start_time
 
                 # Training score
+                start_time = time.perf_counter()
                 train_pred = model.predict(X_train)
+                inference_time = time.perf_counter() - start_time
                 train_score = self._calculate_score(y_train, train_pred)
 
                 # Test score (if provided)
@@ -181,7 +183,7 @@ class AutoModelSelector:
                     model=model,
                     cv_score=cv_score,
                     train_score=train_score,
-                    test_score=test_score if test_score else train_score,
+                    test_score=test_score,
                     inference_time=inference_time,
                     complexity=complexity,
                     params=model.get_params(),
@@ -191,7 +193,7 @@ class AutoModelSelector:
 
                 logger.info(
                     f"  CV Score: {cv_score:.4f}, Train Score: {train_score:.4f}, "
-                    + f"Test Score: {test_score:.4f if test_score else 0:.4f}, "
+                    + f"Test Score: {test_score}, "
                     + f"Time: {inference_time:.3f}s"
                 )
 
@@ -208,7 +210,7 @@ class AutoModelSelector:
         """Convert metric name to sklearn scoring string"""
         metric_map = {
             "r2": "r2",
-            "rmse": "neg_mean_squared_error",
+            "rmse": "neg_root_mean_squared_error",
             "mae": "neg_mean_absolute_error",
         }
         return metric_map.get(self.metric, "r2")
@@ -280,7 +282,7 @@ class AutoModelSelector:
         logger.info(f"\n{'='*60}")
         logger.info(f"BEST MODEL SELECTED: {self.best_model_name}")
         logger.info(f"  CV Score: {scored_candidates[0][1].cv_score:.4f}")
-        logger.info(f"  Test Score: {scored_candidates[0][1].test_score:.4f}")
+        logger.info(f"  Test Score: {scored_candidates[0][1].test_score}")
         logger.info(f"  Inference Time: {scored_candidates[0][1].inference_time:.3f}s")
         logger.info(f"  Complexity: {scored_candidates[0][1].complexity} parameters")
         logger.info(f"{'='*60}\n")
@@ -300,7 +302,9 @@ class AutoModelSelector:
                     "name": candidate.name,
                     "cv_score": float(candidate.cv_score),
                     "train_score": float(candidate.train_score),
-                    "test_score": float(candidate.test_score) if candidate.test_score else None,
+                    "test_score": (
+                        float(candidate.test_score) if candidate.test_score is not None else None
+                    ),
                     "inference_time": float(candidate.inference_time),
                     "complexity": int(candidate.complexity),
                 }

@@ -113,7 +113,11 @@ class AutoMLPipeline:
         val_size = data_config.get("val_size", 0.1)
 
         X_train, X_val, X_test, y_train, y_val, y_test = load_semiconductor_data(
-            data_path=data_path, data_type=data_type, test_size=test_size, val_size=val_size
+            data_path=data_path,
+            data_type=data_type,
+            test_size=test_size,
+            val_size=val_size,
+            target_column=data_config.get("target_column"),
         )
 
         logger.info(f"Data loaded successfully:")
@@ -132,6 +136,7 @@ class AutoMLPipeline:
             metric=model_config.get("metric", "r2"),
             cv_folds=model_config.get("cv_folds", 5),
             prioritize_speed=model_config.get("prioritize_speed", False),
+            algorithms=model_config.get("algorithms"),
         )
 
         results = selector.fit(X_train, y_train, X_test, y_test)

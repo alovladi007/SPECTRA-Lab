@@ -54,29 +54,18 @@ class SemiconductorDataProcessor:
         """
         logger.info(f"Processing semiconductor data: {data.shape}")
 
-        df = data.copy()
-
-        # Keep target column in dataframe during outlier removal to maintain index alignment
-        has_target = target_column and target_column in df.columns
-
-        # Store feature names (excluding target)
-        if has_target:
-            self.feature_names = [col for col in df.columns if col != target_column]
-        else:
-            self.feature_names = df.columns.tolist()
-
-        # 1. Handle missing values (on entire dataframe including target)
-        df = self._handle_missing_values(df)
-
-        # 2. Remove outliers (on entire dataframe so indices stay aligned)
-        df = self._remove_outliers(df)
-
-        # NOW separate features and target after outlier removal
-        if has_target:
-            y = df[target_column].values
-            df = df.drop(columns=[target_column])
-        else:
-            y = None
+        self.is_fitted = False
+        df = data.reset_index(drop=True).copy()
+        if target_column is not None:
+            if target_column not in df:
+                raise ValueError(f"target column {target_column!r} not in dataset")
+            # Never impute labels, or include them in a feature outlier test.
+            df = df.dropna(subset=[target_column])
+            labels = df.pop(target_column)
+        self.feature_names = df.columns.tolist()
+        self.feature_medians = df.median().fillna(0)
+        df = self._remove_outliers(self._handle_missing_values(df))
+        y = labels.loc[df.index].to_numpy() if target_column is not None else None
 
         # 3. Feature engineering for semiconductor processes
         df = self._engineer_features(df)
@@ -113,7 +102,7 @@ class SemiconductorDataProcessor:
             df = df.interpolate(method="linear", limit_direction="both")
         elif self.handle_missing == "median":
             # Fill with median (robust to outliers)
-            df = df.fillna(df.median())
+            df = df.fillna(self.feature_medians)
         elif self.handle_missing == "drop":
             df = df.dropna()
 
@@ -318,6 +307,7 @@ def load_semiconductor_data(
     data_type: str = "synthetic_yield",
     test_size: float = 0.2,
     val_size: float = 0.1,
+    target_column: Optional[str] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Load and split semiconductor data
@@ -327,6 +317,7 @@ def load_semiconductor_data(
         data_type: Type of synthetic data ('synthetic_yield' or 'synthetic_defect')
         test_size: Fraction for test set
         val_size: Fraction for validation set
+        target_column: Explicit CSV label, defaults to the final column when absent
 
     Returns:
         (X_train, X_val, X_test, y_train, y_val, y_test)
@@ -348,24 +339,25 @@ def load_semiconductor_data(
         else:
             raise ValueError(f"Unknown synthetic data type: {data_type}")
 
-    # Process data
-    processor = SemiconductorDataProcessor(
-        outlier_method="iqr", scaling_method="robust", handle_missing="interpolate"
-    )
-
-    # Detect target column
     if data_path:
-        target_col = df.columns[-1]  # Assume last column is target
-
-    X, y = processor.fit_transform(df, target_column=target_col)
-
-    # Split data
-    X_temp, X_test, y_temp, y_test = train_test_split(X, y, test_size=test_size, random_state=42)
-
-    val_size_adjusted = val_size / (1 - test_size)
-    X_train, X_val, y_train, y_val = train_test_split(
-        X_temp, y_temp, test_size=val_size_adjusted, random_state=42
+        target_col = df.columns[-1] if target_column is None else target_column
+    if target_col not in df:
+        raise ValueError(f"target column {target_col!r} not in dataset")
+    if not (0 < test_size and 0 < val_size and test_size + val_size < 1):
+        raise ValueError("Test and validation fractions must leave training rows")
+    # Preserve rare failures and all held-out extremes. Do not interpolate across
+    # unrelated wafers. This is a random outer split for exchangeable records.
+    df = df.dropna(subset=[target_col])
+    development, test = train_test_split(df, test_size=test_size, random_state=42)
+    train, val = train_test_split(
+        development, test_size=val_size / (1 - test_size), random_state=42
     )
+    processor = SemiconductorDataProcessor(
+        outlier_method="none", scaling_method="robust", handle_missing="median"
+    )
+    X_train, y_train = processor.fit_transform(train, target_column=target_col)
+    X_val, X_test = processor.transform(val), processor.transform(test)
+    y_val, y_test = val[target_col].to_numpy(), test[target_col].to_numpy()
 
     logger.info(f"Data split: Train={X_train.shape}, Val={X_val.shape}, Test={X_test.shape}")
 
