@@ -1,0 +1,63 @@
+name: Verify offline SPECTRA files and preserve the Studio and training indexes
+on:
+  push:
+    branches: [artifacts/semiconductor-discovery]
+    paths: ['.github/workflows/spectra-verify-archive.yml']
+permissions:
+  contents: write
+concurrency: spectra-archive
+jobs:
+  restore:
+    if: github.repository == 'alovladi007/SPECTRA-Lab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Reassemble and verify the complete archive from this checkout
+        run: |
+          set -euo pipefail
+          git sparse-checkout set --no-cone '/*' '!/artifacts/qwen-*/model.safetensors.part*'
+          git cat-file -e HEAD:artifacts/qwen-1.5b/model.safetensors.part0257
+          git cat-file -e HEAD:artifacts/qwen-0.5b/model.safetensors.part0082
+          df -h .
+          python3 -m research.restore_assets --offline
+          python3 -m research.verify --db data-local/pbe/alexandria.sqlite
+      - name: Reproduce both partition indexes
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/services/analysis:$PWD"
+          python3 -m app.ml.rlhf.atlas_pairs data-local/pbe/alexandria.sqlite artifacts/indexes/atlas-index > "$RUNNER_TEMP/atlas.log"
+          python3 -m app.ml.rlhf.contrast data-local/pbe/alexandria.sqlite artifacts/indexes/contrast-index > "$RUNNER_TEMP/contrast.log"
+      - name: Build the self-contained studio and validate final file inventory
+        run: |
+          set -euo pipefail
+          npm ci --prefix apps/web --ignore-scripts --no-audit --no-fund --legacy-peer-deps
+          npm install --prefix "$RUNNER_TEMP/builder" --ignore-scripts --no-audit --no-fund esbuild@0.25.12
+          mkdir -p artifacts/studio
+          python3 -m research.preview artifacts/studio/SPECTRA-Studio.html --esbuild "$RUNNER_TEMP/builder/node_modules/.bin/esbuild"
+          python3 -m research.check_archive
+          python3 -m research.restore_assets --offline
+          python3 -m research.restore_assets --check
+      - name: Verify recovery tests and exercise the offline studio in Chrome
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/qa"
+          source "$RUNNER_TEMP/qa/bin/activate"
+          python -m pip install --disable-pip-version-check pytest==8.4.2 playwright==1.55.0
+          python -m pytest -q -o addopts='' research/tests/test_restore_assets.py
+          python research/tests/smoke_studio.py artifacts/studio/SPECTRA-Studio.html --browser "$(command -v google-chrome)"
+      - name: Add only the checked deliverables to the artifact branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- artifacts/indexes artifacts/studio research/asset_manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Preserve verified offline Studio and both Alexandria training indexes"
+            gh auth setup-git
+            git push origin HEAD:refs/heads/artifacts/semiconductor-discovery
+          fi
