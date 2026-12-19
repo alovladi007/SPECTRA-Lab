@@ -1,0 +1,12 @@
+# Optional overlay for docker-compose.yml. Only the analysis container needs the index.
+services:
+  analysis:
+    environment:
+      SPECTRA_ALEXANDRIA_DB: /opt/spectra/alexandria.sqlite
+    volumes:
+      - type: bind
+        source: ${ALEXANDRIA_HOST_FILE:?Set ALEXANDRIA_HOST_FILE to the absolute path of the unpacked SQLite file}
+        target: /opt/spectra/alexandria.sqlite
+        read_only: true
+        bind:
+          create_host_path: false

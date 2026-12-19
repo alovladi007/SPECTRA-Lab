@@ -1,0 +1,148 @@
+"""Read-only SPECTRA workbench. No instruments, job launchers or outbound requests."""
+
+from __future__ import annotations
+
+import gzip
+import os
+import sqlite3
+import time
+from contextlib import closing
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from services.shared.db.deps import get_current_user
+
+ATLAS = Path(__file__).with_name("atlas")
+router = APIRouter(
+    prefix="/api/v1/research",
+    tags=["Semiconductor research"],
+    dependencies=[Depends(get_current_user)],
+)
+
+Dataset = Literal[
+    "optics",
+    "audit",
+    "hulls",
+    "layers",
+    "secom",
+    "population",
+    "portable",
+    "links",
+    "crystal",
+    "gap",
+    "ensemble",
+    "strata",
+    "geometry",
+    "proposals",
+    "relax",
+    "modes",
+    "boundary",
+    "electronic",
+    "publications",
+    "latent",
+    "devices",
+]
+
+
+def database():
+    location = os.getenv("SPECTRA_ALEXANDRIA_DB")
+    if not location:
+        return None
+    path = Path(location)
+    if not path.is_file():
+        raise HTTPException(503, "Configured Alexandria database is missing")
+    return path.resolve().as_uri() + "?mode=ro&immutable=1"
+
+
+@router.get("/status")
+def status():
+    return {"full_index": database() is not None}
+
+
+@lru_cache(maxsize=10)
+def payload(key: Dataset):
+    try:
+        if key == "portable":
+            return gzip.decompress((ATLAS / "portable.json.gz").read_bytes())
+        return (ATLAS / f"{key}.json").read_bytes()
+    except FileNotFoundError as exc:
+        raise HTTPException(503, "This research artifact is unavailable") from exc
+
+
+@router.get("/atlas/{key}")
+def atlas(key: Dataset):
+    return Response(
+        payload(key),
+        media_type="application/json",
+        headers={"Cache-Control": "private, max-age=300"},
+    )
+
+
+class Screen(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    gap_min: float = Field(default=1.0, ge=0.0, le=30.0)
+    gap_max: float = Field(default=2.0, ge=0.0, le=30.0)
+    max_hull: float = Field(default=0.05, ge=0.0, le=20.0)
+    direct_margin: float = Field(default=0.05, ge=0.0, le=30.0)
+    element: str | None = Field(default=None, pattern=r"^[A-Z][a-z]?$")
+    space_group: int | None = Field(default=None, ge=1, le=230)
+    limit: int = Field(default=50, ge=1, le=200)
+    offset: int = Field(default=0, ge=0, le=10000)
+
+    @model_validator(mode="after")
+    def bounds(self):
+        if self.gap_max < self.gap_min:
+            raise ValueError("Gap bounds are reversed")
+        return self
+
+
+def query(sql, params):
+    uri = database()
+    if not uri:
+        raise HTTPException(503, "The full Alexandria index is not mounted")
+    try:
+        with closing(sqlite3.connect(uri, timeout=1, uri=True)) as db:
+            deadline = time.monotonic() + 5
+            db.set_progress_handler(lambda: int(time.monotonic() > deadline), 10000)
+            db.row_factory = sqlite3.Row
+            return [dict(row) for row in db.execute(sql, params)]
+    except sqlite3.Error as exc:
+        raise HTTPException(
+            503, "Index unavailable or query too broad. Narrow the search."
+        ) from exc
+
+
+@router.post("/screen")
+def screen(body: Screen):
+    """Return a page of PBE calculations under explicit physical bounds."""
+    sql = """SELECT id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal
+           FROM material WHERE gap BETWEEN ? AND ? AND hull BETWEEN 0 AND ?
+           AND direct >= gap AND direct <= gap + ? + 1e-10"""
+    args = [body.gap_min, body.gap_max, body.max_hull, body.direct_margin]
+    if body.element:
+        sql += " AND instr('-'||system||'-','-'||?||'-')>0"
+        args.append(body.element)
+    if body.space_group:
+        sql += " AND sg=?"
+        args.append(body.space_group)
+    sql += " ORDER BY gap,hull,direct,rowid LIMIT ? OFFSET ?"
+    rows = query(sql, (*args, body.limit + 1, body.offset))
+    return {"rows": rows[: body.limit], "more": len(rows) > body.limit, "query": body.model_dump()}
+
+
+@router.get("/record/{material_id}")
+def record(material_id: str):
+    if len(material_id) > 40:
+        raise HTTPException(422, "Invalid identifier")
+    matches = query(
+        """SELECT m.*,s.file,s.sha256 FROM material m JOIN source s
+                    ON m.shard=s.shard WHERE id=?""",
+        (material_id,),
+    )
+    if not matches:
+        raise HTTPException(404, "Unknown Alexandria ID")
+    return matches[0]

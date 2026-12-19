@@ -196,6 +196,10 @@ from app.api.v1.fair_routes import router as fair_router
 
 app.include_router(fair_router)
 
+from app.research.router import router as research_router
+
+app.include_router(research_router)
+
 # Chemical analysis methods (XPS/XRF surface + SIMS/RBS/NAA/etch bulk). These
 # were authored as standalone FastAPI apps that were never mounted, so the
 # frontend's /api/{sims,rbs,naa,etch,xps,xrf,simulator}/* calls all 404'd.

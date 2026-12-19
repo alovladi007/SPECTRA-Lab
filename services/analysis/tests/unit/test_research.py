@@ -1,0 +1,86 @@
+"""Use the shared authentication dependency and a real read-only SQLite index."""
+
+import os
+import sqlite3
+
+import numpy as np
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.methods.optical.ellipsometry import stack_amplitudes
+from app.research.router import router
+from services.shared.db.deps import get_current_user
+
+os.environ.setdefault("DATABASE_URL", "sqlite://")
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    monkeypatch.delenv("SPECTRA_ALEXANDRIA_DB", raising=False)
+    app = FastAPI()
+    app.include_router(router)
+    with TestClient(app) as c:
+        yield c
+
+
+def test_all_research_endpoints_require_auth(client):
+    for path in ("/status", "/atlas/optics", "/record/agm1"):
+        assert client.get("/api/v1/research" + path).status_code in (401, 403)
+    assert client.post("/api/v1/research/screen", json={}).status_code in (401, 403)
+
+
+def test_data_catalog_and_missing_index(client):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    assert client.get("/api/v1/research/status").json() == {"full_index": False}
+    assert client.get("/api/v1/research/atlas/unlisted").status_code == 422
+    assert client.post("/api/v1/research/screen", json={}).status_code == 503
+
+    def atlas(key):
+        r = client.get("/api/v1/research/atlas/" + key)
+        assert r.status_code == 200
+        return r.json()
+
+    assert len(atlas("portable")) == atlas("population")["portable"]
+    assert len(atlas("optics")["designs"]) == 20
+    assert len(atlas("secom")["folds"]) == 4
+    assert len(atlas("ensemble")["models"]) == 3
+    assert sum(atlas("crystal")[k] for k in ("train", "validation", "test")) == 5777914
+
+
+def test_screen_units_elements_pagination_and_validation(client, tmp_path, monkeypatch):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    path = tmp_path / "index.sqlite"
+    db = sqlite3.connect(path)
+    db.executescript(
+        """
+        CREATE TABLE material(id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal);
+        INSERT INTO material VALUES('a','Si','Si1','Si',227,1.2,1.2,0.,0,0,0);
+        INSERT INTO material VALUES('b','SnS','S1Sn1','S-Sn',10,1.5,1.55,.05,-1,0,1);
+        INSERT INTO material VALUES('c','CdS','Cd1S1','Cd-S',20,1.5,1.51,.04,-1,0,2);
+        CREATE TABLE source(shard,file,sha256);
+        INSERT INTO source VALUES(0,'one','abc');
+    """
+    )
+    db.close()
+    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(path))
+    url = "/api/v1/research/screen"
+    for body in [{"limit": 201}, {"offset": -1}, {"element": "Sn%"}, {"gap_min": 4}, {"path": "x"}]:
+        assert client.post(url, json=body).status_code == 422
+    body = {"element": "S", "limit": 1}
+    data = client.post(url, json=body).json()
+    assert "more" in data and data["more"] and data["rows"][0]["id"] == "c", data
+    data = client.post(url, json=dict(body, offset=1)).json()
+    assert not data["more"] and data["rows"][0]["id"] == "b"
+    assert client.get("/api/v1/research/record/b").json()["sha256"] == "abc"
+    assert client.get("/api/v1/research/record/no").status_code == 404
+
+
+def test_amplitudes_bare_and_quarter_wave():
+    lam = np.array([600.0])
+    sub = np.array([4 + 0j])
+    rs, rp = stack_amplitudes(lam, 0, [], sub)
+    assert abs(rs[0]) ** 2 == pytest.approx(0.36)
+    assert abs(rp[0]) ** 2 == pytest.approx(0.36)
+    rs, rp = stack_amplitudes(lam, 0, [(np.array([2.0]), 75.0)], sub)
+    assert max(abs(rs[0]), abs(rp[0])) < 1e-12
