@@ -6,7 +6,7 @@ A semiconductor characterization and manufacturing-execution platform. Combines 
 
 ## Semiconductor research studio
 
-Visit **Dashboard → Research studio** at `/dashboard/research` after signing in. This research branch adds a read-only analysis API, thirteen work areas, tested local exports and a portable edition. The historical deployment status above covers the earlier release. These new calculations, models and workflows are experimental.
+Visit **Dashboard → Research studio** at `/dashboard/research` after signing in. This research branch adds a read-only analysis API, fifteen work areas, tested local exports and a portable edition. The historical deployment status above covers the earlier release. These new calculations, models and workflows are experimental.
 
 [Run, validate and reproduce the studio](research/README.md) · [Read the engineering review and research findings](docs/SPECTRA-Research-Report.md)
 

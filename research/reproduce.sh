@@ -43,6 +43,29 @@ case "$stage" in
     python -m research.powder_testdata "$root"
     node --experimental-strip-types research/powder_bench.mjs "$root/profiles.ndjson.gz" "$root/powder_results.csv"
     ;;
+  sky130)
+    if [[ ! -d "$root/sky130/.git" ]]; then
+        git clone --no-checkout https://github.com/google/skywater-pdk-sky130-raw-data.git "$root/sky130"
+    fi
+    git -C "$root/sky130" checkout --detach 1f7214f2f81a0629303947a07e1ec00a28ae8a33
+    python -m research.sky130 "$root/sky130"
+    node --experimental-strip-types research/tests/test_sky.mjs
+    ;;
+  sem)
+    python -m research.sem "$root/sem"
+    node --experimental-strip-types research/sem_audit.mjs
+    ;;
+  measured)
+    python -m research.opxrd "$root"
+    python -m research.opxrd_cells "$root" --collect
+    node --experimental-strip-types research/opxrd_bench.mjs "$root"
+    ;;
+  topics)
+    python -m research.weights "$root/base-medium" 1.5B
+    python -m research.topics "$root/base-medium" "$root/fitted-topics"
+    python -m research.topics "$root/base-medium" "$root/fitted-topics" --publish
+    python -m research.topic_release
+    ;;
   junction)
     if [[ ! -d "$root/iv/.git" ]]; then
         git clone --no-checkout https://github.com/blueberrye-io/diode-iv-measurements.git "$root/iv"
@@ -55,10 +78,11 @@ case "$stage" in
     python -m research.additional "$root/dft" --merge
     python -m research.reaction_dft "$root" "$root/dft" --publish
     python -m research.recheck "$root" "$root/dft" agm003186907 agm002225516 agm002188350 agm005259547 NaSiTe4Y GeNaSe4Y
+    python -m research.recheck "$root" "$root/dft" --level tight agm003186907 agm005259547
     python -m research.compare "$root/dft"
     python -m research.refine "$root/internal" --steps 18
     python -m research.refine "$root/internal" --steps 46
-    python -m research.refine "$root/internal" --steps 90 --export
+    python -m research.refine "$root/internal" --steps 75 --export
     ;;
   evidence)
     python -m research.evidence

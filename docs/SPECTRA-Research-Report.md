@@ -9,6 +9,7 @@ Start with the **transistor comparison** and **release audit**. Both show how an
 
 | Area | Result in this release | Decision it supports |
 | --- | --- | --- |
+| Measured terminal currents | Shared residual structure transferred across body bias in 415 of 495 matched files | Retest with independent channel assignments and preserve all original currents |
 | Low-current simulation | 21,046 of 25,924 low-current comparisons moved by more than the reference magnitude when numerical conductance changed | Require a numerical sensitivity sweep before interpreting sub-100 pA discrepancies |
 | Database provenance | 7,246 of 12,104 paired records crossed the same energy cutoff | Pin the release and recompute the reference energy before selecting materials |
 | Crystal screening | The top tenth of a held-out computational set contained 45.65% joint positives versus 4.83% overall | Prioritize expensive calculations while keeping independent controls |
@@ -17,7 +18,7 @@ Start with the **transistor comparison** and **release audit**. Both show how an
 
 ## Review of the existing platform
 
-The repository already had a Next.js and React dashboard, Python analysis services, a laboratory information management system (LIMS), process control, PostgreSQL, Celery and ML training code. I kept those boundaries. A new dashboard route at `/dashboard/research` uses authenticated, read-only FastAPI endpoints. The standalone HTML embeds the same React components and a smaller atlas for offline review. It cannot control equipment. File imports in the new overlay, diode and diffraction areas are processed locally. Reloading or leaving a tool discards its local state. Export work first.
+The repository already had a Next.js and React dashboard, Python analysis services, a laboratory information management system (LIMS), process control, PostgreSQL, Celery and ML training code. I kept those boundaries. A new dashboard route at `/dashboard/research` uses authenticated, read-only FastAPI endpoints. The standalone HTML embeds the same React components and a smaller atlas for offline review. It cannot control equipment. File imports in the new overlay, diode, SEM, SKY130 and diffraction areas are processed locally. Reloading or leaving a tool discards its local state. Export work first.
 
 Two problems in the original ML paths merited code changes before adding models.
 
@@ -27,6 +28,44 @@ Two problems in the original ML paths merited code changes before adding models.
 This was a targeted review of the scientific and integration paths. Production deployment, tenant-by-tenant authorization of proprietary data, disaster recovery, factory qualification, formal security testing and customer acceptance remain separate work. The public atlas is common to signed-in users. Keep partner data outside that atlas.
 
 ## What the experiments found
+
+### A shared fluctuation in SKY130 terminal measurements
+
+**First validation target for a measurement partner.** Test whether oscillations in nominally steady terminal currents persist when acquisition timing, instrument assignment and device bias change. The data show a repeatable statistical association. Establishing its origin requires independently collected traces.
+
+I paired 518 drain sweeps with their corresponding gate sweeps in the [SKY130 raw archive](https://github.com/google/skywater-pdk-sky130-raw-data/tree/1f7214f2f81a0629303947a07e1ec00a28ae8a33). The 1,036 files contain 9,124 bias sweeps, 659,764 voltage points and 1,973,372 terminal readings. Individual files are byte-distinct. Several can come from related devices or a common test session. The totals count measurements, not independent samples.
+
+At 8,292 identical tuples of gate, drain and body voltage, the two sweep directions provide an unusually useful quality check. Where both absolute drain readings were below 10 nA, 1,000 of 2,123 comparisons had opposite signs. Where either reached 1 µA, only 6 of 5,735 did. Median absolute disagreement divided by the larger magnitude fell from 91.8% to 0.26%. Neither cutoff establishes a universal instrument floor.
+
+At zero gate and body bias, I removed a quadratic trend from each terminal separately and compared the largest nonzero Fourier bin in sample order. Twenty pairs lacked body readouts. Three others had no suitable match in their instrument and device group. The remaining 495 files were grouped by family, voltage grid, applied biases and instrument assignment. The control keeps body and gate together and compares the drain against these channels from a different file in that group.
+
+| Condition | Three channels agree | Expected with other files | Median change in held-out squared error |
+| --- | ---: | ---: | ---: |
+| Zero gate and body | 252 / 495 | 61.8 | 57.0% reduction |
+| Other body setting, gate at zero | 275 / 495 | 66.8 | 54.7% reduction |
+| Largest gate magnitude, body at zero | 9 / 495 | 10.4 | 4.3% increase |
+
+None of 1,999 within-group permutations reached the zero-bias count. Changing the detrending degree or removing more end samples gave 248 and 253 agreements, respectively. These are exploratory checks following inspection of the same archive. The sweeps lack clock timing. Their frequency bins cannot be converted to hertz, and the shuffle does not establish a physical mechanism.
+
+**Does the relation transfer?** A two-input ridge regression learns a drain residual from simultaneous gate and body residuals. The final column above trains on one half and evaluates on the other, with separate detrending in each. In a second test, I trained on the entire zero-body sweep and applied the coefficients to the other body setting. Median squared error fell by 52.8%, with improvement in 415 of 495 files. Substituting another file’s auxiliary channels at evaluation increased the median error by 51.6%. The median improvement was positive in 15 of 17 device families. The two exceptions, nfet_03v3_nvt and nfet_20v0_nvt, suffered large losses. Zero gate voltage need not turn a native transistor off.
+
+**Engineering decision.** Treat a large shared component as a reason to inspect the measurement setup. Preserve the signed readings. Blindly subtracting the fit could remove real terminal coupling or leakage. On an independent lot, include open and reference loads and vary only one of integration time, voltage order, channel assignment or fixture grounding per comparison. Freeze thresholds and predict the second acquisition before reading its drain values. Retain time stamps, range changes and settling flags. Compare the strength of the effect by device family and instrument before considering a correction.
+
+### Photoresist linewidth and image curvature
+
+In four [University of Bath micrographs](https://doi.org/10.15125/BATH-00363), a 50% intensity crossing on the mean bright-line profile produced widths of 227.82, 185.75, 152.41 and 120.54 nm, with a mean absolute difference of 5.83 nm from the author’s dose table. Scale-bar pitches ranged from 376.96 to 384.54 nm against the nominal 400 nm. The interface exposes both scale choices. The nominal setting forces pitch agreement and cannot independently validate calibration.
+
+I detrended both edges of every complete line, fitted one quadratic to the other line centers and scored the omitted line. At four-pixel pooling, mean squared displacement fell by 36.5%, 23.7% and 27.2% on the three horizontal images. Error rose by 1.4% on the vertical image. The direction held in all 12 threshold and pooling combinations per frame. Trimming 128 pixels from both ends reduced the horizontal gains to 2.5%, −0.4% and 12.9%. The same four frames are reused in these sensitivity tests. A dose effect cannot be separated from orientation here.
+
+To distinguish specimen shape from the imaging chain, reacquire the same region after rotating the specimen and reversing the scan axis. Register fiducials and score the pattern once in image coordinates and once in specimen coordinates. The reported three-sigma roughness measures include instrument noise and blur.
+
+### Measured diffraction and missing references
+
+The [opXRD archive](https://doi.org/10.5281/zenodo.15298026) yielded 388 distinct measured scans across 307 formulas under the metadata and sampling restrictions. Simulations were usable for 381. The search returned the supplied reduced formula first in 353 of those 381. When another record with that formula was available and we removed the source file, the result was 72 of 107. Related scans and duplicate structures may remain. Some structural metadata could itself come from the same experiment.
+
+When all same-formula references were removed, 46 of 381 still scored at least 0.80. A stricter cutoff estimated from 167 calibration formulas used one maximum false score per formula. On 133 held-out absent formulas, 19 exceeded 0.80 and three exceeded 0.89032. The cost is substantial. Restoring the correct references left only 38 of 170 test scans above the new cutoff, all with correct formula labels. Element combinations were kept apart across the two splits.
+
+The independent XBandgap library contained only four of the 388 reported formulas by scan count. None of those four searches ranked the supplied formula first. Its cutoff reduced false calls from 17 to 13 on a separate 133-formula absence test. These results justify a reference-coverage check and an inconclusive result. A formula match alone cannot identify a polymorph.
 
 ### Transistor and diode metrology
 

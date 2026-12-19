@@ -31,7 +31,8 @@ from research.weights import MODELS, verify
 
 
 class Cached:
-    def __init__(self, base, size, depth):
+    def __init__(self, base, size, depth, *, mapped=False):
+        self.mapped = mapped
         verify(base, size)
         self.base = base
         self.weights = base / "model.safetensors"
@@ -59,9 +60,11 @@ class Cached:
         module = self.net.model.layers[i]
         prefix = f"model.layers.{i}."
         with safe_open(self.weights, framework="pt", device="cpu") as sf:
+            # Read-only base layers may stay file-backed. This lets the OS
+            # reclaim clean pages when training alongside CPU solvers.
+            weights = {name: sf.get_tensor(prefix + name) for name in module.state_dict()}
             module.load_state_dict(
-                {name: sf.get_tensor(prefix + name).clone() for name in module.state_dict()},
-                assign=True,
+                weights if self.mapped else {k: t.clone() for k, t in weights.items()}, assign=True
             )
         return module
 

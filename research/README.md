@@ -8,9 +8,10 @@ Use the signed-in **Research studio** dashboard entry or open the standalone HTM
 2. In **Hypotheses**, select ranks 1 and 5. Rotate the unit cell, compare the two starts, inspect the periodic vibration table, then export a POSCAR. The parent button exports the unsubstituted parent. For rank 1 the ionic slider selects a distinct geometry at every step. The validation panel identifies which geometry was used.
 3. In **Transistors**, switch polarity and temperature and compare the low-current regions under two numerical conductances. In **Diodes**, change the forward current interval, check the four withheld intervals, and export an exploratory SPICE card. Data imports use terminal voltage and current in V and A.
 4. In **Overlay**, download the explicitly simulated template. Supply local site measurements in its units and compare the raw map, spatial holdouts and sparse design. Neither this tool nor the diode reader uploads your file. Use the standalone edition for an isolated review.
-
 5. In **Diffraction**, inspect a 70∶30 simulated GaN and AlN intensity mixture, change its offset, export the scan, and import a CSV from a compatible powder instrument. The matcher uses the same angular grid for both. Interpret the false matches below the plot before deciding what to measure next.
 6. In **Models**, compare the given space group, two ways of averaging over alternatives and a separately trained composition-only ensemble. Open the DOI examples and compare their extracted gap values with the source papers.
+7. In **SEM metrology**, compare the supplied grating images, toggle edges, change scale calibration and vary the end trimming. Import a local grating and export the crossings and residuals.
+8. In **SKY130**, pick a device, inspect both sets of signed currents at matching voltages and compare the held-out residual against its prediction. Download original IDVG and IDVD files separately or import a matched pair.
 
 In **Evidence**, search the findings, inspect the numerical sources and save records to an exportable review packet. Export it before opening a linked work area. The other work areas provide film design, a 2D interface builder, chronological yield review, a release audit, composition inference and DOI search. No research endpoint writes to a recipe, wafer record, job queue or instrument.
 
@@ -84,6 +85,10 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | competition | candidates | Select competing phases by linear programming, retrieve and independently relax each phase |
 | dft | competition and GPAW | Calculate electronic structure and ionic trajectory |
 | languages | index | Verify public base checkpoints, train both adapters and export paired comparisons |
+| sky130 | Git and Node | Pair 1,036 IC-CAP files and validate the terminal reconstruction on every device |
+| sem | Python and Node | Verify original bitmaps and audit 48 combinations of threshold and pooling |
+| measured | ensemble and diffraction | Stream the opXRD archive, simulate structures and benchmark missing references |
+| topics | titles | Fit and evaluate the title adapter using calendar splits |
 | devices | ngspice 44.2 | Run the signed GF180MCU comparison, including the duplicate baseline |
 | junction | Git | Check six source CSVs and independently fit the forward traces with SciPy |
 | diffraction | Python and Node | Recompute powder patterns, stream noisy simulated scans and benchmark the browser solver |
@@ -114,6 +119,30 @@ The second screen uses text-mined values in electronvolts. It requires two parse
 The input archive contains 1,701 simulated intensities per row spanning 5–90° in 0.05° steps. The final band-gap column is excluded from search. We recomputed each composition-consistent CIF with pymatgen at 1.5406 Å and compared Gaussian profiles (σ 0.037°) to the supplied data. Parser warning counts and exclusion reasons are available in powder.json. Retain up to 28 maxima above 1% with eight-bit intensities. Search subtracts a morphological opening from the query, scores shifted references against a Gaussian-blurred trace, then recomputes normalized fits on the best 24. The pair solver combines the best eight single references with eight residual matches and solves two-column nonnegative least squares on each common offset. Report a second component at a squared-cosine gain of at least 0.04. This heuristic does not model preferred orientation, microstrain or absorption.
 
 The benchmark takes all retained original profiles in seeded order. Each appears once alone and once mixed with its next neighbor at a 70∶30 peak-intensity ratio. Apply the same integer-bin shift to both components, a linear background and random noise. Every fifth single-phase case repeats with the correct entry removed. See powder_validation.json for complete counts and research/powder_bench.mjs for per-row export. These are same-structure simulations. Real instrument validation is outstanding.
+
+### SKY130 cross-terminal checks
+
+The SKY130 workbench reads IDVD and IDVG IC-CAP files. Use one matched pair from the same device and acquisition plan. Only grounded source sweeps with a fixed body bias per block and optional zero SUB are supported. Columns are matched by name. The parser rejects repeated bias tuples, missing columns, nonfinite values, irregular sampling and unmatched pairs. Exact comparisons use numerical equality on the three voltages. The instrument values are in V and A.
+
+The full archive is in `services/analysis/app/research/atlas/sky130.zip`. It contains the original 1,036 files under their source paths plus LICENSE and AUTHORS. The service endpoint `GET /api/v1/research/sky130/{pair_id}` accepts an integer in the 0–517 manifest range, reads two fixed ZIP entries without extracting them and validates both digests. Local files are never sent there. Four source pairs and all aggregate results are included in the standalone HTML.
+
+The default profile removes two rows at each end. Each terminal is projected off a constant, a line and a quadratic independently. For N retained samples, the dominant bin maximizes squared Fourier magnitude over integers 1 through floor(N/2). Reported shares divide by the sum over these positive bins. They are descriptive and carry no sample-clock calibration. The null experiment permutes file IDs within exact strata while keeping gate and body channels paired. Its sampled permutations include fixed points. The separately reported other-file expectation excludes self-matches.
+
+For the prediction test, detrend each half independently. Divide each of the two auxiliary first-half residual vectors by its Euclidean norm. Solve ridge regression on the two resulting columns with a 0.05 diagonal penalty and translate coefficients back to the input units. Evaluate once on the remaining half, retaining its simultaneous auxiliary channels. For cross-bias transfer the two whole sweeps replace the two halves. Control fits take the next file in sorted stratum order with wraparound. The gain is one minus residual error energy divided by drain energy after detrending. This is conditional reconstruction. Sensitivity to shared signals is useful even if the correct physical explanation is unknown. No channel is automatically corrected.
+
+### SEM edge and curvature checks
+
+The four source bitmaps are retained byte-for-byte in `sem.json`. Read their white scale ticks using the pinned image layout. Use 10 pixels of margin except for 60 at the bottom. Find the primary orientation by comparing standard deviations of row and column means. Interpolate linearly at intensity crossings between the fifth and 95th profile percentiles at the chosen fractional threshold. Discard incomplete boundary lines. Require at least three lines and reject pitch variation greater than 25%. The reference widths come from the author's separate text table. Raw dose images are the independent units.
+
+In each along-line block choose the nearest same-direction crossing within 20% of the median pitch. Retain blocks only when all edges are present. Require at least 12 blocks and 80% coverage. Remove a separate straight line from each edge, then average paired residuals for each center trace. Withhold each line when fitting a common quadratic to the others. Report the aggregate reduction in squared center displacement over all withheld lines. The display curve uses all lines. A separate 499-repetition circular-shift diagnostic measures the alignment of the mean displacement with a one-count tail adjustment. It is unavailable with incomplete blocks. These image metrics are sensitive to blur, sampling and charging.
+
+### Measured diffraction
+
+The streaming importer verifies archive MD5 and SHA-256 before publication. It requires explicit non-simulated status, one labeled phase, a fully occupied supported basis, 1.539–1.543 Å primary wavelength, increasing samples spaced by at most 0.101° and a usable window of at least 30° within 5–90°. It linearly resamples only inside measured support and deduplicates by the window and 16-bit normalized intensities. Counts for all exclusions are in `measured.json`. Most rejected records lack exactly one labeled phase. This is a narrow metadata-defined subset.
+
+The reference simulator uses the coordinates as supplied, without space-group expansion or refinement against observed intensities. It skips sparse patterns and cells with more than 150 Å³ per listed site. Formula labels reduce the counts in the supplied basis. A missing symmetry mate or incomplete basis can invalidate them. The browser and batch benchmark use the same single-reference ranking over the observed window. Individual outcomes are in `research/opxrd_results.ndjson.gz`. Each example starts against XBandgap. The opXRD menu also permits dropping a file or an entire formula.
+
+Within each missing-reference benchmark, group by the concatenated element symbols in sorted order. Assign groups by the low bit of the first 32 bits of the SHA-256 digest, with even values reserved for calibration. Use the ascending rank ceiling of 0.95 × (n + 1) among calibration maxima. Flag a match only if its single-reference score strictly exceeds that cutoff with the fixed 0.10° width and ±0.30° limit. The cutoff is an empirical comparison, with no formal coverage guarantee for a new acquisition. All evaluation sets come from the same release.
 
 ### Qwen2.5 screening adapters
 
@@ -154,6 +183,9 @@ Retain attribution and bundled notices when redistributing. The dataset licenses
 | XBandgap | [Tawfik and Badawy, v1.0](https://doi.org/10.5281/zenodo.20777921), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | New diffraction calculations, compressed references, normalized source examples and synthetic validation |
 | SECOM | [McCann and Johnston, UCI](https://doi.org/10.24432/C54305), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Windowed test predictions, labels and summary counts |
 | Optical constants | [RefractiveIndex.INFO database](https://github.com/polyanskiy/refractiveindex.info-database/tree/e6d15e364f70de1cad8a96a20f75689f2fba8b21), CC0 | Interpolated Green, Malitson, Luke, Al-Kuhaili, Siefke and Dodge data on a common wavelength grid |
+| SKY130 | [Google LLC, SkyWater Technology Foundry and CoolCAD Electronics LLC](https://github.com/google/skywater-pdk-sky130-raw-data/tree/1f7214f2f81a0629303947a07e1ec00a28ae8a33), Apache 2.0 | Unaltered MDM files, authors and license in the ZIP. Derived spectra, comparison tables and predictions in the atlas |
+| SEM | [E. Le Boulbar, University of Bath, 2017](https://doi.org/10.15125/BATH-00363), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Original BMPs, line annotations and recomputed comparisons against the reported table |
+| opXRD | [Hollarek and Friederich](https://doi.org/10.5281/zenodo.15298026), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Selected and transformed patterns, simulated references and derived rankings |
 | GF180MCU | [Attribution, changes and methods](gf180/README.md), [Apache 2.0](gf180/LICENSE) | Signed reference sweeps, ngspice results and comparative statistics |
 | SMU traces | [Spitzlsperger Technologies GmbH, blueberrye.io](https://github.com/blueberrye-io/diode-iv-measurements/tree/eb3630f1bc57d71ea3b39652beac6ad36ab29a6e), CC BY 4.0 for data | Finite terminal readings, JSON conversion and new fits |
 | Publications | [Crossref REST metadata](https://www.crossref.org/documentation/retrieve-metadata/rest-api/), [metadata terms](https://www.crossref.org/documentation/retrieve-metadata/metadata-license-information/) | Deduplicated bibliographic fields, topic tags and title-only search. No abstracts or paper texts |
