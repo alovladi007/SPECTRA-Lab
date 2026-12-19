@@ -1,0 +1,506 @@
+[
+  {
+    "query": "EUV lithography",
+    "url": "https://api.crossref.org/works?query.title=EUV+lithography&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "aa99f6c16d3f1fb2edbca720edce2ef42782a9fb4da0597ed5f4e99bfa38aa53",
+    "section": "Lithography",
+    "kept": 460
+  },
+  {
+    "query": "lithography overlay metrology",
+    "url": "https://api.crossref.org/works?query.title=lithography+overlay+metrology&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "052a7ea8a48e64d2d181360dd317252da23e7d4463b46c8abb1cf89e1c0697c4",
+    "section": "Lithography",
+    "kept": 13
+  },
+  {
+    "query": "photoresist line edge roughness",
+    "url": "https://api.crossref.org/works?query.title=photoresist+line+edge+roughness&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "f1b1eaf435d47bf43069b8cc0ab17eb2a28e95b22eaf6ba46a85c503cc362e00",
+    "section": "Lithography",
+    "kept": 476
+  },
+  {
+    "query": "computational lithography",
+    "url": "https://api.crossref.org/works?query.title=computational+lithography&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "785315da1f7c6dceeae544bdb4a1b73067f4450b6c404d17720ec88bd8b9c425",
+    "section": "Lithography",
+    "kept": 142
+  },
+  {
+    "query": "optical proximity correction",
+    "url": "https://api.crossref.org/works?query.title=optical+proximity+correction&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "293a44790d879d98a1c10e932e53356998cd2de178f81a5bbd8ebd3901ec496d",
+    "section": "Lithography",
+    "kept": 334
+  },
+  {
+    "query": "nanoimprint lithography",
+    "url": "https://api.crossref.org/works?query.title=nanoimprint+lithography&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "b01c5e3bb29b419b3147091493ffa56eaa6059e10c312d1987a6ffbd25c71a1f",
+    "section": "Lithography",
+    "kept": 447
+  },
+  {
+    "query": "spectroscopic ellipsometry thin films",
+    "url": "https://api.crossref.org/works?query.title=spectroscopic+ellipsometry+thin+films&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "fd1a9846586eb038d8bab5079767ed5f2d7e410b3169d69eea32e8b42ecbf623",
+    "section": "Metrology",
+    "kept": 462
+  },
+  {
+    "query": "critical dimension metrology",
+    "url": "https://api.crossref.org/works?query.title=critical+dimension+metrology&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "4db47d43e681ceacb2a1e0f7f760134e11805161ada325ce27b6033b49bbdf74",
+    "section": "Metrology",
+    "kept": 138
+  },
+  {
+    "query": "semiconductor scatterometry",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+scatterometry&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "6d7b0d63dc4735815f111c8cc69301ab1921f86ca2cd275fa2892469757f1020",
+    "section": "Metrology",
+    "kept": 12
+  },
+  {
+    "query": "wafer inspection",
+    "url": "https://api.crossref.org/works?query.title=wafer+inspection&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "232fb5ca6e8ede496e46f66b4ac465a50ce0cdacedc472d5c5bbc4694d178b85",
+    "section": "Metrology",
+    "kept": 383
+  },
+  {
+    "query": "semiconductor defect detection",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+defect+detection&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "1678f3ec0be7255f6ac98c4e3c2356b916b9c5fb490874ce1c6d8ec7326e87ce",
+    "section": "Metrology",
+    "kept": 100
+  },
+  {
+    "query": "wafer thickness metrology",
+    "url": "https://api.crossref.org/works?query.title=wafer+thickness+metrology&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "3520c85f8e4df22b07e00cf9dca4df807fc5f57878b01471d4d7964ecdfe609a",
+    "section": "Metrology",
+    "kept": 9
+  },
+  {
+    "query": "semiconductor manufacturing yield",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+manufacturing+yield&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "d5da5864bc506889d2f6d5894e094e6b257c91476b1b5eb7b314042dd855cedb",
+    "section": "Manufacturing",
+    "kept": 87
+  },
+  {
+    "query": "semiconductor virtual metrology",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+virtual+metrology&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "5a00671f73888e139cfdf07df2f32bea4f257260c942ccc35498db3ad4e287eb",
+    "section": "Manufacturing",
+    "kept": 73
+  },
+  {
+    "query": "semiconductor fault detection",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+fault+detection&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "ec35c6afd72dc1b78ec79f162221a154d1e08b1de757fc4acd434d73f5802797",
+    "section": "Manufacturing",
+    "kept": 99
+  },
+  {
+    "query": "wafer map defect",
+    "url": "https://api.crossref.org/works?query.title=wafer+map+defect&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "c20564bd5e909d1b8572999fc81a3194ba96718204545daae1e5e5fb55876d8c",
+    "section": "Manufacturing",
+    "kept": 143
+  },
+  {
+    "query": "chemical mechanical polishing",
+    "url": "https://api.crossref.org/works?query.title=chemical+mechanical+polishing&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "21b8ae7d7ac4b0760054af49999053ff28ec79a809bebad107bd60939a28dd85",
+    "section": "Manufacturing",
+    "kept": 459
+  },
+  {
+    "query": "semiconductor run to run control",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+run+to+run+control&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "dfa9c82fc727e04ba018bf25301f7ac0ce0a7112ebd14d4c531c311cccb9594a",
+    "section": "Manufacturing",
+    "kept": 44
+  },
+  {
+    "query": "atomic layer deposition",
+    "url": "https://api.crossref.org/works?query.title=atomic+layer+deposition&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "6a52e678e109fef86e55bc3a84a98268a170ffda9fe794c5ebd6e91147fbcacc",
+    "section": "Process",
+    "kept": 411
+  },
+  {
+    "query": "plasma etching",
+    "url": "https://api.crossref.org/works?query.title=plasma+etching&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "512002076fd8b5ab7e2c6f5a4c6c6500311aa30d873c11c6c137a6d66c1d4969",
+    "section": "Process",
+    "kept": 431
+  },
+  {
+    "query": "selective epitaxy",
+    "url": "https://api.crossref.org/works?query.title=selective+epitaxy&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "a63df788ea0806a1662addb5199a3ea0558299fcb00fd926e3114c7b206f7de8",
+    "section": "Process",
+    "kept": 450
+  },
+  {
+    "query": "ion implantation silicon",
+    "url": "https://api.crossref.org/works?query.title=ion+implantation+silicon&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "7ca50993a8e8133ce765de9e78ba0d7a081b36e6550bfa2cf7c54b841c76c49a",
+    "section": "Process",
+    "kept": 430
+  },
+  {
+    "query": "silicon carbide epitaxy",
+    "url": "https://api.crossref.org/works?query.title=silicon+carbide+epitaxy&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "cbfd76d18b909aa1aa0d22ab14852b27daf2a6266b1200954571c78f76e0e4a1",
+    "section": "Process",
+    "kept": 67
+  },
+  {
+    "query": "chemical vapor deposition",
+    "url": "https://api.crossref.org/works?query.title=chemical+vapor+deposition&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "aa3548d0e337b7fece1864d4becb7ac1533e8f0ff97a7911f097e5e1235b191e",
+    "section": "Process",
+    "kept": 278
+  },
+  {
+    "query": "SiC MOSFET",
+    "url": "https://api.crossref.org/works?query.title=SiC+MOSFET&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "04451186aa0102b55f0a79f3aede24c627962b41f98736504beeb37a69d340b0",
+    "section": "Power devices",
+    "kept": 480
+  },
+  {
+    "query": "gallium nitride HEMT",
+    "url": "https://api.crossref.org/works?query.title=gallium+nitride+HEMT&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "24814ca568882aeec1e9776b93f6dbbae5bd5547c0e4c46525d3bdb7687f131e",
+    "section": "Power devices",
+    "kept": 38
+  },
+  {
+    "query": "gallium oxide transistor",
+    "url": "https://api.crossref.org/works?query.title=gallium+oxide+transistor&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "0d8cf3eac6f87c091d5e3c7c51cc3281189e6cada592dfc68054952a0ba1c663",
+    "section": "Power devices",
+    "kept": 140
+  },
+  {
+    "query": "diamond power semiconductor",
+    "url": "https://api.crossref.org/works?query.title=diamond+power+semiconductor&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "692083905fb5eb21bd2a96a28ee26c7474465d15df1f03d70c25d2fd81adfd3a",
+    "section": "Power devices",
+    "kept": 23
+  },
+  {
+    "query": "Schottky barrier diode",
+    "url": "https://api.crossref.org/works?query.title=Schottky+barrier+diode&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "adebbf4a24c8fb9f21b5b7ce00404f8dd8a53ae3104cf781ea3e6099cf568b40",
+    "section": "Power devices",
+    "kept": 445
+  },
+  {
+    "query": "GaN power device",
+    "url": "https://api.crossref.org/works?query.title=GaN+power+device&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "ac86a288d2f133d5ad3a223c7c695bb78af81a821103132adb7aac7f33743820",
+    "section": "Power devices",
+    "kept": 215
+  },
+  {
+    "query": "FinFET",
+    "url": "https://api.crossref.org/works?query.title=FinFET&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "180f5fa851626364138dc6bb056ddf2e398553a61d89e0f5ad2fb51f71c46cd6",
+    "section": "Logic and memory",
+    "kept": 444
+  },
+  {
+    "query": "gate all around transistor",
+    "url": "https://api.crossref.org/works?query.title=gate+all+around+transistor&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "c6047f4f6e766396d29c7ae9257a61df4a301c626a79f6f4cf446b5729961a4e",
+    "section": "Logic and memory",
+    "kept": 453
+  },
+  {
+    "query": "nanosheet transistor",
+    "url": "https://api.crossref.org/works?query.title=nanosheet+transistor&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "999666913191716c7e41cf8e12928211eb8f674894d20b8423cfcdd1ac95ec4c",
+    "section": "Logic and memory",
+    "kept": 151
+  },
+  {
+    "query": "resistive switching memory",
+    "url": "https://api.crossref.org/works?query.title=resistive+switching+memory&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "dc35806853357a749ca89ec4d96b99a68be34f431324b5101ebd06cc5d802893",
+    "section": "Logic and memory",
+    "kept": 471
+  },
+  {
+    "query": "ferroelectric memory",
+    "url": "https://api.crossref.org/works?query.title=ferroelectric+memory&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "dc3c899159d376dc0a823141e976991840047dbbcce5f5950041f0381c9b26d9",
+    "section": "Logic and memory",
+    "kept": 457
+  },
+  {
+    "query": "spin transfer torque memory",
+    "url": "https://api.crossref.org/works?query.title=spin+transfer+torque+memory&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "8b95ea0413bf6f235bd8ef87d30cf358c890eef0249085eadbe841161c6256f5",
+    "section": "Logic and memory",
+    "kept": 450
+  },
+  {
+    "query": "silicon photonics",
+    "url": "https://api.crossref.org/works?query.title=silicon+photonics&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "7ee20f8ef1c73ca8707582276a994cecacdd97526ca8e0eb393e126272aa9371",
+    "section": "Photonics",
+    "kept": 423
+  },
+  {
+    "query": "silicon nitride waveguide",
+    "url": "https://api.crossref.org/works?query.title=silicon+nitride+waveguide&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "3f1f6c783fcc539b249a9b0ec4d4cdedebb6d5f9ee58a4e047a2efdad9177d6b",
+    "section": "Photonics",
+    "kept": 366
+  },
+  {
+    "query": "germanium photodetector",
+    "url": "https://api.crossref.org/works?query.title=germanium+photodetector&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "f7226d3f3e5eea5d470a50e1bf34ad969f7f0e3359ab79492c22114def097f60",
+    "section": "Photonics",
+    "kept": 191
+  },
+  {
+    "query": "semiconductor laser",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+laser&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "04557d1bc3106c832e0b7fdfc963f794671e8e5c0ed4fcacd1d6daf7b36fc6d7",
+    "section": "Photonics",
+    "kept": 406
+  },
+  {
+    "query": "quantum dot photodetector",
+    "url": "https://api.crossref.org/works?query.title=quantum+dot+photodetector&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "eeace97461932b35580b0bfda45e1c66c357962c5a00f0d289b8dfb7e7f361d1",
+    "section": "Photonics",
+    "kept": 294
+  },
+  {
+    "query": "antireflection coating silicon",
+    "url": "https://api.crossref.org/works?query.title=antireflection+coating+silicon&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "33c40fb9639d46950655b05d81fc7ca3ce45be547f53de678594d1bf0675375d",
+    "section": "Photonics",
+    "kept": 181
+  },
+  {
+    "query": "two dimensional semiconductor",
+    "url": "https://api.crossref.org/works?query.title=two+dimensional+semiconductor&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "7389854bc0d4878ad18fef443518a680c161181272783dc00a2b636cbccadb1f",
+    "section": "Materials",
+    "kept": 441
+  },
+  {
+    "query": "van der Waals heterostructure",
+    "url": "https://api.crossref.org/works?query.title=van+der+Waals+heterostructure&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "d310561ad33b314a0c2e022e59d9fea09aaa468f6251d8883e2b4c8cce854eef",
+    "section": "Materials",
+    "kept": 399
+  },
+  {
+    "query": "transition metal dichalcogenide",
+    "url": "https://api.crossref.org/works?query.title=transition+metal+dichalcogenide&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "7014aec4adaac4b31820e00c8dcbbd9f613f96a9f0c00e27a6a878f7234f2d20",
+    "section": "Materials",
+    "kept": 470
+  },
+  {
+    "query": "semiconductor band gap prediction",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+band+gap+prediction&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "29b8004c471fccd8e5647857805e9eef29d8f082ee5fbbca0b2e71394f42ebaf",
+    "section": "Materials",
+    "kept": 409
+  },
+  {
+    "query": "selenide crystal semiconductor",
+    "url": "https://api.crossref.org/works?query.title=selenide+crystal+semiconductor&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "95347c319b8354f4cf5051da4f7d4a47805ce713b6bfb774d57a2dd99ba99e17",
+    "section": "Materials",
+    "kept": 6
+  },
+  {
+    "query": "quaternary chalcogenides",
+    "url": "https://api.crossref.org/works?query.title=quaternary+chalcogenides&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "36c628f22e1be0df04703b7ddd6aadc7a3c78e4e8dc5dd4d0e7137a5e88fbea1",
+    "section": "Materials",
+    "kept": 127
+  },
+  {
+    "query": "hybrid bonding wafer",
+    "url": "https://api.crossref.org/works?query.title=hybrid+bonding+wafer&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "9a141ef4c5734dcdb5bf8cf6c9e4ab13eafc6618c9be2937e7f8bff967c3a22d",
+    "section": "Integration",
+    "kept": 212
+  },
+  {
+    "query": "chiplet interconnect",
+    "url": "https://api.crossref.org/works?query.title=chiplet+interconnect&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "d93cbbf8e04b09fb0eee397e427c3c0e5443ed1f72edf795a9a16b7ffc82bcd9",
+    "section": "Integration",
+    "kept": 68
+  },
+  {
+    "query": "through silicon via",
+    "url": "https://api.crossref.org/works?query.title=through+silicon+via&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "051dca3eb2afa8b5cff579a7a5556f7f3ac959811ec9a135a9b6f243e70c44ef",
+    "section": "Integration",
+    "kept": 486
+  },
+  {
+    "query": "semiconductor packaging thermal",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+packaging+thermal&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "6da42150600726a4af55006139bad7e3eb681c7d150c8b8efe5ed2b9afdbd8fb",
+    "section": "Integration",
+    "kept": 33
+  },
+  {
+    "query": "three dimensional integrated circuit",
+    "url": "https://api.crossref.org/works?query.title=three+dimensional+integrated+circuit&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "d79a98b34b52760f2e96c5592beeebd611f0af1ec22ea03d4f4c50afb22a171e",
+    "section": "Integration",
+    "kept": 318
+  },
+  {
+    "query": "semiconductor thermal interface",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+thermal+interface&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "a1798629a380022b27ba01e815ef9d46556aff3a9b1ff9b67c050aeb3d1c1b7c",
+    "section": "Integration",
+    "kept": 35
+  },
+  {
+    "query": "bias temperature instability",
+    "url": "https://api.crossref.org/works?query.title=bias+temperature+instability&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "28741b52c09ee122ea76ee23394e2a998e9c0cc130205ec75c00db243fc161cd",
+    "section": "Reliability",
+    "kept": 474
+  },
+  {
+    "query": "time dependent dielectric breakdown",
+    "url": "https://api.crossref.org/works?query.title=time+dependent+dielectric+breakdown&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "9f9c5ba4c93eef99619aa7c44aed8821b77085935e93c346ea0350768c1aba79",
+    "section": "Reliability",
+    "kept": 353
+  },
+  {
+    "query": "hot carrier degradation",
+    "url": "https://api.crossref.org/works?query.title=hot+carrier+degradation&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "bbd67e143666ade4e9d5ef8d2bd5ac70fa9dce18bdfebc08c78a242d81041ffa",
+    "section": "Reliability",
+    "kept": 438
+  },
+  {
+    "query": "interconnect electromigration",
+    "url": "https://api.crossref.org/works?query.title=interconnect+electromigration&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "c8a56da1121780f4cb3b70f9ef2961d264a5826839895a93caafad1398c4fafd",
+    "section": "Reliability",
+    "kept": 230
+  },
+  {
+    "query": "MOSFET reliability",
+    "url": "https://api.crossref.org/works?query.title=MOSFET+reliability&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "a36bf9f141296e8e27b4a9872fc8305318777e2c0469b095eff07e882d399e6a",
+    "section": "Reliability",
+    "kept": 282
+  },
+  {
+    "query": "semiconductor radiation effects",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+radiation+effects&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "02d84fffe2af20749568ae98ed0ac2210af55afb49c0cacf0949eda4afd818fb",
+    "section": "Reliability",
+    "kept": 71
+  },
+  {
+    "query": "semiconductor TCAD",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+TCAD&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "433bce1784cf541c9f4e3aa01b8ffcfdc8c87e7cf62e41b014aef8637ad87994",
+    "section": "Simulation",
+    "kept": 43
+  },
+  {
+    "query": "semiconductor device simulation",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+device+simulation&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "d60d8ecbe0976339cd35d14cf2fc0fd564646fa1643e4231f3703aa3231de710",
+    "section": "Simulation",
+    "kept": 148
+  },
+  {
+    "query": "density functional semiconductor band gap",
+    "url": "https://api.crossref.org/works?query.title=density+functional+semiconductor+band+gap&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "f471555253b989a4ce1c4f37ed26979cfce06ec6ceb5f30981828cde62d098f8",
+    "section": "Simulation",
+    "kept": 95
+  },
+  {
+    "query": "semiconductor compact model",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+compact+model&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "a678437a1b77bdc53649456a6170a6fdbb56f099619d606140ca5c2ad7c990a3",
+    "section": "Simulation",
+    "kept": 45
+  },
+  {
+    "query": "semiconductor Monte Carlo transport",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+Monte+Carlo+transport&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "330ea737cd875bddd506e123d35e7630a4ca0ac7b0a0d2e84381ed0a83348ce8",
+    "section": "Simulation",
+    "kept": 347
+  },
+  {
+    "query": "machine learning interatomic potential",
+    "url": "https://api.crossref.org/works?query.title=machine+learning+interatomic+potential&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "39343d4310ff18cd41cb1d63ecca411f3c46cdb5432404ea20ebdd2dbeb971b0",
+    "section": "Simulation",
+    "kept": 349
+  },
+  {
+    "query": "electronic design automation",
+    "url": "https://api.crossref.org/works?query.title=electronic+design+automation&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "bd43ff6a80b4e90652e6481e20878b391774357b2cd3dedfc124dfdc25d6c925",
+    "section": "Design automation",
+    "kept": 160
+  },
+  {
+    "query": "VLSI placement routing",
+    "url": "https://api.crossref.org/works?query.title=VLSI+placement+routing&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "9e3d73593f35cfc371578e48975aeb4b30bc990a4d13a1723e7c80a54f5eb9f9",
+    "section": "Design automation",
+    "kept": 7
+  },
+  {
+    "query": "CMOS analog circuit design",
+    "url": "https://api.crossref.org/works?query.title=CMOS+analog+circuit+design&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "e58a86d53d75f53ca00fff7dbff40e5d2c771afe6ee2ee4648add2951f500e67",
+    "section": "Design automation",
+    "kept": 338
+  },
+  {
+    "query": "static timing analysis",
+    "url": "https://api.crossref.org/works?query.title=static+timing+analysis&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "c035b4b19a12639fa3bc241ab9f248c765ca6ccc659f484cb2d849b4eb36e76b",
+    "section": "Design automation",
+    "kept": 240
+  },
+  {
+    "query": "semiconductor design for manufacturability",
+    "url": "https://api.crossref.org/works?query.title=semiconductor+design+for+manufacturability&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "9699ab9bfa93b47b1b6b6351124d071e8b38a8b7bb7499d6160463da8ed84b15",
+    "section": "Design automation",
+    "kept": 2
+  },
+  {
+    "query": "VLSI power optimization",
+    "url": "https://api.crossref.org/works?query.title=VLSI+power+optimization&rows=500&filter=from-pub-date%3A1990-01-01%2Cuntil-pub-date%3A2026-12-18&select=DOI%2Ctitle%2Cpublished%2Ccontainer-title%2Cis-referenced-by-count%2Ctype",
+    "sha256": "c03399792eace2d64613aec0bbeb43ee5d115a0795b1ddd6bfc2243fe18b02ef",
+    "section": "Design automation",
+    "kept": 88
+  }
+]
