@@ -88,6 +88,7 @@ def build():
         "geometry",
     )
     c = data("crystal")
+    test = data("transfer")["cohorts"]["test"]
     s = data("strata")["controls"]
     add(
         "ensemble",
@@ -96,7 +97,8 @@ def build():
         "precision enrichment model joint gap stability composition neural network train test unseen chemical systems DeepSets",
         f'{s["hits"]:,} of {s["top_decile_rows"]:,} top-ranked held-out calculations met both criteria ({s["hits"]/s["top_decile_rows"]:.2%}), versus {c["metrics"]["joint"]["prevalence"]:.2%} overall. Test systems numbered {s["test_systems"]:,}.',
         "These are computational labels from one database. The ranking does not predict experimental yield.",
-        "Compare strata and the spread across the three models for the intended chemistry.",
+        f'For {test["uniform"]["n"]} experimental gap records in unseen systems, gap average precision was {test["uniform"]["ap"]:.1%} with equal symmetry weights and {test["empirical"]["ap"]:.1%} with training frequencies. See the transfer test in Models.',
+        "transfer",
         "crystal",
         "strata",
     )

@@ -19,15 +19,24 @@ from research.sources import ATLAS
 def density(s, step=0.18):
     a = np.array(s["lattice"])
     lengths = np.linalg.norm(a, axis=1)
+    # Match planes when all three reciprocal vector lengths coincide.
+    # In particular the face-centred GeSe2 cell has unequal direct lengths
+    # but equal distances between parallel lattice planes.
+    normals = np.linalg.norm(np.linalg.inv(a), axis=0)
+    if np.allclose(normals, normals[0], rtol=1e-5):
+        lengths = 1 / normals
     volume = abs(np.linalg.det(a))
     grid = 4 * np.ceil(lengths * (volume / np.prod(lengths)) ** (1 / 3) / (step * 4)).astype(int)
     return grid.tolist(), float((volume / np.prod(grid)) ** (1 / 3))
 
 
-def energy(folder, key, s):
+STEPS = {"adjusted": 0.18, "tight": 0.14}
+
+
+def energy(folder, key, s, level="adjusted"):
     from gpaw import GPAW, FermiDirac
 
-    g, h = density(s)
+    g, h = density(s, STEPS[level])
     params = dict(
         gpaw=version("gpaw"),
         gpaw_data=version("gpaw-data"),
@@ -41,7 +50,7 @@ def energy(folder, key, s):
         effective_spacing=h,
     )
     sha = hashlib.sha256(json.dumps([s, params], sort_keys=True).encode()).hexdigest()
-    path = folder / (key + "-adjusted.json")
+    path = folder / (f"{key}-{level}.json")
     if path.exists():
         result = json.loads(path.read_text())
         if result["input_sha256"] != sha:
@@ -73,7 +82,7 @@ def energy(folder, key, s):
     return result
 
 
-def run(root, folder, keys):
+def run(root, folder, keys, level="adjusted"):
     folder.mkdir(exist_ok=True, parents=True)
     plan = json.loads((root / "competition.json").read_text())
     runs = json.loads((ATLAS / "relax.json").read_text())
@@ -84,7 +93,7 @@ def run(root, folder, keys):
         else:
             j = plan["phases"][key]["shard"]
             s = json.loads((root / "competition" / "selected" / f"{j:05}.json").read_text())[key]
-        data = energy(folder, key, s)
+        data = energy(folder, key, s, level)
         print(key, data["params"]["grid"], data["eV_per_atom"], flush=True)
 
 
@@ -93,5 +102,6 @@ if __name__ == "__main__":
     p.add_argument("root", type=Path)
     p.add_argument("cache", type=Path)
     p.add_argument("keys", nargs="+")
+    p.add_argument("--level", choices=list(STEPS), default="adjusted")
     a = p.parse_args()
-    run(a.root, a.cache, a.keys)
+    run(a.root, a.cache, a.keys, a.level)

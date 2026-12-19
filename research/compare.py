@@ -8,6 +8,7 @@ import numpy as np
 
 from research.sources import ATLAS
 from research.reaction_dft import mesh
+from research.recheck import STEPS, density
 
 
 def read(folder, label, structure, level):
@@ -21,7 +22,9 @@ def read(folder, label, structure, level):
         raise ValueError("Geometry, k mesh or provenance mismatch for " + label)
     grid = item.get("grid") or params["grid"]
     h = float((abs(np.linalg.det(structure["lattice"])) / np.prod(grid)) ** (1 / 3))
-    if level == "adjusted" and h > 0.1800001:
+    if level in STEPS and (
+        h > STEPS[level] + 1.0e-7 or grid != density(structure, STEPS[level])[0]
+    ):
         raise ValueError("Unexpected integration volume")
     return dict(**item, effective_spacing=h)
 
@@ -38,8 +41,11 @@ def run(folder):
         for route in reaction["routes"]:
             route["dft"] = {}
             structures.update({k: data["phases"][k]["initial"] for k in route["fractions"]})
-        for level in ("coarse", "adjusted"):
+        for level in ("coarse", *STEPS):
             calc = {k: read(folder, k, s, level) for k, s in structures.items()}
+            for k, value in calc.items():
+                if value:
+                    data["calculations"].setdefault(k, {})[level] = value
             for route in reaction["routes"]:
                 keys = [label, *route["fractions"]]
                 if not all(calc[k] for k in keys):
@@ -50,8 +56,6 @@ def run(folder):
                 phases = sum(calc[k]["eV_per_atom"] * w for k, w in route["fractions"].items())
                 delta = 1000 * (calc[label]["eV_per_atom"] - phases)
                 route["dft"][level] = delta
-                for k in keys:
-                    data["calculations"].setdefault(k, {})[level] = calc[k]
                 print(label, level, round(delta, 4), route["fractions"])
     target.write_text(json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n")
 

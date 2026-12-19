@@ -40,6 +40,16 @@ export function Routes({ data, name }: { data: Competition; name: string }) {
   )
   const paired = r.routes.some((v) => v.dft?.coarse !== undefined)
   const controlled = r.routes.some((v) => v.dft?.adjusted !== undefined)
+  const tight = r.routes.some((v) => v.dft?.tight !== undefined)
+  const unstableTerm = [name, ...ids].some((k) => {
+    const energies = Object.values(data.calculations[k] ?? {}).map(
+      (x) => x.eV_per_atom,
+    )
+    return (
+      energies.length > 1 &&
+      Math.max(...energies) - Math.min(...energies) > 0.02
+    )
+  })
   const contrast = r.routes.filter(
     (v) => v.dft?.adjusted !== undefined && v.dft?.coarse !== undefined,
   )
@@ -69,7 +79,8 @@ export function Routes({ data, name }: { data: Competition; name: string }) {
               <th>CHGNet · relaxed</th>
               <th>Second start</th>
               {paired && <th>PAW · coarse</th>}
-              {controlled && <th>PAW · finer grid</th>}
+              {controlled && <th>PAW · ≤0.18 Å</th>}
+              {tight && <th>PAW · ≤0.14 Å</th>}
             </tr>
           </thead>
           <tbody>
@@ -90,6 +101,7 @@ export function Routes({ data, name }: { data: Competition; name: string }) {
                 <td>{signed(v.alternate_margin_meV)}</td>
                 {paired && <td>{signed(v.dft?.coarse)}</td>}
                 {controlled && <td>{signed(v.dft?.adjusted)}</td>}
+                {tight && <td>{signed(v.dft?.tight)}</td>}
               </tr>
             ))}
           </tbody>
@@ -105,6 +117,8 @@ export function Routes({ data, name }: { data: Competition; name: string }) {
       {paired && (
         <>
           <p className="sp-warning">
+            {unstableTerm &&
+              'At least one reference or candidate shifts by more than 20 meV/atom across grids. Treat coarse values as provisional. '}
             {badGrid
               ? 'The energy margin moves by more than 20 meV/atom with the grid. Treat the coarse result as unreliable. '
               : ''}
@@ -114,6 +128,8 @@ export function Routes({ data, name }: { data: Competition; name: string }) {
             {controlled
               ? ' The finer calculation keeps the same k meshes and limits the cube root of the grid point volume to 0.18 Å.'
               : ''}{' '}
+            {tight &&
+              'A third grid uses a maximum effective spacing of 0.14 Å. '}
             Dashes indicate an uncomputed comparison or force. Forces above 0.05
             eV/Å require further relaxation.
           </p>

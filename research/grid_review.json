@@ -1,0 +1,55 @@
+{
+  "phase": "agm005259547",
+  "composition": "GeSe2",
+  "reason": "The first density rule gave unequal grid counts despite equal reciprocal axis norms. Self-consistency returned an anomalous energy more than 30 eV/atom below the coarse value. The balanced repeat uses equal plane spacing and is still provisional.",
+  "excluded": {
+    "input_sha256": "daffe2eaa4388399891a4891be47c80f244047d42de6783627a3caa12ba7d77d",
+    "params": {
+      "gpaw": "25.7.0",
+      "gpaw_data": "1.2.1",
+      "xc": "PBE",
+      "mode": "lcao",
+      "basis": "dzp",
+      "mesh": [
+        2,
+        2,
+        2
+      ],
+      "gamma": true,
+      "smearing_eV": 0.05,
+      "grid": [
+        60,
+        60,
+        32
+      ],
+      "effective_spacing": 0.17471812697626568
+    },
+    "eV_per_atom": -36.68274332844459,
+    "iterations": 36
+  },
+  "repeat": {
+    "input_sha256": "65d0c0c0abc7aea6302ac239de323ee08533d10ac5d5c5590c52136b406812bc",
+    "params": {
+      "gpaw": "25.7.0",
+      "gpaw_data": "1.2.1",
+      "xc": "PBE",
+      "mode": "lcao",
+      "basis": "dzp",
+      "mesh": [
+        2,
+        2,
+        2
+      ],
+      "gamma": true,
+      "smearing_eV": 0.05,
+      "grid": [
+        48,
+        48,
+        48
+      ],
+      "effective_spacing": 0.17711182342631498
+    },
+    "eV_per_atom": -3.801644238632211,
+    "iterations": 16
+  }
+}

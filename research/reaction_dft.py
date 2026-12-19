@@ -60,7 +60,7 @@ def run(root, cache, level, selected, publish):
                 energy = sum(output[k]["eV_per_atom"] * f for k, f in route["fractions"].items())
                 diff = 1000 * (candidate["eV_per_atom"] - energy)
                 print(key, level, round(diff, 4), route["fractions"], flush=True)
-        file = ATLAS / "reference_dft.json"
+        file = cache / "reference_dft.json"
         results = json.loads(file.read_bytes()) if level == "fine" and file.exists() else {}
         results[level] = output
         file.write_text(json.dumps(results, allow_nan=False, separators=(",", ":")) + "\n")
