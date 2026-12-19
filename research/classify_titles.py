@@ -10,7 +10,6 @@ import contextlib
 import sys
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 from research.alexandria import digest
 from research.sources import ATLAS
@@ -75,8 +74,21 @@ def direct(base, titles):
     return np.stack(result)
 
 
+def compact(base, titles):
+    from safetensors.torch import load_file
+    from research.cpu_qwen import Compact
+
+    model = Compact(base, LETTERS)
+    model.load(load_file(OUT / "adapter_model.safetensors"))
+    return np.stack(
+        [model.direct(prompt(model.tokenizer, title)).softmax(-1).numpy() for title in titles]
+    )
+
+
 def related(titles, probs, records, fields):
     """Restrict the adapter to routing. Retrieve genuine titles and identifiers from the index."""
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
     vec = TfidfVectorizer(
         analyzer="char_wb", ngram_range=(3, 5), min_df=2, sublinear_tf=True, dtype=np.float32
     )
@@ -114,20 +126,32 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("base", type=Path)
     parser.add_argument("queries", nargs="+")
-    parser.add_argument("--stream", action="store_true")
-    parser.add_argument("--compare", action="store_true")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--compact", action="store_true")
+    options.add_argument("--stream", action="store_true")
+    options.add_argument("--compare", action="store_true")
     args = parser.parse_args()
     if len(args.queries) > 64 or any(not q.strip() or len(q) > 600 for q in args.queries):
         parser.error("Use 1 to 64 nonempty titles of at most 600 characters each")
     torch.set_num_threads(2)
     report = check(args.base)
-    if args.stream or args.compare:
+    if args.compact:
+        p = compact(args.base, args.queries)
+    elif args.stream or args.compare:
         p = stream(args.base, args.queries)
         gc.collect()
         if args.compare:
             baseline = direct(args.base, args.queries)
             print("Maximum absolute difference", np.max(abs(p - baseline)), file=sys.stderr)
             np.testing.assert_allclose(p, baseline, rtol=0, atol=1.0e-5)
+            gc.collect()
+            minimal = compact(args.base, args.queries)
+            print(
+                "Compact maximum absolute difference",
+                np.max(abs(minimal - baseline)),
+                file=sys.stderr,
+            )
+            np.testing.assert_allclose(minimal, baseline, rtol=0, atol=1.0e-5)
     else:
         p = direct(args.base, args.queries)
     catalog = json.loads((ATLAS / "publications.json").read_bytes())
