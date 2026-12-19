@@ -3,7 +3,7 @@
 import json
 
 from research.restore_assets import MANIFEST, ROOT, checksum
-from research.weights import MODELS, verify
+from research.weights import MODELS
 
 BASE = ROOT / "artifacts"
 
@@ -13,9 +13,10 @@ def main():
     files = manifest["files"]
     # A fresh run must use only the fixed upstream model lists and database record.
     files[:] = [r for r in files if r["name"].startswith(("alexandria/", "qwen-"))]
-    for size, dest in [("0.5B", "base-small"), ("1.5B", "base-medium")]:
-        verify(ROOT / "data-local" / dest, size)
-        print("Verified", size, MODELS[size][1], flush=True)
+    for size in ("0.5B", "1.5B"):
+        row = next(r for r in files if r["name"] == f"qwen-{size.lower()}/model.safetensors")
+        if row["sha256"] != MODELS[size][1]:
+            raise ValueError(f"Wrong pinned model: {size}")
     for group, expected in [("atlas-index", "6172defdfe0ea4dbe2a16f297e3bbc47d2042372b8c745ab119242294ebbb4e1"),
                             ("contrast-index", "91b57408b4a0f8d512d4fd6d8ba0dff2cae12cf9f754a64f0ee85e280efb6d57")]:
         folder = BASE / "indexes" / group

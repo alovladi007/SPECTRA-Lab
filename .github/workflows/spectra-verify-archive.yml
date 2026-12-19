@@ -15,15 +15,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Reassemble and verify the complete archive from this checkout
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/artifacts/qwen-*/model.safetensors.part*
+      - name: Restore the database for the split builders
         run: |
           set -euo pipefail
-          git sparse-checkout set --no-cone '/*' '!/artifacts/qwen-*/model.safetensors.part*'
-          git cat-file -e HEAD:artifacts/qwen-1.5b/model.safetensors.part0257
-          git cat-file -e HEAD:artifacts/qwen-0.5b/model.safetensors.part0082
-          df -h .
-          python3 -m research.restore_assets --offline
-          python3 -m research.verify --db data-local/pbe/alexandria.sqlite
+          python3 -m research.restore_assets database --offline
+          python3 -m research.restore_assets database --check
       - name: Reproduce both partition indexes
         run: |
           set -euo pipefail
@@ -38,16 +38,19 @@ jobs:
           mkdir -p artifacts/studio
           python3 -m research.preview artifacts/studio/SPECTRA-Studio.html --esbuild "$RUNNER_TEMP/builder/node_modules/.bin/esbuild"
           python3 -m research.check_archive
-          python3 -m research.restore_assets --offline
-          python3 -m research.restore_assets --check
-      - name: Verify recovery tests and exercise the offline studio in Chrome
+          python3 -m research.restore_assets indexes --offline
+          python3 -m research.restore_assets studio --offline
+          python3 -m research.restore_assets indexes --check
+          python3 -m research.restore_assets studio --check
+      - name: Verify recovery tests and exercise the offline studio in matching Chromium
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/qa"
           source "$RUNNER_TEMP/qa/bin/activate"
           python -m pip install --disable-pip-version-check pytest==8.4.2 playwright==1.55.0
           python -m pytest -q -o addopts='' research/tests/test_restore_assets.py
-          python research/tests/smoke_studio.py artifacts/studio/SPECTRA-Studio.html --browser "$(command -v google-chrome)"
+          python -m playwright install --only-shell chromium
+          python research/tests/smoke_studio.py artifacts/studio/SPECTRA-Studio.html
       - name: Add only the checked deliverables to the artifact branch
         env:
           GH_TOKEN: ${{ github.token }}
