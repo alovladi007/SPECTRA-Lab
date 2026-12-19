@@ -84,3 +84,12 @@ def test_amplitudes_bare_and_quarter_wave():
     assert abs(rp[0]) ** 2 == pytest.approx(0.36)
     rs, rp = stack_amplitudes(lam, 0, [(np.array([2.0]), 75.0)], sub)
     assert max(abs(rs[0]), abs(rp[0])) < 1e-12
+
+
+def test_allowed_new_artifacts(client):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    for k in ["evidence", "competition", "junction", "gap", "boundary", "electronic", "trajectory"]:
+        response = client.get("/api/v1/research/atlas/" + k)
+        assert response.status_code == 200
+        assert response.json()
+        assert "private" in response.headers["cache-control"]

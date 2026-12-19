@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Export, fmt, pct, Range, Reference, save, Stat } from './common'
 
+import { Routes, Competition } from './Competition'
 import { Refinement, Trajectory } from './Refinement'
 import { Validation, Boundary, Electrons } from './Validation'
 type Vec = [number, number, number]
@@ -188,7 +189,9 @@ export function Hypotheses({
   boundary,
   electronic,
   trajectory,
+  competition,
 }: {
+  competition: Competition
   trajectory: Trajectory
   data: Proposals
   runs: Relaxation[]
@@ -370,6 +373,9 @@ export function Hypotheses({
                     relaxation: r,
                     modes: m,
                     boundary: boundary[r.formula],
+                    competition: competition.reactions[r.formula]
+                      ? competition
+                      : undefined,
                     candidateDFT: electronic[r.formula],
                     parentDFT: electronic[r.parent],
                     source:
@@ -393,6 +399,7 @@ export function Hypotheses({
           }}
         />
       )}
+      <Routes name={r.formula} data={competition} />
       <Validation
         name={r.formula}
         parent={r.parent}

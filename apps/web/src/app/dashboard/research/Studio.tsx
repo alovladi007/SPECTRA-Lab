@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import {
   Cpu,
+  ClipboardCheck,
   Activity,
   Crosshair,
   BookOpen,
@@ -19,6 +20,8 @@ import type { Boundary, Electrons } from './Validation'
 import { Literature } from './Literature'
 import type { Latent, Publications } from './searchTitles'
 import { Overlay } from './Overlay'
+import { Evidence, Card } from './Evidence'
+import type { Competition } from './Competition'
 import { Junction } from './Junction'
 import type { Junctions } from './diodeModel'
 import { Devices, DeviceLibrary } from './Devices'
@@ -34,6 +37,8 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  competition: Competition
+  evidence: Card[]
   trajectory: Trajectory
   devices: DeviceLibrary
   junction: Junctions
@@ -84,12 +89,14 @@ const tabs = [
       'boundary',
       'electronic',
       'trajectory',
+      'competition',
     ],
   },
   { label: 'Literature', icon: BookOpen, need: ['publications', 'latent'] },
   { label: 'Overlay', icon: Crosshair, need: [] },
   { label: 'Transistors', icon: Cpu, need: ['devices'] },
   { label: 'Diodes', icon: Activity, need: ['junction'] },
+  { label: 'Evidence', icon: ClipboardCheck, need: ['evidence'] },
 ] as const
 export function Studio({
   fetcher,
@@ -175,6 +182,15 @@ export function Studio({
           {tab === 3 && <Yield data={data.secom} />}
           {tab === 4 && <Audit audit={data.audit} hulls={data.hulls} />}
           {tab === 9 && <Devices data={data.devices} />}
+          {tab === 11 && (
+            <Evidence
+              cards={data.evidence}
+              open={(name) => {
+                const i = tabs.findIndex((t) => t.label === name)
+                if (i >= 0) setTab(i)
+              }}
+            />
+          )}
           {tab === 10 && <Junction data={data.junction} />}
           {tab === 8 && <Overlay />}
           {tab === 7 && (
@@ -182,6 +198,7 @@ export function Studio({
           )}
           {tab === 6 && (
             <Hypotheses
+              competition={data.competition}
               trajectory={data.trajectory}
               data={data.proposals}
               runs={data.relax}

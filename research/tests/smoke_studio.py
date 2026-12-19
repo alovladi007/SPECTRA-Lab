@@ -229,6 +229,12 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_label("Bench trace").select_option("sb560_forward")
     upload(download("Export readings"))
     studio.get_by_text("49 of 120 finite points", exact=False).wait_for()
+    go("Evidence", "Research evidence")
+    studio.get_by_role("searchbox").fill("GMIN")
+    studio.get_by_role("button", name="+ Save evidence", exact=True).first.click()
+    assert json.loads(download("Export evidence (1)"))["records"][0]["id"] == "gmin"
+    studio.get_by_role("button", name="Open Transistors →").first.click()
+    studio.get_by_role("heading", name="Transistor model verification").wait_for()
     if not tokens:
         p.set_viewport_size({"width": 390, "height": 844})
         buttons = studio.locator("nav button")

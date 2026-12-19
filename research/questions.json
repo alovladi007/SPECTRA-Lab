@@ -1,0 +1,19 @@
+{
+ "coverage":["How many distinct chemical compositions can I search?","How big is the offline PBE subset?"],
+ "release":["Did the database refresh change the number passing the cutoff?","How many materials dropped from the JARVIS shortlist?"],
+ "normalization":["Why might formation energy per atom be inconsistent for a polymorph?","Does dividing by formula size change the hull residual?"],
+ "matched":["Which matched crystal has the smallest gap spread across methods?","How close do PBE and mBJ get for Sn2GeTe3?"],
+ "ensemble":["How much enrichment is there in the top decile of the joint screening model?","Were unseen chemical systems used to test the neural network?"],
+ "language":["Does a transformer do better than TF-IDF on the gap question?","What average precision did LoRA get versus a simple classifier?"],
+ "proposals":["Which substituted compositions are missing from the two databases?","Did both relaxation starts reach the same structure in every case?"],
+ "phonon":["Is there an imaginary lattice mode in the periodic test?","Which proposed material avoided soft phonons across both displacements?"],
+ "electrons":["What residual force did the PAW calculation leave?","What electronic gap was computed for NaYGeSe4?"],
+ "optical":["What thicknesses should I compare in the silicon antireflection design?","How did TiO2 affect the modeled reflected power?"],
+ "layers":["Can I twist two monolayers to reduce misfit?","Where can I export a strained heterostructure cell?"],
+ "yield":["How rare were historical fab failures?","Did you hold out later dates for the SECOM prediction task?"],
+ "gmin":["Can a numerical solver conductance mask a small drain current?","Is GF180 transistor leakage sensitive to ngspice settings?"],
+ "diode":["What forward series resistance is extracted from the Schottky sweep?","Where can I get a SPICE card for SB560?"],
+ "floor":["Can I trust the low reverse current on the 1N4004?","Does changing SMU range flip the sign near the noise floor?"],
+ "papers":["Can I search paper titles by DOI?","What is the size of the literature index?"],
+ "unknown":["What is the capital of France?","Has any company signed an agreement with this project?","What is the current price of gold?","Write a recipe for bread."]
+}

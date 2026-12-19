@@ -47,6 +47,8 @@ Dataset = Literal[
     "latent",
     "devices",
     "junction",
+    "competition",
+    "evidence",
 ]
 
 
