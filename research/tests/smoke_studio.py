@@ -219,7 +219,9 @@ def exercise(browser, url, user=None, tokens=None):
         print("OK", tab, flush=True)
 
     def download(label):
-        with p.expect_download() as download:
+        # Give Chromium time to finish the preceding download and React time to repaint.
+        p.wait_for_timeout(500)
+        with p.expect_download(timeout=30000) as download:
             studio.get_by_role("button", name=label, exact=True).click()
         return download.value.path().read_text()
 
