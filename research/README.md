@@ -2,6 +2,10 @@
 
 Use the signed-in **Research studio** dashboard entry or open the standalone HTML in a modern browser. Both render the same React components. The offline build decompresses its own data in memory. It does not require a key, a local server, a database or a cloud model. Download exports before switching tabs. Component-local state, including imported traces and reading lists, is transient.
 
+## Restore the database, models and offline Studio
+
+The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) lives in this repository. From the code branch, run `python -m research.restore_assets` for all files, or select `database`, `model`, `small`, `indexes` or `studio`. On the complete archive branch, add `--offline` to restore from the checked-out parts. Use `python -m research.restore_assets --check` to verify a complete installation. The default output directory is `data-local`. The two base directories are `base-medium` and `base-small`. For the reproduction commands below you can use `root="$PWD/data-local"` and point the inference commands at the restored base directories.
+
 ## Try the research tools
 
 1. In **Crystal screen**, start with the close geometry filter. Select a match, inspect all three gap calculations and compare the two source hull fields with the reconstruction. Export the page with the screening bounds.
@@ -24,11 +28,10 @@ The checked-in atlas under `services/analysis/app/research/atlas` includes 58,54
 The optional **SPECTRA-Alexandria-PBE.tar.xz** contains the full indexed scalar projection, 5,777,914 rows over 58 verified archives. It omits original tensors, electron densities and atomic structures. The per-row source position is sufficient to fetch a selected source geometry. Source ordinals are zero-based. Index units and hashes are also included in the archive.
 
 ```bash
-mkdir -p data-local
-tar -xJf SPECTRA-Alexandria-PBE.tar.xz -C data-local
-(cd data-local && sha256sum -c SHA256SUMS)
-python -m research.verify --db data-local/alexandria.sqlite
-export ALEXANDRIA_HOST_FILE="$PWD/data-local/alexandria.sqlite"
+python -m research.restore_assets database
+(cd data-local/pbe && sha256sum -c SHA256SUMS)
+python -m research.verify --db data-local/pbe/alexandria.sqlite
+export ALEXANDRIA_HOST_FILE="$PWD/data-local/pbe/alexandria.sqlite"
 docker compose -f docker-compose.yml -f research/compose.index.yml up -d --build
 ```
 
@@ -44,7 +47,7 @@ For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path bef
 Use eV for gaps and direct margin, eV/atom for maximum hull. The UI converts meV to eV. Up to 200 records per call and 10,000 offset are supported. A five-second SQLite execution budget bounds broad queries. Use a local analysis job for scans of the entire database. To retrieve a structure using the index in data-local, run the following command from the repository root.
 
 ```bash
-python -m research.extract data-local agm003195681 > POSCAR
+python -m research.extract data-local/pbe agm003195681 > POSCAR
 ```
 
 The extraction verifies the requested source archive, row position, material ID and fully occupied sites before writing a structure. A source archive will be downloaded if absent.
@@ -61,7 +64,7 @@ NGSPICE="$(command -v ngspice)" node --experimental-strip-types research/tests/t
 python -m research.preview SPECTRA-Studio.html --esbuild "$(command -v esbuild)"
 export PYTHONPATH="$PWD:$PWD/services/analysis:$PWD/services/shared"
 python -m pytest -q -o addopts='' services/analysis/tests/unit research/tests
-python research/tests/smoke_studio.py SPECTRA-Studio.html --browser "$(command -v chromium)" --db data-local/alexandria.sqlite
+python research/tests/smoke_studio.py SPECTRA-Studio.html --browser "$(command -v chromium)" --db data-local/pbe/alexandria.sqlite
 ```
 
 Omit `--db` for the offline browser test alone. Omit `--browser` to use Playwright's installed Chromium. For a test with real PostgreSQL, LIMS, analysis and simulated process control, add `--stack` to the browser command. Install each service's dependencies and provide PostgreSQL tools or pgserver 0.1.4. Run as a non-root user. The reference browser environment paired Playwright 1.53 with Chromium 138. Add `--live-only` to skip the standalone test. The live test requires no existing production credentials. It checks anonymous and refresh-token rejection, reads an authenticated source record, exercises the portal and invokes pagination. Use `--record` on the verifier only when deliberately establishing a newly reviewed release. Rehashing modified files is not validation.
@@ -148,7 +151,7 @@ Within each missing-reference benchmark, group by the concatenated element symbo
 
 ### Qwen2.5 screening adapters
 
-The two LoRA adapters target the query and value projections in the last six or four blocks. Rank 8 and scale parameter 16 are used. The training question asks whether a particular formula and space group has a calculated PBE gap of at least 0.5 eV. The model score is the logit for the token “ yes” minus that for “ no”. It is uncalibrated. The language models are restricted to this task. Their base weights and tokenizer files are downloaded separately and checked against exact revisions and SHA-256 hashes.
+The two LoRA adapters target the query and value projections in the last six or four blocks. Rank 8 and scale parameter 16 are used. The training question asks whether a particular formula and space group has a calculated PBE gap of at least 0.5 eV. The model score is the logit for the token “ yes” minus that for “ no”. It is uncalibrated. The language models are restricted to this task. Both base checkpoints and tokenizers are stored on the artifacts branch and checked against exact revisions and SHA-256 hashes. Use `python -m research.restore_assets model` or `python -m research.restore_assets small` to recover them. The commands below also work with a separate cache populated from the pinned upstream release.
 
 ```bash
 python -m research.weights cache/base-medium 1.5B

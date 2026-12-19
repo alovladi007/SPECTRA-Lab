@@ -1,0 +1,35 @@
+# SPECTRA research archive
+
+This branch combines the SPECTRA-Lab source, adapters and research results with the full SQLite index, both Qwen base checkpoints, the training splits and the standalone Studio. All parts are ordinary Git objects. No LFS credentials or external model host are needed to restore them.
+
+## Restore from the complete checkout
+
+Use Python 3.11 or newer with SQLite and LZMA support. Allow about 16 GB of free space for the clone, working files and restored copies. A file system that supports hard links is required. Keep the database read-only while the service runs.
+
+```bash
+git clone --depth 1 --single-branch --branch artifacts/semiconductor-discovery https://github.com/alovladi007/SPECTRA-Lab.git
+cd SPECTRA-Lab
+python -m research.restore_assets --offline
+python -m research.restore_assets --check
+python -m research.verify --db data-local/pbe/alexandria.sqlite
+```
+
+For a smaller download, clone only the `research/semiconductor-discovery` branch with the same flags and run `python -m research.restore_assets`. That command can read directly from the pinned GitHub commit. Use an optional selection from the table to retrieve one group. A complete installation takes about 5.6 GB beyond the checkout.
+
+| Selection | Output under `data-local/` | Purpose |
+| --- | --- | --- |
+| `database` | `pbe/alexandria.sqlite`, archive, source manifest and notes | 5,777,914 records from 58 PBE shards |
+| `model` | `base-medium/` | Qwen2.5-1.5B-Instruct for screening and title routing |
+| `small` | `base-small/` | Qwen2.5-0.5B-Instruct for the smaller screening adapter |
+| `indexes` | `atlas-index/` and `contrast-index/` | Original row partitions for individual and paired supervision |
+| `studio` | `SPECTRA-Studio.html` | Open in a modern browser for offline exploration |
+
+The command checks each part and each assembled file against [the release manifest](../research/asset_manifest.json). A failed transfer can be resumed by repeating the command. It verifies saved partial data before resuming and refuses to overwrite an existing file with different contents. Run one restore per output directory at a time. Use `--output` to change the directory or `--source` to specify a separate artifact checkout.
+
+The [research guide](../research/README.md) covers service configuration and the scientific scope of the index. The database contains SPECTRA’s complete indexed scalar projection. It excludes the original source archives, full electron densities and full atomic geometries. The [Alexandria notice](alexandria/README.md) describes the transformation and CC BY 4.0 attribution. The two Qwen directories include their original Apache 2.0 licenses. The [trained adapters](../research/models) remain separate from the base checkpoints.
+
+The training indexes contain little-endian row offsets for the distributed SQLite release. Keep the split manifests with them. The Studio embeds a compact atlas for browser use. Connect the analysis service to the restored SQLite file to query the complete database.
+
+## Verification
+
+The [checkpoint upload](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50427972620) verified both upstream revisions. The first [full restore job](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50428740800) validated all 5,777,914 SQLite rows, the original model digests and the training partitions before a subsequent browser test timed out. The [final Studio build and Chromium run](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50430332257) passed all six recovery tests and all fifteen Studio areas, including the SEM downloads.

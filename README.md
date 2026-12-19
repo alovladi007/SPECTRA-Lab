@@ -10,6 +10,10 @@ Visit **Dashboard → Research studio** at `/dashboard/research` after signing i
 
 [Run, validate and reproduce the studio](research/README.md) · [Read the engineering review and research findings](docs/SPECTRA-Research-Report.md)
 
+[Complete database, both Qwen base models, training indexes and offline Studio](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts)
+
+Run `python -m research.restore_assets` from this research checkout. Use `--offline` on the complete artifacts branch or `--check` to verify installed files. For a small source checkout use `git clone --single-branch --branch research/semiconductor-discovery https://github.com/alovladi007/SPECTRA-Lab.git`.
+
 ## Architecture
 
 ```
