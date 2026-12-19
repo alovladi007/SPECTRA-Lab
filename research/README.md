@@ -84,6 +84,8 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | candidates | ensemble | Retrieve selected parents, relax two starts, compute Γ and eight-point phonon screens |
 | competition | candidates | Select competing phases by linear programming, retrieve and independently relax each phase |
 | dft | competition and GPAW | Calculate electronic structure and ionic trajectory |
+| instructions | index | Build and audit a question for each calculation |
+| contrast | index | Prepare paired unit questions and independently grade the full test partition |
 | languages | index | Verify public base checkpoints, train both adapters and export paired comparisons |
 | sky130 | Git and Node | Pair 1,036 IC-CAP files and validate the terminal reconstruction on every device |
 | sem | Python and Node | Verify original bitmaps and audit 48 combinations of threshold and pooling |
@@ -124,7 +126,7 @@ The benchmark takes all retained original profiles in seeded order. Each appears
 
 The SKY130 workbench reads IDVD and IDVG IC-CAP files. Use one matched pair from the same device and acquisition plan. Only grounded source sweeps with a fixed body bias per block and optional zero SUB are supported. Columns are matched by name. The parser rejects repeated bias tuples, missing columns, nonfinite values, irregular sampling and unmatched pairs. Exact comparisons use numerical equality on the three voltages. The instrument values are in V and A.
 
-The full archive is in `services/analysis/app/research/atlas/sky130.zip`. It contains the original 1,036 files under their source paths plus LICENSE and AUTHORS. The service endpoint `GET /api/v1/research/sky130/{pair_id}` accepts an integer in the 0–517 manifest range, reads two fixed ZIP entries without extracting them and validates both digests. Local files are never sent there. Four source pairs and all aggregate results are included in the standalone HTML.
+The full archive is in `services/analysis/app/research/atlas/sky130.zip`. It contains the original 1,036 files under their source paths plus LICENSE and AUTHORS. The service endpoint `GET /api/v1/research/sky130/{pair_id}` accepts an integer in the 0–517 manifest range, reads two fixed ZIP entries without extracting them and validates both digests. Local files are never sent there. Six source pairs and all aggregate results are included in the standalone HTML.
 
 The default profile removes two rows at each end. Each terminal is projected off a constant, a line and a quadratic independently. For N retained samples, the dominant bin maximizes squared Fourier magnitude over integers 1 through floor(N/2). Reported shares divide by the sum over these positive bins. They are descriptive and carry no sample-clock calibration. The null experiment permutes file IDs within exact strata while keeping gate and body channels paired. Its sampled permutations include fixed points. The separately reported other-file expectation excludes self-matches.
 
@@ -191,3 +193,48 @@ Retain attribution and bundled notices when redistributing. The dataset licenses
 | Publications | [Crossref REST metadata](https://www.crossref.org/documentation/retrieve-metadata/rest-api/), [metadata terms](https://www.crossref.org/documentation/retrieve-metadata/metadata-license-information/) | Deduplicated bibliographic fields, topic tags and title-only search. No abstracts or paper texts |
 | Base models | [Qwen2.5 0.5B](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) and [1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct), [Apache 2.0](models/LICENSE) | Task-specific LoRA deltas, local inference and evaluations |
 | Scientific software | [CHGNet](https://doi.org/10.1038/s42256-023-00716-3), [ASE](https://ase-lib.org/), [GPAW LCAO](https://gpaw.readthedocs.io/documentation/lcao/lcao.html), [pymatgen](https://pymatgen.org/) | External runtime dependencies used to produce numerical results |
+
+## External measurement pilot
+
+Use `python -m research.sweep_transfer benchmark` to replay the blinded-layout comparison on the bundled measurements. The underlying archive was inspected during tool development. This benchmark is exploratory. It holds out dimensions within the archive and does not establish transfer to another lab.
+
+For a prospective study, create a new local folder and place an UTF-8 `manifest.csv` inside it. Use these columns in order.
+
+| Field | Required meaning |
+| --- | --- |
+| specimen | A distinct sample code for each pair |
+| family | Non-sensitive device family code retained in aggregate results |
+| layout | A stable width and length group across samples. Collapse equivalent decimal encodings and parallel multiplicities |
+| instrument | Stable station code for each independent measurement chain |
+| drain_file | Relative path to an IDVD measurement |
+| gate_file | Relative path to the corresponding IDVG measurement |
+
+Plan the files and layout codes before collecting results. Do not edit the manifest after freezing it. Store the protocol and printed checksum in a separately controlled record. The local file alone cannot attest when the experiment was registered.
+
+```bash
+python -m research.sweep_transfer plan /absolute/study protocol.json
+python -m research.sweep_transfer evaluate /absolute/study protocol.json aggregate.json
+```
+
+Each invocation creates a fresh output. Script, parser, manifest and policy changes invalidate the original plan. Filenames must be unique and under the study folder. Byte-identical inputs are rejected across the cohort. The two readings must have a common voltage tuple. Responsibility for confirming that a pair actually belongs to the same transistor remains with the experimenter. The external summary omits trace values, paths, specimen names and instrument codes. Family labels, small cells and deterministic fingerprints can still be identifying. Review the file locally before sharing it. No service credentials or network access are needed.
+
+Record each terminal assignment in the IC-CAP header. For an eligible output file, the zero-gate sweep must exist at exactly two body settings including zero, with identical drain samples and nonconstant auxiliary channels. Within a matched stratum, fit a zero-body regression for each training file. Median the two coefficients separately within a layout, then take coordinate-wise medians over other layouts. Require at least two training layouts. Withhold all records of the test geometry from model formation. The target at the nonzero body setting is the drain residual given simultaneous body and gate residuals. A circular displacement of both inputs by half a trace supplies the alignment control. Score first, then examine strata. Version 1.1 also checks the held-out device at zero body bias with frozen coefficients. A strictly positive gain passes. Record the fraction with an error ratio of at least two at the other bias separately for passed and flagged cases. Compute a circular dot product of the prediction and measured residual over all offsets. Count an unshifted maximum only if it exceeds every alternative by more than 1e-10 times the product of the Euclidean norms. These diagnostics are secondary. The exploratory cluster interval resamples layout groups with replacement 2,000 times without refitting and is omitted below ten layouts. It cannot account for undocumented shared lots or stations.
+
+## Evidence-reading data and grading
+
+The single-record benchmark exposes label frequency bias. A test model can copy a record ID while ignoring the properties entirely. Use the paired benchmark for checking reversals and missing evidence. Both are derived from the same 5,777,914 calculations. They do not supply independent experimental evidence.
+
+Use the unpacked SQLite file at `$root/pbe/alexandria.sqlite`. Set `root` to an absolute working directory. Each preparation stage requires a fresh index folder, verifies the release hash and writes about 23 MB of integer offsets. The binary offsets can be regenerated from the database. No materialized prompt corpus is required.
+
+```bash
+bash research/reproduce.sh "$root" instructions
+bash research/reproduce.sh "$root" contrast
+python -m research.compare_units "$root/pbe/alexandria.sqlite" "$root/contrast-index" --limit 100 --export questions.jsonl
+python -m research.compare_units "$root/pbe/alexandria.sqlite" "$root/contrast-index" --limit 100 --answers answers.jsonl
+```
+
+The first command prepares one fixed task per row by hashing shard and ordinal. The audit reconciles the entire offset sequence with an independent SQL pass. A separate loader in the second command pairs successive rows within each chemical split. It omits the two final unpaired rows. Two high bits of a hash of the identifiers set field priority. Move to the next field if a value is missing, nonfinite or tied. Lower bits vary the displayed units, ordering of the masked question and side of the withheld value. In each trio, one question uses the original record order, the next reverses it while retaining the units by position, and the last masks one value. Decimal arithmetic converts the displayed quantities. The trainer uses the original values for generating the labels.
+
+The CLI defaults to validation. Limits count complete trios sampled at even strides. The example exports 300 JSONL prompts. Each line contains one prompt string. Supply a raw JSON object per line in exactly the exported order, for example `{"id":"agm000000001","decision":"unknown"}` with the appropriate first ID and response. Extra fields, duplicate keys, commentary and invented IDs cannot pass. The grader checks line counts and reports a digest of the ordered prompts. Compare it between runs. Use `--split test` only for a frozen evaluation. The export contains related prompts together, so send each in a fresh session. Do not infer the answer from another response in the group. Keep any public development examples separate from blind claims.
+
+For accelerator tuning, use `services/analysis/config/rlhf/atlas_sft.yaml`. Point the config at the prepared `contrast-index` and SQLite file, or set `root` above to the absolute path of the service's data directory. Use a locally cached checkpoint matching the pinned revision or change model_id to a local folder prepared by `python -m research.weights /absolute/model 1.5B`. From services/analysis, run `python -m app.ml.rlhf.train_sft --config config/rlhf/atlas_sft.yaml` in the dedicated research environment. The sample accelerator schedule uses 21,845 training pairs and 682 validation pairs with three questions per pair. It does not load the test split. For the single-record diagnostic use mode `individual` with `atlas-index`. These limits count records. The response-only trainer rejects a context that truncates any target token. Distributed execution, larger base models and full-corpus tuning require separate compute validation.

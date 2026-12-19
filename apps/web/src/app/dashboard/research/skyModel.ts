@@ -236,3 +236,89 @@ export function skyPair(files: [string, string]) {
   if (!intersections.length) throw Error('No common voltage tuples found.')
   return { output, transfer, intersections, points: a.size + b.size }
 }
+
+type Result = {
+  n: number
+  layouts: number
+  gain: number
+  control: number
+  own: number
+  improved: number
+}
+type LayoutRow = {
+  family: string
+  specimen: string
+  layout: string
+  calibration: number | null
+  zero_peak: boolean
+  lags: number
+  other_layouts: number
+  coefficients: [number, number]
+  gain: number
+  roll: number
+  own: number
+}
+type Diagnostic = {
+  n: number
+  improved: number
+  severe: number
+  zero_peak: number
+  expected_peak: number
+  worst_ratio: number
+  median_gain: number
+}
+export type LayoutTest = {
+  diagnostic: Record<'all' | 'passes' | 'flagged', Diagnostic>
+  overall: Result
+  families: Record<string, Result>
+  interval: number[]
+  records: LayoutRow[]
+  length_sensitivity: { overall: Result }
+}
+function reconstruct(blocks: Block[], row: LayoutRow, calibration: boolean) {
+  const block = blocks.find(
+    (b) => b.held === 0 && (calibration ? b.body === 0 : b.body !== 0),
+  )
+  if (!block || !block.IB) throw Error('Missing body comparison')
+  const [d, g, b] = [block.ID, block.IG, block.IB].map((v) =>
+    residual(v.slice(2, -2).map((x) => x * 1e9)),
+  )
+  const predicted = b.map(
+    (u, i) => row.coefficients[0] * u + row.coefficients[1] * g[i],
+  )
+  const diff = d.map((v, i) => v - predicted[i])
+  const gain = 1 - dot(diff, diff) / dot(d, d)
+  const expected = calibration ? row.calibration : row.gain
+  if (
+    expected === null ||
+    !Number.isFinite(gain) ||
+    Math.abs(gain - expected) > 1e-6 * Math.max(1, Math.abs(gain))
+  )
+    throw Error('Independent transfer calculation disagreed.')
+  return {
+    row,
+    actual: d,
+    predicted,
+    gain,
+    body: block.body,
+    drain: block.v.slice(2, -2),
+  }
+}
+
+export function transferTrace(blocks: Block[], row: LayoutRow) {
+  const before =
+    row.calibration === null ? null : reconstruct(blocks, row, true)
+  const after = reconstruct(blocks, row, false)
+  const { actual: d, predicted: p } = after
+  const norm = Math.sqrt(dot(d, d) * dot(p, p))
+  const zero = dot(d, p)
+  let best = norm > 0
+  for (let lag = 1; lag < p.length && best; lag++) {
+    let score = 0
+    for (let i = 0; i < p.length; i++) score += d[i] * p[(i + lag) % p.length]
+    if (score >= zero - 1e-10 * norm) best = false
+  }
+  if (best !== row.zero_peak || row.lags !== p.length)
+    throw Error('Circular shift check disagreed.')
+  return { ...after, before, best }
+}

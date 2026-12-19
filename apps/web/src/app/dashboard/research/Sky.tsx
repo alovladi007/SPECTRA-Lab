@@ -1,3 +1,4 @@
+import { LayoutTest, transferTrace } from './skyModel'
 import React, { useState, useMemo, useRef } from 'react'
 import { fmt, pct, Export, Reference, save } from './common'
 import { Sky, SkyPair, inspectBlock, skyPair } from './skyModel'
@@ -252,12 +253,233 @@ function Study({ data }: { data: Sky }) {
     </section>
   )
 }
+function GeometryTest({
+  study,
+  example,
+  select,
+}: {
+  study: LayoutTest
+  example: ReturnType<typeof transferTrace> | null
+  select: (id: number) => void
+}) {
+  const r = study.overall
+  const s = study.length_sensitivity.overall
+  const { all, passes, flagged } = study.diagnostic
+  return (
+    <section className="sp-panel">
+      <div className="sp-heading">
+        <div>
+          <h3>Does the signal transfer to an unseen geometry?</h3>
+          <p>
+            For each test file, withhold all devices of that width and length,
+            including other multiplicities. Learn only at zero gate and body
+            voltage. Reconstruct the drain fluctuation at another body bias.
+          </p>
+        </div>
+        <Export
+          label="Export geometry test"
+          action={() =>
+            save(
+              'SPECTRA-SKY130-geometries.json',
+              JSON.stringify({ study, example }, null, 2),
+            )
+          }
+        />
+      </div>
+      <div className="sp-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Exclusion</th>
+              <th>Files improved</th>
+              <th>Layouts</th>
+              <th>Median gain</th>
+              <th>Shifted channels</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[r, s].map((v, i) => (
+              <tr key={i}>
+                <td>
+                  {i
+                    ? 'All of the same length'
+                    : 'All of the same width and length'}
+                </td>
+                <td>
+                  {v.improved} / {v.n}
+                </td>
+                <td>{v.layouts}</td>
+                <td>{pct(v.gain, 1)}</td>
+                <td>{pct(v.control, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Resampling layout groups gave a descriptive 95% interval of{' '}
+        {pct(study.interval[0], 1)} to {pct(study.interval[1], 1)} for the first
+        median. The test uses simultaneous gate and body readings. Shifting them
+        together by half a sweep breaks their alignment with the drain channel.
+      </p>
+      <h3>Can an earlier sweep warn of a bad transfer?</h3>
+      <p>
+        Apply the same frozen coefficients at zero body bias on the held-out
+        device. Flag the file if this fails to reduce squared error. The second
+        sweep supplies the results below. Severe means at least twice the
+        squared error of predicting zero residual.
+      </p>
+      <div className="sp-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Zero-body check</th>
+              <th>Files</th>
+              <th>Improved</th>
+              <th>Severe</th>
+              <th>Worst error ratio</th>
+              <th>Peak at zero lag</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[all, passes, flagged].map((m, i) => (
+              <tr key={i}>
+                <td>{['All files', 'Passed', 'Flagged'][i]}</td>
+                <td>{m.n}</td>
+                <td>{m.improved}</td>
+                <td>{m.severe}</td>
+                <td>{fmt(Math.round(m.worst_ratio))}×</td>
+                <td>
+                  {m.zero_peak} / {m.n}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Among {all.n} files, the unshifted prediction had the strongest
+        alignment in {all.zero_peak}. A uniformly random peak position would
+        give {all.expected_peak.toFixed(1)} on average. Circular shifts preserve
+        both auxiliary traces together. An acquisition row is not a clock
+        reading.
+      </p>
+      <p className="sp-note">
+        This exploratory rule was chosen after inspecting this archive.{' '}
+        {passes.severe} severe failures passed. It cannot establish that a
+        reading is valid.
+      </p>
+      <div className="sp-segment">
+        <button onClick={() => select(34)}>Open positive example</button>
+        <button onClick={() => select(141)}>Open native-device failure</button>
+        <button onClick={() => select(316)}>Open missed failure</button>
+      </div>
+      {example ? (
+        <>
+          {example.before && (
+            <>
+              <p>
+                <strong>
+                  Zero-body check ·{' '}
+                  {example.before.gain > 0 ? 'Passed' : 'Flagged'}
+                </strong>{' '}
+                · error ratio {(1 - example.before.gain).toPrecision(4)}×
+              </p>
+              <Signal
+                plots={[example.before.actual, example.before.predicted]}
+                caption="Zero body bias · measured drain in teal, frozen prediction in amber"
+                yLabel="Drain bias · residuals in nA"
+                left={example.before.drain[0] + ' V'}
+                right={
+                  example.before.drain[example.before.drain.length - 1] + ' V'
+                }
+              />
+            </>
+          )}
+          <Signal
+            plots={[example.actual, example.predicted]}
+            caption={
+              'Body bias ' +
+              example.body +
+              ' V · measured drain in teal, cross-layout prediction in amber'
+            }
+            yLabel="Drain bias · residuals in nA"
+            left={example.drain[0] + ' V'}
+            right={example.drain[example.drain.length - 1] + ' V'}
+          />
+          <p className="sp-readout">
+            {example.row.family} · {example.row.layout} µm ·{' '}
+            {example.row.other_layouts} other layouts for training ·{' '}
+            {example.gain < -1
+              ? 'Error multiplied by ' + fmt(Math.round(1 - example.gain))
+              : pct(example.gain, 1) + ' gain'}
+          </p>
+          <small>
+            The geometry test always uses the zero-gate trace under the other
+            body bias for the selected public file, independent of the drain
+            sweep selector.
+          </small>
+        </>
+      ) : (
+        <p>
+          Select an eligible archive pair to inspect this comparison. Local
+          files are excluded from the frozen evaluation.
+        </p>
+      )}
+      <p className="sp-warning">
+        The native 3.3 V family produced severe overcorrection. A zero gate
+        setting can leave a native transistor conducting. Applying a shared
+        correction to device data could erase real electrical behavior. SPECTRA
+        preserves the measurements.
+      </p>
+      <details>
+        <summary>Family results and exclusions</summary>
+        <div className="sp-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Family</th>
+                <th>Improved</th>
+                <th>Median squared error ratio</th>
+                <th>Shift control ratio</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(study.families).map(([k, v]) => (
+                <tr key={k}>
+                  <td>{k}</td>
+                  <td>
+                    {v.improved} / {v.n}
+                  </td>
+                  <td>{(1 - v.gain).toFixed(3)}</td>
+                  <td>{(1 - v.control).toFixed(3)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          A ratio above one indicates harm. The primary test omitted 20 files
+          without paired body biases, seven without dimensions and 39 with fewer
+          than two other compatible training layouts. Matching uses device
+          family, voltage grid, body bias and instrument assignments.
+          Coefficients are median values within each training layout and then
+          across layouts. Related lots may occur in both sets. The interval
+          resamples recorded outcomes without refitting.
+        </p>
+      </details>
+    </section>
+  )
+}
+
 export function SkyBench({
+  study,
   data,
   offline,
   fetcher,
 }: {
   data: Sky
+  study: LayoutTest
   offline: boolean
   fetcher: (url: string) => Promise<unknown>
 }) {
@@ -269,6 +491,10 @@ export function SkyBench({
   const info = useMemo(() => skyPair(pair.files), [pair])
   const trace = info.output[picked]
   const f = useMemo(() => inspectBlock(trace), [trace])
+  const comparison = useMemo(() => {
+    const row = study.records.find((r) => Number(r.specimen) === pair.id)
+    return row ? transferTrace(info.output, row) : null
+  }, [study, info, pair.id])
   const record = data.pairs[pair.id]
   const choices = offline
     ? data.examples.map((r) => r.id)
@@ -437,7 +663,7 @@ export function SkyBench({
           </label>
           <small>
             {offline
-              ? 'Four example pairs are embedded. The full service has all 518.'
+              ? 'Five example pairs are embedded. The full service has all 518.'
               : 'Select any indexed pair to load the original files.'}
           </small>
           <label>
@@ -550,6 +776,14 @@ export function SkyBench({
           </div>
         </details>
       </section>
+      <GeometryTest
+        study={study}
+        example={comparison}
+        select={(id) => {
+          restrict('')
+          void load(id)
+        }}
+      />
       <Study data={data} />
     </>
   )

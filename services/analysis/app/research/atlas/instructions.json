@@ -1,0 +1,207 @@
+{
+  "format": 1,
+  "release": "Alexandria PBE 2025.07.02",
+  "database_sha256": "9f5162b5b425baccf3685c5f4b9fe907509a5bd7df60ab3d89cccf289bc55f2c",
+  "partitions": {
+    "test": {
+      "n": 582319,
+      "tasks": {
+        "joint_screen": 193631,
+        "gap_order": 194314,
+        "hull_limit": 194374
+      },
+      "sha256": "6172defdfe0ea4dbe2a16f297e3bbc47d2042372b8c745ab119242294ebbb4e1"
+    },
+    "validation": {
+      "n": 582466,
+      "tasks": {
+        "joint_screen": 195027,
+        "gap_order": 193721,
+        "hull_limit": 193718
+      },
+      "sha256": "9a6a5a1ed007f630b0b0e056d89a459746ca138b226ec71c4555b31403563de4"
+    },
+    "train": {
+      "n": 4613129,
+      "tasks": {
+        "joint_screen": 1537691,
+        "hull_limit": 1537765,
+        "gap_order": 1537673
+      },
+      "sha256": "ca9358f8f479032b9c218136b22021781760aa7b79e6bf84dc8d5a864840b379"
+    }
+  },
+  "examples": [
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Is the reported direct gap at least the fundamental gap, using the reported digits? Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm102154429\",\"formula\":\"Li2YbTl3\",\"space_group\":191,\"gap_eV\":0.0,\"direct_eV\":0.0,\"hull_eV_per_atom\":0.13812082}",
+      "response": "{\"id\":\"agm102154429\",\"decision\":\"yes\"}",
+      "task": "gap_order",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm102154429",
+        "shard": 0,
+        "ordinal": 19
+      },
+      "split": "test"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Is the reported energy above hull at most 50 meV/atom? The source uses eV/atom. Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm003983371\",\"formula\":\"La2SbOs\",\"space_group\":99,\"gap_eV\":0.0,\"direct_eV\":0.0432,\"hull_eV_per_atom\":0.7178401}",
+      "response": "{\"id\":\"agm003983371\",\"decision\":\"no\"}",
+      "task": "hull_limit",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm003983371",
+        "shard": 0,
+        "ordinal": 58
+      },
+      "split": "test"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Do the calculated values satisfy both gap >= 0.5 eV and energy above hull <= 0.05 eV/atom? Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm002510391\",\"formula\":\"Li3CaPt\",\"space_group\":221,\"gap_eV\":0.0,\"direct_eV\":0.0,\"hull_eV_per_atom\":0.22392173}",
+      "response": "{\"id\":\"agm002510391\",\"decision\":\"no\"}",
+      "task": "joint_screen",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm002510391",
+        "shard": 0,
+        "ordinal": 1
+      },
+      "split": "test"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Is the reported direct gap at least the fundamental gap, using the reported digits? Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm004037245\",\"formula\":\"MnAs2P\",\"space_group\":65,\"gap_eV\":0.0,\"direct_eV\":0.002,\"hull_eV_per_atom\":0.66433525}",
+      "response": "{\"id\":\"agm004037245\",\"decision\":\"yes\"}",
+      "task": "gap_order",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm004037245",
+        "shard": 0,
+        "ordinal": 10
+      },
+      "split": "train"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Is the reported energy above hull at most 50 meV/atom? The source uses eV/atom. Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm004513860\",\"formula\":\"Nd2TiGa4Pt3\",\"space_group\":115,\"gap_eV\":0.0,\"direct_eV\":0.0,\"hull_eV_per_atom\":0.057552945}",
+      "response": "{\"id\":\"agm004513860\",\"decision\":\"no\"}",
+      "task": "hull_limit",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm004513860",
+        "shard": 0,
+        "ordinal": 2
+      },
+      "split": "train"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Do the calculated values satisfy both gap >= 0.5 eV and energy above hull <= 0.05 eV/atom? Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm005737469\",\"formula\":\"Sr(Cd5Rh)2\",\"space_group\":69,\"gap_eV\":0.0,\"direct_eV\":0.0354,\"hull_eV_per_atom\":0.048583876}",
+      "response": "{\"id\":\"agm005737469\",\"decision\":\"no\"}",
+      "task": "joint_screen",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm005737469",
+        "shard": 0,
+        "ordinal": 0
+      },
+      "split": "train"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Is the reported direct gap at least the fundamental gap, using the reported digits? Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm003675566\",\"formula\":\"Ac6SiPb5\",\"space_group\":12,\"gap_eV\":0.0,\"direct_eV\":0.014,\"hull_eV_per_atom\":0.12736078}",
+      "response": "{\"id\":\"agm003675566\",\"decision\":\"yes\"}",
+      "task": "gap_order",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm003675566",
+        "shard": 0,
+        "ordinal": 13
+      },
+      "split": "validation"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Is the reported energy above hull at most 25 meV/atom? The source uses eV/atom. Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm004090245\",\"formula\":\"CoRe2Os\",\"space_group\":99,\"gap_eV\":0.0,\"direct_eV\":0.0,\"hull_eV_per_atom\":0.3229479}",
+      "response": "{\"id\":\"agm004090245\",\"decision\":\"no\"}",
+      "task": "hull_limit",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm004090245",
+        "shard": 0,
+        "ordinal": 57
+      },
+      "split": "validation"
+    },
+    {
+      "prompt": "Alexandria PBE 2025.07.02 calculation. Do the calculated values satisfy both gap >= 0.5 eV and energy above hull <= 0.05 eV/atom? Return only JSON with keys \"id\" and \"decision\". Copy the source id. Use \"yes\" or \"no\", or \"unknown\" if a required value is null.\n{\"id\":\"agm007306622\",\"formula\":\"PrMn(H4Pd)2\",\"space_group\":2,\"gap_eV\":0.0,\"direct_eV\":0.0096,\"hull_eV_per_atom\":0.13640268}",
+      "response": "{\"id\":\"agm007306622\",\"decision\":\"no\"}",
+      "task": "joint_screen",
+      "source": {
+        "release": "Alexandria PBE 2025.07.02",
+        "id": "agm007306622",
+        "shard": 0,
+        "ordinal": 8
+      },
+      "split": "validation"
+    }
+  ],
+  "counts": {
+    "test": {
+      "joint_screen": {
+        "yes": 9338,
+        "no": 184293,
+        "unknown": 0
+      },
+      "gap_order": {
+        "yes": 194314,
+        "no": 0,
+        "unknown": 0
+      },
+      "hull_limit": {
+        "yes": 46857,
+        "no": 147517,
+        "unknown": 0
+      }
+    },
+    "validation": {
+      "joint_screen": {
+        "yes": 9253,
+        "no": 185774,
+        "unknown": 0
+      },
+      "gap_order": {
+        "yes": 193721,
+        "no": 0,
+        "unknown": 0
+      },
+      "hull_limit": {
+        "yes": 46593,
+        "no": 147125,
+        "unknown": 0
+      }
+    },
+    "train": {
+      "joint_screen": {
+        "yes": 75095,
+        "no": 1462596,
+        "unknown": 0
+      },
+      "gap_order": {
+        "yes": 1537673,
+        "no": 0,
+        "unknown": 0
+      },
+      "hull_limit": {
+        "yes": 363357,
+        "no": 1174408,
+        "unknown": 0
+      }
+    }
+  },
+  "majority": {
+    "joint_screen": "no",
+    "gap_order": "yes",
+    "hull_limit": "no"
+  },
+  "baseline_correct": {
+    "test": 526124,
+    "validation": 526620,
+    "train": 4174677
+  }
+}

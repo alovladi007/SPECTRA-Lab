@@ -2,7 +2,7 @@
 import type { Reports } from './Reported'
 import type { TransferData } from './Transfer'
 import { SkyBench } from './Sky'
-import type { Sky } from './skyModel'
+import type { Sky, LayoutTest } from './skyModel'
 import { Sem, SemAudit } from './Sem'
 import type { SemAtlas } from './semModel'
 import { Powder, PowderCheck } from './Powder'
@@ -29,6 +29,7 @@ import {
 import type { Trajectory } from './Refinement'
 import { Hypotheses, Proposals, Relaxation, Modes } from './Hypotheses'
 import type { Boundary, Electrons } from './Validation'
+import { UnitReview, Contrast, Instructions } from './UnitReview'
 import { Literature } from './Literature'
 import type { Latent, Publications } from './searchTitles'
 import { Overlay } from './Overlay'
@@ -50,6 +51,7 @@ import './studio.css'
 
 type Dataset = {
   sky: Sky
+  sky_transfer: LayoutTest
   sem: SemAtlas
   sem_audit: SemAudit
   measured: Measurements
@@ -60,6 +62,8 @@ type Dataset = {
   trajectory: Trajectory
   devices: DeviceLibrary
   junction: Junctions
+  instructions: Instructions
+  contrast: Contrast
   publications: Publications
   latent: Latent
   boundary: Boundary
@@ -106,6 +110,8 @@ const tabs = [
       'blind',
       'strata',
       'gap',
+      'instructions',
+      'contrast',
     ],
   },
   {
@@ -132,7 +138,7 @@ const tabs = [
     need: ['powder', 'powder_validation', 'measured'],
   },
   { label: 'SEM metrology', icon: Microscope, need: ['sem', 'sem_audit'] },
-  { label: 'SKY130', icon: Radio, need: ['sky'] },
+  { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer'] },
 ] as const
 export function Studio({
   fetcher,
@@ -228,7 +234,12 @@ export function Studio({
             />
           )}
           {tab === 14 && (
-            <SkyBench data={data.sky} offline={offline} fetcher={fetcher} />
+            <SkyBench
+              study={data.sky_transfer}
+              data={data.sky}
+              offline={offline}
+              fetcher={fetcher}
+            />
           )}
           {tab === 13 && <Sem data={data.sem} audit={data.sem_audit} />}
           {tab === 12 && (
@@ -255,15 +266,18 @@ export function Studio({
             />
           )}
           {tab === 5 && (
-            <Models
-              report={data.crystal}
-              net={data.ensemble}
-              transfer={data.transfer}
-              blind={data.blind}
-              reported={data.reported}
-              lms={data.gap}
-              strata={data.strata}
-            />
+            <>
+              <Models
+                report={data.crystal}
+                net={data.ensemble}
+                transfer={data.transfer}
+                blind={data.blind}
+                reported={data.reported}
+                lms={data.gap}
+                strata={data.strata}
+              />
+              <UnitReview source={data.instructions} data={data.contrast} />
+            </>
           )}
         </div>
       ) : error ? (

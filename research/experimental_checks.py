@@ -5,6 +5,8 @@ import gzip
 import hashlib
 import json
 import math
+from collections import Counter
+from statistics import median
 import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -141,29 +143,102 @@ def check_patterns():
 
 
 def check_sky():
-    sky=json.loads((ATLAS/"sky.json").read_bytes())
-    bundle=ATLAS/"sky130.zip"
-    check(sky["sha256"]==digest(bundle),"SkyWater archive changed")
-    samples={row["id"]:row["files"] for row in sky["examples"]}
-    names={"AUTHORS","LICENSE"}
-    n=0
+    sky = json.loads((ATLAS / "sky.json").read_bytes())
+    bundle = ATLAS / "sky130.zip"
+    check(sky["sha256"] == digest(bundle), "SkyWater archive changed")
+    samples = {row["id"]: row["files"] for row in sky["examples"]}
+    names = {"AUTHORS", "LICENSE"}
+    n = 0
     with zipfile.ZipFile(bundle) as archive:
-        for i,row in enumerate(sky["pairs"]):
-            name=row["path"]
-            check(name.startswith("sky130_fd_pr/cells/") and ".." not in name and name.endswith(".mdm"),"Unexpected device file")
-            for j,key in enumerate([name,name.replace("IDVD","IDVG")]):
-                raw=archive.read(key)
-                check(key not in names and hashlib.sha256(raw).hexdigest()==row["hashes"][j],key)
+        for i, row in enumerate(sky["pairs"]):
+            name = row["path"]
+            check(
+                name.startswith("sky130_fd_pr/cells/")
+                and ".." not in name
+                and name.endswith(".mdm"),
+                "Unexpected device file",
+            )
+            for j, key in enumerate([name, name.replace("IDVD", "IDVG")]):
+                raw = archive.read(key)
+                check(key not in names and hashlib.sha256(raw).hexdigest() == row["hashes"][j], key)
                 names.add(key)
-                n+=raw.count(b"BEGIN_DB")
+                n += raw.count(b"BEGIN_DB")
                 if i in samples:
-                    check(samples[i][j].encode("ascii")==raw,"Portable sample differs")
-        check(len(names)==len(archive.namelist()) and set(archive.namelist())==names,"Archive inventory")
-    check(n==sky["counts"]["blocks"] and sum(r["points"] for r in sky["pairs"])==sky["counts"]["points"],"SKY130 block totals")
-    check(sum(r["crossings"] for r in sky["pairs"])==sum(b["n"] for b in sky["bands"]),"Crossing count")
-    transfer=sky["transfer"]
-    for k in ("n","improved"):
-        check(sum(v[k] for v in transfer["families"].values())==transfer["overall"][k],"Transfer set")
+                    check(samples[i][j].encode("ascii") == raw, "Portable sample differs")
+        check(
+            len(names) == len(archive.namelist()) and set(archive.namelist()) == names,
+            "Archive inventory",
+        )
+    check(
+        n == sky["counts"]["blocks"]
+        and sum(r["points"] for r in sky["pairs"]) == sky["counts"]["points"],
+        "SKY130 block totals",
+    )
+    check(
+        sum(r["crossings"] for r in sky["pairs"]) == sum(b["n"] for b in sky["bands"]),
+        "Crossing count",
+    )
+    transfer = sky["transfer"]
+    for k in ("n", "improved"):
+        check(
+            sum(v[k] for v in transfer["families"].values()) == transfer["overall"][k],
+            "Transfer set",
+        )
+
+    transfer = json.loads((ATLAS / "sky_transfer.json").read_bytes())
+    check(transfer["sky_sha256"] == digest(ATLAS / "sky.json"), "Cross-layout dataset mismatch")
+    rows = transfer["records"]
+    identities = {int(row["specimen"]) for row in rows}
+    check(
+        len(identities) == len(rows)
+        and min(identities) >= 0
+        and max(identities) < len(sky["pairs"]),
+        "Duplicate or unknown IC-CAP test row",
+    )
+    check(len(rows) + sum(transfer["excluded"].values()) == len(sky["pairs"]), "Lost IC-CAP cases")
+    for row in rows:
+        check(
+            row["other_layouts"] >= 2
+            and len(row["coefficients"]) == 2
+            and all(math.isfinite(v) for v in row["coefficients"])
+            and all(-math.inf < row[label] <= 1 for label in ("gain", "own", "roll")),
+            "Invalid regression output",
+        )
+        check(
+            row["family"] == sky["pairs"][int(row["specimen"])]["path"].split("/")[-2],
+            "Incorrect family",
+        )
+    for name, rule in [
+        ("all", lambda v: True),
+        ("passes", lambda v: v is not None and v > 0),
+        ("flagged", lambda v: v is None or v <= 0),
+    ]:
+        subset = [r for r in rows if rule(r["calibration"])]
+        expected = transfer["diagnostic"][name]
+        check(
+            len(subset) == expected["n"]
+            and sum(r["gain"] > 0 for r in subset) == expected["improved"]
+            and sum(r["gain"] <= -1 for r in subset) == expected["severe"]
+            and sum(r["zero_peak"] for r in subset) == expected["zero_peak"]
+            and math.isclose(sum(1 / r["lags"] for r in subset), expected["expected_peak"])
+            and math.isclose(max(1 - r["gain"] for r in subset), expected["worst_ratio"])
+            and math.isclose(median(r["gain"] for r in subset), expected["median_gain"]),
+            "Calibration check mismatch",
+        )
+    check(set(Counter(r["family"] for r in rows)) == set(transfer["families"]), "Missing family")
+    for family, out in [("", transfer["overall"]), *transfer["families"].items()]:
+        subset = [r for r in rows if not family or r["family"] == family]
+        check(
+            len(subset) == out["n"]
+            and len({(r["family"], r["layout"]) for r in subset}) == out["layouts"]
+            and sum(r["gain"] > 0 for r in subset) == out["improved"],
+            "Layout counts",
+        )
+        for metric, field in [("gain", "gain"), ("own", "own"), ("control", "roll")]:
+            check(
+                math.isclose(out[metric], median(row[field] for row in subset), abs_tol=1e-12),
+                "Layout median",
+            )
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
-from research.experimental_checks import check_sem, check_patterns,check_sky
+from research.experimental_checks import check_sem, check_patterns, check_sky
 
 HOME = Path(__file__).resolve().parent
 BASE = HOME.parent
@@ -132,6 +132,53 @@ def verify(dbfile=None):
         == transfer["rows"] - len(transfer["omitted"]),
         "Transfer total",
     )
+    instructions = data("instructions")
+    contrast = data("contrast")
+    for release in [instructions, contrast]:
+        check(
+            release["database_sha256"] == manifest["database_sha256"], "Question evidence release"
+        )
+    for s in ("train", "test", "validation"):
+        one = instructions["partitions"][s]
+        two = contrast["partitions"][s]
+        check(one["n"] == crystal[s] == sum(one["tasks"].values()), "Single-task partition")
+        check(
+            two["n"] + two["excluded"] == one["n"]
+            and two["n"] == 2 * two["groups"]
+            and two["examples"] == 3 * two["groups"]
+            and sum(two["properties"].values()) == two["groups"],
+            "Comparison partition",
+        )
+        base = 0
+        for t, n in one["tasks"].items():
+            counts = instructions["counts"][s][t]
+            guess = instructions["majority"][t]
+            tr = instructions["counts"]["train"][t]
+            check(sum(counts.values()) == n and tr[guess] == max(tr.values()), "Majority rule")
+            base += counts[guess]
+        check(base == instructions["baseline_correct"][s], "Baseline count")
+    c = contrast["control"]
+    check(
+        c["groups"] == contrast["partitions"]["test"]["groups"]
+        and c["verified"] == c["n"] == 3 * c["groups"] == sum(x["n"] for x in c["fields"].values())
+        and c["correct"] == sum(x["correct"] for x in c["fields"].values())
+        and c["correct"] + sum(c["errors"].values()) == c["n"]
+        and 0 <= c["complete"] <= c["groups"],
+        "Paired controls",
+    )
+    from research.compare_units import parse
+
+    for group in contrast["examples"]:
+        check(
+            len(group) == 3
+            and all(parse(q) == q["response"] for q in group)
+            and {json.loads(q["response"])["decision"] for q in group} == {"yes", "no", "unknown"},
+            "Example pair mismatch",
+        )
+    if (ATLAS / "topics.json").exists():
+        from research.topic_release import decisions
+
+        check(decisions(data("topics")) == data("topics")["decisions"], "Title results")
     check_sky()
     check_sem()
     check_patterns()

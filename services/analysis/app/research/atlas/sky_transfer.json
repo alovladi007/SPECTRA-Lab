@@ -1,0 +1,7477 @@
+{
+  "policy": {
+    "input_columns": [
+      "specimen",
+      "family",
+      "layout",
+      "instrument",
+      "drain_file",
+      "gate_file"
+    ],
+    "trim_each_end": 2,
+    "polynomial_degree": 2,
+    "fit_gate_V": 0,
+    "fit_body_V": 0,
+    "test_body": "one other value",
+    "penalty": 0.05,
+    "minimum_distinct_training_layouts": 2,
+    "matched_on": [
+      "family",
+      "instrument",
+      "drain_grid",
+      "test_body",
+      "output_terminal_assignments"
+    ],
+    "held_out": "whole layout within family",
+    "endpoint": "median evaluation drain residual energy reduction across eligible files",
+    "control": "roll both test auxiliary channels by floor(n/2) rows",
+    "aggregation": "coordinate median within each training layout, then across those layouts",
+    "bootstrap": "2000 cluster resamples of held-out layouts, without refitting",
+    "seed": 643821,
+    "calibration_check": "accept if held-out specimen zero-body conditional gain > 0 before reading other bias",
+    "severe_loss": "at least twice the no-prediction squared error at other body bias",
+    "phase_check": "count unshifted prediction as strongest only on a unique maximum over all circular lags"
+  },
+  "version": "1.1",
+  "source_fingerprint": "647200dac5ce417051037782912ae01021c0f86d8de6dc43920a17562ab0d03c",
+  "excluded": {
+    "bias_pair_unavailable": 20,
+    "unreported_layout": 7,
+    "too_few_other_layouts": 39
+  },
+  "status": "scored",
+  "overall": {
+    "n": 452,
+    "layouts": 190,
+    "gain": 0.53662444191208,
+    "control": -0.5698422844979028,
+    "own": 0.5493176471860175,
+    "improved": 385
+  },
+  "diagnostic": {
+    "all": {
+      "n": 452,
+      "improved": 385,
+      "severe": 23,
+      "zero_peak": 315,
+      "expected_peak": 9.07255321878357,
+      "worst_ratio": 114098.00883845642,
+      "median_gain": 0.53662444191208
+    },
+    "passes": {
+      "n": 385,
+      "improved": 368,
+      "severe": 4,
+      "zero_peak": 296,
+      "expected_peak": 8.052986964816883,
+      "worst_ratio": 136.27133070337013,
+      "median_gain": 0.5816056107697793
+    },
+    "flagged": {
+      "n": 67,
+      "improved": 17,
+      "severe": 19,
+      "zero_peak": 19,
+      "expected_peak": 1.019566253966688,
+      "worst_ratio": 114098.00883845642,
+      "median_gain": -0.14941271985458582
+    }
+  },
+  "interval": [
+    0.48568860450807255,
+    0.5918239911701288
+  ],
+  "families": {
+    "esd_nfet_01v8": {
+      "n": 5,
+      "layouts": 3,
+      "gain": 0.30507260923367197,
+      "control": -0.34698942668234634,
+      "own": 0.2852457209793444,
+      "improved": 4
+    },
+    "esd_nfet_g5v0d10v5": {
+      "n": 21,
+      "layouts": 11,
+      "gain": 0.22617828379010263,
+      "control": -0.35269450233233735,
+      "own": 0.38480242734979186,
+      "improved": 15
+    },
+    "esd_pfet_g5v0d10v5": {
+      "n": 8,
+      "layouts": 8,
+      "gain": 0.06368489018679052,
+      "control": -0.7777117714649885,
+      "own": 0.3688350109477366,
+      "improved": 4
+    },
+    "nfet_01v8": {
+      "n": 45,
+      "layouts": 18,
+      "gain": 0.535098150221956,
+      "control": -0.6218951970430306,
+      "own": 0.5325388973635049,
+      "improved": 45
+    },
+    "nfet_01v8_lvt": {
+      "n": 52,
+      "layouts": 12,
+      "gain": 0.6011712764659498,
+      "control": -0.535742231391663,
+      "own": 0.5899651913864742,
+      "improved": 52
+    },
+    "nfet_03v3_nvt": {
+      "n": 8,
+      "layouts": 4,
+      "gain": -30226.550708549374,
+      "control": -30340.55748846267,
+      "own": -5.711841682583991,
+      "improved": 3
+    },
+    "nfet_05v0_nvt": {
+      "n": 13,
+      "layouts": 7,
+      "gain": 0.4646221158126532,
+      "control": -0.20514674643733466,
+      "own": 0.29899012653771273,
+      "improved": 12
+    },
+    "nfet_g5v0d10v5": {
+      "n": 64,
+      "layouts": 42,
+      "gain": 0.794443814161624,
+      "control": -0.8794286197154999,
+      "own": 0.750201298320093,
+      "improved": 58
+    },
+    "nfet_g5v0d16v0": {
+      "n": 46,
+      "layouts": 11,
+      "gain": 0.018063245574456488,
+      "control": -0.006297216096427971,
+      "own": 0.24361861689982556,
+      "improved": 30
+    },
+    "pfet_01v8": {
+      "n": 49,
+      "layouts": 9,
+      "gain": 0.553896377048535,
+      "control": -0.6339523907957092,
+      "own": 0.5739090208003322,
+      "improved": 40
+    },
+    "pfet_01v8_hvt": {
+      "n": 40,
+      "layouts": 9,
+      "gain": 0.445443892529965,
+      "control": -0.45388581945160933,
+      "own": 0.4374693969179367,
+      "improved": 40
+    },
+    "pfet_01v8_lvt": {
+      "n": 23,
+      "layouts": 7,
+      "gain": 0.49678910778196916,
+      "control": -0.6050277234874168,
+      "own": 0.45846238400746897,
+      "improved": 20
+    },
+    "pfet_g5v0d10v5": {
+      "n": 55,
+      "layouts": 38,
+      "gain": 0.6798471460966562,
+      "control": -0.8002232937560094,
+      "own": 0.6754495254070534,
+      "improved": 50
+    },
+    "pfet_g5v0d16v0": {
+      "n": 23,
+      "layouts": 11,
+      "gain": 0.09236976404794794,
+      "control": -0.9454605722423588,
+      "own": 0.5518940169647233,
+      "improved": 12
+    }
+  },
+  "length_sensitivity": {
+    "overall": {
+      "n": 415,
+      "layouts": 176,
+      "gain": 0.5407930864657728,
+      "control": -0.5736567471794778,
+      "own": 0.5511783158632988,
+      "improved": 348
+    },
+    "excluded": {
+      "bias_pair_unavailable": 20,
+      "unreported_layout": 7,
+      "too_few_other_layouts": 76
+    },
+    "diagnostic": {
+      "all": {
+        "n": 415,
+        "improved": 348,
+        "severe": 27,
+        "zero_peak": 276,
+        "expected_peak": 8.091297361239054,
+        "worst_ratio": 114098.00883845642,
+        "median_gain": 0.5407930864657728
+      },
+      "passes": {
+        "n": 354,
+        "improved": 335,
+        "severe": 4,
+        "zero_peak": 261,
+        "expected_peak": 7.253549289090547,
+        "worst_ratio": 170.0874086022661,
+        "median_gain": 0.593279560998694
+      },
+      "flagged": {
+        "n": 61,
+        "improved": 13,
+        "severe": 23,
+        "zero_peak": 15,
+        "expected_peak": 0.8377480721485062,
+        "worst_ratio": 114098.00883845642,
+        "median_gain": -0.4673351901774021
+      }
+    }
+  },
+  "records": [
+    {
+      "specimen": "0",
+      "layout": "20.35x0.165",
+      "family": "esd_nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.11075549280301511,
+        0.7177706215823152
+      ],
+      "calibration": 0.5906392435864023,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.30507260923367197,
+      "roll": -0.06931267621248827,
+      "own": 0.32901097998302364
+    },
+    {
+      "specimen": "1",
+      "layout": "20.35x0.165",
+      "family": "esd_nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.11075549280301511,
+        0.7177706215823152
+      ],
+      "calibration": 0.6971160232634261,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.17460004862567435,
+      "roll": -1.3531877892062876,
+      "own": 0.2852457209793444
+    },
+    {
+      "specimen": "2",
+      "layout": "40.31x0.165",
+      "family": "esd_nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.10057937174019402,
+        0.581626659454448
+      ],
+      "calibration": 0.625654405798739,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -0.019652335506130658,
+      "roll": -0.34698942668234634,
+      "own": -0.06151215047668446
+    },
+    {
+      "specimen": "3",
+      "layout": "40.31x0.165",
+      "family": "esd_nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.10057937174019402,
+        0.581626659454448
+      ],
+      "calibration": 0.7016094866117664,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.393438466012623,
+      "roll": 0.11356990596185645,
+      "own": 0.24910775197539814
+    },
+    {
+      "specimen": "4",
+      "layout": "5.4x0.18",
+      "family": "esd_nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1069104096365556,
+        0.6657627404882434
+      ],
+      "calibration": 0.554771233739237,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.48918148598282607,
+      "roll": -1.0757960732303964,
+      "own": 0.4830749137471354
+    },
+    {
+      "specimen": "5",
+      "layout": "17.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.6879408220357015,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6957287159546384,
+      "roll": -0.026672877458002953,
+      "own": 0.8456278305734705
+    },
+    {
+      "specimen": "6",
+      "layout": "17.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.7540106104242718,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7232176468832211,
+      "roll": -0.6459498379614201,
+      "own": 0.8002004776786518
+    },
+    {
+      "specimen": "7",
+      "layout": "19.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.18078566383850314,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": -135.27133070337013,
+      "roll": -144.21809460300636,
+      "own": -170.02906196801962
+    },
+    {
+      "specimen": "8",
+      "layout": "19.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.5669492023072018,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7212419189627736,
+      "roll": -0.5858732541461682,
+      "own": 0.7872967631992942
+    },
+    {
+      "specimen": "9",
+      "layout": "21.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": 0.544805064625405,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6299604880403682,
+      "roll": -0.4169931340755624,
+      "own": 0.6441013736594747
+    },
+    {
+      "specimen": "10",
+      "layout": "21.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": -0.19845370039980326,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.5057913487838943,
+      "roll": -0.3370888572367641,
+      "own": 0.4303316121022738
+    },
+    {
+      "specimen": "11",
+      "layout": "23.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": 0.6165398734183286,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6522460319437844,
+      "roll": -0.5696375820779012,
+      "own": 0.6934362156012588
+    },
+    {
+      "specimen": "12",
+      "layout": "23.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": 0.07196200697861665,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.4153088061156982,
+      "roll": -0.2404618821781357,
+      "own": 0.19305020653960026
+    },
+    {
+      "specimen": "13",
+      "layout": "26.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": 0.6440195070638794,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7494271008197105,
+      "roll": -0.2746193703004929,
+      "own": 0.7681292333173321
+    },
+    {
+      "specimen": "14",
+      "layout": "26.5x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": 0.020990878643640243,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.1296951471409401,
+      "roll": -0.55764706860628,
+      "own": 0.17282226337105877
+    },
+    {
+      "specimen": "15",
+      "layout": "30.25x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.5715059183593003,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5089783570948583,
+      "roll": -0.3239945451420727,
+      "own": 0.47197594338953996
+    },
+    {
+      "specimen": "16",
+      "layout": "30.25x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.3007922069004738,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.10901920158398237,
+      "roll": -0.3008122376108744,
+      "own": -0.28421373174031395
+    },
+    {
+      "specimen": "17",
+      "layout": "30.25x1",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.17542342420921142,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.22617828379010263,
+      "roll": 0.026899136762249864,
+      "own": 0.25897553346652735
+    },
+    {
+      "specimen": "18",
+      "layout": "30.25x1",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.21545814972501376,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.2068158803371467,
+      "roll": -0.25196246810851153,
+      "own": 0.22487329537854195
+    },
+    {
+      "specimen": "19",
+      "layout": "40.31x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": 0.2179541987738448,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.2573115937019034,
+      "roll": -0.3279245348560367,
+      "own": 0.24620674365714013
+    },
+    {
+      "specimen": "20",
+      "layout": "40.31x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": -0.37244784354138183,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.5135380658522724,
+      "roll": -0.35269450233233735,
+      "own": 0.38480242734979186
+    },
+    {
+      "specimen": "21",
+      "layout": "50.99x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": 0.03589181294486565,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.2031871057051653,
+      "roll": -0.3531797518264699,
+      "own": 0.24667541975078655
+    },
+    {
+      "specimen": "22",
+      "layout": "50.99x0.55",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08956580696030364,
+        0.44089059782150336
+      ],
+      "calibration": -0.09902768057716771,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.27251774183840927,
+      "roll": -0.4286378844610119,
+      "own": 0.30081514385573094
+    },
+    {
+      "specimen": "23",
+      "layout": "50.99x1",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08457571482124704,
+        0.40108911722109625
+      ],
+      "calibration": 0.07677412330812017,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.1853317188385868,
+      "roll": -0.40276576894349825,
+      "own": 0.15745537304147295
+    },
+    {
+      "specimen": "24",
+      "layout": "50.99x1",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08457571482124704,
+        0.40108911722109625
+      ],
+      "calibration": 0.3455892602776659,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.339312576072599,
+      "roll": 0.05558352677765488,
+      "own": 0.4454219204201214
+    },
+    {
+      "specimen": "25",
+      "layout": "5.4x0.6",
+      "family": "esd_nfet_g5v0d10v5",
+      "other_layouts": 10,
+      "coefficients": [
+        0.08255187830494908,
+        0.3927705094145992
+      ],
+      "calibration": 0.5224884625247985,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5417546466182561,
+      "roll": -0.5146192469839228,
+      "own": 0.5583214136772597
+    },
+    {
+      "specimen": "26",
+      "layout": "14.5x0.6",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.05750573761851046,
+        -0.338246422989774
+      ],
+      "calibration": -0.21149970283843178,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.11825176029474971,
+      "roll": 0.03673098855708701,
+      "own": -0.18063724646857482
+    },
+    {
+      "specimen": "27",
+      "layout": "15.5x0.55",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08313912295337107,
+        0.19762244867982315
+      ],
+      "calibration": 0.9723517268323969,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.8669594901657085,
+      "roll": -0.9514136599096903,
+      "own": 0.8966288550429815
+    },
+    {
+      "specimen": "28",
+      "layout": "16.5x0.55",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08313912295337107,
+        0.19762244867982315
+      ],
+      "calibration": 0.9704083234060804,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.8690509224189904,
+      "roll": -0.9437302541113004,
+      "own": 0.9001133706354322
+    },
+    {
+      "specimen": "29",
+      "layout": "17.5x0.55",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08313912295337107,
+        0.19762244867982315
+      ],
+      "calibration": 0.9719204656252143,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.8601708174624495,
+      "roll": -0.9364586880067407,
+      "own": 0.8970068768601154
+    },
+    {
+      "specimen": "30",
+      "layout": "19.5x0.55",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.05750573761851046,
+        -0.338246422989774
+      ],
+      "calibration": 0.03618392534381387,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.13596727873113457,
+      "roll": -0.5248935905344803,
+      "own": 0.30918421356995407
+    },
+    {
+      "specimen": "31",
+      "layout": "21.5x0.55",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.05750573761851046,
+        -0.338246422989774
+      ],
+      "calibration": 0.07989279117361847,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.09239765979879722,
+      "roll": -0.6189648549232363,
+      "own": 0.4284858083255191
+    },
+    {
+      "specimen": "32",
+      "layout": "23.5x0.55",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08313912295337107,
+        0.19762244867982315
+      ],
+      "calibration": 0.2659528387791814,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.21976744017237826,
+      "roll": -0.2348979101416504,
+      "own": -0.28526552678765316
+    },
+    {
+      "specimen": "33",
+      "layout": "26.5x0.55",
+      "family": "esd_pfet_g5v0d10v5",
+      "other_layouts": 7,
+      "coefficients": [
+        0.05750573761851046,
+        -0.338246422989774
+      ],
+      "calibration": -0.1490776618055205,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": -15.423845107729974,
+      "roll": -22.623823425396143,
+      "own": -68.52649247542004
+    },
+    {
+      "specimen": "34",
+      "layout": "0.36x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.6012408761881308,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6071952343082878,
+      "roll": -0.9112220124162855,
+      "own": 0.6057521862512122
+    },
+    {
+      "specimen": "36",
+      "layout": "0.39x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.4768250673542894,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.614659030098341,
+      "roll": -0.42246722841112994,
+      "own": 0.6298114295240859
+    },
+    {
+      "specimen": "42",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.6073031290820554,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.535098150221956,
+      "roll": -0.8152772979243226,
+      "own": 0.5377895489800255
+    },
+    {
+      "specimen": "43",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.35662766181657946,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5305512327594791,
+      "roll": -0.8529230845188582,
+      "own": 0.5002289939774284
+    },
+    {
+      "specimen": "44",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.2797504073054503,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.4074354949577911,
+      "roll": -0.6416869531046305,
+      "own": 0.45219447148665015
+    },
+    {
+      "specimen": "45",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.5176061457432234,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6092142206637874,
+      "roll": -0.5059463018050818,
+      "own": 0.6287044783942732
+    },
+    {
+      "specimen": "47",
+      "layout": "0.42x0.5",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.6765695986995144,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.608959514722718,
+      "roll": -0.6218951970430306,
+      "own": 0.606702134910776
+    },
+    {
+      "specimen": "48",
+      "layout": "0.42x0.5",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.5898370190054778,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6408327989256466,
+      "roll": -0.6456988818231066,
+      "own": 0.6299902092575664
+    },
+    {
+      "specimen": "49",
+      "layout": "0.42x0.5",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.5963891887244799,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7788398947225691,
+      "roll": -0.5062119382039196,
+      "own": 0.7972321301844143
+    },
+    {
+      "specimen": "50",
+      "layout": "0.42x0.5",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.5638694180590251,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.46213646762259464,
+      "roll": -0.1786513120732931,
+      "own": 0.47529364089205917
+    },
+    {
+      "specimen": "51",
+      "layout": "0.42x20",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7720790556450583
+      ],
+      "calibration": 0.5026185646701258,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.32855717794262285,
+      "roll": -0.10835525526646261,
+      "own": 0.30161660456607964
+    },
+    {
+      "specimen": "52",
+      "layout": "0.42x25",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7720790556450583
+      ],
+      "calibration": 0.3617177816434365,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.48542071750043436,
+      "roll": -0.2825698012106477,
+      "own": 0.4061475928322853
+    },
+    {
+      "specimen": "53",
+      "layout": "0.42x8",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.23428311753376652,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.45819708046799124,
+      "roll": -0.5726539202589067,
+      "own": 0.4313491178872213
+    },
+    {
+      "specimen": "57",
+      "layout": "0.65x0.25",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.6410837602417281,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5396283318873345,
+      "roll": 0.23825024844577225,
+      "own": 0.5325388973635049
+    },
+    {
+      "specimen": "58",
+      "layout": "0.65x0.5",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.6516860998021348,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6141190570039297,
+      "roll": 0.20760566857904972,
+      "own": 0.6074416275556629
+    },
+    {
+      "specimen": "65",
+      "layout": "1.68x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.16030876107191783,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.25342968300269597,
+      "roll": -0.4389311765558901,
+      "own": 0.19627842592946776
+    },
+    {
+      "specimen": "66",
+      "layout": "1x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.7804177686033948,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8204417580789392,
+      "roll": -1.7168102340272622,
+      "own": 0.8288958968137379
+    },
+    {
+      "specimen": "67",
+      "layout": "1x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.852951045922932,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8200577900005959,
+      "roll": 0.10489398577325604,
+      "own": 0.8566434992328257
+    },
+    {
+      "specimen": "68",
+      "layout": "1x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.8714933333103585,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8144556992106853,
+      "roll": -0.29469700119466924,
+      "own": 0.8256286760421739
+    },
+    {
+      "specimen": "69",
+      "layout": "1x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.28035670464902285,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.700887281054279,
+      "roll": -0.9812006764620487,
+      "own": 0.6081859021431939
+    },
+    {
+      "specimen": "70",
+      "layout": "1x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.5245215124994068,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3968868116414369,
+      "roll": -0.41489826416026143,
+      "own": 0.37959127826234507
+    },
+    {
+      "specimen": "71",
+      "layout": "1x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.6702290871354697,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7975061993668866,
+      "roll": -0.9353598559143945,
+      "own": 0.8090830333798819
+    },
+    {
+      "specimen": "72",
+      "layout": "25x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7720790556450583
+      ],
+      "calibration": 0.5504872157489646,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3328010390503985,
+      "roll": -0.09302661856412198,
+      "own": 0.3049454133318543
+    },
+    {
+      "specimen": "73",
+      "layout": "25x25",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7720790556450583
+      ],
+      "calibration": 0.3743481685279202,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.33860953949018047,
+      "roll": 0.0019676824578374053,
+      "own": 0.32191875958890803
+    },
+    {
+      "specimen": "76",
+      "layout": "7x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.15481122458077123,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.30287192537567853,
+      "roll": -1.1263345227961055,
+      "own": 0.34287845972948217
+    },
+    {
+      "specimen": "77",
+      "layout": "7x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.5459427421799569,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.48223441048706217,
+      "roll": -1.0330819481582938,
+      "own": 0.4488162157528156
+    },
+    {
+      "specimen": "78",
+      "layout": "7x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.8064926712547912,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6269244070808105,
+      "roll": -0.7343228612700214,
+      "own": 0.6122476682885467
+    },
+    {
+      "specimen": "79",
+      "layout": "7x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.617788541573401,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8689223658117347,
+      "roll": -1.2360073074099605,
+      "own": 0.8620715208889413
+    },
+    {
+      "specimen": "80",
+      "layout": "7x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7720790556450583
+      ],
+      "calibration": 0.8413377172932102,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6928480836631042,
+      "roll": -0.38664809509927167,
+      "own": 0.6525462937109885
+    },
+    {
+      "specimen": "81",
+      "layout": "7x0.18",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.8472703357670276,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.707489923888295,
+      "roll": -0.8245764233825821,
+      "own": 0.7058445706673706
+    },
+    {
+      "specimen": "82",
+      "layout": "7x0.18",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.6963846367510304,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8094019788246403,
+      "roll": 0.058539959505927275,
+      "own": 0.8411367318538145
+    },
+    {
+      "specimen": "83",
+      "layout": "7x0.18",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.7857145928471523,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8431577081201506,
+      "roll": -1.5671208568694839,
+      "own": 0.8832808101212949
+    },
+    {
+      "specimen": "84",
+      "layout": "7x0.18",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.8412636298027858,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7986865978314599,
+      "roll": -0.37368378723081275,
+      "own": 0.8371883974609251
+    },
+    {
+      "specimen": "85",
+      "layout": "7x0.18",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.8558212403895037,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7912445321607282,
+      "roll": -0.22376177153270627,
+      "own": 0.8155474017423724
+    },
+    {
+      "specimen": "86",
+      "layout": "7x0.18",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.12071135505166439,
+        0.7459429442685819
+      ],
+      "calibration": 0.7647401836130501,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6882155926424419,
+      "roll": -0.601315008214738,
+      "own": 0.6708499234102953
+    },
+    {
+      "specimen": "87",
+      "layout": "7x8",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.4004380209012761,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.46642692645508244,
+      "roll": -0.426176236481038,
+      "own": 0.44283773944709925
+    },
+    {
+      "specimen": "88",
+      "layout": "7x8",
+      "family": "nfet_01v8",
+      "other_layouts": 15,
+      "coefficients": [
+        0.1263359964318229,
+        0.7459429442685819
+      ],
+      "calibration": 0.18275319018296332,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5328408457741547,
+      "roll": -0.08702928950736011,
+      "own": 0.4508379219125487
+    },
+    {
+      "specimen": "38",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.18592086841192065,
+        1.1741307812503188
+      ],
+      "calibration": 0.7289476740269912,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.22577932407671353,
+      "roll": -1.814293263622908,
+      "own": 0.3181243386461551
+    },
+    {
+      "specimen": "39",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.18592086841192065,
+        1.1741307812503188
+      ],
+      "calibration": 0.8483713087181398,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.230589136294587,
+      "roll": -1.546491911592479,
+      "own": 0.21204397976270817
+    },
+    {
+      "specimen": "40",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.18592086841192065,
+        1.1741307812503188
+      ],
+      "calibration": 0.803432249774839,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.24081573451481364,
+      "roll": -0.9111139415574896,
+      "own": 0.49433326423938195
+    },
+    {
+      "specimen": "41",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.18592086841192065,
+        1.1741307812503188
+      ],
+      "calibration": 0.7879231291544819,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.2760115564033607,
+      "roll": -1.331986083926623,
+      "own": 0.41899798332591265
+    },
+    {
+      "specimen": "63",
+      "layout": "1x0.5",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1892867142792177,
+        1.1195054887869968
+      ],
+      "calibration": 0.88387456242986,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3419794555357999,
+      "roll": -1.2496762002464599,
+      "own": 0.3685040535027594
+    },
+    {
+      "specimen": "64",
+      "layout": "1x0.5",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1892867142792177,
+        1.1195054887869968
+      ],
+      "calibration": 0.8065774008459112,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.28364593116538617,
+      "roll": -1.710030499667484,
+      "own": 0.36398669710671705
+    },
+    {
+      "specimen": "74",
+      "layout": "3x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.18133597068049334,
+        1.0093560489366573
+      ],
+      "calibration": 0.875622678294659,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.36161918065486753,
+      "roll": -1.398819313931368,
+      "own": 0.22030282616625207
+    },
+    {
+      "specimen": "75",
+      "layout": "3x0.15",
+      "family": "nfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.18133597068049334,
+        1.0093560489366573
+      ],
+      "calibration": 0.8601946018816534,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.38503771393049324,
+      "roll": -0.8804563296153571,
+      "own": 0.20557303289637785
+    },
+    {
+      "specimen": "89",
+      "layout": "0.3x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6111824169389684,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5084814001229262,
+      "roll": -0.08362434012711417,
+      "own": 0.538209392501384
+    },
+    {
+      "specimen": "90",
+      "layout": "0.3x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6132831427763518,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3427883444906811,
+      "roll": 0.09884951802100661,
+      "own": 0.3842973328281978
+    },
+    {
+      "specimen": "91",
+      "layout": "0.3x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6487337540584632,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5193846079362299,
+      "roll": -0.7787939328151041,
+      "own": 0.5037081252768387
+    },
+    {
+      "specimen": "92",
+      "layout": "0.3x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6532679649649369,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3367942499386173,
+      "roll": 0.0900688992749954,
+      "own": 0.3474130259596201
+    },
+    {
+      "specimen": "101",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.35589687245357216,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.20439346730541463,
+      "roll": -0.2631272275979324,
+      "own": 0.29277145931175286
+    },
+    {
+      "specimen": "102",
+      "layout": "0.42x1",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.09070269836407252,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.35735828618875987,
+      "roll": -0.1184494893145962,
+      "own": 0.21270540532306048
+    },
+    {
+      "specimen": "103",
+      "layout": "0.42x1",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.5259914691825771,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7115941798407799,
+      "roll": -0.16648354263092813,
+      "own": 0.6987212530595052
+    },
+    {
+      "specimen": "104",
+      "layout": "0.42x1",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.5360931416522532,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8515824159036944,
+      "roll": -0.532088634370367,
+      "own": 0.8276588516476002
+    },
+    {
+      "specimen": "105",
+      "layout": "0.42x1",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.6226095853589311,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.5699163748093496,
+      "roll": 0.6958222438177228,
+      "own": 0.5902388401228382
+    },
+    {
+      "specimen": "106",
+      "layout": "0.84x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.46246098591604645,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3057978233040607,
+      "roll": -0.539395828412959,
+      "own": 0.30830523713057134
+    },
+    {
+      "specimen": "107",
+      "layout": "1x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.5245499754284415,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.5143554386886648,
+      "roll": -1.249974504415691,
+      "own": 0.5364000516987159
+    },
+    {
+      "specimen": "108",
+      "layout": "1x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.7920806518631437,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6824075190977374,
+      "roll": -0.8683260074544759,
+      "own": 0.6774616163549808
+    },
+    {
+      "specimen": "109",
+      "layout": "1x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.47237365791027663,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4496940771357746,
+      "roll": -1.3793958508273976,
+      "own": 0.45670783356519506
+    },
+    {
+      "specimen": "110",
+      "layout": "1x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.71600547185394,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6344519162665829,
+      "roll": -0.4610683454195148,
+      "own": 0.6182572184366548
+    },
+    {
+      "specimen": "111",
+      "layout": "1x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.6159515860222067,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5439599851135046,
+      "roll": -1.3381770522664498,
+      "own": 0.49973588374886246
+    },
+    {
+      "specimen": "112",
+      "layout": "1x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.65586002430446,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.29380418768987593,
+      "roll": -0.06657201340557917,
+      "own": 0.27042141670072406
+    },
+    {
+      "specimen": "121",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.061284331675449666,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.23729520385923752,
+      "roll": -0.02641960172043145,
+      "own": 0.17000794149195497
+    },
+    {
+      "specimen": "122",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.7164572242286623,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6812758460933748,
+      "roll": -0.3536935926814402,
+      "own": 0.5928989477695826
+    },
+    {
+      "specimen": "123",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6396436598308639,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6251250700472557,
+      "roll": 0.1634358306301441,
+      "own": 0.620328322935091
+    },
+    {
+      "specimen": "124",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.5936755435764854,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6490115889163768,
+      "roll": -1.294013713951259,
+      "own": 0.6158930125368549
+    },
+    {
+      "specimen": "125",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.7252915037650333,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6732103561982968,
+      "roll": -0.3428459430869759,
+      "own": 0.6667685705099908
+    },
+    {
+      "specimen": "126",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.8191672723195917,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.697391703237368,
+      "roll": -0.8289110533031021,
+      "own": 0.7257209589922331
+    },
+    {
+      "specimen": "127",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.8521225905754417,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.34549058818310685,
+      "roll": -0.2624662819263839,
+      "own": 0.2819493296667748
+    },
+    {
+      "specimen": "128",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.7028417580654474,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6829690799958177,
+      "roll": -0.5988964502790219,
+      "own": 0.6718330318886762
+    },
+    {
+      "specimen": "129",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.4705706971103031,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5331113227772633,
+      "roll": 0.045571997030462885,
+      "own": 0.5275860508449908
+    },
+    {
+      "specimen": "130",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6583041815535328,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6454598978067947,
+      "roll": 0.36153475554435544,
+      "own": 0.6266967505926135
+    },
+    {
+      "specimen": "131",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.7286521833590948,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5011527679872358,
+      "roll": 0.3380236829098101,
+      "own": 0.49029849543694815
+    },
+    {
+      "specimen": "132",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.772293714840161,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5030192885893265,
+      "roll": -0.24608458639053454,
+      "own": 0.49979807400143716
+    },
+    {
+      "specimen": "133",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.7135994543148858,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6083861407897351,
+      "roll": -0.7682061115334244,
+      "own": 0.6345323367534565
+    },
+    {
+      "specimen": "134",
+      "layout": "7x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.4202847996315534,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.47066745309622504,
+      "roll": -0.3497084938599204,
+      "own": 0.37218256220985324
+    },
+    {
+      "specimen": "135",
+      "layout": "7x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6190755527058482,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.8319281949942168,
+      "roll": -0.5451548740631595,
+      "own": 0.844460134640566
+    },
+    {
+      "specimen": "136",
+      "layout": "7x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6324833819299609,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6761660594152413,
+      "roll": -0.006942391604029208,
+      "own": 0.6547705370475634
+    },
+    {
+      "specimen": "137",
+      "layout": "7x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.49808903673623495,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.29174629429702426,
+      "roll": -0.44898313880860785,
+      "own": 0.3133747270363666
+    },
+    {
+      "specimen": "138",
+      "layout": "7x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.7406430572485501,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6793153928213542,
+      "roll": -0.01758533971782006,
+      "own": 0.6573079240783555
+    },
+    {
+      "specimen": "139",
+      "layout": "7x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.12324128574517237,
+        0.7509076325619166
+      ],
+      "calibration": 0.6209876750984801,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7651335811413005,
+      "roll": -1.2742811521863673,
+      "own": 0.776387940596192
+    },
+    {
+      "specimen": "140",
+      "layout": "7x8",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.1274855530706539,
+        0.7554301950127713
+      ],
+      "calibration": 0.0492908568303877,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.34085884017333046,
+      "roll": -0.2913407537649493,
+      "own": 0.32058912241870685
+    },
+    {
+      "specimen": "93",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.6968034049191909,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5939564121421645,
+      "roll": -0.9502667810763923,
+      "own": 0.6075712517045135
+    },
+    {
+      "specimen": "94",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.5469048176025557,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6149866020681942,
+      "roll": -0.5503114319848441,
+      "own": 0.5887168313415254
+    },
+    {
+      "specimen": "95",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.6478333376670198,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5898231930674855,
+      "roll": -0.7480765547190904,
+      "own": 0.59116453761835
+    },
+    {
+      "specimen": "96",
+      "layout": "0.42x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.610398927441343,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.659374944539646,
+      "roll": -0.5773513562322896,
+      "own": 0.66209583543251
+    },
+    {
+      "specimen": "97",
+      "layout": "0.42x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.7454544332806337,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.646186709185871,
+      "roll": -0.5700469869179043,
+      "own": 0.6370788352317356
+    },
+    {
+      "specimen": "98",
+      "layout": "0.42x0.18",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.6301107471873437,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6802193038486459,
+      "roll": -0.6728344588826214,
+      "own": 0.581310678796534
+    },
+    {
+      "specimen": "99",
+      "layout": "0.42x1",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.6460966391434426,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5379541036032782,
+      "roll": -0.3665276102221926,
+      "own": 0.5071212400306633
+    },
+    {
+      "specimen": "100",
+      "layout": "0.42x1",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13810921173342383,
+        0.29635182613813865
+      ],
+      "calibration": 0.47846368470591283,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5711083531596789,
+      "roll": -0.5831631403919821,
+      "own": 0.5490816748149572
+    },
+    {
+      "specimen": "113",
+      "layout": "3x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13311959733140016,
+        0.26553140488317706
+      ],
+      "calibration": 0.5794404750782232,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5808695701626985,
+      "roll": -0.8698628664067973,
+      "own": 0.5231773529358621
+    },
+    {
+      "specimen": "114",
+      "layout": "3x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13311959733140016,
+        0.26553140488317706
+      ],
+      "calibration": 0.6500073887052698,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6672658855629635,
+      "roll": -0.7391032878836006,
+      "own": 0.6642448435412849
+    },
+    {
+      "specimen": "115",
+      "layout": "3x0.25",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13311959733140016,
+        0.28744541230634224
+      ],
+      "calibration": 0.5975285780060416,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6840299731942265,
+      "roll": -0.7164626212504435,
+      "own": 0.7015445709719124
+    },
+    {
+      "specimen": "116",
+      "layout": "3x0.25",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13311959733140016,
+        0.28744541230634224
+      ],
+      "calibration": 0.6321730588310249,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5497328613377388,
+      "roll": -0.4615297228795412,
+      "own": 0.5189966850747921
+    },
+    {
+      "specimen": "117",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13432846988561042,
+        0.26553140488317706
+      ],
+      "calibration": 0.654109830900201,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6287451524213,
+      "roll": -0.5593056800589316,
+      "own": 0.740162526715976
+    },
+    {
+      "specimen": "118",
+      "layout": "7x0.15",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13432846988561042,
+        0.26553140488317706
+      ],
+      "calibration": 0.6048592359213469,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6272456111000114,
+      "roll": -0.6763643603956138,
+      "own": 0.5896915426501101
+    },
+    {
+      "specimen": "119",
+      "layout": "7x0.25",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13311959733140016,
+        0.26553140488317706
+      ],
+      "calibration": 0.7005637837972338,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.641638030990572,
+      "roll": -0.5492599535903913,
+      "own": 0.6923929342031099
+    },
+    {
+      "specimen": "120",
+      "layout": "7x0.25",
+      "family": "nfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.13311959733140016,
+        0.26553140488317706
+      ],
+      "calibration": 0.7192952563101465,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7242051212798262,
+      "roll": -0.7447828982024685,
+      "own": 0.7524515111937178
+    },
+    {
+      "specimen": "141",
+      "layout": "0.42x0.8",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        24.180938917180143,
+        -113.32460063268486
+      ],
+      "calibration": -20642.24114348131,
+      "zero_peak": false,
+      "lags": 57,
+      "gain": -114097.00883845642,
+      "roll": -114538.44386008014,
+      "own": -0.6234267784564416
+    },
+    {
+      "specimen": "142",
+      "layout": "0.42x0.8",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        24.180938917180143,
+        -113.32460063268486
+      ],
+      "calibration": -8800.403074775084,
+      "zero_peak": false,
+      "lags": 57,
+      "gain": -82752.4684066841,
+      "roll": -83309.73987709664,
+      "own": -0.130036582901903
+    },
+    {
+      "specimen": "147",
+      "layout": "10x0.5",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        0.26425167975462854,
+        -7.841215406664405
+      ],
+      "calibration": 0.020853435034403733,
+      "zero_peak": false,
+      "lags": 57,
+      "gain": 0.02486597501881005,
+      "roll": 0.00774653465383579,
+      "own": -9.060238600568697
+    },
+    {
+      "specimen": "148",
+      "layout": "10x0.5",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        0.26425167975462854,
+        -7.841215406664405
+      ],
+      "calibration": 0.017496230433081572,
+      "zero_peak": false,
+      "lags": 57,
+      "gain": 0.04204216537776573,
+      "roll": 0.010946554553366794,
+      "own": -3.7030065717528835
+    },
+    {
+      "specimen": "150",
+      "layout": "1x0.6",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        24.180938917180143,
+        -113.32460063268486
+      ],
+      "calibration": -160.99155061625342,
+      "zero_peak": true,
+      "lags": 57,
+      "gain": -72418.66707050524,
+      "roll": -72654.93000405392,
+      "own": -107.01433263718481
+    },
+    {
+      "specimen": "151",
+      "layout": "1x0.6",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        24.180938917180143,
+        -113.32460063268486
+      ],
+      "calibration": -509.4052411074509,
+      "zero_peak": true,
+      "lags": 57,
+      "gain": -60453.024609762564,
+      "roll": -60681.122723459994,
+      "own": -18.45085045859527
+    },
+    {
+      "specimen": "152",
+      "layout": "4x0.5",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        0.26425167975462854,
+        -7.841215406664405
+      ],
+      "calibration": 0.03251066663885627,
+      "zero_peak": false,
+      "lags": 57,
+      "gain": -0.07680733618446234,
+      "roll": 0.041195276512298706,
+      "own": -7.720676793415098
+    },
+    {
+      "specimen": "153",
+      "layout": "4x0.5",
+      "family": "nfet_03v3_nvt",
+      "other_layouts": 3,
+      "coefficients": [
+        0.26425167975462854,
+        -7.841215406664405
+      ],
+      "calibration": 0.018834899501747993,
+      "zero_peak": false,
+      "lags": 57,
+      "gain": 0.00223713942457604,
+      "roll": 0.015367614736081614,
+      "own": -1.0879274214682284
+    },
+    {
+      "specimen": "154",
+      "layout": "0.42x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.07664020368424715,
+        0.05005300943320046
+      ],
+      "calibration": 0.15811870640521863,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.451911198700956,
+      "roll": -0.5041343019645133,
+      "own": 0.48517606673506186
+    },
+    {
+      "specimen": "155",
+      "layout": "0.42x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.07664020368424715,
+        0.05005300943320046
+      ],
+      "calibration": 0.23635123953218196,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4646221158126532,
+      "roll": -0.727629842991236,
+      "own": 0.44403659415964736
+    },
+    {
+      "specimen": "156",
+      "layout": "0.42x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.07664020368424715,
+        0.05005300943320046
+      ],
+      "calibration": 0.04838390492227018,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4940643850037202,
+      "roll": -0.12240794374805009,
+      "own": -0.12775160002545083
+    },
+    {
+      "specimen": "157",
+      "layout": "0.42x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.07664020368424715,
+        0.05005300943320046
+      ],
+      "calibration": 0.0940048558386204,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5497113757725777,
+      "roll": -0.2326384720520911,
+      "own": 0.39184196316719433
+    },
+    {
+      "specimen": "159",
+      "layout": "0.7x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.08019752112376977,
+        0.10404508699432674
+      ],
+      "calibration": -0.2771406167375159,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6379042613635775,
+      "roll": -0.18799244206707533,
+      "own": 0.45265257047140006
+    },
+    {
+      "specimen": "160",
+      "layout": "0.7x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.08019752112376977,
+        0.10404508699432674
+      ],
+      "calibration": 0.2424548107496336,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5037648030842281,
+      "roll": -0.05719588717859492,
+      "own": 0.6058176229170031
+    },
+    {
+      "specimen": "163",
+      "layout": "1x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.0825551416669043,
+        0.1101331414703948
+      ],
+      "calibration": 0.3052515746692752,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4981332398924112,
+      "roll": -0.42177356895670437,
+      "own": 0.4154812774039499
+    },
+    {
+      "specimen": "164",
+      "layout": "1x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.0825551416669043,
+        0.1101331414703948
+      ],
+      "calibration": 0.08642000951764384,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6146923696139095,
+      "roll": -0.3162458206011134,
+      "own": -0.011648901788075205
+    },
+    {
+      "specimen": "158",
+      "layout": "0.42x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 4,
+      "coefficients": [
+        0.07287228358611474,
+        0.2315873045685215
+      ],
+      "calibration": 0.45170901854668977,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.11934201283465151,
+      "roll": -0.2188184095292005,
+      "own": 0.04367935085447194
+    },
+    {
+      "specimen": "161",
+      "layout": "10x0.9",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 4,
+      "coefficients": [
+        0.06658687232031082,
+        0.2315873045685215
+      ],
+      "calibration": 0.1538123699459416,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.32526647530036923,
+      "roll": -0.12088710751337439,
+      "own": -2.7049461315134598
+    },
+    {
+      "specimen": "162",
+      "layout": "10x4",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 4,
+      "coefficients": [
+        0.07287228358611474,
+        0.1316361432516747
+      ],
+      "calibration": 0.300868605225006,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.0753416976325807,
+      "roll": -0.029595101724648076,
+      "own": 0.128624112279071
+    },
+    {
+      "specimen": "165",
+      "layout": "1x25",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 4,
+      "coefficients": [
+        0.06855365070569239,
+        0.12345969662677136
+      ],
+      "calibration": 0.24681816936389356,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.009747317586853876,
+      "roll": -0.0014162326383475587,
+      "own": -0.0066315652971435934
+    },
+    {
+      "specimen": "166",
+      "layout": "1x4",
+      "family": "nfet_05v0_nvt",
+      "other_layouts": 4,
+      "coefficients": [
+        0.06658687232031082,
+        0.12345969662677136
+      ],
+      "calibration": 0.43038797939415474,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.17735723179858098,
+      "roll": -0.20514674643733466,
+      "own": 0.29899012653771273
+    },
+    {
+      "specimen": "180",
+      "layout": "0.42x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.022331413103438447,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8460918758939635,
+      "roll": -1.3728373915398455,
+      "own": 0.1783834664971249
+    },
+    {
+      "specimen": "181",
+      "layout": "0.42x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8483778391045597,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8503498666507718,
+      "roll": -1.0489116838887411,
+      "own": 0.8541812997086056
+    },
+    {
+      "specimen": "182",
+      "layout": "0.42x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8642173132221795,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.840688704115152,
+      "roll": -0.08826569586345534,
+      "own": 0.8502379586381141
+    },
+    {
+      "specimen": "183",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.8972177377650554,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8409289902252591,
+      "roll": -1.5866251763842993,
+      "own": 0.84241974541106
+    },
+    {
+      "specimen": "184",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.8922182632787209,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8097347525668315,
+      "roll": -1.116689407415592,
+      "own": 0.8177168524890275
+    },
+    {
+      "specimen": "185",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -1.875727320544685,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -2.3027084528263644,
+      "roll": -4.519440044194517,
+      "own": 0.2568740736703069
+    },
+    {
+      "specimen": "186",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.6569604665999278,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7262534403484229,
+      "roll": -1.2593266145225104,
+      "own": 0.6859158379306252
+    },
+    {
+      "specimen": "187",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.7008489253021535,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5677585857155294,
+      "roll": -0.7625503236332201,
+      "own": 0.6177166621314267
+    },
+    {
+      "specimen": "188",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.6924056616661062,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.4827215509052568,
+      "roll": -0.26151013944124935,
+      "own": 0.5349090228940957
+    },
+    {
+      "specimen": "189",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.4760259601448633,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5884596463737878,
+      "roll": -0.6122547759244019,
+      "own": 0.5964978495002999
+    },
+    {
+      "specimen": "190",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.5412426847833078,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.4713879603602572,
+      "roll": -0.9689695771810969,
+      "own": 0.5557517085507715
+    },
+    {
+      "specimen": "191",
+      "layout": "0.42x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.6687155200962376,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6070219514711723,
+      "roll": -0.540100091979947,
+      "own": 0.6154976226001336
+    },
+    {
+      "specimen": "192",
+      "layout": "0.42x0.8",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.4703848013055145,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5358231268254425,
+      "roll": -0.9961435584907963,
+      "own": 0.595330034369717
+    },
+    {
+      "specimen": "193",
+      "layout": "0.42x0.8",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.5476821951455888,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6798190727513784,
+      "roll": -0.3144739707339983,
+      "own": 0.6456983501674486
+    },
+    {
+      "specimen": "194",
+      "layout": "0.42x0.8",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.5916292077816314,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.521705228120899,
+      "roll": -1.2514748096736867,
+      "own": 0.6101792133024808
+    },
+    {
+      "specimen": "195",
+      "layout": "0.42x20",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.860133986699995,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8060819819630132,
+      "roll": -0.2238270715526549,
+      "own": 0.8099413155818693
+    },
+    {
+      "specimen": "196",
+      "layout": "0.42x20",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8762629978346517,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8729876351171781,
+      "roll": 0.16066919787572054,
+      "own": 0.8872167599941595
+    },
+    {
+      "specimen": "197",
+      "layout": "0.42x25",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8853949119473423,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7871285352477624,
+      "roll": -0.7688789423483802,
+      "own": 0.7910194109896077
+    },
+    {
+      "specimen": "198",
+      "layout": "0.42x8",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.6960906309176766
+      ],
+      "calibration": 0.534584662257106,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6813503069495026,
+      "roll": -0.8263093493435052,
+      "own": 0.701988103352745
+    },
+    {
+      "specimen": "199",
+      "layout": "0.75x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.17270736587913493,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.842737737292186,
+      "roll": -0.9080782737190558,
+      "own": -71.98879772231234
+    },
+    {
+      "specimen": "200",
+      "layout": "0.75x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.866959076753069,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8143154963233481,
+      "roll": -1.3767435121756755,
+      "own": 0.8106268402816897
+    },
+    {
+      "specimen": "201",
+      "layout": "0.75x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8766895646350064,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.855734343816819,
+      "roll": -1.2432773551270122,
+      "own": 0.8580555775978184
+    },
+    {
+      "specimen": "202",
+      "layout": "1.5x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.023066284611972243,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7747838323918292,
+      "roll": -0.7053927566327434,
+      "own": -1921.042884946642
+    },
+    {
+      "specimen": "203",
+      "layout": "1.5x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8479358826664366,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8589998478410503,
+      "roll": -1.562759025403135,
+      "own": 0.8637457855427368
+    },
+    {
+      "specimen": "204",
+      "layout": "1.5x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.702441349300494
+      ],
+      "calibration": 0.8714300061381559,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8853004462945621,
+      "roll": 0.14808055391836128,
+      "own": 0.8875779126915062
+    },
+    {
+      "specimen": "205",
+      "layout": "1x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.024533861619508546,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8180425489033285,
+      "roll": -1.2467090076205118,
+      "own": -723.6715719793134
+    },
+    {
+      "specimen": "206",
+      "layout": "1x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8514941420802423,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8379999317151705,
+      "roll": -0.8312173315780498,
+      "own": 0.8463810396530544
+    },
+    {
+      "specimen": "207",
+      "layout": "1x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.702441349300494
+      ],
+      "calibration": 0.8868850278326186,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8485054759596818,
+      "roll": -0.6737944022618476,
+      "own": 0.8518531941473089
+    },
+    {
+      "specimen": "208",
+      "layout": "1x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.6960906309176766
+      ],
+      "calibration": 0.6579938804903414,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7314117167349863,
+      "roll": -1.3914670709307093,
+      "own": 0.7213940850608754
+    },
+    {
+      "specimen": "209",
+      "layout": "1x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.6960906309176766
+      ],
+      "calibration": 0.7622630967296208,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.734963019692068,
+      "roll": -1.023956468541332,
+      "own": 0.7281585780126196
+    },
+    {
+      "specimen": "210",
+      "layout": "1x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.6960906309176766
+      ],
+      "calibration": 0.5768113739168592,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7532554777352303,
+      "roll": -0.8158787974303658,
+      "own": 0.7301266241279247
+    },
+    {
+      "specimen": "211",
+      "layout": "1x1",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8215541470662258,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8458201203934628,
+      "roll": 0.09754669219921319,
+      "own": 0.8565953224400984
+    },
+    {
+      "specimen": "212",
+      "layout": "1x2",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8760148309562061,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8522959358628086,
+      "roll": 0.4954304181281264,
+      "own": 0.873239319263406
+    },
+    {
+      "specimen": "213",
+      "layout": "1x4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8723356119407181,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8792257402483055,
+      "roll": -1.9591096451408858,
+      "own": 0.8894363089064328
+    },
+    {
+      "specimen": "214",
+      "layout": "20x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.6960906309176766
+      ],
+      "calibration": -0.025825927371013746,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.6168935710643351,
+      "roll": -0.020159194518962753,
+      "own": -1048.4411025197635
+    },
+    {
+      "specimen": "215",
+      "layout": "20x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.8487033893424563,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.831407072081914,
+      "roll": -1.1608179392201343,
+      "own": 0.8292318508646521
+    },
+    {
+      "specimen": "216",
+      "layout": "20x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.7929777541056282,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8708949118934071,
+      "roll": 0.5737475034789496,
+      "own": 0.868435086908677
+    },
+    {
+      "specimen": "217",
+      "layout": "20x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8583789322763886,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.858562311964273,
+      "roll": -1.2734102449841425,
+      "own": 0.8705117374986621
+    },
+    {
+      "specimen": "218",
+      "layout": "25x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8757654038428502,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8030951002925248,
+      "roll": -0.4947181503781204,
+      "own": 0.8063804991405471
+    },
+    {
+      "specimen": "219",
+      "layout": "25x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8657788223381652,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8174492904604016,
+      "roll": -1.294473276758993,
+      "own": 0.826623163223005
+    },
+    {
+      "specimen": "220",
+      "layout": "25x25",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.7983824160468616,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7646378357238004,
+      "roll": -1.090296361040668,
+      "own": 0.7702759725122612
+    },
+    {
+      "specimen": "221",
+      "layout": "25x8",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.8593997994301081,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8711971632170052,
+      "roll": -1.1548568472743441,
+      "own": 0.8693495111176233
+    },
+    {
+      "specimen": "222",
+      "layout": "3x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.02682732687565692,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.023977452042712954,
+      "roll": 0.006712343365493645,
+      "own": 0.8616398837737165
+    },
+    {
+      "specimen": "223",
+      "layout": "3x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8605804894109068,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8781536092177006,
+      "roll": -1.9155033680306084,
+      "own": 0.8810214712202299
+    },
+    {
+      "specimen": "224",
+      "layout": "3x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.702441349300494
+      ],
+      "calibration": 0.8764172154342553,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8614206547658749,
+      "roll": -0.8137815254953882,
+      "own": 0.8658601715137968
+    },
+    {
+      "specimen": "225",
+      "layout": "3x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.6960906309176766
+      ],
+      "calibration": 0.6213885867047435,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.4997018930161674,
+      "roll": -1.320084416656635,
+      "own": 0.5957686802790925
+    },
+    {
+      "specimen": "226",
+      "layout": "5x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.02635017820007124,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.5325067523832296,
+      "roll": -0.9259980852332816,
+      "own": -5268.7438220875565
+    },
+    {
+      "specimen": "227",
+      "layout": "5x0.3",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.09889233257427388,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.05691228917969604,
+      "roll": 0.015804236324319154,
+      "own": 0.5511783158632988
+    },
+    {
+      "specimen": "228",
+      "layout": "5x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.863981549205525,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8353490769535836,
+      "roll": -1.2658144074221216,
+      "own": 0.8376929715672107
+    },
+    {
+      "specimen": "229",
+      "layout": "5x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8811946719898572,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.886800126937617,
+      "roll": -0.7879532575850203,
+      "own": 0.8904932563803939
+    },
+    {
+      "specimen": "230",
+      "layout": "5x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.702441349300494
+      ],
+      "calibration": 0.8078781518659182,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8921672739671015,
+      "roll": 0.3225024412499061,
+      "own": 0.8942295588397187
+    },
+    {
+      "specimen": "231",
+      "layout": "5x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.8172826289054667,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8386136651049065,
+      "roll": -1.6820693630066366,
+      "own": 0.8449109927078235
+    },
+    {
+      "specimen": "232",
+      "layout": "5x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.6112545523677184,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5999963011895459,
+      "roll": -0.5607666160516069,
+      "own": 0.6505954103597147
+    },
+    {
+      "specimen": "233",
+      "layout": "5x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.5778110809244436,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.464814479735453,
+      "roll": -1.1778425502000625,
+      "own": 0.5702078430212466
+    },
+    {
+      "specimen": "234",
+      "layout": "5x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.629800424233439,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6260602698943947,
+      "roll": -0.560646497038078,
+      "own": 0.6520723762950674
+    },
+    {
+      "specimen": "235",
+      "layout": "5x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.6700550564225083,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6001648353163114,
+      "roll": -0.43241247594346754,
+      "own": 0.6227212430155824
+    },
+    {
+      "specimen": "236",
+      "layout": "5x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.5452374571140477,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6152850016366531,
+      "roll": -0.850778965711944,
+      "own": 0.6375273641190284
+    },
+    {
+      "specimen": "237",
+      "layout": "5x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.6680628326275762,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.627644373697239,
+      "roll": -0.977677361206847,
+      "own": 0.6651129464360961
+    },
+    {
+      "specimen": "238",
+      "layout": "7x0.35",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": -0.026656348586782785,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -2.2629359891605754,
+      "roll": -2.106395995169889,
+      "own": -8690.257447696264
+    },
+    {
+      "specimen": "239",
+      "layout": "7x0.45",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.702441349300494
+      ],
+      "calibration": 0.8614296464054272,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8017590930754857,
+      "roll": -1.5490083731516142,
+      "own": 0.8019393468715134
+    },
+    {
+      "specimen": "240",
+      "layout": "7x0.4",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12806601364281306,
+        0.6960906309176766
+      ],
+      "calibration": 0.8277688568696411,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8821120904310302,
+      "roll": 0.2995456682004589,
+      "own": 0.8857706230268706
+    },
+    {
+      "specimen": "241",
+      "layout": "7x0.5",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.6960906309176766
+      ],
+      "calibration": 0.5600192043005761,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.443232525595461,
+      "roll": -1.0937451766398762,
+      "own": 0.5495536195570778
+    },
+    {
+      "specimen": "242",
+      "layout": "7x8",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.8704933596808883,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6913186878212889,
+      "roll": 0.36029188374943233,
+      "own": 0.6913664056494109
+    },
+    {
+      "specimen": "243",
+      "layout": "7x8",
+      "family": "nfet_g5v0d10v5",
+      "other_layouts": 41,
+      "coefficients": [
+        0.12834206831427092,
+        0.702441349300494
+      ],
+      "calibration": 0.5907012943190747,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6725140301055303,
+      "roll": -0.4417671090254869,
+      "own": 0.6638468521528652
+    },
+    {
+      "specimen": "244",
+      "layout": "12x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.019544258272511383,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.016095896208929816,
+      "roll": -0.0018117381994222637,
+      "own": 0.2720644638469675
+    },
+    {
+      "specimen": "245",
+      "layout": "12x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.007490439734790133,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.0008423957339881438,
+      "roll": -0.005277946239135023,
+      "own": 0.09540410783497821
+    },
+    {
+      "specimen": "247",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": -0.07756964756308626,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.07493023817030009,
+      "roll": -0.0006414281048539028,
+      "own": -0.9236494551571235
+    },
+    {
+      "specimen": "248",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": -0.08892514321435208,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.09634957647818099,
+      "roll": -0.018436890178208376,
+      "own": -0.2171794498908597
+    },
+    {
+      "specimen": "249",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": 0.11624293234490857,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.10359343354190453,
+      "roll": 0.007068528589560086,
+      "own": 0.2477065141257786
+    },
+    {
+      "specimen": "250",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": 0.004987850500883018,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.024640150131322147,
+      "roll": -0.004660180145827031,
+      "own": 0.47503610113111705
+    },
+    {
+      "specimen": "251",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": 0.16311392942700642,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.14843127493506436,
+      "roll": 0.040799063329345575,
+      "own": 0.5413128375417449
+    },
+    {
+      "specimen": "252",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": 0.03592007944337905,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.0032132574693973792,
+      "roll": -0.06031591026136551,
+      "own": 0.03756459720069616
+    },
+    {
+      "specimen": "253",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": 0.050971125822580676,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.04673227442820904,
+      "roll": -0.0062911281787179085,
+      "own": 0.1733400431658979
+    },
+    {
+      "specimen": "254",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": -0.057679570013762005,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.09121527988651223,
+      "roll": -0.006968576995332265,
+      "own": -0.043397496758764476
+    },
+    {
+      "specimen": "255",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": 0.01658167844216385,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.041059939996238914,
+      "roll": 0.03148039658216906,
+      "own": 0.11813052118335254
+    },
+    {
+      "specimen": "256",
+      "layout": "20x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.010175791609109962,
+        0.028096274120038133
+      ],
+      "calibration": 0.046859817154513594,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.04416755745301648,
+      "roll": 0.018321379377237546,
+      "own": 0.20261226844348013
+    },
+    {
+      "specimen": "257",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": -0.006846643626305049,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.07192972287121968,
+      "roll": -0.04375531366860841,
+      "own": -0.4710975585485855
+    },
+    {
+      "specimen": "258",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": -0.004277536153337813,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.11600308177872232,
+      "roll": -0.01603166717844906,
+      "own": -0.03863577596032197
+    },
+    {
+      "specimen": "259",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": -0.007510771153174556,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.003709043153799496,
+      "roll": -0.011648404747344188,
+      "own": 0.23953071967387252
+    },
+    {
+      "specimen": "260",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.017633034489957122,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.01738343831724276,
+      "roll": 0.0033418118150024823,
+      "own": 0.2690084446335367
+    },
+    {
+      "specimen": "261",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": -0.026288779138141205,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.018072889576644435,
+      "roll": 0.0032514057256144424,
+      "own": 0.3026184554666873
+    },
+    {
+      "specimen": "262",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.020160395578443957,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.01765528282669626,
+      "roll": 0.0010138456639747773,
+      "own": 0.305694964329978
+    },
+    {
+      "specimen": "263",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": -0.11124430495325566,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.061074857806149074,
+      "roll": -0.00017283422187008846,
+      "own": -0.051350840273408194
+    },
+    {
+      "specimen": "264",
+      "layout": "20x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.01802641505822622,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.021545897243601675,
+      "roll": 0.016012370858335734,
+      "own": 0.3666854085049245
+    },
+    {
+      "specimen": "265",
+      "layout": "50x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.04227510789906641,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.13596060682436417,
+      "roll": -0.023999006982192483,
+      "own": 0.06196275977072574
+    },
+    {
+      "specimen": "266",
+      "layout": "50x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.12283300418754473,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.14941271985458582,
+      "roll": -0.03420390264731887,
+      "own": 0.03286668383170277
+    },
+    {
+      "specimen": "267",
+      "layout": "50x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": 0.08579626099883197,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.06190541443065345,
+      "roll": -0.037879149114302235,
+      "own": 0.3063194720915967
+    },
+    {
+      "specimen": "272",
+      "layout": "5x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.04539591919005437,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.14568865592241798,
+      "roll": -0.012754913067603901,
+      "own": -0.5405304289187585
+    },
+    {
+      "specimen": "273",
+      "layout": "5x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.037068803069065126,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.008777425181851761,
+      "roll": -0.004228353702315335,
+      "own": -1.5195318557119717
+    },
+    {
+      "specimen": "274",
+      "layout": "5x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": 0.01463840216078316,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.07644899474434197,
+      "roll": 0.011626059476268491,
+      "own": -1.073373950472536
+    },
+    {
+      "specimen": "275",
+      "layout": "5x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": 0.07822555553245625,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.06700515819077935,
+      "roll": -0.012038709189748031,
+      "own": 0.30299132952630004
+    },
+    {
+      "specimen": "276",
+      "layout": "5x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.02013686163941797,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.13924797259733657,
+      "roll": -0.029091991503349623,
+      "own": -0.08087863318815369
+    },
+    {
+      "specimen": "277",
+      "layout": "5x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.12344935851844796,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.09795807488975106,
+      "roll": -0.010273644506853419,
+      "own": 0.03491476651277459
+    },
+    {
+      "specimen": "278",
+      "layout": "5x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": 0.07642700068234409,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.06587611812443561,
+      "roll": -0.02434422791521773,
+      "own": 0.32971098940908783
+    },
+    {
+      "specimen": "279",
+      "layout": "5x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": -0.20313525184798653,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.08608395224979803,
+      "roll": 0.007083661865471158,
+      "own": -0.08060335866711843
+    },
+    {
+      "specimen": "280",
+      "layout": "5x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.01779759086591859,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.018471208322216714,
+      "roll": -0.0002767390209588161,
+      "own": 0.32463536302378115
+    },
+    {
+      "specimen": "281",
+      "layout": "5x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": -0.054148618041730545,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.06809321430677628,
+      "roll": 0.006325664358027616,
+      "own": 0.1702361984743207
+    },
+    {
+      "specimen": "282",
+      "layout": "5x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.02556678496959619,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.018794848650795393,
+      "roll": -0.0010543081564535761,
+      "own": 0.3436051023796214
+    },
+    {
+      "specimen": "283",
+      "layout": "5x2.425",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.004129652678821107,
+        0.026383376488727003
+      ],
+      "calibration": 0.02160720401469962,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.020990525997639065,
+      "roll": -0.006303304014138034,
+      "own": 0.3618159287757391
+    },
+    {
+      "specimen": "284",
+      "layout": "60x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.004802665201296685,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.17490630233661575,
+      "roll": 0.00686269373122772,
+      "own": -0.06584388400753727
+    },
+    {
+      "specimen": "285",
+      "layout": "60x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": 0.003375749431545394,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.004939306580127756,
+      "roll": -0.0004452883816483677,
+      "own": 0.2808153320067235
+    },
+    {
+      "specimen": "286",
+      "layout": "60x0.925",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.01365050846525928,
+        0.04195180000956725
+      ],
+      "calibration": -0.19607416466602268,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.1199218356394991,
+      "roll": 0.060652334362013116,
+      "own": -3.873516267766412
+    },
+    {
+      "specimen": "287",
+      "layout": "20x0.7",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.05886746668518024,
+        -0.49901761163041614
+      ],
+      "calibration": 0.45574183378440514,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.4114771211292726,
+      "roll": -0.007033444320729165,
+      "own": 0.7996818932921999
+    },
+    {
+      "specimen": "288",
+      "layout": "20x0.7",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.05886746668518024,
+        -0.49901761163041614
+      ],
+      "calibration": 0.602361751888502,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.69527299495722,
+      "roll": -0.7411252842593763,
+      "own": 0.7871329821432396
+    },
+    {
+      "specimen": "289",
+      "layout": "20x2.2",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.0660183792282655,
+        -0.4112617161058415
+      ],
+      "calibration": 0.9348372133724377,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.9403200133552554,
+      "roll": -0.8351981955067633,
+      "own": 0.9411439670676984
+    },
+    {
+      "specimen": "290",
+      "layout": "20x2.2",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.0660183792282655,
+        -0.4112617161058415
+      ],
+      "calibration": 0.9387425394951961,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.9365597855746398,
+      "roll": -0.8134336818952985,
+      "own": 0.9382861322134157
+    },
+    {
+      "specimen": "291",
+      "layout": "5x0.7",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.0660183792282655,
+        -0.4112617161058415
+      ],
+      "calibration": 0.9569841720746678,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.9484671998528443,
+      "roll": -0.8075063656411741,
+      "own": 0.9563825462974362
+    },
+    {
+      "specimen": "292",
+      "layout": "5x0.7",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.0660183792282655,
+        -0.4112617161058415
+      ],
+      "calibration": 0.9521678981962356,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.9547220489653603,
+      "roll": -0.7792317014348322,
+      "own": 0.9613544270186998
+    },
+    {
+      "specimen": "293",
+      "layout": "5x2.2",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.05886746668518024,
+        -0.49901761163041614
+      ],
+      "calibration": 0.9064012519938782,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.8859333712637646,
+      "roll": -0.8010366704444818,
+      "own": 0.8867080332306226
+    },
+    {
+      "specimen": "294",
+      "layout": "5x2.2",
+      "family": "nfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        0.05886746668518024,
+        -0.49901761163041614
+      ],
+      "calibration": 0.8694701457404602,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.8675443535003762,
+      "roll": -0.8469836269639115,
+      "own": 0.8686098469659389
+    },
+    {
+      "specimen": "298",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.20646348084134702,
+        -5.667927589296145
+      ],
+      "calibration": -16.165053365183333,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -11.800692092464814,
+      "roll": -15.54003942101135,
+      "own": 0.876410312124471
+    },
+    {
+      "specimen": "299",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.20646348084134702,
+        -5.667927589296145
+      ],
+      "calibration": -51.002950553808944,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -42.14054751474122,
+      "roll": -52.92547259898985,
+      "own": 0.6020736188461447
+    },
+    {
+      "specimen": "300",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.20646348084134702,
+        -5.667927589296145
+      ],
+      "calibration": -72.16525862769244,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": -53.48843166550822,
+      "roll": -61.12148327683228,
+      "own": 0.7649893241435122
+    },
+    {
+      "specimen": "301",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.20646348084134702,
+        -5.667927589296145
+      ],
+      "calibration": -13.950085316168707,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -15.719197484395028,
+      "roll": -15.0084941396595,
+      "own": 0.8305544213283276
+    },
+    {
+      "specimen": "313",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.22826223328864376,
+        -5.373572844218523
+      ],
+      "calibration": -49.61850034675802,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -48.14638813777173,
+      "roll": -59.15858982851568,
+      "own": 0.6679649762351357
+    },
+    {
+      "specimen": "314",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.22826223328864376,
+        -5.373572844218523
+      ],
+      "calibration": -50.8461825544827,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -68.76366237105859,
+      "roll": -79.43575152798724,
+      "own": 0.5682050360599645
+    },
+    {
+      "specimen": "322",
+      "layout": "3x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1584339919144426,
+        0.575635253237336
+      ],
+      "calibration": -0.002978448389629351,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6224375816620049,
+      "roll": -0.5995943738083993,
+      "own": -1005.8778590985514
+    },
+    {
+      "specimen": "323",
+      "layout": "3x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1584339919144426,
+        0.575635253237336
+      ],
+      "calibration": 0.5923531292425097,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7013575565978132,
+      "roll": -0.46361823318391937,
+      "own": 0.6914947764758521
+    },
+    {
+      "specimen": "302",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8410418424040972
+      ],
+      "calibration": 0.7226693184169286,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.667964194600396,
+      "roll": -0.21874572771605916,
+      "own": 0.673972392648128
+    },
+    {
+      "specimen": "303",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8410418424040972
+      ],
+      "calibration": 0.43386706247971996,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5476823508787847,
+      "roll": -0.1294467043701606,
+      "own": 0.5004036392626171
+    },
+    {
+      "specimen": "304",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8410418424040972
+      ],
+      "calibration": 0.7330601868075894,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -0.008035898109046924,
+      "roll": -0.5882711578438127,
+      "own": 0.12942655662439184
+    },
+    {
+      "specimen": "305",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8410418424040972
+      ],
+      "calibration": -8.144831630981484,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.11710460273890766,
+      "roll": -0.8240039848698848,
+      "own": -0.09490841509726256
+    },
+    {
+      "specimen": "306",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8410418424040972
+      ],
+      "calibration": 0.6463095694324064,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6248200962404192,
+      "roll": -0.6423163367602436,
+      "own": 0.49402729604414974
+    },
+    {
+      "specimen": "307",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8410418424040972
+      ],
+      "calibration": 0.5586560135650842,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5118563801554236,
+      "roll": -0.7897182833511713,
+      "own": 0.4945183666697416
+    },
+    {
+      "specimen": "308",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8410418424040972
+      ],
+      "calibration": 0.5237465115395148,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.18639461313397176,
+      "roll": -0.6331841822757058,
+      "own": 0.29324064291432184
+    },
+    {
+      "specimen": "309",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8119651787097268
+      ],
+      "calibration": 0.1968895498663309,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7705930382088554,
+      "roll": -0.37074524010593923,
+      "own": 0.5386691518616836
+    },
+    {
+      "specimen": "310",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8119651787097268
+      ],
+      "calibration": 0.560500006936004,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6559170349572349,
+      "roll": 0.04505628571711373,
+      "own": 0.6450132123141044
+    },
+    {
+      "specimen": "311",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8119651787097268
+      ],
+      "calibration": 0.7601929995034326,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6076508966145175,
+      "roll": -0.6339523907957092,
+      "own": 0.616478310125099
+    },
+    {
+      "specimen": "312",
+      "layout": "0.42x8",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.7391758302476903,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6881603081983589,
+      "roll": -1.0590000952118879,
+      "own": 0.6844162170516611
+    },
+    {
+      "specimen": "315",
+      "layout": "1.68x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.4051080484556303,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7393554792046966,
+      "roll": -1.119258251805777,
+      "own": 0.7372810808161967
+    },
+    {
+      "specimen": "316",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.6766661252233102,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -10.475566327627432,
+      "roll": -11.721697290669852,
+      "own": -10.464573536112036
+    },
+    {
+      "specimen": "317",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.6967700561799852,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6765927751840386,
+      "roll": -0.4612825828546867,
+      "own": 0.7029864918364419
+    },
+    {
+      "specimen": "318",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.6297998711775236,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7886237484437142,
+      "roll": 0.3539800531930011,
+      "own": 0.8112287943737737
+    },
+    {
+      "specimen": "319",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.7463440715662384,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.5608232199803636,
+      "roll": -0.7140766959862654,
+      "own": 0.5739090208003322
+    },
+    {
+      "specimen": "320",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.7042032060462009,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4859702293109742,
+      "roll": -0.9767763730387433,
+      "own": 0.4866349330790358
+    },
+    {
+      "specimen": "321",
+      "layout": "1x0.5",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.5479245532253261,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7108696887856931,
+      "roll": -0.9059142607984743,
+      "own": 0.7473648121475039
+    },
+    {
+      "specimen": "324",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.7910574710775589,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7324158240967105,
+      "roll": -0.1704668773638569,
+      "own": 0.7711038641864738
+    },
+    {
+      "specimen": "325",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.5778374683647186,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5553812183946432,
+      "roll": -0.4988011139837656,
+      "own": 0.5602064207284108
+    },
+    {
+      "specimen": "326",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.727271959656563,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6636889048081532,
+      "roll": -0.6239357950575093,
+      "own": 0.6836336508000062
+    },
+    {
+      "specimen": "327",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.6997415762491799,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5157789497546107,
+      "roll": -0.0991993806171243,
+      "own": 0.5165889526254235
+    },
+    {
+      "specimen": "328",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.48430741144419454,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.40104595934882425,
+      "roll": -1.379571163678512,
+      "own": 0.38322834523979676
+    },
+    {
+      "specimen": "329",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.7571293565898543,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7288175795234022,
+      "roll": 0.36692413047213046,
+      "own": 0.7307538107680672
+    },
+    {
+      "specimen": "330",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.5374692632585245,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.553896377048535,
+      "roll": -0.8980132387454267,
+      "own": 0.5359895186669272
+    },
+    {
+      "specimen": "331",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.5674051111442187,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5917178498769888,
+      "roll": -0.45159639712476496,
+      "own": 0.584888478712834
+    },
+    {
+      "specimen": "332",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.4232456664701846,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5052604858971372,
+      "roll": -0.3829988082201674,
+      "own": 0.4298687972598728
+    },
+    {
+      "specimen": "333",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.32028162108576363,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.41651392228777506,
+      "roll": -0.7676955233638056,
+      "own": 0.4287039225689204
+    },
+    {
+      "specimen": "334",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": -4.717707887622436,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -7.049372767253493,
+      "roll": -11.125288031024688,
+      "own": 0.4086960852233952
+    },
+    {
+      "specimen": "335",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.6750161208214169,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.1864554998161263,
+      "roll": -0.44424209725051944,
+      "own": 0.20921940511431658
+    },
+    {
+      "specimen": "336",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.45854712833057854,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7992182197213968,
+      "roll": 0.3187588733640838,
+      "own": 0.6499862413216239
+    },
+    {
+      "specimen": "337",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.7347248178730771,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4496825305094151,
+      "roll": -0.5902501453832827,
+      "own": 0.4398120973897004
+    },
+    {
+      "specimen": "338",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.48480288932211,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.24036393305852388,
+      "roll": -0.8260830952911233,
+      "own": 0.3217192356581211
+    },
+    {
+      "specimen": "339",
+      "layout": "7x0.15",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.39949405594362974,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.3183625849709971,
+      "roll": -0.40368377366067176,
+      "own": 0.41066436616620317
+    },
+    {
+      "specimen": "340",
+      "layout": "7x0.18",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.2719712887832154,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5374257569987175,
+      "roll": -0.18788777681609692,
+      "own": 0.5074764559500334
+    },
+    {
+      "specimen": "341",
+      "layout": "7x0.18",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": -5.264090835124606,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.48074598420118697,
+      "roll": 0.12644591838156793,
+      "own": -0.9938348301259314
+    },
+    {
+      "specimen": "342",
+      "layout": "7x0.18",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.5148575035954353,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.5887206814231508,
+      "roll": -0.6436143474128979,
+      "own": 0.5950542525373863
+    },
+    {
+      "specimen": "343",
+      "layout": "7x0.18",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.6569349843214178,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7051585828742447,
+      "roll": -0.6962270654579008,
+      "own": 0.6701380208946672
+    },
+    {
+      "specimen": "344",
+      "layout": "7x0.18",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.5748213326592905,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7544863540840465,
+      "roll": -0.856836967665698,
+      "own": 0.6941536116634537
+    },
+    {
+      "specimen": "345",
+      "layout": "7x0.18",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11323838595135427,
+        0.8410418424040972
+      ],
+      "calibration": 0.5560260909376323,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6597173236830647,
+      "roll": -0.8858737372802141,
+      "own": 0.6173892290156087
+    },
+    {
+      "specimen": "346",
+      "layout": "7x8",
+      "family": "pfet_01v8",
+      "other_layouts": 7,
+      "coefficients": [
+        0.11146691586707048,
+        0.8119651787097268
+      ],
+      "calibration": 0.6915247527060211,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7195898237866896,
+      "roll": -0.25914689210157715,
+      "own": 0.7088112237579801
+    },
+    {
+      "specimen": "349",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1674358915734579,
+        0.4630810308477877
+      ],
+      "calibration": 0.6716526027008773,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7230615613045113,
+      "roll": -0.4391738544864334,
+      "own": 0.7176561741904808
+    },
+    {
+      "specimen": "350",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1674358915734579,
+        0.4630810308477877
+      ],
+      "calibration": 0.684894078956682,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6765366283729333,
+      "roll": -0.5554817882665386,
+      "own": 0.700748433966743
+    },
+    {
+      "specimen": "351",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1674358915734579,
+        0.4630810308477877
+      ],
+      "calibration": 0.6737540984361821,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6725241804639246,
+      "roll": -0.6063622458928777,
+      "own": 0.6567488683889582
+    },
+    {
+      "specimen": "352",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.1674358915734579,
+        0.4630810308477877
+      ],
+      "calibration": 0.6781314766904405,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6697631579309333,
+      "roll": -0.5345035202320774,
+      "own": 0.6408446977029381
+    },
+    {
+      "specimen": "372",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.15662821995087461,
+        0.3475971527202356
+      ],
+      "calibration": 0.640256258936996,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7079495070118542,
+      "roll": -0.8552259779620148,
+      "own": 0.7477150217982274
+    },
+    {
+      "specimen": "373",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.15662821995087461,
+        0.3475971527202356
+      ],
+      "calibration": 0.7340017003025215,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7528891976329175,
+      "roll": -0.5870126609338571,
+      "own": 0.7653971106240456
+    },
+    {
+      "specimen": "381",
+      "layout": "3x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.16684855605190294,
+        0.39614380414743655
+      ],
+      "calibration": 0.7039078750402521,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6915013104475607,
+      "roll": -0.639127311348902,
+      "own": 0.7006349047212322
+    },
+    {
+      "specimen": "382",
+      "layout": "3x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 2,
+      "coefficients": [
+        0.16684855605190294,
+        0.39614380414743655
+      ],
+      "calibration": 0.665035748069159,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6544218912251504,
+      "roll": -0.9354778498263701,
+      "own": 0.6446444657365507
+    },
+    {
+      "specimen": "353",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.4264316867540403,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7167237019916555,
+      "roll": -0.05801206007973225,
+      "own": 0.6628890299927601
+    },
+    {
+      "specimen": "354",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.42930460466234044,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.39580028961434033,
+      "roll": -0.4031885708594267,
+      "own": 0.40145734172014524
+    },
+    {
+      "specimen": "355",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.29656157374893255,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4953303933428431,
+      "roll": -0.567051201805171,
+      "own": 0.3863856799750305
+    },
+    {
+      "specimen": "356",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.36206914075609486,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4066325836718441,
+      "roll": -0.46859778441678523,
+      "own": 0.4690225338087154
+    },
+    {
+      "specimen": "357",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.31230872298384293,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.38864218373467563,
+      "roll": -0.5608535344425591,
+      "own": 0.38732394044411067
+    },
+    {
+      "specimen": "358",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.4787046510171157,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4792062425092365,
+      "roll": -0.310598834627845,
+      "own": 0.5025379625334716
+    },
+    {
+      "specimen": "359",
+      "layout": "0.42x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.46884549066074055,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3955085828136109,
+      "roll": -0.08773475940000153,
+      "own": 0.4094931551883706
+    },
+    {
+      "specimen": "361",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08369263158275694,
+        0.6224483872636497
+      ],
+      "calibration": 0.5163490438301893,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5202620993322506,
+      "roll": -0.017802525068352226,
+      "own": 0.5429204823572927
+    },
+    {
+      "specimen": "362",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08369263158275694,
+        0.6224483872636497
+      ],
+      "calibration": 0.4149780561596176,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.465929789774174,
+      "roll": -0.21722467183042782,
+      "own": 0.33318284946777044
+    },
+    {
+      "specimen": "363",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08369263158275694,
+        0.6224483872636497
+      ],
+      "calibration": 0.4025117887456786,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.47758170367078223,
+      "roll": -0.022287464128986967,
+      "own": 0.4377172432790146
+    },
+    {
+      "specimen": "364",
+      "layout": "0.42x8",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08369263158275694,
+        0.6421746053870342
+      ],
+      "calibration": 0.3013343087123165,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.28172111925926024,
+      "roll": 0.2034789795482428,
+      "own": 0.3485613806221667
+    },
+    {
+      "specimen": "374",
+      "layout": "1.68x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08369263158275694,
+        0.6224483872636497
+      ],
+      "calibration": 0.339554326396841,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.48730689052899157,
+      "roll": -0.02170996152153437,
+      "own": 0.5859938441224328
+    },
+    {
+      "specimen": "375",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.48111680634804943,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3620202307153385,
+      "roll": -0.6898863136900466,
+      "own": 0.3283823491721043
+    },
+    {
+      "specimen": "376",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.48131109371299396,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.41937544690405837,
+      "roll": -1.3894635575297678,
+      "own": 0.4315585050690296
+    },
+    {
+      "specimen": "377",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.3556616051511199,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5134709092332669,
+      "roll": -0.18383577773726367,
+      "own": 0.5086672252789992
+    },
+    {
+      "specimen": "378",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.35344298390141626,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.30849036421242104,
+      "roll": -0.04284853796315047,
+      "own": 0.24648753509411436
+    },
+    {
+      "specimen": "379",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.47367953288975173,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.45080502279455803,
+      "roll": -0.48192879013844947,
+      "own": 0.4480124676631203
+    },
+    {
+      "specimen": "380",
+      "layout": "1x0.5",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.37830215680899093,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.37536566760288015,
+      "roll": -0.9198369241528632,
+      "own": 0.41388660349805806
+    },
+    {
+      "specimen": "383",
+      "layout": "7x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.22980003698838192,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.2994640758753655,
+      "roll": 0.321874301813609,
+      "own": 0.24273578801656892
+    },
+    {
+      "specimen": "384",
+      "layout": "7x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.4134426233613674,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.36151692131370683,
+      "roll": -0.09935009247762872,
+      "own": 0.3238707523840658
+    },
+    {
+      "specimen": "385",
+      "layout": "7x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.44515361226686634,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4823133650677901,
+      "roll": -0.4332751684919265,
+      "own": 0.5320728144287146
+    },
+    {
+      "specimen": "386",
+      "layout": "7x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.423109901794271,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5648177432295162,
+      "roll": -0.6709498035687047,
+      "own": 0.5958251792298858
+    },
+    {
+      "specimen": "387",
+      "layout": "7x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.47986159225486313,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.2626222890979213,
+      "roll": -0.3720802412794306,
+      "own": 0.27895203633695964
+    },
+    {
+      "specimen": "388",
+      "layout": "7x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.33726846961492873,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.26283304893617,
+      "roll": -1.9334465520481356,
+      "own": 0.3893178320272396
+    },
+    {
+      "specimen": "389",
+      "layout": "7x0.15",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6421746053870342
+      ],
+      "calibration": 0.5332108346328267,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5381615012114206,
+      "roll": -0.39041532728957073,
+      "own": 0.5499138300453885
+    },
+    {
+      "specimen": "390",
+      "layout": "7x0.18",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6224483872636497
+      ],
+      "calibration": 0.34769321164704736,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.25365789718927834,
+      "roll": -0.7852405590198557,
+      "own": 0.32507111934229427
+    },
+    {
+      "specimen": "391",
+      "layout": "7x0.18",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6224483872636497
+      ],
+      "calibration": 0.393238311862131,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3253110093579944,
+      "roll": -0.5613811430337852,
+      "own": 0.36194249862519867
+    },
+    {
+      "specimen": "392",
+      "layout": "7x0.18",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6224483872636497
+      ],
+      "calibration": 0.36705562841676675,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.440082762265372,
+      "roll": -0.23036473129378088,
+      "own": 0.47374478381571516
+    },
+    {
+      "specimen": "393",
+      "layout": "7x0.18",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6224483872636497
+      ],
+      "calibration": 0.43465625058484103,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.38841470966527925,
+      "roll": -0.2535894918448669,
+      "own": 0.43722155055685874
+    },
+    {
+      "specimen": "394",
+      "layout": "7x0.18",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6224483872636497
+      ],
+      "calibration": 0.4343965643183261,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3752678777543176,
+      "roll": -0.6956208431947088,
+      "own": 0.3969188479265249
+    },
+    {
+      "specimen": "395",
+      "layout": "7x0.18",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.10541939965519262,
+        0.6224483872636497
+      ],
+      "calibration": 0.3563796986386484,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.3179923095658391,
+      "roll": -0.9871311023593878,
+      "own": 0.29416756602235283
+    },
+    {
+      "specimen": "396",
+      "layout": "7x8",
+      "family": "pfet_01v8_hvt",
+      "other_layouts": 7,
+      "coefficients": [
+        0.08369263158275694,
+        0.6224483872636497
+      ],
+      "calibration": 0.24014148950665548,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.31401673445229983,
+      "roll": -0.002916929641449517,
+      "own": 0.3895099931401188
+    },
+    {
+      "specimen": "403",
+      "layout": "0.42x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": 0.7148151003412546,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5766687884112833,
+      "roll": -1.2052670343467549,
+      "own": 0.5625274181915714
+    },
+    {
+      "specimen": "404",
+      "layout": "0.42x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": 0.4220169192304032,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.7277445108417098,
+      "roll": 0.5582990327657611,
+      "own": 0.6199540669920476
+    },
+    {
+      "specimen": "405",
+      "layout": "0.42x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": 0.21624035514818485,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.7224251204240772,
+      "roll": -1.3827350092980795,
+      "own": 0.6425885031220282
+    },
+    {
+      "specimen": "406",
+      "layout": "0.42x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": 0.6093427856445701,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6136329575170345,
+      "roll": -0.44386192363182353,
+      "own": 0.4857955361263717
+    },
+    {
+      "specimen": "407",
+      "layout": "0.42x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": 0.6046164487371596,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.6603194716316445,
+      "roll": -0.7949436022406449,
+      "own": 0.6044604954775767
+    },
+    {
+      "specimen": "408",
+      "layout": "0.42x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": 0.3301039497211986,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.49592226227519776,
+      "roll": 0.28443414154824476,
+      "own": 0.45846238400746897
+    },
+    {
+      "specimen": "409",
+      "layout": "0.42x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": 0.5537644119825882,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.664135467523584,
+      "roll": 0.6391032859888667,
+      "own": 0.6655363667964382
+    },
+    {
+      "specimen": "410",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": -2.9859748988615107,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.26302650567827923,
+      "roll": -0.9210498671583487,
+      "own": -1.3403488402192947
+    },
+    {
+      "specimen": "411",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": -0.0712635311379799,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4472358268557237,
+      "roll": -0.5708105391987384,
+      "own": 0.2547686519952095
+    },
+    {
+      "specimen": "412",
+      "layout": "0.42x0.5",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.7067572704674765
+      ],
+      "calibration": -1.6160997158665813,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.43505024897154543,
+      "roll": -1.570125495171454,
+      "own": -1.0273870218251964
+    },
+    {
+      "specimen": "413",
+      "layout": "0.42x1",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.6056735732838056
+      ],
+      "calibration": 0.70234171650003,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.600420502225328,
+      "roll": -1.8947090118551881,
+      "own": 0.6144212207393529
+    },
+    {
+      "specimen": "414",
+      "layout": "0.42x1",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.6056735732838056
+      ],
+      "calibration": 0.29006553903270005,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.1830621000207745,
+      "roll": -0.196136842490501,
+      "own": 0.3348347725596167
+    },
+    {
+      "specimen": "415",
+      "layout": "0.42x1",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12757497246505448,
+        0.6056735732838056
+      ],
+      "calibration": 0.4546260694642906,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.5796963060607044,
+      "roll": -1.2487947380733218,
+      "own": 0.7248346413008598
+    },
+    {
+      "specimen": "416",
+      "layout": "0.42x8",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11762455090967569,
+        0.6056735732838056
+      ],
+      "calibration": 0.5937780564409055,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.4865244084142648,
+      "roll": -0.09625367147294206,
+      "own": 0.5587733161434514
+    },
+    {
+      "specimen": "419",
+      "layout": "3x1",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11762455090967569,
+        0.6886084187566219
+      ],
+      "calibration": 0.5403470102770067,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.49678910778196916,
+      "roll": -0.33900508064975066,
+      "own": 0.35488511220795516
+    },
+    {
+      "specimen": "420",
+      "layout": "7x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12432586879778645,
+        0.7067572704674765
+      ],
+      "calibration": 0.0010999929076578319,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": 0.07925322313393035,
+      "roll": -0.20116794753887568,
+      "own": -165.58810492395781
+    },
+    {
+      "specimen": "421",
+      "layout": "7x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12432586879778645,
+        0.7067572704674765
+      ],
+      "calibration": 0.7054214088559163,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6958543179671411,
+      "roll": -0.9579738810770342,
+      "own": 0.6507312102437768
+    },
+    {
+      "specimen": "422",
+      "layout": "7x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12432586879778645,
+        0.7067572704674765
+      ],
+      "calibration": 0.6851495452776324,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -0.2619457210484444,
+      "roll": -0.5652659046934871,
+      "own": -0.177665755142427
+    },
+    {
+      "specimen": "423",
+      "layout": "7x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12432586879778645,
+        0.7067572704674765
+      ],
+      "calibration": 0.4164394538576781,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.5191751192976161,
+      "roll": -0.6792905326626826,
+      "own": -0.7999280815569103
+    },
+    {
+      "specimen": "424",
+      "layout": "7x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12432586879778645,
+        0.7067572704674765
+      ],
+      "calibration": 0.08560502828084338,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.21333310544766382,
+      "roll": 0.18760860893037434,
+      "own": -2.094654390650283
+    },
+    {
+      "specimen": "425",
+      "layout": "7x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12432586879778645,
+        0.7067572704674765
+      ],
+      "calibration": -0.055196765920070945,
+      "zero_peak": false,
+      "lags": 33,
+      "gain": -0.7666482907816856,
+      "roll": -0.8127811864198184,
+      "own": -13.98415235867329
+    },
+    {
+      "specimen": "426",
+      "layout": "7x0.35",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.12432586879778645,
+        0.7067572704674765
+      ],
+      "calibration": 0.05811110918458606,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": -0.4470298210705814,
+      "roll": -0.8099315548786974,
+      "own": -35.35454304810671
+    },
+    {
+      "specimen": "427",
+      "layout": "7x8",
+      "family": "pfet_01v8_lvt",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11762455090967569,
+        0.6056735732838056
+      ],
+      "calibration": 0.6391823714069849,
+      "zero_peak": true,
+      "lags": 33,
+      "gain": 0.6626229000294822,
+      "roll": -0.6050277234874168,
+      "own": 0.6455403142350524
+    },
+    {
+      "specimen": "436",
+      "layout": "0.42x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701426454790548
+      ],
+      "calibration": 0.03094472915503177,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.020294082377146694,
+      "roll": 0.0009502202598604681,
+      "own": -0.08780746145757035
+    },
+    {
+      "specimen": "437",
+      "layout": "0.42x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8350134810695418,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8214541881770918,
+      "roll": -1.0774198632858005,
+      "own": 0.8293497451868347
+    },
+    {
+      "specimen": "438",
+      "layout": "0.42x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8423457144262328,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8490160291223448,
+      "roll": -0.5801175734997426,
+      "own": 0.8627258428409854
+    },
+    {
+      "specimen": "439",
+      "layout": "0.42x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6937701174361038,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6874585925423544,
+      "roll": -0.4864362620399667,
+      "own": 0.6888458282520825
+    },
+    {
+      "specimen": "440",
+      "layout": "0.42x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6399529818592476,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.5281195091404334,
+      "roll": -0.14701032208695874,
+      "own": 0.6179564895492706
+    },
+    {
+      "specimen": "441",
+      "layout": "0.42x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6573937861430819,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.5814061986449277,
+      "roll": -0.42007770976746306,
+      "own": 0.609144835606328
+    },
+    {
+      "specimen": "442",
+      "layout": "0.42x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6106142172357856,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6594169398590158,
+      "roll": -1.0237053434595516,
+      "own": 0.6199170151260505
+    },
+    {
+      "specimen": "443",
+      "layout": "0.42x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.5362840257590646,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.628814939762166,
+      "roll": -0.8747719066282484,
+      "own": 0.6395568732156596
+    },
+    {
+      "specimen": "444",
+      "layout": "0.42x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6326948287923224,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5006035763816272,
+      "roll": -0.7643464679817884,
+      "own": 0.47388464184744705
+    },
+    {
+      "specimen": "445",
+      "layout": "0.42x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.5914226279240911,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5572731658911347,
+      "roll": -0.7898040927918786,
+      "own": 0.6057192458228933
+    },
+    {
+      "specimen": "446",
+      "layout": "0.42x0.8",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.6010081669478536,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.5407930864657728,
+      "roll": -0.7147888145571355,
+      "own": 0.5274737125463533
+    },
+    {
+      "specimen": "447",
+      "layout": "0.42x0.8",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.6733895237560006,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7320746727933645,
+      "roll": -1.0210632695241548,
+      "own": 0.7323277517080453
+    },
+    {
+      "specimen": "448",
+      "layout": "0.42x0.8",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.4305179198289917,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.6745615324039396,
+      "roll": -0.39196736684387856,
+      "own": 0.6231617769037042
+    },
+    {
+      "specimen": "449",
+      "layout": "0.42x20",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.2203126582254522,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.11043024651684741,
+      "roll": -0.7843631462276301,
+      "own": 0.29347824260362154
+    },
+    {
+      "specimen": "450",
+      "layout": "0.42x8",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.661085760901963,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6765741110268106,
+      "roll": -0.9528357531889893,
+      "own": 0.6637668506764868
+    },
+    {
+      "specimen": "451",
+      "layout": "0.75x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.781953801135582,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7548824317912081,
+      "roll": -1.029920153082105,
+      "own": 0.7629290911776775
+    },
+    {
+      "specimen": "452",
+      "layout": "0.75x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8614790715525387,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8214489150822003,
+      "roll": -1.7974828323621534,
+      "own": 0.824439874515711
+    },
+    {
+      "specimen": "453",
+      "layout": "0.75x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8594604249088487,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8655445756646027,
+      "roll": -0.8002232937560094,
+      "own": 0.8721129482760944
+    },
+    {
+      "specimen": "454",
+      "layout": "1.5x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.6642639549407612,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7754273730001671,
+      "roll": -1.0193739284004968,
+      "own": 0.7788311858406309
+    },
+    {
+      "specimen": "455",
+      "layout": "1.5x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8399124125710752,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8014428256468725,
+      "roll": -0.4134334223422016,
+      "own": 0.8073390880139253
+    },
+    {
+      "specimen": "456",
+      "layout": "1.5x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.846427286151095,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.847954267962573,
+      "roll": -0.201448103999174,
+      "own": 0.8581162060331231
+    },
+    {
+      "specimen": "457",
+      "layout": "1x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.7525370759793387,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7304980629880187,
+      "roll": -0.20382442184365201,
+      "own": 0.7260137655706467
+    },
+    {
+      "specimen": "458",
+      "layout": "1x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8197391295373768,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8195484703187683,
+      "roll": -1.279629163897646,
+      "own": 0.8261113624786975
+    },
+    {
+      "specimen": "459",
+      "layout": "1x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8624158400998447,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.859881764290835,
+      "roll": -1.4197262875068346,
+      "own": 0.8663879555584251
+    },
+    {
+      "specimen": "460",
+      "layout": "1x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.5006634964661051,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.5450129162684316,
+      "roll": -0.5960281548743158,
+      "own": 0.5434261336929418
+    },
+    {
+      "specimen": "461",
+      "layout": "1x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.7634371523781632,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6867604696679812,
+      "roll": -0.2724976067002378,
+      "own": 0.6754495254070534
+    },
+    {
+      "specimen": "462",
+      "layout": "1x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.6870851637475593,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.6991708285098062,
+      "roll": -1.2429051496303458,
+      "own": 0.6888619807332808
+    },
+    {
+      "specimen": "463",
+      "layout": "1x1",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.15624280773599064,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.1706783308813764,
+      "roll": -1.3369272791107547,
+      "own": 0.43050656774639806
+    },
+    {
+      "specimen": "464",
+      "layout": "1x2",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": -8.927402591576895,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6119574925407714,
+      "roll": -0.35087827910936964,
+      "own": -0.15976608913060786
+    },
+    {
+      "specimen": "465",
+      "layout": "1x4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": -10.66258390449474,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -9.965334256574485,
+      "roll": -10.067416652164322,
+      "own": -6.663841474597336
+    },
+    {
+      "specimen": "466",
+      "layout": "20x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.22896603689257977,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.1093730970783614,
+      "roll": -1.2482823804956755,
+      "own": 0.3496042912376921
+    },
+    {
+      "specimen": "467",
+      "layout": "20x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701426454790548
+      ],
+      "calibration": 0.7907658292562842,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8113236760831101,
+      "roll": -0.776703600954034,
+      "own": 0.8102988802185502
+    },
+    {
+      "specimen": "468",
+      "layout": "20x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701426454790548
+      ],
+      "calibration": 0.8542132288081461,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.838159218096203,
+      "roll": -0.6640786355828159,
+      "own": 0.8455405844083124
+    },
+    {
+      "specimen": "469",
+      "layout": "20x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.5654655120995887,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.2559326828153232,
+      "roll": -0.7547483283836243,
+      "own": 0.40513749874102023
+    },
+    {
+      "specimen": "470",
+      "layout": "3x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.3399096908764623,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.5797283934534596,
+      "roll": -0.6024414655264501,
+      "own": 0.5989291465447866
+    },
+    {
+      "specimen": "471",
+      "layout": "3x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8626262300568197,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8217659463880753,
+      "roll": -0.5235827345678747,
+      "own": 0.8272453595597691
+    },
+    {
+      "specimen": "472",
+      "layout": "3x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8212467584324153,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8560409373786957,
+      "roll": -1.2483741629891423,
+      "own": 0.8638341421802368
+    },
+    {
+      "specimen": "473",
+      "layout": "3x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6662085301826168,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6837397340152922,
+      "roll": -1.245179956338084,
+      "own": 0.6876925815050101
+    },
+    {
+      "specimen": "474",
+      "layout": "5x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701426454790548
+      ],
+      "calibration": 0.6415031055980437,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -2.9102473253365653,
+      "roll": -1.5578052359286514,
+      "own": -2.72745981030997
+    },
+    {
+      "specimen": "475",
+      "layout": "5x0.3",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": -0.007509120946067371,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.20981674528539307,
+      "roll": -0.7359237689196312,
+      "own": -40.50330149645126
+    },
+    {
+      "specimen": "476",
+      "layout": "5x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8375165012570742,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8545838369822653,
+      "roll": -1.3714865117780795,
+      "own": 0.8619425557162826
+    },
+    {
+      "specimen": "477",
+      "layout": "5x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8620621901059844,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8003802350194171,
+      "roll": -1.1974999990679445,
+      "own": 0.7985724127274656
+    },
+    {
+      "specimen": "478",
+      "layout": "5x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8380402507341456,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8117485250214698,
+      "roll": -0.4411504857478261,
+      "own": 0.8169286493526231
+    },
+    {
+      "specimen": "479",
+      "layout": "5x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.8503325113600144,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8258279306746328,
+      "roll": -0.351020122877268,
+      "own": 0.8401211527985675
+    },
+    {
+      "specimen": "480",
+      "layout": "5x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.792272498050755,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6798471460966562,
+      "roll": -1.3455040500206255,
+      "own": 0.6824724512796971
+    },
+    {
+      "specimen": "481",
+      "layout": "5x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.604341752882955,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.46678951245729317,
+      "roll": -0.8174934950986446,
+      "own": 0.4615362310241091
+    },
+    {
+      "specimen": "482",
+      "layout": "5x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.5454643676203457,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.5918239911701288,
+      "roll": -0.8927999424225572,
+      "own": 0.589309481840257
+    },
+    {
+      "specimen": "483",
+      "layout": "5x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.7335166873076223,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.5554199150822129,
+      "roll": -0.3461650598365562,
+      "own": 0.5653521291941352
+    },
+    {
+      "specimen": "484",
+      "layout": "5x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.5776061565805256,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": 0.5271636507753845,
+      "roll": -0.8577309661025248,
+      "own": 0.5175775527036062
+    },
+    {
+      "specimen": "485",
+      "layout": "5x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6155331485751281,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.7938408650123312,
+      "roll": -0.9917753406962759,
+      "own": 0.7420503568580401
+    },
+    {
+      "specimen": "486",
+      "layout": "7x0.35",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.7561931263188059,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -3.0499521445365367,
+      "roll": -1.4964839154364098,
+      "own": -2.6688756601441845
+    },
+    {
+      "specimen": "487",
+      "layout": "7x0.45",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701118789190334
+      ],
+      "calibration": 0.8427493413546321,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8329326317463952,
+      "roll": -0.013860276459261245,
+      "own": 0.8486351911283315
+    },
+    {
+      "specimen": "488",
+      "layout": "7x0.4",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.12524335118240207,
+        0.701426454790548
+      ],
+      "calibration": 0.8934219262943194,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.8440672960965776,
+      "roll": -1.8123819949584972,
+      "own": 0.847514163877779
+    },
+    {
+      "specimen": "489",
+      "layout": "7x0.5",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701118789190334
+      ],
+      "calibration": 0.6710313005058839,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.671968257270463,
+      "roll": -0.6976944005074777,
+      "own": 0.6750795453330787
+    },
+    {
+      "specimen": "490",
+      "layout": "7x8",
+      "family": "pfet_g5v0d10v5",
+      "other_layouts": 37,
+      "coefficients": [
+        0.1252479237729464,
+        0.701426454790548
+      ],
+      "calibration": 0.5603886936410827,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.6669498839412361,
+      "roll": -1.1163263184099907,
+      "own": 0.660308764719788
+    },
+    {
+      "specimen": "491",
+      "layout": "12x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        0.1285812729979614
+      ],
+      "calibration": 0.5587097459183604,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.43287663883384875,
+      "roll": -0.13868551133708218,
+      "own": 0.6754807601533693
+    },
+    {
+      "specimen": "492",
+      "layout": "20x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11946282655828824,
+        -0.3773263345557897
+      ],
+      "calibration": -0.650432768445733,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.8058081267248165,
+      "roll": -1.998844743732883,
+      "own": 0.2845042586589209
+    },
+    {
+      "specimen": "493",
+      "layout": "20x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11946282655828824,
+        -0.3773263345557897
+      ],
+      "calibration": -0.8550007527836849,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.2517859995287256,
+      "roll": -0.412728631305737,
+      "own": -0.26883988506340795
+    },
+    {
+      "specimen": "494",
+      "layout": "20x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11946282655828824,
+        -0.3773263345557897
+      ],
+      "calibration": -0.9669110318884699,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -1.0905365050282452,
+      "roll": -3.0650993111171134,
+      "own": 0.15503699364693801
+    },
+    {
+      "specimen": "495",
+      "layout": "20x2.42",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        -0.3773263345557897
+      ],
+      "calibration": -0.6115873675597925,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.790657972074644,
+      "roll": -1.530861566642184,
+      "own": 0.4172475582211007
+    },
+    {
+      "specimen": "496",
+      "layout": "20x2.42",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        -0.3773263345557897
+      ],
+      "calibration": -0.7388481678091765,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.8092788894834371,
+      "roll": -2.289864222885972,
+      "own": 0.4771487439901023
+    },
+    {
+      "specimen": "497",
+      "layout": "20x2.42",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        -0.3773263345557897
+      ],
+      "calibration": -0.8142884129013244,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.9705923326901404,
+      "roll": -1.9139792979793993,
+      "own": 0.42284750073138255
+    },
+    {
+      "specimen": "498",
+      "layout": "20x2.42",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        -0.3773263345557897
+      ],
+      "calibration": -0.9557980045390786,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.9434305337554181,
+      "roll": -1.9997050171098514,
+      "own": 0.36165550515305367
+    },
+    {
+      "specimen": "499",
+      "layout": "20x2.42",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        -0.3773263345557897
+      ],
+      "calibration": -3.2353511630321643,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -3.2072377223920077,
+      "roll": -2.1938108348681307,
+      "own": 0.5543447257254397
+    },
+    {
+      "specimen": "500",
+      "layout": "50x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11525559161532334,
+        -0.3773263345557897
+      ],
+      "calibration": -0.956328549124271,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -1.1383633468680419,
+      "roll": -2.0875743631037857,
+      "own": 0.3291624683626685
+    },
+    {
+      "specimen": "501",
+      "layout": "5x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11946282655828824,
+        0.1285812729979614
+      ],
+      "calibration": 0.34191269824076453,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.09236976404794794,
+      "roll": -0.23159828679732075,
+      "own": -0.10274688824891975
+    },
+    {
+      "specimen": "502",
+      "layout": "5x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11946282655828824,
+        0.1285812729979614
+      ],
+      "calibration": -0.6830593820125743,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.7743735128357381,
+      "roll": -1.2391388076170426,
+      "own": 0.674226067086444
+    },
+    {
+      "specimen": "503",
+      "layout": "5x2.42",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        0.1285812729979614
+      ],
+      "calibration": 0.5283423513361283,
+      "zero_peak": true,
+      "lags": 97,
+      "gain": 0.634982450678161,
+      "roll": -0.15603626232691625,
+      "own": 0.9961786843649444
+    },
+    {
+      "specimen": "504",
+      "layout": "5x2.42",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.1127568279877413,
+        0.1285812729979614
+      ],
+      "calibration": -0.44627413105045943,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -0.6077754833530915,
+      "roll": -0.7352284027120348,
+      "own": 0.5518940169647233
+    },
+    {
+      "specimen": "505",
+      "layout": "60x0.92",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 6,
+      "coefficients": [
+        0.11946282655828824,
+        -0.01710806564201725
+      ],
+      "calibration": -1.6193885561788823,
+      "zero_peak": false,
+      "lags": 97,
+      "gain": -1.5856022731494681,
+      "roll": -2.4931462633495793,
+      "own": 0.018853996853651855
+    },
+    {
+      "specimen": "506",
+      "layout": "20x0.66",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.3725434270442405,
+        0.8140935467172583
+      ],
+      "calibration": 0.607295463011567,
+      "zero_peak": false,
+      "lags": 197,
+      "gain": 0.5816056107697793,
+      "roll": -1.066967011476256,
+      "own": 0.6198881945640609
+    },
+    {
+      "specimen": "507",
+      "layout": "20x0.66",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.3725434270442405,
+        0.8140935467172583
+      ],
+      "calibration": 0.8262062950570584,
+      "zero_peak": false,
+      "lags": 197,
+      "gain": 0.814942525944789,
+      "roll": -0.84282916218016,
+      "own": 0.8176136584027569
+    },
+    {
+      "specimen": "508",
+      "layout": "20x2.16",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.33421344685694215,
+        0.9077143867539841
+      ],
+      "calibration": 0.9814430654384825,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.9850854218447909,
+      "roll": -0.9454605722423588,
+      "own": 0.9868924501711351
+    },
+    {
+      "specimen": "509",
+      "layout": "20x2.16",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.33421344685694215,
+        0.9077143867539841
+      ],
+      "calibration": 0.9829379129505257,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.9853142078224645,
+      "roll": -0.8950213465644692,
+      "own": 0.9896878927055837
+    },
+    {
+      "specimen": "510",
+      "layout": "5x0.66",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.33421344685694215,
+        0.9077143867539841
+      ],
+      "calibration": 0.9616363760009743,
+      "zero_peak": false,
+      "lags": 197,
+      "gain": 0.9264276065569518,
+      "roll": -0.7921372394978723,
+      "own": 0.9300654918866675
+    },
+    {
+      "specimen": "511",
+      "layout": "5x0.66",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.33421344685694215,
+        0.9077143867539841
+      ],
+      "calibration": 0.8734808765735474,
+      "zero_peak": false,
+      "lags": 197,
+      "gain": 0.959998034378944,
+      "roll": -0.8570084381678515,
+      "own": 0.9566819502958809
+    },
+    {
+      "specimen": "512",
+      "layout": "5x2.16",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.3725434270442405,
+        0.8140935467172583
+      ],
+      "calibration": 0.8051386508532233,
+      "zero_peak": true,
+      "lags": 197,
+      "gain": 0.9430279336372547,
+      "roll": -0.8026199712140822,
+      "own": 0.935167729697665
+    },
+    {
+      "specimen": "513",
+      "layout": "5x2.16",
+      "family": "pfet_g5v0d16v0",
+      "other_layouts": 3,
+      "coefficients": [
+        -0.3725434270442405,
+        0.8140935467172583
+      ],
+      "calibration": 0.9439047845780043,
+      "zero_peak": false,
+      "lags": 197,
+      "gain": 0.5567691993353965,
+      "roll": -0.8535154305238992,
+      "own": 0.5496015732616764
+    }
+  ],
+  "sky_sha256": "2116ae36c3bcdc44351b70c813d09a595d0ac887bb96d0c4c0d2a06052773430"
+}

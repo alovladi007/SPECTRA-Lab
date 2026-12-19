@@ -132,8 +132,9 @@ def summary(groups, seed=SEED):
         raise ValueError("No matched groups")
     rng = np.random.default_rng(seed)
     obs = np.asarray([v[0]["k"] for v in rows])
-    def criterion(a,b,c):
-        return (a==b)&(b==c)
+
+    def criterion(a, b, c):
+        return (a == b) & (b == c)
 
     matched = criterion(*obs.T)
     # Keep the body and gate paired in both real and shuffled comparisons.
@@ -321,9 +322,10 @@ def run(repo, out=ATLAS):
                 )
             )
             if (
-                family in {"nfet_01v8", "pfet_01v8", "nfet_g5v0d10v5", "pfet_g5v0d10v5"}
+                family
+                in {"nfet_03v3_nvt", "nfet_01v8", "pfet_01v8", "nfet_g5v0d10v5", "pfet_g5v0d10v5"}
                 and family not in seen
-            ):
+            ) or code == 316:
                 examples.append(dict(id=code, files=[out_text, in_text]))
                 seen.add(family)
     tests = {name: summary(grps) for name, grps in tests.items()}

@@ -88,3 +88,62 @@ def test_train_cpu(tmp_path, monkeypatch):
     assert (out / "model.safetensors").exists()
     state = json.loads((out / "checkpoint-1/trainer_state.json").read_text())
     assert any(row.get("eval_loss", 0) > 0 for row in state["log_history"])
+
+
+def test_no_truncation():
+    tok = toy()
+    size = sft_collate(EXAMPLES[1:], tok)["labels"].shape[1]
+    with pytest.raises(ValueError, match="complete"):
+        sft_collate(EXAMPLES[1:], tok, size - 1)
+
+
+def test_atlas_train_cpu(tmp_path, monkeypatch):
+    """One optimizer step on rows with the same schema as the production release."""
+    from app.ml.rlhf import atlas_pairs as source
+    from app.ml.rlhf.train_sft import training_sets
+    from research.tests.test_atlas_qa import make_database
+    import functools
+
+    dataset = make_database(tmp_path)
+    digest = source.sha(dataset)
+    index = tmp_path / "index"
+    source.prepare(dataset, index, expected=digest)
+    monkeypatch.setattr(source, "AtlasPairs", functools.partial(source.AtlasPairs, expected=digest))
+    monkeypatch.setenv("ACCELERATE_USE_CPU", "true")
+    inp, out = tmp_path / "tiny", tmp_path / "out"
+    toy().save_pretrained(inp)
+    GPT2LMHeadModel(
+        GPT2Config(
+            vocab_size=6,
+            n_positions=256,
+            n_embd=8,
+            n_layer=1,
+            n_head=1,
+            bos_token_id=0,
+            eos_token_id=0,
+        )
+    ).save_pretrained(inp)
+    cfg = dict(
+        model_id=str(inp),
+        output_dir=str(out),
+        atlas=dict(database=str(dataset), index=str(index), train_limit=2, validation_limit=1),
+        lr=0.001,
+        epochs=1,
+        batch_size=2,
+        grad_accum=1,
+        max_length=256,
+        lora=dict(targets=["c_attn"], rank=2, alpha=4),
+        gradient_checkpointing=True,
+        local_files_only=True,
+    )
+    with pytest.raises(ValueError):
+        training_sets(dict(cfg, train_file="unused.jsonl"))
+    with pytest.raises(ValueError):
+        training_sets(dict(cfg, atlas=dict(cfg["atlas"], test_limit=100)))
+    config = tmp_path / "sft.yaml"
+    config.write_text(yaml.safe_dump(cfg))
+    monkeypatch.setattr(sys, "argv", ["train_sft", "--config", str(config)])
+    main()
+    assert (out / "adapter_model.safetensors").is_file()
+    state = json.loads((out / "checkpoint-1/trainer_state.json").read_text())
+    assert any(row.get("eval_loss", 0) > 0 for row in state["log_history"])

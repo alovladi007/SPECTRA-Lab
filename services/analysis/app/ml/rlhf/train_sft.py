@@ -45,20 +45,79 @@ class Pairs(Dataset):
         return json.loads(self.stream.readline())
 
 
+def training_sets(cfg):
+    """Reserve the chemical-system test partition for independent evaluation."""
+    if "atlas" in cfg:
+        from app.ml.rlhf.atlas_pairs import AtlasPairs
+
+        if "train_file" in cfg or "val_file" in cfg:
+            raise ValueError("Choose either atlas or file inputs")
+        src = cfg["atlas"].copy()
+        mode = src.pop("mode", "individual")
+        if mode == "contrast":
+            from app.ml.rlhf.contrast import Contrasts
+
+            reader = Contrasts
+        elif mode == "individual":
+            reader = AtlasPairs
+        else:
+            raise ValueError("Unsupported evidence mode")
+        if set(src) - {"database", "index", "train_limit", "validation_limit"}:
+            raise ValueError("Unsupported atlas selection")
+        train = reader(src["database"], src["index"], "train", limit=src.get("train_limit"))
+        validation = reader(
+            src["database"],
+            src["index"],
+            "validation",
+            limit=src.get("validation_limit"),
+            verified=True,
+        )
+        return train, validation
+    if os.path.samefile(cfg["train_file"], cfg["val_file"]):
+        raise ValueError("Use separate training and validation data")
+    return Pairs(cfg["train_file"]), Pairs(cfg["val_file"])
+
+
+def adapt(model, cfg):
+    if not cfg.get("lora"):
+        return model
+    from peft import LoraConfig, get_peft_model
+
+    settings = cfg["lora"]
+    return get_peft_model(
+        model,
+        LoraConfig(
+            task_type="CAUSAL_LM",
+            r=settings["rank"],
+            lora_alpha=settings["alpha"],
+            lora_dropout=settings.get("dropout", 0.0),
+            target_modules=settings["targets"],
+            bias="none",
+            revision=cfg.get("revision"),
+        ),
+    )
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", type=str, required=True)
     args = ap.parse_args()
     with open(args.config) as config:
         cfg = yaml.safe_load(config)
-    if os.path.samefile(cfg["train_file"], cfg["val_file"]):
-        raise ValueError("Use separate training and validation data")
-    train = Pairs(cfg["train_file"])
-    validation = Pairs(cfg["val_file"])
+    train, validation = training_sets(cfg)
+    if cfg.get("deepspeed") and cfg.get("fsdp"):
+        raise ValueError("Select a single distributed backend")
+    if cfg.get("packing"):
+        raise ValueError("Packed examples are not supported by the response mask")
 
     log_section("SFT")
     model_id = cfg["model_id"]
-    tok = AutoTokenizer.from_pretrained(model_id, use_fast=True)
+    load = dict(
+        revision=cfg.get("revision"),
+        local_files_only=cfg.get("local_files_only", False),
+        trust_remote_code=False,
+    )
+    tok = AutoTokenizer.from_pretrained(model_id, use_fast=True, **load)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
 
@@ -72,6 +131,14 @@ def main():
     training_args = TrainingArguments(
         output_dir=cfg["output_dir"],
         per_device_train_batch_size=cfg["batch_size"],
+        per_device_eval_batch_size=cfg.get("eval_batch_size", cfg["batch_size"]),
+        prediction_loss_only=True,
+        gradient_checkpointing=cfg.get("gradient_checkpointing", False),
+        gradient_checkpointing_kwargs=(
+            {"use_reentrant": False} if cfg.get("gradient_checkpointing") else None
+        ),
+        bf16=cfg.get("bf16", False),
+        seed=cfg.get("seed", 42),
         gradient_accumulation_steps=cfg["grad_accum"],
         learning_rate=cfg["lr"],
         num_train_epochs=cfg["epochs"],
@@ -86,7 +153,17 @@ def main():
     )
 
     # Initialize TrainingArguments before loading weights so ZeRO-3 can partition them.
-    model = AutoModelForCausalLM.from_pretrained(model_id, use_safetensors=True)
+    if cfg.get("bf16"):
+        import torch
+
+        load["torch_dtype"] = torch.bfloat16
+    model = AutoModelForCausalLM.from_pretrained(model_id, use_safetensors=True, **load)
+    if cfg.get("gradient_checkpointing"):
+        model.config.use_cache = False
+    from transformers import set_seed
+
+    set_seed(training_args.seed)
+    model = adapt(model, cfg)
     trainer = Trainer(
         model=model,
         args=training_args,
@@ -95,7 +172,7 @@ def main():
         processing_class=tok,
         data_collator=lambda ex: sft_collate(ex, tok, cfg["max_length"]),
     )
-    trainer.train()
+    trainer.train(resume_from_checkpoint=cfg.get("resume_from_checkpoint"))
     trainer.save_model(cfg["output_dir"])
     info(f"Saved SFT policy to {cfg['output_dir']}")
 

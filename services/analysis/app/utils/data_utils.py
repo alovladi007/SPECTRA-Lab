@@ -34,7 +34,8 @@ def sft_collate(examples, tokenizer, max_length=2048):
             raise ValueError("The prompt must leave room for response tokens")
         if eos is not None and answer[-1] != eos:
             answer.append(eos)
-        answer = answer[: max_length - len(context)]
+        if len(answer) + len(context) > max_length:
+            raise ValueError("Increase max_length to keep the complete response and EOS")
         rows.append((context, answer))
 
     width = max(len(c) + len(a) for c, a in rows)

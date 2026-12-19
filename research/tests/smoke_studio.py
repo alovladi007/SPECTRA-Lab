@@ -257,6 +257,11 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_role("button", name="Training frequency").click()
     weights = json.loads(download("Export group scores"))
     assert weights["method"] == "empirical" and len(weights["scores"]) == 227
+    studio.get_by_role("button", name="Hide a value").click()
+    studio.get_by_role("button", name="Answer unknown").click()
+    assert "Correct. A required value was withheld." in studio.inner_text()
+    cases = json.loads(download("Export three questions"))["cases"]
+    assert len(cases) == 3 and all(set(v) == {"prompt", "source"} for v in cases)
     go("Hypotheses", "Substitution hypotheses")
     assert "Direct" in download("Export POSCAR")
     assert len(json.loads(download("Export calculation"))["boundary"][0]["grid"]) == 8
@@ -342,16 +347,27 @@ def exercise(browser, url, user=None, tokens=None):
     local = json.loads(download("Export SEM analysis"))
     assert local["input"] == {"local": "local.bmp"} and local["pixel_nm"] == 6.5
     go("SKY130", "SKY130 terminal measurements")
+    geometry = json.loads(download("Export geometry test"))
+    assert geometry["study"]["overall"]["n"] == 452
+    assert geometry["example"]["gain"] > 0
+    studio.get_by_role("button", name="Open native-device failure").click()
+    studio.get_by_text("Error multiplied by", exact=False).first.wait_for()
+    assert json.loads(download("Export geometry test"))["example"]["gain"] < -1000
+    studio.get_by_role("button", name="Open missed failure").click()
+    studio.get_by_text("Zero-body check · Passed").wait_for()
+    missed = json.loads(download("Export geometry test"))["example"]
+    assert missed["before"]["gain"] > 0 and missed["gain"] < -10
+    studio.get_by_role("button", name="Open positive example").click()
     first_pair = json.loads(download("Export terminal analysis"))
     assert len(first_pair["source"]["sha256"]) == 2 and first_pair["analysis"]["prediction"]
-    select = studio.get_by_role("combobox",name="Device pair")
+    select = studio.get_by_role("combobox", name="Device pair")
     if tokens:
         assert select.locator("option").count() == 519
         select.select_option("517")
         studio.get_by_role("heading", name="Measurement pair").wait_for()
         studio.get_by_role("heading", name="pfet_", exact=False).first.wait_for()
     else:
-        assert select.locator("option").count() == 5
+        assert select.locator("option").count() == 7
         select.select_option("172")
     other = json.loads(download("Export terminal analysis"))
     assert first_pair["source"]["sha256"] != other["source"]["sha256"]
@@ -367,7 +383,7 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_role("heading", name="Local IC-CAP pair", exact=True).wait_for()
     actual = json.loads(download("Export terminal analysis"))
     assert actual["intersections"] == other["intersections"]
-    studio.get_by_role("combobox",name="Drain sweep").select_option("1")
+    studio.get_by_role("combobox", name="Drain sweep").select_option("1")
     assert json.loads(download("Export terminal analysis"))["selected"] == 1
     go("Evidence", "Research evidence")
     studio.get_by_role("searchbox").fill("GMIN")

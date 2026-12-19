@@ -49,6 +49,7 @@ case "$stage" in
     fi
     git -C "$root/sky130" checkout --detach 1f7214f2f81a0629303947a07e1ec00a28ae8a33
     python -m research.sky130 "$root/sky130"
+    python -m research.sweep_transfer benchmark
     node --experimental-strip-types research/tests/test_sky.mjs
     ;;
   sem)
@@ -60,9 +61,18 @@ case "$stage" in
     python -m research.opxrd_cells "$root" --collect
     node --experimental-strip-types research/opxrd_bench.mjs "$root"
     ;;
+  instructions)
+    python -m app.ml.rlhf.atlas_pairs "$root/pbe/alexandria.sqlite" "$root/atlas-index"
+    python -m research.atlas_qa "$root/pbe/alexandria.sqlite" "$root/atlas-index"
+    ;;
+    # The paired challenge uses its own versioned index.
+  contrast)
+    python -m app.ml.rlhf.contrast "$root/pbe/alexandria.sqlite" "$root/contrast-index"
+    python -m research.compare_units "$root/pbe/alexandria.sqlite" "$root/contrast-index" --split test --release
+    ;;
   topics)
     python -m research.weights "$root/base-medium" 1.5B
-    python -m research.topics "$root/base-medium" "$root/fitted-topics"
+    python -m research.topics "$root/base-medium" "$root/fitted-topics" --compact
     python -m research.topics "$root/base-medium" "$root/fitted-topics" --publish
     python -m research.topic_release
     ;;

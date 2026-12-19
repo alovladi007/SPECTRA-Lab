@@ -1,0 +1,789 @@
+{
+  "format": 2,
+  "release": "Alexandria PBE 2025.07.02",
+  "database_sha256": "9f5162b5b425baccf3685c5f4b9fe907509a5bd7df60ab3d89cccf289bc55f2c",
+  "partitions": {
+    "test": {
+      "n": 582318,
+      "groups": 291159,
+      "examples": 873477,
+      "properties": {
+        "energy above hull": 107641,
+        "fundamental gap": 15288,
+        "direct gap": 95267,
+        "formation energy": 72963
+      },
+      "excluded": 1,
+      "sha256": "91b57408b4a0f8d512d4fd6d8ba0dff2cae12cf9f754a64f0ee85e280efb6d57"
+    },
+    "validation": {
+      "n": 582466,
+      "groups": 291233,
+      "examples": 873699,
+      "properties": {
+        "direct gap": 95517,
+        "energy above hull": 107718,
+        "formation energy": 72892,
+        "fundamental gap": 15106
+      },
+      "excluded": 0,
+      "sha256": "9a6a5a1ed007f630b0b0e056d89a459746ca138b226ec71c4555b31403563de4"
+    },
+    "train": {
+      "n": 4613128,
+      "groups": 2306564,
+      "examples": 6919692,
+      "properties": {
+        "direct gap": 755071,
+        "energy above hull": 852481,
+        "formation energy": 577663,
+        "fundamental gap": 121349
+      },
+      "excluded": 1,
+      "sha256": "0e75a3a1933d6631226c17138dd44439cd57232dbd684c0b523f5566a7d9ce3d"
+    }
+  },
+  "examples": [
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003983371\",\"formula\":\"La2SbOs\",\"value\":\"0.0432\",\"unit\":\"eV\"},{\"id\":\"agm036044222\",\"formula\":\"U2MnCoN4\",\"value\":\"0.2000\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm003983371\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm003983371",
+            "shard": 0,
+            "ordinal": 58
+          },
+          {
+            "id": "agm036044222",
+            "shard": 0,
+            "ordinal": 63
+          }
+        ],
+        "task": "direct gap",
+        "view": 0,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm036044222\",\"formula\":\"U2MnCoN4\",\"value\":\"0.0002\",\"unit\":\"eV\"},{\"id\":\"agm003983371\",\"formula\":\"La2SbOs\",\"value\":\"43.2000\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm036044222\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm036044222",
+            "shard": 0,
+            "ordinal": 63
+          },
+          {
+            "id": "agm003983371",
+            "shard": 0,
+            "ordinal": 58
+          }
+        ],
+        "task": "direct gap",
+        "view": 1,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003983371\",\"formula\":\"La2SbOs\",\"value\":null,\"unit\":\"eV\"},{\"id\":\"agm036044222\",\"formula\":\"U2MnCoN4\",\"value\":\"0.2000\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm003983371\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm003983371",
+            "shard": 0,
+            "ordinal": 58
+          },
+          {
+            "id": "agm036044222",
+            "shard": 0,
+            "ordinal": 63
+          }
+        ],
+        "task": "direct gap",
+        "view": 2,
+        "split": "test"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm002510391\",\"formula\":\"Li3CaPt\",\"value\":\"223.92173000\",\"unit\":\"meV/atom\"},{\"id\":\"agm102154429\",\"formula\":\"Li2YbTl3\",\"value\":\"0.13812082\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm002510391\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm002510391",
+            "shard": 0,
+            "ordinal": 1
+          },
+          {
+            "id": "agm102154429",
+            "shard": 0,
+            "ordinal": 19
+          }
+        ],
+        "task": "energy above hull",
+        "view": 0,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm102154429\",\"formula\":\"Li2YbTl3\",\"value\":\"138.12082000\",\"unit\":\"meV/atom\"},{\"id\":\"agm002510391\",\"formula\":\"Li3CaPt\",\"value\":\"0.22392173\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm102154429\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm102154429",
+            "shard": 0,
+            "ordinal": 19
+          },
+          {
+            "id": "agm002510391",
+            "shard": 0,
+            "ordinal": 1
+          }
+        ],
+        "task": "energy above hull",
+        "view": 1,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm102154429\",\"formula\":\"Li2YbTl3\",\"value\":null,\"unit\":\"meV/atom\"},{\"id\":\"agm002510391\",\"formula\":\"Li3CaPt\",\"value\":\"0.22392173\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm102154429\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm102154429",
+            "shard": 0,
+            "ordinal": 19
+          },
+          {
+            "id": "agm002510391",
+            "shard": 0,
+            "ordinal": 1
+          }
+        ],
+        "task": "energy above hull",
+        "view": 2,
+        "split": "test"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003787942\",\"formula\":\"AlSiMo\",\"value\":\"0.14929935\",\"unit\":\"eV/atom\"},{\"id\":\"agm002979616\",\"formula\":\"Ag(SnGe)2\",\"value\":\"257.72348000\",\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm003787942\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm003787942",
+            "shard": 0,
+            "ordinal": 113
+          },
+          {
+            "id": "agm002979616",
+            "shard": 0,
+            "ordinal": 136
+          }
+        ],
+        "task": "formation energy",
+        "view": 0,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm002979616\",\"formula\":\"Ag(SnGe)2\",\"value\":\"0.25772348\",\"unit\":\"eV/atom\"},{\"id\":\"agm003787942\",\"formula\":\"AlSiMo\",\"value\":\"149.29935000\",\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm002979616\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm002979616",
+            "shard": 0,
+            "ordinal": 136
+          },
+          {
+            "id": "agm003787942",
+            "shard": 0,
+            "ordinal": 113
+          }
+        ],
+        "task": "formation energy",
+        "view": 1,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003787942\",\"formula\":\"AlSiMo\",\"value\":null,\"unit\":\"eV/atom\"},{\"id\":\"agm002979616\",\"formula\":\"Ag(SnGe)2\",\"value\":\"257.72348000\",\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm003787942\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm003787942",
+            "shard": 0,
+            "ordinal": 113
+          },
+          {
+            "id": "agm002979616",
+            "shard": 0,
+            "ordinal": 136
+          }
+        ],
+        "task": "formation energy",
+        "view": 2,
+        "split": "test"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004935260\",\"formula\":\"NaSr2ReO6\",\"value\":\"2.1701\",\"unit\":\"eV\"},{\"id\":\"agm004500551\",\"formula\":\"Tb2Mg(Zn4Cu)3\",\"value\":\"0.0\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm004935260\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm004935260",
+            "shard": 0,
+            "ordinal": 37
+          },
+          {
+            "id": "agm004500551",
+            "shard": 0,
+            "ordinal": 44
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 0,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004500551\",\"formula\":\"Tb2Mg(Zn4Cu)3\",\"value\":\"0.0\",\"unit\":\"eV\"},{\"id\":\"agm004935260\",\"formula\":\"NaSr2ReO6\",\"value\":\"2170.1000\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm004500551\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm004500551",
+            "shard": 0,
+            "ordinal": 44
+          },
+          {
+            "id": "agm004935260",
+            "shard": 0,
+            "ordinal": 37
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 1,
+        "split": "test"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004935260\",\"formula\":\"NaSr2ReO6\",\"value\":\"2.1701\",\"unit\":\"eV\"},{\"id\":\"agm004500551\",\"formula\":\"Tb2Mg(Zn4Cu)3\",\"value\":null,\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm004935260\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm004935260",
+            "shard": 0,
+            "ordinal": 37
+          },
+          {
+            "id": "agm004500551",
+            "shard": 0,
+            "ordinal": 44
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 2,
+        "split": "test"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm005737469\",\"formula\":\"Sr(Cd5Rh)2\",\"value\":\"35.4000\",\"unit\":\"meV\"},{\"id\":\"agm004513860\",\"formula\":\"Nd2TiGa4Pt3\",\"value\":\"0.0\",\"unit\":\"eV\"}]",
+        "response": "{\"id\":\"agm005737469\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm005737469",
+            "shard": 0,
+            "ordinal": 0
+          },
+          {
+            "id": "agm004513860",
+            "shard": 0,
+            "ordinal": 2
+          }
+        ],
+        "task": "direct gap",
+        "view": 0,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004513860\",\"formula\":\"Nd2TiGa4Pt3\",\"value\":\"0.0\",\"unit\":\"meV\"},{\"id\":\"agm005737469\",\"formula\":\"Sr(Cd5Rh)2\",\"value\":\"0.0354\",\"unit\":\"eV\"}]",
+        "response": "{\"id\":\"agm004513860\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm004513860",
+            "shard": 0,
+            "ordinal": 2
+          },
+          {
+            "id": "agm005737469",
+            "shard": 0,
+            "ordinal": 0
+          }
+        ],
+        "task": "direct gap",
+        "view": 1,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm005737469\",\"formula\":\"Sr(Cd5Rh)2\",\"value\":\"35.4000\",\"unit\":\"meV\"},{\"id\":\"agm004513860\",\"formula\":\"Nd2TiGa4Pt3\",\"value\":null,\"unit\":\"eV\"}]",
+        "response": "{\"id\":\"agm005737469\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm005737469",
+            "shard": 0,
+            "ordinal": 0
+          },
+          {
+            "id": "agm004513860",
+            "shard": 0,
+            "ordinal": 2
+          }
+        ],
+        "task": "direct gap",
+        "view": 2,
+        "split": "train"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003886200\",\"formula\":\"SrMnBr2\",\"value\":\"0.9388511\",\"unit\":\"eV/atom\"},{\"id\":\"agm034649907\",\"formula\":\"Na2Tb3SmSe6\",\"value\":\"6.2209666000\",\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm003886200\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm003886200",
+            "shard": 0,
+            "ordinal": 3
+          },
+          {
+            "id": "agm034649907",
+            "shard": 0,
+            "ordinal": 4
+          }
+        ],
+        "task": "energy above hull",
+        "view": 0,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm034649907\",\"formula\":\"Na2Tb3SmSe6\",\"value\":\"0.0062209666\",\"unit\":\"eV/atom\"},{\"id\":\"agm003886200\",\"formula\":\"SrMnBr2\",\"value\":\"938.8511000\",\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm034649907\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm034649907",
+            "shard": 0,
+            "ordinal": 4
+          },
+          {
+            "id": "agm003886200",
+            "shard": 0,
+            "ordinal": 3
+          }
+        ],
+        "task": "energy above hull",
+        "view": 1,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm034649907\",\"formula\":\"Na2Tb3SmSe6\",\"value\":\"0.0062209666\",\"unit\":\"eV/atom\"},{\"id\":\"agm003886200\",\"formula\":\"SrMnBr2\",\"value\":null,\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm034649907\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm034649907",
+            "shard": 0,
+            "ordinal": 4
+          },
+          {
+            "id": "agm003886200",
+            "shard": 0,
+            "ordinal": 3
+          }
+        ],
+        "task": "energy above hull",
+        "view": 2,
+        "split": "train"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004824919\",\"formula\":\"Er4Bi2PbSe\",\"value\":\"-924.3743000\",\"unit\":\"meV/atom\"},{\"id\":\"agm025260686\",\"formula\":\"Pm2Nd2SmDy2\",\"value\":\"0.017824708\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm004824919\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm004824919",
+            "shard": 0,
+            "ordinal": 7
+          },
+          {
+            "id": "agm025260686",
+            "shard": 0,
+            "ordinal": 9
+          }
+        ],
+        "task": "formation energy",
+        "view": 0,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm025260686\",\"formula\":\"Pm2Nd2SmDy2\",\"value\":\"17.824708000\",\"unit\":\"meV/atom\"},{\"id\":\"agm004824919\",\"formula\":\"Er4Bi2PbSe\",\"value\":\"-0.9243743\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm025260686\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm025260686",
+            "shard": 0,
+            "ordinal": 9
+          },
+          {
+            "id": "agm004824919",
+            "shard": 0,
+            "ordinal": 7
+          }
+        ],
+        "task": "formation energy",
+        "view": 1,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm025260686\",\"formula\":\"Pm2Nd2SmDy2\",\"value\":null,\"unit\":\"meV/atom\"},{\"id\":\"agm004824919\",\"formula\":\"Er4Bi2PbSe\",\"value\":\"-0.9243743\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm025260686\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm025260686",
+            "shard": 0,
+            "ordinal": 9
+          },
+          {
+            "id": "agm004824919",
+            "shard": 0,
+            "ordinal": 7
+          }
+        ],
+        "task": "formation energy",
+        "view": 2,
+        "split": "train"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003840839\",\"formula\":\"AsAuBr2\",\"value\":\"965.1000\",\"unit\":\"meV\"},{\"id\":\"agm001806489\",\"formula\":\"SbTe2OsF\",\"value\":\"0.0\",\"unit\":\"eV\"}]",
+        "response": "{\"id\":\"agm003840839\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm003840839",
+            "shard": 0,
+            "ordinal": 69
+          },
+          {
+            "id": "agm001806489",
+            "shard": 0,
+            "ordinal": 70
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 0,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm001806489\",\"formula\":\"SbTe2OsF\",\"value\":\"0.0\",\"unit\":\"meV\"},{\"id\":\"agm003840839\",\"formula\":\"AsAuBr2\",\"value\":\"0.9651\",\"unit\":\"eV\"}]",
+        "response": "{\"id\":\"agm001806489\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm001806489",
+            "shard": 0,
+            "ordinal": 70
+          },
+          {
+            "id": "agm003840839",
+            "shard": 0,
+            "ordinal": 69
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 1,
+        "split": "train"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003840839\",\"formula\":\"AsAuBr2\",\"value\":\"965.1000\",\"unit\":\"meV\"},{\"id\":\"agm001806489\",\"formula\":\"SbTe2OsF\",\"value\":null,\"unit\":\"eV\"}]",
+        "response": "{\"id\":\"agm003840839\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm003840839",
+            "shard": 0,
+            "ordinal": 69
+          },
+          {
+            "id": "agm001806489",
+            "shard": 0,
+            "ordinal": 70
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 2,
+        "split": "train"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm007306622\",\"formula\":\"PrMn(H4Pd)2\",\"value\":\"0.0096\",\"unit\":\"eV\"},{\"id\":\"agm003675566\",\"formula\":\"Ac6SiPb5\",\"value\":\"14.000\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm007306622\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm007306622",
+            "shard": 0,
+            "ordinal": 8
+          },
+          {
+            "id": "agm003675566",
+            "shard": 0,
+            "ordinal": 13
+          }
+        ],
+        "task": "direct gap",
+        "view": 0,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003675566\",\"formula\":\"Ac6SiPb5\",\"value\":\"0.014\",\"unit\":\"eV\"},{\"id\":\"agm007306622\",\"formula\":\"PrMn(H4Pd)2\",\"value\":\"9.6000\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm003675566\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm003675566",
+            "shard": 0,
+            "ordinal": 13
+          },
+          {
+            "id": "agm007306622",
+            "shard": 0,
+            "ordinal": 8
+          }
+        ],
+        "task": "direct gap",
+        "view": 1,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s direct gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003675566\",\"formula\":\"Ac6SiPb5\",\"value\":\"0.014\",\"unit\":\"eV\"},{\"id\":\"agm007306622\",\"formula\":\"PrMn(H4Pd)2\",\"value\":null,\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm003675566\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm003675566",
+            "shard": 0,
+            "ordinal": 13
+          },
+          {
+            "id": "agm007306622",
+            "shard": 0,
+            "ordinal": 8
+          }
+        ],
+        "task": "direct gap",
+        "view": 2,
+        "split": "validation"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm002008433\",\"formula\":\"PaBeBi2\",\"value\":\"771.87765000\",\"unit\":\"meV/atom\"},{\"id\":\"agm005666897\",\"formula\":\"Mg2Zn3Pt4\",\"value\":\"0.04857843\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm002008433\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm002008433",
+            "shard": 0,
+            "ordinal": 42
+          },
+          {
+            "id": "agm005666897",
+            "shard": 0,
+            "ordinal": 49
+          }
+        ],
+        "task": "energy above hull",
+        "view": 0,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm005666897\",\"formula\":\"Mg2Zn3Pt4\",\"value\":\"48.57843000\",\"unit\":\"meV/atom\"},{\"id\":\"agm002008433\",\"formula\":\"PaBeBi2\",\"value\":\"0.77187765\",\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm005666897\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm005666897",
+            "shard": 0,
+            "ordinal": 49
+          },
+          {
+            "id": "agm002008433",
+            "shard": 0,
+            "ordinal": 42
+          }
+        ],
+        "task": "energy above hull",
+        "view": 1,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s energy above hull strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm005666897\",\"formula\":\"Mg2Zn3Pt4\",\"value\":\"48.57843000\",\"unit\":\"meV/atom\"},{\"id\":\"agm002008433\",\"formula\":\"PaBeBi2\",\"value\":null,\"unit\":\"eV/atom\"}]",
+        "response": "{\"id\":\"agm005666897\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm005666897",
+            "shard": 0,
+            "ordinal": 49
+          },
+          {
+            "id": "agm002008433",
+            "shard": 0,
+            "ordinal": 42
+          }
+        ],
+        "task": "energy above hull",
+        "view": 2,
+        "split": "validation"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004094000\",\"formula\":\"CrRh2W\",\"value\":\"0.036133025\",\"unit\":\"eV/atom\"},{\"id\":\"agm004521859\",\"formula\":\"Pm2AlSi3Au4\",\"value\":\"-639.3753000\",\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm004094000\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm004094000",
+            "shard": 0,
+            "ordinal": 67
+          },
+          {
+            "id": "agm004521859",
+            "shard": 0,
+            "ordinal": 72
+          }
+        ],
+        "task": "formation energy",
+        "view": 0,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004521859\",\"formula\":\"Pm2AlSi3Au4\",\"value\":\"-0.6393753\",\"unit\":\"eV/atom\"},{\"id\":\"agm004094000\",\"formula\":\"CrRh2W\",\"value\":\"36.133025000\",\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm004521859\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm004521859",
+            "shard": 0,
+            "ordinal": 72
+          },
+          {
+            "id": "agm004094000",
+            "shard": 0,
+            "ordinal": 67
+          }
+        ],
+        "task": "formation energy",
+        "view": 1,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s formation energy strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm004094000\",\"formula\":\"CrRh2W\",\"value\":\"0.036133025\",\"unit\":\"eV/atom\"},{\"id\":\"agm004521859\",\"formula\":\"Pm2AlSi3Au4\",\"value\":null,\"unit\":\"meV/atom\"}]",
+        "response": "{\"id\":\"agm004094000\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm004094000",
+            "shard": 0,
+            "ordinal": 67
+          },
+          {
+            "id": "agm004521859",
+            "shard": 0,
+            "ordinal": 72
+          }
+        ],
+        "task": "formation energy",
+        "view": 2,
+        "split": "validation"
+      }
+    ],
+    [
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003405565\",\"formula\":\"Li2In2Cu\",\"value\":\"0.0\",\"unit\":\"eV\"},{\"id\":\"agm005054930\",\"formula\":\"KZnAgCl4\",\"value\":\"3002.2000\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm003405565\",\"decision\":\"no\"}",
+        "source": [
+          {
+            "id": "agm003405565",
+            "shard": 0,
+            "ordinal": 789
+          },
+          {
+            "id": "agm005054930",
+            "shard": 0,
+            "ordinal": 816
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 0,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm005054930\",\"formula\":\"KZnAgCl4\",\"value\":\"3.0022\",\"unit\":\"eV\"},{\"id\":\"agm003405565\",\"formula\":\"Li2In2Cu\",\"value\":\"0.0\",\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm005054930\",\"decision\":\"yes\"}",
+        "source": [
+          {
+            "id": "agm005054930",
+            "shard": 0,
+            "ordinal": 816
+          },
+          {
+            "id": "agm003405565",
+            "shard": 0,
+            "ordinal": 789
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 1,
+        "split": "validation"
+      },
+      {
+        "prompt": "Alexandria PBE 2025.07.02. Is the first record\u2019s fundamental gap strictly greater than the second\u2019s? Convert units first. Return JSON with \"id\" copied from the first record and \"decision\" set to \"yes\", \"no\" or \"unknown\" if a required value is null.\n[{\"id\":\"agm003405565\",\"formula\":\"Li2In2Cu\",\"value\":\"0.0\",\"unit\":\"eV\"},{\"id\":\"agm005054930\",\"formula\":\"KZnAgCl4\",\"value\":null,\"unit\":\"meV\"}]",
+        "response": "{\"id\":\"agm003405565\",\"decision\":\"unknown\"}",
+        "source": [
+          {
+            "id": "agm003405565",
+            "shard": 0,
+            "ordinal": 789
+          },
+          {
+            "id": "agm005054930",
+            "shard": 0,
+            "ordinal": 816
+          }
+        ],
+        "task": "fundamental gap",
+        "view": 2,
+        "split": "validation"
+      }
+    ]
+  ],
+  "control": {
+    "split": "test",
+    "method": "raw digits without conversion",
+    "prompt_sha256": "8ad6c01af6a1d75aef1387700a1bc0db3e8e5cbe6c568a10ea1ca89cc3e41f09",
+    "groups": 291159,
+    "complete": 120543,
+    "reversed_correct": 120543,
+    "masked_correct": 291159,
+    "n": 873477,
+    "correct": 702861,
+    "errors": {
+      "wrong_decision": 170616
+    },
+    "verified": 873477,
+    "fields": {
+      "energy above hull": {
+        "n": 322923,
+        "correct": 221478
+      },
+      "fundamental gap": {
+        "n": 45864,
+        "correct": 44987
+      },
+      "direct gap": {
+        "n": 285801,
+        "correct": 256745
+      },
+      "formation energy": {
+        "n": 218889,
+        "correct": 179651
+      }
+    }
+  }
+}

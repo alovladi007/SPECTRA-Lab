@@ -1,3 +1,4 @@
+import { transferTrace } from '../../apps/web/src/app/dashboard/research/skyModel.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -12,6 +13,7 @@ const base = new URL(
   '../../services/analysis/app/research/atlas/',
   import.meta.url,
 )
+const study = JSON.parse(readFileSync(new URL('sky_transfer.json', base)))
 const sky = JSON.parse(readFileSync(new URL('sky.json', base)))
 const proc = spawn('python3', [
   '-c',
@@ -37,6 +39,9 @@ for await (const row of createInterface({ input: proc.stdout })) {
     expected.hashes,
   )
   const record = skyPair([d, g])
+  const reference = study.records.find((x) => Number(x.specimen) === index - 1)
+  if (reference)
+    near(transferTrace(record.output, reference).gain, reference.gain)
   assert.equal(record.points, expected.points)
   assert.equal(record.intersections.length, expected.crossings)
   points += record.points
