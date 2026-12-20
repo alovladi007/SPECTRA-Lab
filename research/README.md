@@ -229,6 +229,16 @@ In **Crystal screen**, open **How the filters affected this collection**. The co
 
 The default close-geometry comparison starts with 4,646 pairs. After geometry, three-gap bounds, both hull checks and the direct gap margin, 537 calculations remain across 527 reduced compositions. The on-hull screen starts with 58,546 PBE calculations and retains 22,435 across 22,425 compositions at the default bounds. Run `node research/tests/test_crystal_selection.mjs` to reproduce selection checks.
 
+To check a page or full portable cohort independently, run the corresponding command from the repository root.
+
+```bash
+python -m research.replay_screen SPECTRA-screen-cohort.json
+python -m research.replay_screen SPECTRA-screen.json
+python -m research.replay_screen SPECTRA-screen.json --db data-local/pbe/alexandria.sqlite
+```
+
+Use the last command for a mounted page. It checks the SQLite file against the pinned release before using a read-only connection. Bundled exports use the local atlas, check the source manifest identifier and recompute the filter audit. Both paths check ordered records, pagination and continuation. This tests reproducibility under the supplied filters. It cannot authenticate the author or prove that the filters, attribution or local source files have never changed.
+
 ### Alternative structures at fixed composition
 
 Group the released Alexandria PBE calculations by their sorted integer element ratios reduced to lowest terms. Display formulas can differ at the same composition. For each group, subtract the lowest reported formation energy per atom from every reported value. This is a within-composition difference. The published energy above hull measures a different quantity involving competing compositions. No phase stability or thermal probability is inferred from the energy window.
