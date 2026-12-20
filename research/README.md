@@ -419,6 +419,27 @@ The first command needs only standard Python and the restored database. It compa
 
 The replay prints average precision, ROC AUC, score drift and the overlap of the top 204 IDs. It preserves the original ordering for ties. An absolute score difference above 0.00001 or a changed top-204 selection causes a nonzero exit. A matching replay measures reproducibility of calculated-gap screening on this cohort. It does not establish experimental accuracy.
 
+#### Trace a change in the screening list
+
+Append `--report PATH` to a control or full replay to save a new JSON file. For example, run the smaller control locally with the restored database and the research Python environment.
+
+```bash
+python -m research.tests.check_screening_replay data-local 0.5B --control-only --report data-local/control-0.5B.json
+```
+
+Choose a fresh path for each run. A completed comparison writes the report before returning a failure for drift. The report includes the test file digest, processor and software versions. Full runs also include the base and adapter digests. Under each predictor, `records` preserves test order, material IDs, chemical systems, labels, scores, one-based ranks and changes in top-204 membership. Look for `entered` and `left` to see which materials switched places. The `changed_budgets` list covers every cutoff where membership differs. One replacement means one incoming and one outgoing record. The hit change is the replay count minus the archived count. Zero hit change can still mean different samples go to the laboratory.
+
+In a [full replay on an Intel Xeon 6975P-C](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50601981902/job/156138833346) with PyTorch 2.16.0+cpu, both character controls reproduced all 2,048 scores exactly. Both neural models failed the strict replay check. The table counts qualifying calculations with a PBE gap of at least 0.5 eV.
+
+| Predictor | Shared IDs out of 204 | Archived hits | Replay hits | Largest absolute score change |
+| --- | ---: | ---: | ---: | ---: |
+| 0.5B base | 165 | 11 | 13 | 0.3125 |
+| 0.5B adapter | 201 | 94 | 93 | 0.5625 |
+| 1.5B base | 150 | 20 | 19 | 0.25 |
+| 1.5B adapter | 199 | 87 | 87 | 0.375 |
+
+An [AMD EPYC 7763 check](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50603214249/job/156142632226) repeated the first 32 small-model prompts with the default oneDNN settings and two requested instruction limits. All three trials showed the same maximum score differences of 0.1875 for the base and 0.25 for the adapter. The full follow-up timed out. The cause remains unresolved. Use the archived scores to reproduce the published screening lists and keep fresh inference results separate.
+
 ### Title classification and retrieval bias
 
 The Literature tab shares one reading list between search and the review of 720 archived Qwen adapter decisions. “Analyze full title” replays a paper with a second model running in the browser. Its 12 labels are Crossref retrieval categories. A paper may belong in several areas. Neither classifier reads the full article.
