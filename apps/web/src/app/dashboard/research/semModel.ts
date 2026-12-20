@@ -55,17 +55,31 @@ export function measure(
   margin = 10,
   bright = true,
 ) {
+  if (!Number.isFinite(threshold) || threshold < 0.2 || threshold > 0.8)
+    throw Error('Choose an intensity threshold from 20% to 80%.')
   if (
-    !(threshold >= 0.2 && threshold <= 0.8) ||
+    !Number.isInteger(margin) ||
+    margin < 0 ||
     !Number.isInteger(footer) ||
-    footer < 0 ||
-    scan.height - footer - margin < 60 ||
-    scan.width - 2 * margin < 60
+    footer < 0
   )
+    throw Error('Use nonnegative whole pixels for the margins.')
+  if (
+    !Number.isInteger(scan.height) ||
+    !Number.isInteger(scan.width) ||
+    scan.height !== scan.image.length ||
+    scan.image.some((row) => row.length !== scan.width)
+  )
+    throw Error('Image dimensions do not match the pixel array.')
+  if (scan.height - footer - margin < 60 || scan.width - 2 * margin < 60)
     throw Error('Choose a larger field.')
-  const a = scan.image
-    .slice(margin, scan.height - footer)
-    .map((r) => r.slice(margin, -margin).map((v) => (bright ? v : 255 - v)))
+  const a = scan.image.slice(margin, scan.height - footer).map((r) =>
+    r.slice(margin, scan.width - margin).map((v) => {
+      if (!Number.isFinite(v) || v < 0 || v > 255)
+        throw Error('Use grayscale intensities from 0 to 255.')
+      return bright ? v : 255 - v
+    }),
+  )
   const b = transpose(a)
   const vertical = spread(b.map(avg)) > spread(a.map(avg))
   const field = vertical ? a : b,
