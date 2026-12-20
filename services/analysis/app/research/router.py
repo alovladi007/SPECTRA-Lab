@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import hashlib
+import math
 import zipfile
 import os
 import re
@@ -16,7 +17,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from services.shared.db.deps import get_current_user
 
@@ -190,6 +191,23 @@ class Screen(BaseModel):
     limit: int = Field(default=50, ge=1, le=200)
     offset: int = Field(default=0, ge=0, le=10000)
 
+    @field_validator(
+        "gap_min",
+        "gap_max",
+        "max_hull",
+        "direct_margin",
+        "space_group",
+        "limit",
+        "offset",
+        mode="before",
+    )
+    @classmethod
+    def reject_boolean(cls, value):
+        # Pydantic would otherwise turn JSON true into 1 eV or space group 1.
+        if isinstance(value, bool):
+            raise ValueError("Use a numeric screen setting")
+        return value
+
     @model_validator(mode="after")
     def bounds(self):
         if self.gap_max < self.gap_min:
@@ -216,6 +234,8 @@ def query(sql, params):
 def sourced_rows(sql, params):
     """Keep the mounted index's own shard provenance on each exported calculation."""
     rows = query(sql, params)
+    positions = set()
+    identifiers = set()
     for row in rows:
         total = row.pop("source_count")
         if (
@@ -223,11 +243,29 @@ def sourced_rows(sql, params):
             or not row["file"]
             or not isinstance(row["sha256"], str)
             or not re.fullmatch("[0-9a-f]{64}", row["sha256"])
+            or type(row["shard"]) is not int
+            or row["shard"] < 0
             or type(total) is not int
             or type(row["ordinal"]) is not int
             or not 0 <= row["ordinal"] < total
         ):
             raise HTTPException(503, "Incomplete Alexandria source metadata")
+        location = row["shard"], row["ordinal"]
+        if (
+            not isinstance(row["id"], str)
+            or not row["id"]
+            or row["id"] in identifiers
+            or location in positions
+        ):
+            raise HTTPException(503, "Ambiguous Alexandria calculation or source position")
+        identifiers.add(row["id"])
+        positions.add(location)
+        # Missing values in the original release are legitimate. Non-numeric
+        # or infinite data must not reach JSON serialization or a Studio fit.
+        for field in ("gap", "direct", "hull", "formation", "volume"):
+            v = row.get(field)
+            if v is not None and (type(v) not in (float, int) or not math.isfinite(v)):
+                raise HTTPException(503, "Invalid Alexandria numeric value")
     return rows
 
 
