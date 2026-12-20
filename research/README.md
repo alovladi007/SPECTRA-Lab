@@ -85,6 +85,7 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
 | catalog | index | Fetch JARVIS and SECOM, audit, solve hulls, build the 2D and yield sets, verify matched geometries |
+| sky-guard | bundled SKY130 pairs and original held-out study | Estimate agreement across other layouts and replay amplitude limits |
 | symmetry | restored SQLite index and ensemble | Train the relative symmetry ranker and resample chemical systems |
 | ensemble | catalog | Fit three networks, export to the browser, evaluate by chemical system, propose substitutions |
 | candidates | ensemble | Retrieve selected parents, relax two starts, compute Γ and eight-point phonon screens |
@@ -148,6 +149,14 @@ The full archive is in `services/analysis/app/research/atlas/sky130.zip`. It con
 The default profile removes two rows at each end. Each terminal is projected off a constant, a line and a quadratic independently. For N retained samples, the dominant bin maximizes squared Fourier magnitude over integers 1 through floor(N/2). Reported shares divide by the sum over these positive bins. They are descriptive and carry no sample-clock calibration. The null experiment permutes file IDs within exact strata while keeping gate and body channels paired. Its sampled permutations include fixed points. The separately reported other-file expectation excludes self-matches.
 
 For the prediction test, detrend each half independently. Divide each of the two auxiliary first-half residual vectors by its Euclidean norm. Solve ridge regression on the two resulting columns with a 0.05 diagonal penalty and translate coefficients back to the input units. Evaluate once on the remaining half, retaining its simultaneous auxiliary channels. For cross-bias transfer the two whole sweeps replace the two halves. Control fits take the next file in sorted stratum order with wraparound. The gain is one minus residual error energy divided by drain energy after detrending. This is conditional reconstruction. Sensitivity to shared signals is useful even if the correct physical explanation is unknown. No channel is automatically corrected.
+
+### Transfer failure review
+
+This exploratory replay preserves all 452 eligible SKY130 tests. It fits to the same archive used to design the checks. Withhold the complete target layout, resample the remaining layout medians with replacement 2,048 times, and count how often their coefficients reduce earlier zero-body drain residual energy. Votes are correlated. Some families have only two other layouts available.
+
+The original positive-gain screen retained 385 files, including four severe misses. Requiring unanimity retained 331 and missed the same four. Among those retained, limiting predicted amplitude to the previous drain norm reduced the severe count from four to three. The largest error ratio fell from 136.27 to 11.48. Cases 316, 474 and 486 illustrate why the limit can fail. The measured drain amplitude can collapse between sweeps or the prediction can reverse alignment. A cap is not an error guarantee.
+
+The replay uses second-sweep gate and body readings for the prediction, and zero-body drain data for the scale limit. Second-sweep drain data enter scoring and the original flat-signal exclusion only. If the frozen prediction is P and the observed drain residual is D, the fractional energy reduction at scale a is 2a(D·P)/(D·D) − a²(P·P)/(D·D). The same identity supplies the half-sweep shift control. No correction is applied to raw files. The unchanged pilot protocol remains the independent measurement path.
 
 ### SEM edge and curvature checks
 

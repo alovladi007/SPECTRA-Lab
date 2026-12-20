@@ -59,6 +59,7 @@
     "services/analysis/app/research/atlas/sem_audit.json": "2d2f6687ab04c6f0670885b78e8ecc3452fe1f23bb55e34e8a3d0803c6ecde69",
     "services/analysis/app/research/atlas/sky.json": "2116ae36c3bcdc44351b70c813d09a595d0ac887bb96d0c4c0d2a06052773430",
     "services/analysis/app/research/atlas/sky130.zip": "fe7319e3716adc2b20679384f24d3d64e7b75fae4ae006fefc9d7d388c81d26e",
+    "services/analysis/app/research/atlas/sky_guard.json": "bf453a8e98c1377422f75a823bd28098c69a5f41c7367ae5e16803d41ca70663",
     "services/analysis/app/research/atlas/sky_transfer.json": "0769f97cb4f8f106345bf22dc8241a1d4f0d144fd90dabe0defd55c975ca7e29",
     "services/analysis/app/research/atlas/strata.json": "b0d08dc81186537f0e26f168442d9fd197e2363004e68e537eaf4d66efb0cb31",
     "services/analysis/app/research/atlas/symmetry.json": "eb9dc1fbfc54f21ecccfc7125b1d13e8faf600da18320f0d3fc19d9aa69f53b3",

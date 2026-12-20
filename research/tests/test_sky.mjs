@@ -80,3 +80,34 @@ console.log(
   crossings,
   'exact matches',
 )
+
+import { replayGuard } from '../../apps/web/src/app/dashboard/research/skySensitivity.ts'
+const guard = JSON.parse(readFileSync(new URL('sky_guard.json', base)))
+const before = replayGuard(study, guard, 0, null)
+const strict = replayGuard(study, guard, 100, null)
+const capped = replayGuard(study, guard, 100, 1)
+assert.equal(before.kept, study.diagnostic.passes.n)
+assert.equal(before.improved, study.diagnostic.passes.improved)
+assert.equal(before.severe, 4)
+assert.equal(strict.severe, 4)
+assert.equal(strict.kept, 331)
+assert.equal(capped.severe, 3)
+assert.throws(() => replayGuard(study, guard, 101, 1))
+assert.throws(() => replayGuard(study, guard, 80, -1))
+for (const row of study.records) {
+  const r = before.records.find((v) => v.specimen === row.specimen)
+  assert(Math.abs(r.gain - row.gain) < 1e-8)
+  assert(Math.abs(r.delayedGain - row.roll) < 1e-8)
+}
+for (const r of capped.records) {
+  assert(r.scale * r.amplitude <= 1 + 1e-10)
+  assert(r.scale > 0 && r.scale <= 1)
+  if (r.drainChange > 0)
+    assert(1 - r.gain <= (1 + 1 / r.drainChange) ** 2 + 1e-10)
+}
+console.log(
+  'Zero-body agreement and amplitude cap',
+  before.severe,
+  strict.severe,
+  capped.severe,
+)

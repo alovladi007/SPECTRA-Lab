@@ -1,6 +1,7 @@
 'use client'
 import type { Reports } from './Reported'
 import type { TransferData } from './Transfer'
+import type { Guard } from './skySensitivity'
 import { SkyBench } from './Sky'
 import type { Sky, LayoutTest } from './skyModel'
 import { Sem, SemAudit } from './Sem'
@@ -54,6 +55,7 @@ import './studio.css'
 type Dataset = {
   sky: Sky
   sky_transfer: LayoutTest
+  sky_guard: Guard
   sem: SemAtlas
   sem_audit: SemAudit
   measured: Measurements
@@ -148,7 +150,7 @@ const tabs = [
     need: ['powder', 'powder_validation', 'measured'],
   },
   { label: 'SEM metrology', icon: Microscope, need: ['sem', 'sem_audit'] },
-  { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer'] },
+  { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer', 'sky_guard'] },
 ] as const
 export function Studio({
   fetcher,
@@ -246,6 +248,7 @@ export function Studio({
           {tab === 14 && (
             <SkyBench
               study={data.sky_transfer}
+              guard={data.sky_guard}
               data={data.sky}
               offline={offline}
               fetcher={fetcher}

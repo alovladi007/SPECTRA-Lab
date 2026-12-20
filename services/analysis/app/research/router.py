@@ -49,6 +49,7 @@ Dataset = Literal[
     "sem_audit",
     "sky",
     "sky_transfer",
+    "sky_guard",
     "strata",
     "geometry",
     "proposals",

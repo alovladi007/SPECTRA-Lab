@@ -28,6 +28,7 @@ def test_all_research_endpoints_require_auth(client):
     for path in (
         "/status",
         "/atlas/optics",
+        "/atlas/sky_guard",
         "/atlas/symmetry",
         "/atlas/topics",
         "/atlas/title_router",
@@ -53,6 +54,7 @@ def test_data_catalog_and_missing_index(client):
     assert report["publication_sha256"] == model["source_sha256"]
     assert len(report["decisions"]) == len(model["decisions"]) == 720
     assert len(atlas("portable")) == atlas("population")["portable"]
+    assert len(atlas("sky_guard")["records"]) == 452
     assert len(atlas("optics")["designs"]) == 20
     assert len(atlas("secom")["folds"]) == 4
     assert len(atlas("ensemble")["models"]) == 3

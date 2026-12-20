@@ -10,6 +10,9 @@ case "$stage" in
   index)
     python -m research.alexandria "$root/pbe" --download
     ;;
+  sky-guard)
+    python -m research.sky_guard
+    ;;
   symmetry)
     python -m research.blind "$root/symmetry" --index "$root/pbe/alexandria.sqlite"
     python -m research.symmetry_rank "$root/symmetry"

@@ -374,6 +374,10 @@ def exercise(browser, url, user=None, tokens=None):
     geometry = json.loads(download("Export geometry test"))
     assert geometry["study"]["overall"]["n"] == 452
     assert geometry["example"]["gain"] > 0
+    sensitivity = json.loads(download("Export transfer sensitivity"))
+    assert len(sensitivity["visibleMatches"]) == 4 and sensitivity["severe"] == 3
+    studio.get_by_role("combobox", name="Predicted amplitude cap").select_option("0")
+    assert json.loads(download("Export transfer sensitivity"))["severe"] == 4
     studio.get_by_role("button", name="Open native-device failure").click()
     studio.get_by_text("Error multiplied by", exact=False).first.wait_for()
     assert json.loads(download("Export geometry test"))["example"]["gain"] < -1000
