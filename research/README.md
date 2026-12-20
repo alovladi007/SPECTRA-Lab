@@ -84,6 +84,8 @@ export ALEXANDRIA_HOST_FILE="$PWD/data-local/pbe/alexandria.sqlite"
 docker compose -f docker-compose.yml -f research/compose.index.yml up -d --build
 ```
 
+The signed-in Studio enables the full-index collection after the service opens SQLite read-only, checks the projection columns, matches the ordered metadata for all 58 source shards and counts 5,777,914 rows. A missing configuration keeps portable mode available. An invalid mount returns HTTP 503 on the status check and Studio displays a notice. The service caches successful checks by file identity and timestamps. This is a coverage check. Use `python -m research.verify --db PATH` for the full release integrity and row projection checks.
+
 Mounted screen, record and family responses carry the archive filename, SHA-256, shard and zero-based ordinal from the mounted index. Missing source metadata, malformed digests or out-of-range positions return HTTP 503 so a partial family cannot be mistaken for a complete one. The service checks metadata consistency. Run the release verifier to check the actual database. Full-index exports retain each row’s source fields and avoid attributing a locally mounted index to the portable manifest.
 
 To test the authenticated service without starting Next.js, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite` in the analysis environment. It uses a temporary local viewer, checks anonymous and refresh-token rejection, and reconciles two result pages and sampled families to the repository source manifest.
@@ -94,7 +96,7 @@ For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path bef
 
 | Method | Research path | Purpose |
 | --- | --- | --- |
-| GET | `/status` | Whether a database file is configured and present |
+| GET | `/status` | Whether the mounted index matches the release catalog and row count |
 | GET | `/atlas/{key}` | Fetch a named artifact from the allowlist |
 | POST | `/screen` | Bounded scalar query with optional exact element and space group |
 | GET | `/record/{id}` | Return the matching record with upstream file name and SHA-256 |

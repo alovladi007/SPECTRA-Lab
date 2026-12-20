@@ -1,5 +1,7 @@
 """Use the shared authentication dependency and a real read-only SQLite index."""
 
+import hashlib
+import json
 import os
 import sqlite3
 
@@ -209,3 +211,38 @@ def test_sky_pair_delivery_and_bounds(client):
     assert client.get("/api/v1/research/sky130/nope").status_code == 422
     assert client.get(f"/api/v1/research/sky130/{example['id']}").json() == example
     assert "#VG" in client.get("/api/v1/research/sky130/517").json()["files"][1]
+
+
+def test_status_rejects_unreadable_or_partial_release(client, tmp_path, monkeypatch):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    path = tmp_path / "index.sqlite"
+    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(path))
+    url = "/api/v1/research/status"
+    assert client.get(url).status_code == 503
+    path.write_bytes(b"invalid index")
+    assert client.get(url).status_code == 503
+    path.unlink()
+    catalog = [[0, "zero.bz2", "a" * 64, 1]]
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE source(shard INTEGER PRIMARY KEY, file, sha256, rows);
+            CREATE TABLE material(id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal);
+        """)
+        db.executemany("INSERT INTO source VALUES(?,?,?,?)", catalog)
+    assert client.get(url).status_code == 503
+
+    # Model a one-row release to exercise the row count, cache and invalidation.
+    monkeypatch.setattr(
+        "app.research.router.payload", lambda key: json.dumps({"rows": 1, "shards": 1})
+    )
+    monkeypatch.setattr(
+        "app.research.router.SOURCE_CATALOG",
+        hashlib.sha256(json.dumps(catalog, separators=(",", ":")).encode()).hexdigest(),
+    )
+    assert client.get(url).status_code == 503
+    with sqlite3.connect(path) as db:
+        db.execute("INSERT INTO material VALUES('a','Si','Si1','Si',227,1.2,1.2,0.,0,0,0)")
+    assert client.get(url).json() == {"full_index": True}
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE source SET sha256=? WHERE shard=0", ("0" * 64,))
+    assert client.get(url).status_code == 503

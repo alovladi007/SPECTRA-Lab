@@ -192,17 +192,20 @@ export function Studio({
 }) {
   const [tab, setTab] = useState(0),
     [full, setFull] = useState(false)
+  const [mountError, setMountError] = useState(false)
   const [cache, update] = useState<Partial<Dataset>>({}),
     [error, setError] = useState(''),
     [attempt, retry] = useState(0)
   useEffect(() => {
     let live = true
+    setMountError(false)
+    setFull(false)
     fetcher('/status')
       .then((result) => {
         if (live) setFull((result as { full_index: boolean }).full_index)
       })
       .catch(() => {
-        if (live) setFull(false)
+        if (live) setMountError(true)
       })
     return () => {
       live = false
@@ -256,6 +259,12 @@ export function Studio({
               study={data.film_process}
               confirmation={data.film_confirmation}
             />
+          )}
+          {tab === 1 && mountError && (
+            <p role="status" className="sp-note">
+              The analysis service could not confirm the full Alexandria index.
+              Search is limited to the bundled collections.
+            </p>
           )}
           {tab === 1 && (
             <Screen
