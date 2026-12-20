@@ -22,6 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = Path(__file__).with_name("asset_manifest.json")
 REPOSITORY = "alovladi007/SPECTRA-Lab"
 BLOCK = 1024 * 1024
+DESTINATIONS = {
+    "qwen-1.5b": ("model", "base-medium"),
+    "qwen-0.5b": ("small", "base-small"),
+    "indexes": ("indexes", ""),
+    "studio": ("studio", ""),
+}
 
 
 def checksum(path):
@@ -89,6 +95,48 @@ def finish(tmp, dest, size, digest):
     tmp.unlink()
 
 
+def checked_part(fetch, name, size, digest):
+    data = fetch(name, size)
+    if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"Bad part {name}. Rerun to retry.")
+    return data
+
+
+def audit_parts(manifest, selection, fetch):
+    """Check every selected source part and concatenated file without installing it."""
+    choices = {"alexandria": "database", **{g: v[0] for g, v in DESTINATIONS.items()}}
+    seen = set()
+    files = set()
+    total = 0
+    for record in manifest["files"]:
+        group = record["name"].split("/", 1)[0]
+        if group not in choices:
+            raise ValueError(f"Unrecognized group {group}")
+        if selection not in ("all", choices[group]):
+            continue
+        if record["name"] in files:
+            raise ValueError(f"Repeated file {record['name']}")
+        files.add(record["name"])
+        digest = hashlib.sha256()
+        length = 0
+        for i, (name, size, expected) in enumerate(record["parts"], 1):
+            if name in seen or not name.startswith(f"artifacts/{group}/"):
+                raise ValueError(f"Unexpected part {name}")
+            seen.add(name)
+            digest.update(checked_part(fetch, name, size, expected))
+            length += size
+            if i % 10 == 0:
+                print(f"{record['name']}  {i}/{len(record['parts'])}", flush=True)
+        if not length or length != record["size"] or digest.hexdigest() != record["sha256"]:
+            raise ValueError(f"Final checksum mismatch for {record['name']}")
+        total += length
+        print(f"Verified source {record['name']} ({length} bytes)", flush=True)
+    if not files:
+        raise ValueError(f"No files for {selection}")
+    print(f"Verified {len(files)} files, {len(seen)} parts, {total} bytes", flush=True)
+    return len(files), len(seen), total
+
+
 def assemble(record, dest, fetch):
     """Resume at the first incomplete or corrupt part. Publish only a verified file."""
     if complete(dest, record["size"], record["sha256"]):
@@ -108,10 +156,7 @@ def assemble(record, dest, fetch):
                 continue
             stream.seek(offset)
             stream.truncate()
-            data = fetch(name, size)
-            if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
-                raise ValueError(f"Bad part {name}. Rerun to retry.")
-            stream.write(data)
+            stream.write(checked_part(fetch, name, size, digest))
             stream.flush()
             print(f"{dest.name}  {i}/{len(record['parts'])}", flush=True)
         stream.truncate()
@@ -156,17 +201,11 @@ def restore(manifest, output, selection, fetch, check=False):
             assemble(record, archive, fetch)
             unpack(archive, folder, members)
         print(f"Verified database files in {folder}", flush=True)
-    destinations = {
-        "qwen-1.5b": ("model", "base-medium"),
-        "qwen-0.5b": ("small", "base-small"),
-        "indexes": ("indexes", ""),
-        "studio": ("studio", ""),
-    }
     for record in manifest["files"]:
         group, name = record["name"].split("/", 1)
-        if group not in destinations:
+        if group not in DESTINATIONS:
             continue
-        choice, folder = destinations[group]
+        choice, folder = DESTINATIONS[group]
         if selection not in ("all", choice):
             continue
         dest = path_under(output, str(Path(folder) / name))
@@ -184,14 +223,19 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "data-local")
     parser.add_argument("--source", type=Path, default=ROOT, help="Root of the artifact checkout")
     parser.add_argument("--offline", action="store_true", help="Use only local parts")
-    parser.add_argument("--check", action="store_true", help="Verify installed files without downloading")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--audit", action="store_true", help="Read and verify all selected source parts without installing")
+    mode.add_argument("--check", action="store_true", help="Verify installed files without downloading")
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_bytes())
     if manifest["version"] != 1:
         parser.error("Unrecognized manifest")
     fetch = source(args.source.resolve(), manifest["revision"], args.offline or args.check)
     try:
-        restore(manifest, args.output.resolve(), args.selection, fetch, args.check)
+        if args.audit:
+            audit_parts(manifest, args.selection, fetch)
+        else:
+            restore(manifest, args.output.resolve(), args.selection, fetch, args.check)
     except (OSError, ValueError, tarfile.TarError) as exc:
         parser.exit(1, f"Restore failed: {exc}\n")
 
