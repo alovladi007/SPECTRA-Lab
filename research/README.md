@@ -328,6 +328,20 @@ Use 0.5B and a separate base directory for the smaller model. All weights and an
 
 The bounded-memory trainer groups equal sequence lengths and saves frozen hidden states using safetensors. Each restart verifies the cohort and prefix depth. Only the trainable suffix and two output rows are used for scoring. The supplied parity test compares a normal PEFT load with streamed inference on six prompts. Each adapter directory contains the configuration, adapter tensors, metrics and per-record test scores. The release includes 1,000 chemical-system bootstrap replicates summarized as percentile intervals. The matched character baseline uses 1–4 character TF-IDF features and logistic regression. The composition network has far more labeled training examples and a different test population.
 
+#### Replay both screening experiments
+
+```bash
+for size in 0.5B 1.5B; do
+  python -m research.tests.check_screening_replay data-local "$size" --inputs-only
+  python -m research.tests.check_screening_replay data-local "$size" --control-only
+  HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m research.tests.check_screening_replay data-local "$size"
+done
+```
+
+The first command needs only standard Python and the restored database. It compares fingerprints of the original sampled rows, checks disjoint chemical systems across splits and verifies each archived test ID, label and system. The second also fits the character n-gram control on the matching training subset. The final command includes both checks and reruns the base and LoRA model on all 2,048 test cases. It needs the corresponding restored weights and the research Python dependencies. Use a CPU environment to compare against the recorded runs. No adapter parameters are fitted or replaced.
+
+The replay prints average precision, ROC AUC, score drift and the overlap of the top 204 IDs. It preserves the original ordering for ties. An absolute score difference above 0.00001 or a changed top-204 selection causes a nonzero exit. A matching replay measures reproducibility of calculated-gap screening on this cohort. It does not establish experimental accuracy.
+
 ### Title classification and retrieval bias
 
 The Literature tab shares one reading list between search and the review of 720 archived Qwen adapter decisions. “Analyze full title” replays a paper with a second model running in the browser. Its 12 labels are Crossref retrieval categories. A paper may belong in several areas. Neither classifier reads the full article.
