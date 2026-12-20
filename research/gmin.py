@@ -15,7 +15,10 @@ def audit(path):
     with gzip.open(path, "rt") as f:
         reader = csv.reader(f)
         next(reader)
-        a = np.array([[float(r[k]) for k in (1, 6, 7, 8, 9, 10)] for r in reader])
+        # Stream directly into a contiguous array. Avoid retaining a Python
+        # list and six boxed floats for every simulated point.
+        values = (float(r[k]) for r in reader for k in (1, 6, 7, 8, 9, 10))
+        a = np.fromiter(values, dtype=np.float64).reshape(-1, 6)
     t, d, b, reference, high, low = a.T
     expected = (d - b) * (1e-12 - 1e-15)
     displacement = high - low

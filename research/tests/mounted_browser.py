@@ -1,13 +1,16 @@
 """Run the real dashboard research page against a temporary loopback API.
 
 This exercises the page component, browser auth header, router and downloads.
-The full Next.js shell and proxy are covered separately by smoke_studio.py.
+The optional loopback proxy tests the Next.js handlers. smoke_studio.py also
+exercises the full Next.js shell.
 """
 
 import json
+import os
 import socket
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Thread
 
@@ -26,7 +29,40 @@ createRoot(document.getElementById('app')).render(<ResearchPage />)
 """
 
 
-def exercise(router, token, work, executable, esbuild):
+@contextmanager
+def next_handlers(origin, work, esbuild):
+    bundle = Path(work) / "proxy.cjs"
+    port = Path(work) / "proxy.port"
+    subprocess.run(
+        [
+            esbuild.resolve(),
+            "--bundle",
+            "--platform=node",
+            "--external:next/server",
+            "--outfile=" + str(bundle),
+        ],
+        cwd=WEB,
+        input=Path(__file__).with_name("mounted_proxy.mjs").read_bytes(),
+        check=True,
+    )
+    env = dict(os.environ, ANALYSIS_INTERNAL_URL=origin, NODE_PATH=str(WEB / "node_modules"))
+    with subprocess.Popen(["node", bundle, port], cwd=WEB, env=env) as proxy:
+        try:
+            deadline = time.monotonic() + 15
+            while not port.exists() or not port.stat().st_size:
+                if proxy.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError("Local Next.js handler test failed to start")
+                time.sleep(0.02)
+            yield f"http://127.0.0.1:{int(port.read_text())}"
+        finally:
+            proxy.terminate()
+            try:
+                proxy.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proxy.kill()
+
+
+def exercise(router, token, work, executable, esbuild, proxy=False):
     app = FastAPI()
     app.include_router(router)
     bundle = Path(work) / "research.js"
@@ -88,7 +124,12 @@ def exercise(router, token, work, executable, esbuild):
                 if not thread.is_alive() or time.monotonic() > deadline:
                     raise RuntimeError("Local test server failed to start")
                 time.sleep(0.01)
-            browse(origin, executable, token, errors)
+            if proxy:
+                with next_handlers(origin, work, esbuild) as forwarded:
+                    browse(forwarded, executable, token, errors)
+                print("Verified requests through Next.js GET and POST handlers")
+            else:
+                browse(origin, executable, token, errors)
         finally:
             server.should_exit = True
             thread.join(timeout=10)
@@ -99,13 +140,19 @@ def exercise(router, token, work, executable, esbuild):
         "/status",
         "/screen",
         "/atlas/family_study",
+        "/atlas/phase_risk",
+        "/atlas/phase_triage",
+        "/atlas/phase_transfer",
+        "/atlas/phase_calibration",
+        "/atlas/phase_alternatives",
         "/atlas/secom_feedback",
         "/atlas/overlay_study",
         "/atlas/screening",
+        "/sky130/517",
     }
     assert {root + path for path in expected} <= requests
     assert any(path.endswith("/family") for path in requests)
-    print(f"Mounted browser verified four studies via {len(requests)} API paths")
+    print(f"Mounted browser verified six studies via {len(requests)} API paths")
 
 
 def browse(origin, executable, token, errors):
@@ -138,6 +185,10 @@ def browse(origin, executable, token, errors):
                 f"if (location.origin === {json.dumps(origin)}) "
                 f"localStorage.setItem('auth_tokens', {storage})"
             )
+            from research.tests.check_phase_browser import exercise as check_phase
+
+            check_phase(page, origin + "/dashboard/research")
+            page.set_viewport_size({"width": 1280, "height": 820})
             page.goto(origin + "/dashboard/research", wait_until="domcontentloaded")
             studio = page.locator(".sp-studio")
 
@@ -152,7 +203,22 @@ def browse(origin, executable, token, errors):
             studio.locator("h2").wait_for()
             click("Crystal screen")
             studio.get_by_text("Full index mounted", exact=True).wait_for()
-            studio.get_by_role("combobox", name="Collection", exact=True).select_option("2")
+            from research.replay_screen import replay
+
+            collection = studio.get_by_role("combobox", name="Collection", exact=True)
+            details = studio.get_by_text("How sensitive is this screen to the cutoffs?", exact=True)
+            for mode, n, common in (("0", 537, 494), ("1", 22435, 21059)):
+                collection.select_option(mode)
+                details.click()
+                click("Compare one-step changes")
+                analysis = export("Export sensitivity")
+                assert replay(analysis) == n
+                assert len(analysis["sensitivity"]["commonIds"]) == common
+                assert export("Export page")["rows"] == analysis["rows"][:30]
+                details.click()
+                del analysis
+            collection.select_option("2")
+            assert not details.count()
             click("Search all 5,777,914")
             screen = export("Export page")
             assert len(screen["rows"]) == 30 and "manifest" not in screen
@@ -166,6 +232,16 @@ def browse(origin, executable, token, errors):
             assert ref["sha256"] == selected["sha256"] and ref["file"] == selected["file"]
             cohorts = export("Export composition study")["cohortComparison"]
             assert cohorts["unlinked"]["n"] == 462557
+            from research.replay_sky import replay as replay_sky
+
+            click("SKY130")
+            choice = studio.get_by_role("combobox", name="Device pair")
+            choice.select_option("517")
+            studio.get_by_role("heading", name="pfet_", exact=False).first.wait_for()
+            terminal = export("Export terminal analysis")
+            replay_sky(terminal)
+            assert choice.input_value() == "517"
+            assert len(terminal["source"]["sha256"]) == 2
             click("Yield review")
             first = export("Export daily inspection")
             sweep = first["capacitySweep"]["steps"]
@@ -188,10 +264,34 @@ def browse(origin, executable, token, errors):
             assert candidate["formula"] == target["composition"]
             assert candidate["spaceGroup"] == target["sg"]
             click("Overlay")
+            from research.replay_overlay import verify as verify_overlay
+
+            original = export("Export analysis")
+            count, held_out = verify_overlay(original)
+            assert count == 213 and held_out > 0
             click("Run fixed audit")
             audit = export("Export fixed audit")
             assert len(audit["results"]) == 27
             reserved = {site["index"] for site in audit["audit"]}
             assert all(reserved.isdisjoint(r["selection"]) for r in audit["results"])
+            from research.replay_wafer_plan import verify as verify_plan
+
+            click("Lock 36 fit marks")
+            with page.expect_download() as saved:
+                click("Export locked plan")
+            raw = saved.value.path().read_bytes()
+            fingerprint, count, held = verify_plan(raw)
+            assert (count, held) == (36, 42)
+            click("Unlock and clear")
+            assert not studio.get_by_label("Later wafer CSVs").count()
+            studio.get_by_label("Open locked plan", exact=True).set_input_files(
+                {"name": "saved.json", "mimeType": "application/json", "buffer": raw}
+            )
+            studio.get_by_text(fingerprint, exact=True).wait_for()
+            click("Try 8 simulated wafers")
+            batch = export("Export confirmation")
+            assert len(batch["results"]) == 8
+            verify_plan(raw, fingerprint, batch)
+            assert export("Export analysis") == original
         finally:
             browser.close()

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react'
+import { checksum } from './fileDigest'
+import React, { useMemo, useRef, useState } from 'react'
 import {
   original,
   measure,
@@ -9,25 +10,30 @@ import {
   Scan,
 } from './semModel'
 import { Export, Range, Stat, Reference, pct, save } from './common'
-type AuditRow = {
-  dose: number
-  cut: number
-  block: number
-  cd: number
-  pitch: number
-  cdNominal: number
-  reported: number
-  fraction: number
-  withheld: number
-  bowNm: number
-  trims: { trim: number; withheld: number }[]
-}
+import type { AuditRow } from './semSensitivity'
+import { SemCropComparison } from './SemCropComparison'
 export interface SemAudit {
   rows: AuditRow[]
 }
+function trimmedReduction(row: AuditRow) {
+  const item = row.trims.find((t) => t?.trim === 128)
+  return item ? pct(item.withheld, 1) : 'Unavailable'
+}
+
 const nm = (v: number) => v.toFixed(2) + ' nm'
 const frameIds = [0, 1, 2, 3]
-type Uploaded = { raw: Scan; url: string; name: string }
+type ImageProof = {
+  width: number
+  height: number
+  fileSha256: string
+  rgbaSha256: string
+}
+type Uploaded = {
+  raw: Scan
+  url: string
+  name: string
+  proof: ImageProof | null
+}
 async function loadImage(file: File): Promise<Uploaded> {
   if (
     file.size > 8 * 1024 * 1024 ||
@@ -61,7 +67,16 @@ async function loadImage(file: File): Promise<Uploaded> {
         return 0.2126 * b[k] + 0.7152 * b[k + 1] + 0.0722 * b[k + 2]
       }),
     )
+    const proof = globalThis.crypto?.subtle
+      ? {
+          width,
+          height,
+          fileSha256: await checksum(await file.arrayBuffer()),
+          rgbaSha256: await checksum(b.slice().buffer),
+        }
+      : null
     return {
+      proof,
       raw: { image: values, width, height },
       url: canvas.toDataURL(),
       name: file.name,
@@ -125,6 +140,8 @@ function Bow({
 }
 
 export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
+  const request = useRef(0)
+  const [loading, reading] = useState(false)
   const [i, choose] = useState(1),
     [cut, threshold] = useState(50),
     [block, pool] = useState(4),
@@ -167,6 +184,7 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
           input: upload
             ? { local: upload.name }
             : { url: frame.url, dose: frame.dose, sha256: frame.sha256 },
+          imageProof: upload?.proof,
           pixel_nm: valid ? pixel : null,
           calibration: upload
             ? 'manual'
@@ -197,6 +215,9 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
       ),
     )
   const select = (j: number) => {
+    request.current++
+    reading(false)
+    notice('')
     setUpload(null)
     notice('')
     polarity(true)
@@ -213,7 +234,9 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
             Choose a threshold and inspect every detected edge.
           </p>
         </div>
-        {m && <Export label="Export SEM analysis" action={download} />}
+        {m && !loading && (
+          <Export label="Export SEM analysis" action={download} />
+        )}
       </div>
       <div className="sp-layout">
         <section className="sp-panel">
@@ -314,8 +337,12 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
                 const file = e.target.files?.[0]
                 if (!file) return
                 e.target.value = ''
+                const id = ++request.current
+                reading(true)
+                notice('')
                 try {
                   const next = await loadImage(file)
+                  if (id !== request.current) return
                   notice('')
                   changeUnits('')
                   exclude(10)
@@ -323,11 +350,14 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
                   polarity(true)
                   setUpload(next)
                 } catch (err) {
-                  notice((err as Error).message)
+                  if (id === request.current) notice((err as Error).message)
+                } finally {
+                  if (id === request.current) reading(false)
                 }
               }}
             />
           </label>
+          {loading && <span role="status">Reading the selected image…</span>}
           {message && (
             <span role="alert" className="sp-warning">
               {message}
@@ -337,6 +367,37 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
             Align the lines with an image axis. Exclude scale annotations below
             the grating. Analysis stays in this browser.
           </span>
+          {upload && !loading && (
+            <details>
+              <summary>Verify this image locally</summary>
+              {upload.proof ? (
+                <>
+                  <p>
+                    Keep the original file. Export SEM analysis includes its
+                    name and SHA-256 checksums for the file and decoded pixels.
+                    The image stays in this tab.
+                  </p>
+                  <p>
+                    From the repository root, use NumPy and Pillow. Replace the
+                    sample path with the original image.
+                  </p>
+                  <code>
+                    python -m research.replay_sem SPECTRA-SEM.json --image
+                    grating.png
+                  </code>
+                  <p className="sp-note">
+                    The manual scale is a supplied value. A decoder that
+                    produces different pixels will fail verification.
+                  </p>
+                </>
+              ) : (
+                <p>
+                  Checksums are unavailable in this browser. Open Studio in a
+                  secure context to create a verifiable report.
+                </p>
+              )}
+            </details>
+          )}
           {upload && (
             <label>
               Bottom margin (px)
@@ -549,9 +610,7 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
                   <td>{nm(r.cd)}</td>
                   <td>{nm(r.pitch)}</td>
                   <td>{pct(r.withheld, 1)}</td>
-                  <td>
-                    {pct(r.trims.find((t) => t.trim === 128)!.withheld, 1)}
-                  </td>
+                  <td>{trimmedReduction(r)}</td>
                   <td>
                     {
                       audit.rows.filter(
@@ -565,6 +624,7 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
             </tbody>
           </table>
         </div>
+        <SemCropComparison rows={audit.rows} />
         <p>
           Each frame was tested at three thresholds and four pooling lengths.
           The three horizontal frames share a predictable bend that weakens when

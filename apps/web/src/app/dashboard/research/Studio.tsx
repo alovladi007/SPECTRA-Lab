@@ -1,4 +1,15 @@
 'use client'
+import { PhaseCalibration } from './PhaseCalibration'
+import type { Calibration } from './phaseCalibrationModel'
+import { PhaseBounds } from './PhaseBounds'
+import type { Alternatives } from './phaseBoundModel'
+import { PhaseConcordance } from './PhaseConcordance'
+import { PhaseTransfer, type PhaseTransferData } from './PhaseTransfer'
+import { PhaseWitness } from './PhaseWitness'
+import { PhaseTriage } from './PhaseTriage'
+import type { Triage } from './phaseModel'
+import { PhaseRisk } from './PhaseRisk'
+import type { RiskAtlas } from './phaseRiskModel'
 import type { Reports } from './Reported'
 import type { TransferData } from './Transfer'
 import type { Guard } from './skySensitivity'
@@ -27,6 +38,7 @@ import {
   Layers3,
   Network,
   ScanLine,
+  GitCompare,
 } from 'lucide-react'
 import type { Trajectory } from './Refinement'
 import { Hypotheses, Proposals, Relaxation, Modes } from './Hypotheses'
@@ -60,6 +72,11 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  phase_alternatives: Alternatives
+  phase_transfer: PhaseTransferData
+  phase_calibration: Calibration
+  phase_risk: RiskAtlas
+  phase_triage: Triage
   sky: Sky
   sky_transfer: LayoutTest
   sky_guard: Guard
@@ -182,15 +199,33 @@ const tabs = [
   },
   { label: 'SEM metrology', icon: Microscope, need: ['sem', 'sem_audit'] },
   { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer', 'sky_guard'] },
+  {
+    label: 'Phase sensitivity',
+    icon: GitCompare,
+    need: [
+      'phase_risk',
+      'phase_triage',
+      'phase_transfer',
+      'phase_calibration',
+      'phase_alternatives',
+    ],
+  },
 ] as const
 export function Studio({
   fetcher,
   offline = false,
+  initialArea,
 }: {
   fetcher: Load
   offline?: boolean
+  initialArea?: (typeof tabs)[number]['label']
 }) {
-  const [tab, setTab] = useState(0),
+  const [tab, setTab] = useState(() =>
+      Math.max(
+        0,
+        tabs.findIndex((area) => area.label === initialArea),
+      ),
+    ),
     [full, setFull] = useState(false)
   const [mountError, setMountError] = useState(false)
   const [cache, update] = useState<Partial<Dataset>>({}),
@@ -227,6 +262,7 @@ export function Studio({
       })
     return () => controller.abort()
   }, [tab, attempt, fetcher])
+  const [phaseView, setPhaseView] = useState('Population study')
   const ready = tabs[tab].need.every((k) => cache[k])
   const data = cache as Dataset
   return (
@@ -296,6 +332,62 @@ export function Studio({
                 if (i >= 0) setTab(i)
               }}
             />
+          )}
+          {tab === 15 && (
+            <>
+              <div
+                className="sp-segment"
+                role="group"
+                aria-label="Phase study"
+                style={{ flexWrap: 'wrap', maxWidth: '100%' }}
+              >
+                {[
+                  'Population study',
+                  'Conflict prediction',
+                  'Eligible cohorts',
+                  'Calibration',
+                  'Window transfer',
+                  'Gap ordering',
+                  'Mixture bounds',
+                ].map((name) => (
+                  <button
+                    key={name}
+                    aria-pressed={phaseView === name}
+                    onClick={() => setPhaseView(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              {phaseView === 'Mixture bounds' ? (
+                <PhaseBounds
+                  data={data.phase_triage}
+                  archive={data.phase_alternatives}
+                  credit={data.phase_risk.credit}
+                />
+              ) : phaseView === 'Gap ordering' ? (
+                <PhaseConcordance fetcher={fetcher} />
+              ) : phaseView === 'Calibration' ? (
+                <PhaseCalibration
+                  fit={data.phase_calibration}
+                  study={data.phase_transfer}
+                />
+              ) : phaseView === 'Eligible cohorts' ? (
+                <PhaseTransfer data={data.phase_transfer} />
+              ) : phaseView === 'Window transfer' ? (
+                <PhaseWitness
+                  data={data.phase_triage}
+                  credit={data.phase_risk.credit}
+                />
+              ) : phaseView === 'Conflict prediction' ? (
+                <PhaseTriage
+                  data={data.phase_triage}
+                  credit={data.phase_risk.credit}
+                />
+              ) : (
+                <PhaseRisk data={data.phase_risk} />
+              )}
+            </>
           )}
           {tab === 14 && (
             <SkyBench

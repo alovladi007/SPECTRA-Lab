@@ -2,9 +2,41 @@
 
 This branch combines the SPECTRA-Lab source, adapters and research results with the full SQLite index, both Qwen base checkpoints, the training splits and the standalone Studio. All parts are ordinary Git objects. No LFS credentials or external model host are needed to restore them.
 
+## Phase study and original files
+
+Open [SPECTRA-Phase-Study.html](studio/SPECTRA-Phase-Study.html) locally for the
+55-block Studio. The [training rows and replay instructions](../research/phase_inputs/README.md)
+reproduce its conflict analysis. The older SPECTRA-Studio.html remains
+available from the pinned restore command. The latest build passed
+[the archive and browser checks](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50674491337).
+
+The [original files](../originals/README.md) include 5,113,332,490 bytes
+of upstream data. Verify them independently of the runtime assets with
+`python3 originals/restore.py` from the repository root.
+The [manifest](../originals/sources.json) records each original URL and SHA-256.
+
+| Group | Upstream files | Git parts | Bytes |
+| --- | ---: | ---: | ---: |
+| alexandria | 58 | 116 | 3,568,660,327 |
+| diffraction | 2 | 37 | 1,425,514,966 |
+| diode | 6 | 6 | 18,990 |
+| gf180 | 9 | 9 | 20,190,248 |
+| jarvis | 3 | 5 | 97,653,752 |
+| optics | 6 | 6 | 60,530 |
+| sem | 5 | 5 | 1,233,677 |
+| Total | 89 | 184 | 5,113,332,490 |
+
+For a smaller checkout with just the raw source data and research code,
+use the [source archive branch](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/polymorph-sources).
+SECOM and SKY130 are bundled with the research code. Separate reproduction
+scripts retain the pinned [Matbench](../research/transfer.py) and
+[literature](../research/reported_gaps.py) downloads. See the
+[source notes](../research/README.md#sources-and-redistribution) for the
+scope of the processed tables and the credited authors.
+
 ## Restore from the complete checkout
 
-Use Python 3.11 or newer with SQLite and LZMA support. Allow about 16 GB of free space for the clone, working files and restored copies. A file system that supports hard links is required. Keep the database read-only while the service runs.
+Use Python 3.11 or newer with SQLite and LZMA support. Allow about 35 GB of free space for the clone, working files and restored copies. A file system that supports hard links is required. Keep the database read-only while the service runs.
 
 ```bash
 git clone --depth 1 --single-branch --branch artifacts/semiconductor-discovery https://github.com/alovladi007/SPECTRA-Lab.git
@@ -15,7 +47,7 @@ python -m research.restore_assets --check
 python -m research.verify --db data-local/pbe/alexandria.sqlite
 ```
 
-For a smaller download, clone only the `research/semiconductor-discovery` branch with the same flags and run `python -m research.restore_assets`. That command can read directly from the pinned GitHub commit. Use an optional selection from the table to retrieve one group. A complete installation takes about 5.6 GB beyond the checkout.
+For a smaller download, clone only the `research/polymorph-atlas` branch with the same flags and run `python -m research.restore_assets`. That command can read directly from the pinned GitHub commit. Use an optional selection from the table to retrieve one group. A complete installation takes about 5.6 GB beyond the checkout.
 
 | Selection | Output under `data-local/` | Purpose |
 | --- | --- | --- |
@@ -27,7 +59,7 @@ For a smaller download, clone only the `research/semiconductor-discovery` branch
 
 The command checks each part and each assembled file against [the release manifest](../research/asset_manifest.json). A failed transfer can be resumed by repeating the command. It verifies saved partial data before resuming and refuses to overwrite an existing file with different contents. Run one restore per output directory at a time. Use `--output` to change the directory or `--source` to specify a separate artifact checkout.
 
-The [research guide](../research/README.md) covers service configuration and the scientific scope of the index. The database contains SPECTRA’s complete indexed scalar projection. It excludes the original source archives, full electron densities and full atomic geometries. The [Alexandria notice](alexandria/README.md) describes the transformation and CC BY 4.0 attribution. The two Qwen directories include their original Apache 2.0 licenses. The [trained adapters](../research/models) remain separate from the base checkpoints.
+The [research guide](../research/README.md) covers service configuration and the scientific scope of the index. The database contains SPECTRA’s complete indexed scalar projection. The original Alexandria structure archives are separately available under `originals/files/alexandria`. The SQLite file itself omits full electron densities and atomic geometries. The [Alexandria notice](alexandria/README.md) describes the transformation and CC BY 4.0 attribution. The two Qwen directories include their original Apache 2.0 licenses. The [trained adapters](../research/models) remain separate from the base checkpoints.
 
 The training indexes contain little-endian row offsets for the distributed SQLite release. Keep the split manifests with them. The Studio embeds a compact atlas for browser use. Connect the analysis service to the restored SQLite file to query the complete database.
 

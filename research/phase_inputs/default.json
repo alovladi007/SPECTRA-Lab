@@ -1,0 +1,1516 @@
+{
+  "schema": "spectra.phase-risk.v1",
+  "credit": "Alexandria Materials Database PBE 2025.07.02, Cavignac et al., doi:10.1088/2515-7639/ae6620. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/. SPECTRA grouped scalar predictions by reduced composition and relative formation energy.",
+  "database": "9f5162b5b425baccf3685c5f4b9fe907509a5bd7df60ab3d89cccf289bc55f2c",
+  "manifest": "630761b03bdb56d2080046987006c33860bb4fcda095139cfcddccec6c4e7c75",
+  "units": {
+    "gap": "eV",
+    "direct": "eV",
+    "formation": "eV/atom",
+    "hull": "eV/atom",
+    "relative": "meV/atom",
+    "window": "meV/atom"
+  },
+  "settings": {
+    "screen": 0,
+    "bin": -1,
+    "step": 4,
+    "kind": "mixed",
+    "key": "S1"
+  },
+  "rule": {
+    "name": "Near-direct",
+    "gapMin": 0.5,
+    "gapMax": 3,
+    "hullMax": 0.05,
+    "directMargin": 0.05
+  },
+  "elements": "All",
+  "window": 50,
+  "states": [
+    "none",
+    "single",
+    "agree",
+    "mixed",
+    "unknown"
+  ],
+  "matrix": "Rows are the previous window, columns the selected window. First window has no transitions.",
+  "series": [
+    {
+      "window": 0,
+      "counts": [
+        3172339,
+        86551,
+        2,
+        0,
+        2
+      ],
+      "transitions": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "rows": 3258912,
+      "passes": 86555,
+      "multiGroup": 2,
+      "single": 86551,
+      "agree": 2,
+      "mixed": 0,
+      "alternatives": 2,
+      "conflicts": 0,
+      "newlyMixed": null,
+      "examples": {
+        "agree": [
+          "Ce3S8Th1",
+          "Co1Cr8Mg3O16"
+        ],
+        "mixed": []
+      }
+    },
+    {
+      "window": 5,
+      "counts": [
+        3170390,
+        77939,
+        6074,
+        4489,
+        2
+      ],
+      "transitions": [
+        [
+          3170390,
+          0,
+          0,
+          1949,
+          0
+        ],
+        [
+          0,
+          77939,
+          6072,
+          2540,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 3496102,
+      "passes": 97504,
+      "multiGroup": 4707,
+      "single": 77939,
+      "agree": 6074,
+      "mixed": 4489,
+      "alternatives": 10563,
+      "conflicts": 0.4249739657294329,
+      "newlyMixed": 2540,
+      "examples": {
+        "agree": [
+          "S1",
+          "F1",
+          "P1",
+          "Cd1I2",
+          "Br2Cd1",
+          "Ag1Br1",
+          "Cd1Mg1Se2",
+          "Cd1Mg1Te2",
+          "Cl6Na1U1",
+          "Li1O12P3Ti2",
+          "Cr3Li4O8Rh1",
+          "Cl3H4Mn1N1",
+          "As2C2Fe2Li1Na5O14",
+          "As3Cs1Fe1H1O10",
+          "As3Fe1H1O10Rb1"
+        ],
+        "mixed": [
+          "Br1",
+          "C1",
+          "O1",
+          "Br2Pb1",
+          "Hg1I2",
+          "O1Rb2",
+          "Ca1Cd1O2",
+          "Ca2Cd1O3",
+          "Fe1O4P1",
+          "Cr1Li2O4V1",
+          "N1O2Sr1Ta1",
+          "Li6O29P8V3",
+          "B2Fe1Li2Mn1O6",
+          "C1Mn1Na1O7P1",
+          "C2Mn2Na5O14P2"
+        ]
+      }
+    },
+    {
+      "window": 10,
+      "counts": [
+        3169405,
+        74956,
+        7737,
+        6794,
+        2
+      ],
+      "transitions": [
+        [
+          3169405,
+          0,
+          0,
+          985,
+          0
+        ],
+        [
+          0,
+          74956,
+          1867,
+          1116,
+          0
+        ],
+        [
+          0,
+          0,
+          5870,
+          204,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          4489,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 3614659,
+      "passes": 102166,
+      "multiGroup": 6054,
+      "single": 74956,
+      "agree": 7737,
+      "mixed": 6794,
+      "alternatives": 14531,
+      "conflicts": 0.46755212992911704,
+      "newlyMixed": 1320,
+      "examples": {
+        "agree": [
+          "S1",
+          "Cl1",
+          "P1",
+          "Cd1I2",
+          "Br2Cd1",
+          "Ag1Cl1",
+          "Mg1Te2Zn1",
+          "Cd1Mg1Se2",
+          "Mg1S2Zn1",
+          "Li1O12P3Ti2",
+          "Cr2Na3O12P3",
+          "Co1Li2O4Si1",
+          "As2C2Fe2Li1Na5O14",
+          "As3Cs1Fe1H1O10",
+          "As3Fe1H1O10Rb1"
+        ],
+        "mixed": [
+          "Br1",
+          "F1",
+          "C1",
+          "Br2Sn1",
+          "Br2Pb1",
+          "O1Rb2",
+          "Ca1Cd1O2",
+          "Br1Cl1Hg1",
+          "Fe1O4P1",
+          "Co2Li5Mn1O8",
+          "Li6O29P8V3",
+          "Cr1Li2O4V1",
+          "As2C2K5Mn2O14",
+          "C2Mn2Na5O14P2",
+          "As2C2Mn2Na5O14"
+        ]
+      }
+    },
+    {
+      "window": 25,
+      "counts": [
+        3167713,
+        70246,
+        9668,
+        11265,
+        2
+      ],
+      "transitions": [
+        [
+          3167713,
+          0,
+          0,
+          1692,
+          0
+        ],
+        [
+          0,
+          70246,
+          2484,
+          2226,
+          0
+        ],
+        [
+          0,
+          0,
+          7184,
+          553,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          6794,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 3859900,
+      "passes": 110566,
+      "multiGroup": 7703,
+      "single": 70246,
+      "agree": 9668,
+      "mixed": 11265,
+      "alternatives": 20933,
+      "conflicts": 0.5381455118712082,
+      "newlyMixed": 2779,
+      "examples": {
+        "agree": [
+          "Cl1",
+          "P1",
+          "Cd1I2",
+          "Br2Cd1",
+          "Ag1I1",
+          "Ce1Cl6Na2",
+          "F5Li1V1",
+          "F6Rb1U1",
+          "Fe1Li3O8P2",
+          "Cr1Li1O4P1",
+          "Li1O12P3Ti2",
+          "C2Fe2Na5O14P2",
+          "As3Fe1Na2O12Ti1",
+          "C1Fe1Li2O7P1"
+        ],
+        "mixed": [
+          "S1",
+          "Br1",
+          "F1",
+          "Br2Sn1",
+          "Au1I1",
+          "Br2Pb1",
+          "Br1Cl1Hg1",
+          "Ca1Cd1O2",
+          "Fe1O4P1",
+          "N1O2Sr1Ta1",
+          "Fe1Li2O4Si1",
+          "Co2Li5Mn1O8",
+          "C2Mn2Na5O14P2",
+          "As2C2Mn2Na5O14",
+          "As2C2K5Mn2O14"
+        ]
+      }
+    },
+    {
+      "window": 50,
+      "counts": [
+        3166685,
+        67342,
+        9991,
+        14874,
+        2
+      ],
+      "transitions": [
+        [
+          3166685,
+          0,
+          0,
+          1028,
+          0
+        ],
+        [
+          0,
+          67342,
+          941,
+          1963,
+          0
+        ],
+        [
+          0,
+          0,
+          9050,
+          618,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          11265,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 4103603,
+      "passes": 115583,
+      "multiGroup": 8012,
+      "single": 67342,
+      "agree": 9991,
+      "mixed": 14874,
+      "alternatives": 24865,
+      "conflicts": 0.598190227227026,
+      "newlyMixed": 2581,
+      "examples": {
+        "agree": [
+          "Cl1",
+          "Cu1I1",
+          "Cl2Eu1",
+          "O1Zn1",
+          "F6Li2V1",
+          "Hg1I3Rb1",
+          "F5Li1Mn1",
+          "Fe1Li3O8P2",
+          "As3Fe2Na3O12",
+          "Fe2Li3O12P3",
+          "C2Fe2Na5O14P2",
+          "As3Fe1Na2O12Ti1",
+          "C1Fe1Li2O7P1"
+        ],
+        "mixed": [
+          "S1",
+          "Se1",
+          "Br1",
+          "Br2Sn1",
+          "Au1I1",
+          "Ag1Cl1",
+          "F3Li1Mn1",
+          "F3Hg1K1",
+          "H1Na1O1",
+          "Fe1Li1O4Si1",
+          "Co1Li1O4Si1",
+          "Co1Li1O4P1",
+          "Br1Cs1H1O1Rb1",
+          "C2Mn2Na5O14P2",
+          "As2C2Co2Na5O14"
+        ]
+      }
+    },
+    {
+      "window": 75,
+      "counts": [
+        3166685,
+        65845,
+        9328,
+        17034,
+        2
+      ],
+      "transitions": [
+        [
+          3166685,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          65845,
+          2,
+          1495,
+          0
+        ],
+        [
+          0,
+          0,
+          9326,
+          665,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          14874,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 4285738,
+      "passes": 115589,
+      "multiGroup": 7395,
+      "single": 65845,
+      "agree": 9328,
+      "mixed": 17034,
+      "alternatives": 26362,
+      "conflicts": 0.6461573476974433,
+      "newlyMixed": 2160,
+      "examples": {
+        "agree": [
+          "Cl2Eu1",
+          "Ce1Cl4",
+          "Br2Eu1",
+          "Hg1I3Rb1",
+          "Ag2F6Mn1",
+          "Br6Ce1Rb2",
+          "As3Fe2Na3O12",
+          "Li1O12P3Ti2",
+          "Na1O12P3Ti2",
+          "As3Fe1Na2O12Ti1",
+          "C1Fe1Li2O7P1",
+          "As2C2Fe2Li1Na5O14"
+        ],
+        "mixed": [
+          "S1",
+          "Se1",
+          "Sn1",
+          "Au1I1",
+          "Br2Sn1",
+          "Ag1Cl1",
+          "F3Li1Mn1",
+          "F3Hg1K1",
+          "H1Na1O1",
+          "Fe1Li1O4Si1",
+          "Co1Li1O4P1",
+          "Co1Li1O4Si1",
+          "Li3Mn1O12P3V1",
+          "Br1Cs1H1O1Rb1",
+          "C2Mn2Na5O14P2"
+        ]
+      }
+    },
+    {
+      "window": 100,
+      "counts": [
+        3166685,
+        64984,
+        8976,
+        18247,
+        2
+      ],
+      "transitions": [
+        [
+          3166685,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          64984,
+          0,
+          861,
+          0
+        ],
+        [
+          0,
+          0,
+          8976,
+          352,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          17034,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 4441240,
+      "passes": 115589,
+      "multiGroup": 7073,
+      "single": 64984,
+      "agree": 8976,
+      "mixed": 18247,
+      "alternatives": 27223,
+      "conflicts": 0.6702788083605774,
+      "newlyMixed": 1213,
+      "examples": {
+        "agree": [
+          "Cl2Eu1",
+          "Ce1Cl4",
+          "Br2Eu1",
+          "Ag2F6Mn1",
+          "Br6Ce1Rb2",
+          "Ce1Cl6K2",
+          "Li1O12P3Ti2",
+          "Na1O12P3Ti2",
+          "Cr2Na3O12P3",
+          "As3Fe1Na2O12Ti1",
+          "As2C2Fe2Li1Na5O14",
+          "As3Cs1Fe1H1O10"
+        ],
+        "mixed": [
+          "S1",
+          "Se1",
+          "Sn1",
+          "Au1I1",
+          "Br2Sn1",
+          "Ag1Br1",
+          "F3Li1Mn1",
+          "H1Na1O1",
+          "F3Hg1K1",
+          "Fe1Li1O4Si1",
+          "Co1Li1O4P1",
+          "Co1Li1O4Si1",
+          "Li3Mn1O12P3V1",
+          "Br1Cs1H1O1Rb1",
+          "C2Mn2Na5O14P2"
+        ]
+      }
+    },
+    {
+      "window": 150,
+      "counts": [
+        3166685,
+        64012,
+        8627,
+        19568,
+        2
+      ],
+      "transitions": [
+        [
+          3166685,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          64012,
+          0,
+          972,
+          0
+        ],
+        [
+          0,
+          0,
+          8627,
+          349,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          18247,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 4696075,
+      "passes": 115589,
+      "multiGroup": 6768,
+      "single": 64012,
+      "agree": 8627,
+      "mixed": 19568,
+      "alternatives": 28195,
+      "conflicts": 0.6940237630785601,
+      "newlyMixed": 1321,
+      "examples": {
+        "agree": [
+          "Cl2Eu1",
+          "Ce1Cl4",
+          "Gd1I3",
+          "Ce1Cl6Na2",
+          "Ce1Cs1F5",
+          "F6Hg1Tc1",
+          "Li1O12P3Ti2",
+          "Na1O12P3Ti2",
+          "Cr2Na3O12P3",
+          "As3Fe1Na2O12Ti1",
+          "As2C2Fe2Li1Na5O14",
+          "As3Cs1Fe1H1O10"
+        ],
+        "mixed": [
+          "Se1",
+          "S1",
+          "Br1",
+          "Au1I1",
+          "H2Mg1",
+          "Ag1Br1",
+          "F3Li1Mn1",
+          "F3Hg1K1",
+          "H1Na1O1",
+          "Fe1Li1O4Si1",
+          "Co1Li1O4P1",
+          "Co1Li1O4Si1",
+          "Li3Mn1O12P3V1",
+          "Ba1Bi1La1O6Sr1",
+          "Br1Cs1H1O1Rb1"
+        ]
+      }
+    },
+    {
+      "window": 200,
+      "counts": [
+        3166685,
+        63503,
+        8481,
+        20223,
+        2
+      ],
+      "transitions": [
+        [
+          3166685,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          63503,
+          0,
+          509,
+          0
+        ],
+        [
+          0,
+          0,
+          8481,
+          146,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          19568,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2
+        ]
+      ],
+      "rows": 4887069,
+      "passes": 115589,
+      "multiGroup": 6632,
+      "single": 63503,
+      "agree": 8481,
+      "mixed": 20223,
+      "alternatives": 28704,
+      "conflicts": 0.7045359531772575,
+      "newlyMixed": 655,
+      "examples": {
+        "agree": [
+          "Cl2Eu1",
+          "Gd1I3",
+          "Br5Ta1",
+          "Ce1Cl6Na2",
+          "Ce1Cs1F5",
+          "F6Hg1Tc1",
+          "Li1O12P3Ti2",
+          "Na1O12P3Ti2",
+          "Cr2Na3O12P3",
+          "As3Fe1Na2O12Ti1",
+          "As2C2Fe2Li1Na5O14",
+          "As3Cs1Fe1H1O10"
+        ],
+        "mixed": [
+          "Se1",
+          "S1",
+          "Br1",
+          "H2Mg1",
+          "Au1I1",
+          "Ag1Br1",
+          "F3Li1Mn1",
+          "F3Hg1K1",
+          "H1Na1O1",
+          "Fe1Li1O4Si1",
+          "Co1Li1O4P1",
+          "Co1Li1O4Si1",
+          "Li3Mn1O12P3V1",
+          "Ba1Bi1La1O6Sr1",
+          "Br1Cs1H1O1Rb1"
+        ]
+      }
+    }
+  ],
+  "example": [
+    {
+      "id": "agm003241027",
+      "sg": 13,
+      "formation": 0,
+      "gap": 2.6938,
+      "direct": 2.734,
+      "hull": 0,
+      "shard": 35,
+      "ordinal": 60135,
+      "relative": 0,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm003278052",
+      "sg": 4,
+      "formation": 0.00016216542,
+      "gap": 2.6715,
+      "direct": 2.6775,
+      "hull": 0.00016216542,
+      "shard": 23,
+      "ordinal": 86821,
+      "relative": 0.16216542,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm003241028",
+      "sg": 70,
+      "formation": 0.001024479,
+      "gap": 2.6856,
+      "direct": 2.7078,
+      "hull": 0.001024479,
+      "shard": 39,
+      "ordinal": 99882,
+      "relative": 1.024479,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm003263339",
+      "sg": 99,
+      "formation": 0.008612192,
+      "gap": 2.7458,
+      "direct": 2.7699,
+      "hull": 0.008612192,
+      "shard": 43,
+      "ordinal": 83336,
+      "relative": 8.612192,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm003278056",
+      "sg": 3,
+      "formation": 0.009677443,
+      "gap": 2.4033,
+      "direct": 2.4042,
+      "hull": 0.009677443,
+      "shard": 52,
+      "ordinal": 98980,
+      "relative": 9.677443,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm082087117",
+      "sg": 4,
+      "formation": 0.012683721,
+      "gap": 2.4012,
+      "direct": 2.4801,
+      "hull": 0.012683721,
+      "shard": 28,
+      "ordinal": 1104,
+      "relative": 12.683721,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm003278054",
+      "sg": 60,
+      "formation": 0.013148939,
+      "gap": 2.5691,
+      "direct": 2.5817,
+      "hull": 0.013148939,
+      "shard": 49,
+      "ordinal": 98343,
+      "relative": 13.148939,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm003231705",
+      "sg": 58,
+      "formation": 0.014523611,
+      "gap": 2.3853,
+      "direct": 2.4546,
+      "hull": 0.014523611,
+      "shard": 11,
+      "ordinal": 32521,
+      "relative": 14.523611,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm005265009",
+      "sg": 14,
+      "formation": 0.015595484,
+      "gap": 2.4813,
+      "direct": 2.5414,
+      "hull": 0.015595484,
+      "shard": 44,
+      "ordinal": 76026,
+      "relative": 15.595483999999999,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm003236519",
+      "sg": 2,
+      "formation": 0.01780122,
+      "gap": 2.4896,
+      "direct": 2.5135,
+      "hull": 0.01780122,
+      "shard": 51,
+      "ordinal": 55382,
+      "relative": 17.80122,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm078021579",
+      "sg": 1,
+      "formation": 0.019559488,
+      "gap": 2.3902,
+      "direct": 2.3911,
+      "hull": 0.019559488,
+      "shard": 30,
+      "ordinal": 93233,
+      "relative": 19.559487999999998,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm003278053",
+      "sg": 19,
+      "formation": 0.020372218,
+      "gap": 2.5419,
+      "direct": 2.558,
+      "hull": 0.020372218,
+      "shard": 27,
+      "ordinal": 55839,
+      "relative": 20.372218,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm084602558",
+      "sg": 2,
+      "formation": 0.020501995,
+      "gap": 2.1563,
+      "direct": 2.1563,
+      "hull": 0.020501995,
+      "shard": 56,
+      "ordinal": 2027,
+      "relative": 20.501994999999997,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm082055663",
+      "sg": 4,
+      "formation": 0.020511817,
+      "gap": 2.1794,
+      "direct": 2.1936,
+      "hull": 0.020511817,
+      "shard": 12,
+      "ordinal": 68352,
+      "relative": 20.511817,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm083176378",
+      "sg": 41,
+      "formation": 0.023260595,
+      "gap": 2.2029,
+      "direct": 2.2191,
+      "hull": 0.023260595,
+      "shard": 42,
+      "ordinal": 44186,
+      "relative": 23.260595,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm082843722",
+      "sg": 1,
+      "formation": 0.023843415,
+      "gap": 2.1131,
+      "direct": 2.2434,
+      "hull": 0.023843415,
+      "shard": 51,
+      "ordinal": 72689,
+      "relative": 23.843415,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm081494865",
+      "sg": 4,
+      "formation": 0.026631879,
+      "gap": 2.6444,
+      "direct": 2.7299,
+      "hull": 0.026631879,
+      "shard": 21,
+      "ordinal": 62492,
+      "relative": 26.631879,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm004456917",
+      "sg": 19,
+      "formation": 0.026839415,
+      "gap": 1.887,
+      "direct": 1.887,
+      "hull": 0.026839415,
+      "shard": 3,
+      "ordinal": 99709,
+      "relative": 26.839415,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm005275122",
+      "sg": 14,
+      "formation": 0.027675075,
+      "gap": 2.4954,
+      "direct": 2.4959,
+      "hull": 0.027675075,
+      "shard": 35,
+      "ordinal": 70438,
+      "relative": 27.675075,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm006225307",
+      "sg": 29,
+      "formation": 0.028342579,
+      "gap": 2.3618,
+      "direct": 2.3764,
+      "hull": 0.028342579,
+      "shard": 5,
+      "ordinal": 59609,
+      "relative": 28.342579,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm005225440",
+      "sg": 15,
+      "formation": 0.031295218,
+      "gap": 2.1705,
+      "direct": 2.2831,
+      "hull": 0.031295218,
+      "shard": 52,
+      "ordinal": 11976,
+      "relative": 31.295218,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm002131746",
+      "sg": 20,
+      "formation": 0.03324705,
+      "gap": 1.8544,
+      "direct": 1.8646,
+      "hull": 0.03324705,
+      "shard": 45,
+      "ordinal": 46538,
+      "relative": 33.24705,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm083307475",
+      "sg": 4,
+      "formation": 0.033385783,
+      "gap": 2.0177,
+      "direct": 2.0272,
+      "hull": 0.033385783,
+      "shard": 4,
+      "ordinal": 38657,
+      "relative": 33.385783,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm004456915",
+      "sg": 70,
+      "formation": 0.03639503,
+      "gap": 1.7663,
+      "direct": 1.7663,
+      "hull": 0.03639503,
+      "shard": 14,
+      "ordinal": 84473,
+      "relative": 36.39503,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm003278057",
+      "sg": 14,
+      "formation": 0.03754342,
+      "gap": 2.3628,
+      "direct": 2.3628,
+      "hull": 0.03754342,
+      "shard": 30,
+      "ordinal": 65971,
+      "relative": 37.54342,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm005230525",
+      "sg": 14,
+      "formation": 0.038235284,
+      "gap": 2.5502,
+      "direct": 2.5647,
+      "hull": 0.038235284,
+      "shard": 24,
+      "ordinal": 99529,
+      "relative": 38.235284,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm067290961",
+      "sg": 1,
+      "formation": 0.039095376,
+      "gap": 2.4946,
+      "direct": 2.5519,
+      "hull": 0.039095376,
+      "shard": 52,
+      "ordinal": 67628,
+      "relative": 39.095376,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm002181366",
+      "sg": 152,
+      "formation": 0.0396274,
+      "gap": 2.548,
+      "direct": 2.6098,
+      "hull": 0.0396274,
+      "shard": 43,
+      "ordinal": 51752,
+      "relative": 39.6274,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm005225846",
+      "sg": 14,
+      "formation": 0.03986587,
+      "gap": 2.5414,
+      "direct": 2.6232,
+      "hull": 0.03986587,
+      "shard": 6,
+      "ordinal": 34204,
+      "relative": 39.86587,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm005523982",
+      "sg": 147,
+      "formation": 0.040176306,
+      "gap": 1.9472,
+      "direct": 2.0381,
+      "hull": 0.040176306,
+      "shard": 55,
+      "ordinal": 2801,
+      "relative": 40.176306000000004,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm005274211",
+      "sg": 154,
+      "formation": 0.040180296,
+      "gap": 2.3818,
+      "direct": 2.4467,
+      "hull": 0.040180296,
+      "shard": 48,
+      "ordinal": 14702,
+      "relative": 40.180296,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm083738165",
+      "sg": 7,
+      "formation": 0.040318497,
+      "gap": 2.4361,
+      "direct": 2.4458,
+      "hull": 0.040318497,
+      "shard": 1,
+      "ordinal": 6899,
+      "relative": 40.318497,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm051699349",
+      "sg": 1,
+      "formation": 0.042956106,
+      "gap": 2.3078,
+      "direct": 2.3433,
+      "hull": 0.042956106,
+      "shard": 51,
+      "ordinal": 77278,
+      "relative": 42.956106,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm082934814",
+      "sg": 148,
+      "formation": 0.04304097,
+      "gap": 2.3878,
+      "direct": 2.5167,
+      "hull": 0.04304097,
+      "shard": 33,
+      "ordinal": 74481,
+      "relative": 43.040969999999994,
+      "inside": true,
+      "result": "Directness"
+    },
+    {
+      "id": "agm003240445",
+      "sg": 15,
+      "formation": 0.044200256,
+      "gap": 2.0717,
+      "direct": 2.0813,
+      "hull": 0.044200256,
+      "shard": 9,
+      "ordinal": 36073,
+      "relative": 44.200256,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm078863778",
+      "sg": 1,
+      "formation": 0.046900734,
+      "gap": 2.2487,
+      "direct": 2.2519,
+      "hull": 0.046900734,
+      "shard": 20,
+      "ordinal": 2552,
+      "relative": 46.900734,
+      "inside": true,
+      "result": "Pass"
+    },
+    {
+      "id": "agm077624755",
+      "sg": 2,
+      "formation": 0.051594656,
+      "gap": 2.1016,
+      "direct": 2.1061,
+      "hull": 0.051594656,
+      "shard": 4,
+      "ordinal": 23888,
+      "relative": 51.594656,
+      "inside": false,
+      "result": "Hull"
+    },
+    {
+      "id": "agm002131747",
+      "sg": 63,
+      "formation": 0.06201209,
+      "gap": 1.6418,
+      "direct": 1.649,
+      "hull": 0.06201209,
+      "shard": 56,
+      "ordinal": 62379,
+      "relative": 62.01209,
+      "inside": false,
+      "result": "Hull"
+    },
+    {
+      "id": "agm007955185",
+      "sg": 1,
+      "formation": 0.06453661,
+      "gap": 1.741,
+      "direct": 1.8395,
+      "hull": 0.06453661,
+      "shard": 14,
+      "ordinal": 99440,
+      "relative": 64.53661,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm003199131",
+      "sg": 148,
+      "formation": 0.06566472,
+      "gap": 2.4429,
+      "direct": 2.6072,
+      "hull": 0.06566472,
+      "shard": 17,
+      "ordinal": 12195,
+      "relative": 65.66472,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm005227344",
+      "sg": 67,
+      "formation": 0.06637821,
+      "gap": 1.544,
+      "direct": 1.6723,
+      "hull": 0.06637821,
+      "shard": 11,
+      "ordinal": 57195,
+      "relative": 66.37821000000001,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002131745",
+      "sg": 2,
+      "formation": 0.081978396,
+      "gap": 1.8402,
+      "direct": 1.9008,
+      "hull": 0.081978396,
+      "shard": 25,
+      "ordinal": 37427,
+      "relative": 81.97839599999999,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002131739",
+      "sg": 15,
+      "formation": 0.0831247,
+      "gap": 1.9302,
+      "direct": 2.0145,
+      "hull": 0.0831247,
+      "shard": 12,
+      "ordinal": 93532,
+      "relative": 83.12469999999999,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm078787284",
+      "sg": 2,
+      "formation": 0.08336974,
+      "gap": 1.663,
+      "direct": 1.8711,
+      "hull": 0.08336974,
+      "shard": 6,
+      "ordinal": 38202,
+      "relative": 83.36974,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002131742",
+      "sg": 15,
+      "formation": 0.084075406,
+      "gap": 1.7282,
+      "direct": 1.9246,
+      "hull": 0.084075406,
+      "shard": 34,
+      "ordinal": 36072,
+      "relative": 84.075406,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm078851691",
+      "sg": 13,
+      "formation": 0.08957265,
+      "gap": 1.8105,
+      "direct": 2.0355,
+      "hull": 0.08957265,
+      "shard": 16,
+      "ordinal": 88041,
+      "relative": 89.57265000000001,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002131741",
+      "sg": 2,
+      "formation": 0.12564555,
+      "gap": 1.3488,
+      "direct": 1.5393,
+      "hull": 0.12564555,
+      "shard": 13,
+      "ordinal": 74451,
+      "relative": 125.64555,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002131706",
+      "sg": 139,
+      "formation": 0.18957323,
+      "gap": 0,
+      "direct": 0.0023,
+      "hull": 0.18957323,
+      "shard": 39,
+      "ordinal": 42614,
+      "relative": 189.57323,
+      "inside": false,
+      "result": "Gap + Hull"
+    },
+    {
+      "id": "agm002236537",
+      "sg": 2,
+      "formation": 0.19362694,
+      "gap": 1.0534,
+      "direct": 1.2729,
+      "hull": 0.19362694,
+      "shard": 14,
+      "ordinal": 83339,
+      "relative": 193.62694,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002131725",
+      "sg": 12,
+      "formation": 0.19516972,
+      "gap": 0,
+      "direct": 0.216,
+      "hull": 0.19516972,
+      "shard": 51,
+      "ordinal": 22265,
+      "relative": 195.16971999999998,
+      "inside": false,
+      "result": "Gap + Hull + Directness"
+    },
+    {
+      "id": "agm002310850",
+      "sg": 15,
+      "formation": 0.19532315,
+      "gap": 1.1208,
+      "direct": 1.4013,
+      "hull": 0.19532315,
+      "shard": 51,
+      "ordinal": 41834,
+      "relative": 195.32315,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002181368",
+      "sg": 2,
+      "formation": 0.19607627,
+      "gap": 1.1095,
+      "direct": 1.1981,
+      "hull": 0.19607627,
+      "shard": 12,
+      "ordinal": 841,
+      "relative": 196.07627,
+      "inside": false,
+      "result": "Hull + Directness"
+    },
+    {
+      "id": "agm002131708",
+      "sg": 166,
+      "formation": 0.19666581,
+      "gap": 0,
+      "direct": 0.0068,
+      "hull": 0.19666581,
+      "shard": 28,
+      "ordinal": 64702,
+      "relative": 196.66581,
+      "inside": false,
+      "result": "Gap + Hull"
+    }
+  ],
+  "scope": "Composition counts cover the selected PBE stratum. Example rows span 0–200 meV/atom. Shards and ordinals start at zero. Calculations may repeat structures."
+}

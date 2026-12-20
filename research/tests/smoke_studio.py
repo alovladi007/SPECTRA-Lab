@@ -326,7 +326,7 @@ def exercise(browser, url, user=None, tokens=None):
         # Give Chromium time to finish the preceding download and React time to repaint.
         p.wait_for_timeout(500)
         with p.expect_download(timeout=30000) as download:
-            studio.get_by_role("button", name=label, exact=True).click()
+            studio.get_by_role("button", name=label, exact=True).click(timeout=30000)
         return download.value.path().read_text()
 
     go("Film design", "Silicon antireflection coatings")
@@ -361,9 +361,23 @@ def exercise(browser, url, user=None, tokens=None):
     assert studio.get_by_text("537 matches", exact=True).count() == 1
     initial = json.loads(download("Export page"))
     assert len(initial["rows"]) == 30
+    cohort = json.loads(download("Export all matches"))
+    assert cohort["scope"] == "cohort" and cohort["page"] is None
+    assert len(cohort["rows"]) == cohort["audit"]["matches"] == 537
+    assert cohort["rows"][:30] == initial["rows"] and initial["more"]
+    assert sum(s["excluded"] for s in cohort["audit"]["stages"]) == 4646 - 537
+    details = studio.get_by_text("How sensitive is this screen to the cutoffs?", exact=True)
+    details.click()
+    studio.get_by_role("button", name="Compare one-step changes").click()
+    study = json.loads(download("Export sensitivity"))
+    assert study.pop("sensitivity")["always"] == dict(calculations=494, compositions=484)
+    assert study == cohort
+    assert json.loads(download("Export page")) == initial
+    details.click()
     group = initial["rows"][0]["sg"]
     space_group = studio.get_by_role("combobox", name="Space group number", exact=True)
     space_group.select_option(str(group))
+    assert not studio.get_by_role("button", name="Export sensitivity", include_hidden=True).count()
     subset = json.loads(download("Export page"))
     assert subset["filters"]["space_group"] == group and subset["rows"]
     assert all(row["sg"] == group for row in subset["rows"])
@@ -413,6 +427,10 @@ def exercise(browser, url, user=None, tokens=None):
     portable = json.loads(download("Export page"))
     assert portable["filters"]["max_hull"] == 0
     assert portable["filters"]["space_group"] is None
+    assert portable["audit"]["matches"] == 22435
+    studio.get_by_role("searchbox").fill("missing-record-xyz")
+    empty = json.loads(download("Export all matches"))
+    assert empty["rows"] == [] and empty["audit"]["compositions"] == 0
     studio.get_by_role("searchbox").fill("GaN")
     studio.get_by_role("button", name="Export page").wait_for()
     if tokens:
@@ -420,8 +438,14 @@ def exercise(browser, url, user=None, tokens=None):
         studio.get_by_role("button", name="Search all 5,777,914").click()
         full = json.loads(download("Export page"))
         assert len(full["rows"]) == 30
-        assert "manifest" not in full
+        assert "manifest" not in full and "audit" not in full
+        assert full["scope"] == "page" and full["limit"] == 30 and full["offset"] == 0
+        assert not studio.get_by_role("button", name="Export all matches").count()
         assert all(r["file"] and len(r["sha256"]) == 64 for r in full["rows"])
+        local = studio.get_by_text("Reproduce all matches locally", exact=True)
+        local.click()
+        studio.get_by_text("python -m research.screen_cohort", exact=False).wait_for()
+        local.click()
         studio.get_by_text("Compare structures for ", exact=False).first.click()
         load = studio.get_by_role("button", name="Load alternatives from full index")
         export = studio.get_by_role("button", name="Export structure comparison")
@@ -544,8 +568,8 @@ def exercise(browser, url, user=None, tokens=None):
     assert json.loads(download("Export simulation study"))["budgetScreen"]["fields"] == [0, 1, 2, 3]
     example = download("Download simulated CSV")
 
-    def upload(data):
-        studio.locator("input[type=file]").set_input_files(
+    def upload(data, label="Open CSV"):
+        studio.get_by_label(label, exact=True).set_input_files(
             {"name": "map.csv", "mimeType": "text/csv", "buffer": data.encode()}
         )
 
@@ -557,6 +581,18 @@ def exercise(browser, url, user=None, tokens=None):
     result = json.loads(download("Export analysis"))
     assert len(result["analysis"]["selection"]) == 36
     assert result["analysis"]["strategy"] == "information"
+    assert result["designOrder"] == "y then x ascending"
+    lines = example.splitlines()
+    upload("\n".join([lines[0], *reversed(lines[1:])]))
+    reversed_input = json.loads(download("Export analysis"))
+    assert reversed_input["rows"] == result["rows"][::-1]
+    ordered, flipped = result["analysis"], reversed_input["analysis"]
+    assert flipped["selection"] == [212 - i for i in ordered["selection"]]
+    for field in ("predicted", "weights", "residuals", "cv"):
+        assert flipped[field] == ordered[field][::-1]
+    assert flipped["planning"] == ordered["planning"]
+    upload(example)
+    assert json.loads(download("Export analysis")) == result
     studio.get_by_role("button", name="Run fixed audit", exact=True).click()
     audit = json.loads(download("Export fixed audit"))
     assert audit["source"] == "Imported CSV" and audit["rows"] == result["rows"]
@@ -571,6 +607,57 @@ def exercise(browser, url, user=None, tokens=None):
     other_audit = json.loads(download("Export fixed audit"))
     assert other_audit["audit"] != audit["audit"] and other_audit["selectedBudget"] == 60
     assert other_audit["metric"] == "p95" and other_audit["seed"] == 317
+    comparison = studio.get_by_text("Compare all five audit splits", exact=True)
+    comparison.click()
+    splits = json.loads(download("Export split comparison"))
+    assert splits["rows"] == audit["rows"] and splits["budget"] == 60
+    assert splits["unique"] == 138 and splits["metric"] == "p95"
+    assert (splits["leastShared"], splits["mostShared"]) == (6, 11)
+    assert len(splits["splits"]) == 5
+    assert splits["splits"][3]["results"] == [
+        r for r in other_audit["results"] if r["budget"] == 60
+    ]
+    comparison.click()
+    studio.get_by_label("Plan to confirm").select_option("coverage")
+    studio.get_by_label("Refit RMS limit (nm)").fill("2.75")
+    studio.get_by_role("button", name="Lock 60 fit marks").click()
+    from hashlib import sha256
+
+    saved_plan = download("Export locked plan")
+    fingerprint = sha256(saved_plan.encode()).hexdigest()
+    assert json.loads(saved_plan)["rows"] == result["rows"]
+    marks = download("Export required marks").splitlines()
+    assert marks[0] == "x_mm,y_mm,role" and len(marks) == 1 + 60 + len(other_audit["audit"])
+    later = studio.get_by_label("Later wafer CSVs")
+
+    def shifted_csv(shift):
+        lines = example.splitlines()
+        out = [lines[0]]
+        for line in reversed(lines[1:]):
+            x, y, dx, dy = line.split(",")
+            out.append(f"{x},{y},{float(dx) + shift},{dy}")
+        return {
+            "name": f"wafer-{shift}.csv",
+            "mimeType": "text/csv",
+            "buffer": "\n".join(out).encode(),
+        }
+
+    later.set_input_files([shifted_csv(0)])
+    studio.get_by_text("Identical measurements", exact=False).wait_for()
+    later.set_input_files([shifted_csv(3), shifted_csv(-2)])
+    check = json.loads(download("Export confirmation"))
+    assert check["protocol"]["budget"] == 60 and check["protocol"]["seed"] == 317
+    assert check["planSha256"] == fingerprint
+    assert check["protocol"]["limit"] == 2.75 and check["protocol"]["strategy"] == "coverage"
+    assert len(check["results"]) == 2
+    first, second = check["results"]
+    assert abs(first["transfer"]["biasX"] - second["transfer"]["biasX"] - 5) < 1e-9
+    assert abs(first["refit"]["rms"] - second["refit"]["rms"]) < 1e-9
+    studio.get_by_role("button", name="Inspect wafer 2", exact=True).click()
+    studio.get_by_role("heading", name="Wafer 2 · reserved marks").wait_for()
+    studio.get_by_role("button", name="Inspect audit at 36 marks").click()
+    assert not studio.get_by_role("button", name="Export confirmation").count()
+    assert not later.count()
     assert json.loads(download("Export analysis"))["analysis"] == result["analysis"]
     studio.get_by_label("Site selection").select_option("coverage")
     panel = json.loads(download("Export analysis"))
@@ -594,6 +681,31 @@ def exercise(browser, url, user=None, tokens=None):
     assert simulated["active"] == "coverage" and simulated["scenario"] == "Edge noise"
     assert simulated["budget"] == 28 and len(simulated["study"]["rows"]) == 648
     assert len(simulated["comparison"]) == 3 and simulated["sample"]["rows"] != result["rows"]
+    # Reopen in a fresh view and reject a corrupt model without losing the batch.
+    go("Transistors", "Transistor model verification")
+    go("Overlay", "Wafer overlay")
+
+    def open_plan(contents):
+        studio.get_by_label("Open locked plan", exact=True).set_input_files(
+            {"name": "plan.json", "mimeType": "application/json", "buffer": contents.encode()}
+        )
+
+    open_plan(saved_plan)
+    studio.get_by_text(fingerprint, exact=True).wait_for()
+    assert download("Export locked plan") == saved_plan
+    assert studio.get_by_role("combobox", name="Audit split", exact=True).input_value() == "317"
+    assert studio.get_by_label("Site budget", exact=True).input_value() == "60"
+    assert studio.get_by_role("combobox", name="Site selection", exact=True).input_value() == "coverage"
+    later.set_input_files([shifted_csv(3), shifted_csv(-2)])
+    assert json.loads(download("Export confirmation")) == check
+    edited = json.loads(saved_plan)
+    edited["protocol"]["frozen"]["x"][0] += 1
+    open_plan(json.dumps(edited, ensure_ascii=False, separators=(",", ":")) + "\n")
+    studio.get_by_text("Current data retained.", exact=False).wait_for()
+    assert json.loads(download("Export confirmation")) == check
+    for n in [36, 60]:
+        studio.get_by_role("button", name=f"Inspect audit at {n} marks").click()
+        assert not later.count()
     go("Transistors", "Transistor model verification")
     studio.get_by_role("combobox", name="Transistor", exact=True).select_option("4")
     sweep = json.loads(download("Export sweep"))
@@ -602,18 +714,18 @@ def exercise(browser, url, user=None, tokens=None):
     assert ".model SPECTRA_D D(" in download("Export SPICE model")
     assert json.loads(download("Export fit"))["fit"]["n"] == 81
     studio.get_by_label("Bench trace").select_option("sb560_forward")
-    upload(download("Export readings"))
+    upload(download("Export readings"), "Import forward CSV")
     studio.get_by_text("49 of 120 finite points", exact=False).wait_for()
     go("Diffraction", "Powder diffraction")
     fit = json.loads(download("Export diffraction fit"))
     assert (
         set(fit["selected"].split(" + ")) == {"AlN", "GaN"} and abs(fit["offsetDeg"] - 0.15) < 1e-7
     )
-    upload(download("Export scan CSV"))
+    upload(download("Export scan CSV"), "Import 2θ scan")
     studio.get_by_text("Imported scan", exact=False).first.wait_for()
     assert json.loads(download("Export diffraction fit"))["source"] == "Local scan"
     lines = download("Export scan CSV").splitlines()
-    upload("\n".join([lines[0], *lines[161:1352]]))
+    upload("\n".join([lines[0], *lines[161:1352]]), "Import 2θ scan")
     studio.get_by_text("13.00–72.50°", exact=False).first.wait_for()
     cropped = json.loads(download("Export diffraction fit"))
     assert len(cropped["input"]) == 1191 and cropped["axis"]["min"] == 13
@@ -634,6 +746,22 @@ def exercise(browser, url, user=None, tokens=None):
     result = json.loads(download("Export SEM analysis"))
     assert abs(result["model"]["withheld"] - 0.36498156) < 1e-6
     assert len(json.loads(download("Export sensitivity sweep"))["rows"]) == 48
+    studio.get_by_text("Does trimming change the conclusion?", exact=True).click()
+    changes = studio.get_by_role("region", name="Paired changes in held-out reduction")
+    assert changes.locator("tbody tr").first.locator("td").all_text_contents()[:4] == [
+        "50",
+        "12",
+        "12",
+        "0",
+    ]
+    studio.get_by_label("Compare with full field").select_option(label="128 px from each end")
+    assert changes.locator("tbody tr").nth(2).locator("td").all_text_contents()[:4] == [
+        "70",
+        "12",
+        "0",
+        "7",
+    ]
+    assert json.loads(download("Export SEM analysis")) == result
     studio.get_by_label("Bath exposure").select_option("0")
     studio.get_by_role("button", name="Hide edges").click()
     assert json.loads(download("Export SEM analysis"))["measurement"]["vertical"]
@@ -651,6 +779,12 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_label("Manual scale").fill("6.5")
     local = json.loads(download("Export SEM analysis"))
     assert local["input"] == {"local": "local.bmp"} and local["pixel_nm"] == 6.5
+    proof = local["imageProof"]
+    assert proof["fileSha256"] == original["sha256"]
+    assert (proof["width"], proof["height"]) == (640, 480)
+    assert len(proof["rgbaSha256"]) == 64
+    studio.get_by_text("Verify this image locally", exact=True).click()
+    studio.get_by_text("python -m research.replay_sem", exact=False).wait_for()
     go("SKY130", "SKY130 terminal measurements")
     geometry = json.loads(download("Export geometry test"))
     assert geometry["study"]["overall"]["n"] == 452
@@ -692,6 +826,13 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_role("heading", name="Local IC-CAP pair", exact=True).wait_for()
     actual = json.loads(download("Export terminal analysis"))
     assert actual["intersections"] == other["intersections"]
+    assert actual["fileSha256"] == other["source"]["sha256"]
+    assert actual["source"] == "Local IC-CAP files"
+    studio.get_by_text("Verify this terminal analysis", exact=True).click()
+    studio.get_by_text("python -m research.replay_sky", exact=False).wait_for()
+    studio.get_by_label("Local MDM pair").set_input_files([inputs[0], inputs[0]])
+    studio.get_by_text("Previous pair retained.", exact=False).wait_for()
+    assert json.loads(download("Export terminal analysis")) == actual
     studio.get_by_role("combobox", name="Drain sweep").select_option("1")
     assert json.loads(download("Export terminal analysis"))["selected"] == 1
     go("Evidence", "Research evidence")

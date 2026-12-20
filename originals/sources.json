@@ -1,0 +1,358 @@
+{
+  "alexandria/alexandria_00000.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00000.json.bz2",
+    "sha256": "8eb6e3b46967492e65d17c78b94222aea34b47643eb089d80a36ac7c69a8976e"
+  },
+  "alexandria/alexandria_00001.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00001.json.bz2",
+    "sha256": "42e016dc29da52d95a8c61c9a73c329dab17cb10d1e9d677abe63872d9c3911a"
+  },
+  "alexandria/alexandria_00002.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00002.json.bz2",
+    "sha256": "ad5b97fd7e9e7f10884d64a4a9fdf7adc6a7340f3d86fdc353461bfeaf742c55"
+  },
+  "alexandria/alexandria_00003.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00003.json.bz2",
+    "sha256": "02ac7f27ee47e4381fb7d77d64315ef3a8c48444c9e8d81bb1623ced96b64a10"
+  },
+  "alexandria/alexandria_00004.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00004.json.bz2",
+    "sha256": "0012f1e0ccba1f405b5f22e990843283447a4e75d77582ce6d3552edf8febc88"
+  },
+  "alexandria/alexandria_00005.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00005.json.bz2",
+    "sha256": "908104fc5e7045504b3c4b1468635395fa0b075345731955887fa9fe1191b652"
+  },
+  "alexandria/alexandria_00006.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00006.json.bz2",
+    "sha256": "d361a578eff9010a66d576c6bad57268adf2d53b80b1145e0625471419ddb389"
+  },
+  "alexandria/alexandria_00007.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00007.json.bz2",
+    "sha256": "dd54e29564fd162ad45171be912fbbadfae2255c2f6eee260f8c23896f57c0f9"
+  },
+  "alexandria/alexandria_00008.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00008.json.bz2",
+    "sha256": "669b0e20e307ce97ddfc8eb158e30e249285f32a9ad773d8ceed8f526004e35c"
+  },
+  "alexandria/alexandria_00009.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00009.json.bz2",
+    "sha256": "9ab832158156fbacac71d7319720d1a58dc590b59070d08dd2f348194c4eb3e9"
+  },
+  "alexandria/alexandria_00010.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00010.json.bz2",
+    "sha256": "ef53d442ed69d8ae8dbd8f0dd1ebe4dd395cb7eb2c19eb2f9718c255ab506454"
+  },
+  "alexandria/alexandria_00011.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00011.json.bz2",
+    "sha256": "8c6c82d5255279a00d8095ec94b5ba37d06fb9f387ade4b47732f824ca022947"
+  },
+  "alexandria/alexandria_00012.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00012.json.bz2",
+    "sha256": "4104e8e6d9b79696dcf839a497b8a472bc9d0bca242295dfb12b0e8e844d2e00"
+  },
+  "alexandria/alexandria_00013.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00013.json.bz2",
+    "sha256": "017d8ba3a5b9351d595e1c283132c166ce637ba0b503d0280dc46c4191c9f54e"
+  },
+  "alexandria/alexandria_00014.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00014.json.bz2",
+    "sha256": "41b28500b7b7b431b9381556c6cfecec21ac8f2dba1f6a2e240e97babf6ac9a2"
+  },
+  "alexandria/alexandria_00015.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00015.json.bz2",
+    "sha256": "bd3d673a96f5df7926cecb153a3e4ec6da9e47395db537d4003843fb002b486e"
+  },
+  "alexandria/alexandria_00016.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00016.json.bz2",
+    "sha256": "db2d699c46dfdaddd21dbd1e5f33f0341c9fc9396a952fb246b4b0e4e96e3e33"
+  },
+  "alexandria/alexandria_00017.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00017.json.bz2",
+    "sha256": "718a66c12ae199a109c63f3367748f5308f3e93282944a2bb557e2bb5fb417b4"
+  },
+  "alexandria/alexandria_00018.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00018.json.bz2",
+    "sha256": "2798a22305e652d8f749a535b4c9865b1e2df2ffb2611660f692b6cce453101e"
+  },
+  "alexandria/alexandria_00019.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00019.json.bz2",
+    "sha256": "3eb1917c34aa932ce2a439a87c36f071fff3e69a916e852be76e76047b04fb4e"
+  },
+  "alexandria/alexandria_00020.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00020.json.bz2",
+    "sha256": "79613a88e584e3b693f80dbf19d9c06c969291c2de1e529ac0217037ce6dff1e"
+  },
+  "alexandria/alexandria_00021.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00021.json.bz2",
+    "sha256": "c2e2162118d00308729653f9c1715abbfac82f87e893fd98f606b6cf22e39242"
+  },
+  "alexandria/alexandria_00022.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00022.json.bz2",
+    "sha256": "abb11a1356372da430789419d9726eb749b7ecbb2ebbf31e18f9af6d4bbec5d2"
+  },
+  "alexandria/alexandria_00023.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00023.json.bz2",
+    "sha256": "d626f659ceaaa2706c7a78a24ceddde46efaf10f8605acdd411d098725916a24"
+  },
+  "alexandria/alexandria_00024.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00024.json.bz2",
+    "sha256": "be7ef563449159d90ffaf33c53987663d0eb07e23c80b2f8a9c2b8e36600a013"
+  },
+  "alexandria/alexandria_00025.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00025.json.bz2",
+    "sha256": "ed16b53bccba083818fb731a3ca0d3db8cee10ed37c6f8d1c5bf6995e6df34f6"
+  },
+  "alexandria/alexandria_00026.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00026.json.bz2",
+    "sha256": "eed12a58c4b1e6d989aed06f39763da4882fc05dc83033b53b80e5214733b78f"
+  },
+  "alexandria/alexandria_00027.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00027.json.bz2",
+    "sha256": "4d2997e8ad3486d9d6f448999e9937d7570b431f049444f24872d9a352984c23"
+  },
+  "alexandria/alexandria_00028.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00028.json.bz2",
+    "sha256": "88aa942b34caccb6adf9a4c24db06c714071826800167ffe24f0fb1e8a7f77dc"
+  },
+  "alexandria/alexandria_00029.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00029.json.bz2",
+    "sha256": "1b555c603bea1acf5d18cba53275b568564ae07b9aafdbdacbb1d2d6b12999b0"
+  },
+  "alexandria/alexandria_00030.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00030.json.bz2",
+    "sha256": "1a099807227bdb1bad2122b630e98af0c911b4a2f27f8a22cedb9750444fcfd6"
+  },
+  "alexandria/alexandria_00031.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00031.json.bz2",
+    "sha256": "f589da8919380a98ee2deff2e3afafefa97219b8cc5fa4b2bb596108298ac97e"
+  },
+  "alexandria/alexandria_00032.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00032.json.bz2",
+    "sha256": "03d063527568d886592ca9bc2a460d66d7876c75e3bf218fa11c43ab0b648068"
+  },
+  "alexandria/alexandria_00033.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00033.json.bz2",
+    "sha256": "edac37f290b058534af51826cab62220cdd94ceabb32ef2ecc58f1fe89feb35e"
+  },
+  "alexandria/alexandria_00034.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00034.json.bz2",
+    "sha256": "3a10ad6b27f7cd911745dfca2e58be250715af1b8409195dc53b56841f12cfac"
+  },
+  "alexandria/alexandria_00035.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00035.json.bz2",
+    "sha256": "afab3d289f667cc90b0de3a9a791829236c241d27f9e68a581ee4653e70aa025"
+  },
+  "alexandria/alexandria_00036.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00036.json.bz2",
+    "sha256": "9162a1dceb9a8361b5b76556831f1fe3d279a8ff2b5bb75f44cc3112f48fb2a4"
+  },
+  "alexandria/alexandria_00037.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00037.json.bz2",
+    "sha256": "38fffb6e0fd971fbd14c19cfe5cc0a1847c3fd57c156ff645ca99770e490c304"
+  },
+  "alexandria/alexandria_00038.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00038.json.bz2",
+    "sha256": "0b1869756731810b659189273f46c7e94892a25b695552061f196ea634465cb3"
+  },
+  "alexandria/alexandria_00039.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00039.json.bz2",
+    "sha256": "8f9d3bcb7695f26c1143552fb73f8496d152bdd3f80b4d7db4e1c282b6bdab93"
+  },
+  "alexandria/alexandria_00040.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00040.json.bz2",
+    "sha256": "ddb8e660fad939b5340d5203d450527bec7c7bfe5b7f08680226af9809e2fa40"
+  },
+  "alexandria/alexandria_00041.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00041.json.bz2",
+    "sha256": "0cf797190496c91bfe8152cf35d83aaf1871936444cead530a617d75d198fc72"
+  },
+  "alexandria/alexandria_00042.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00042.json.bz2",
+    "sha256": "c94e42a6133c0a0f0d46ab7a1de8ce23bd974572e99e86d493948297c9556c54"
+  },
+  "alexandria/alexandria_00043.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00043.json.bz2",
+    "sha256": "391eabdc8262ef1eb0ab82d6bcfc9441e767ca424127a5262b4a2467024df709"
+  },
+  "alexandria/alexandria_00044.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00044.json.bz2",
+    "sha256": "2cadccf60fade307ebc8adef71ce3127481eef8efc12606bd644456704e4a72a"
+  },
+  "alexandria/alexandria_00045.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00045.json.bz2",
+    "sha256": "183d5b7e40d089be45f099661ab6f1c45b303b273df31ba9087d412f187126fd"
+  },
+  "alexandria/alexandria_00046.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00046.json.bz2",
+    "sha256": "f3141a7f9f31344590220d2542900cf2c85483fe8682693a2f0c8fd86822ce4d"
+  },
+  "alexandria/alexandria_00047.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00047.json.bz2",
+    "sha256": "19eb593838b53c4726c8928f51d74b8a8a98d1d28acbb689325de77433045820"
+  },
+  "alexandria/alexandria_00048.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00048.json.bz2",
+    "sha256": "3627f0ea5609442a417e0b99dfdc0003a0acdba992f8ef15c98b9b395204be6b"
+  },
+  "alexandria/alexandria_00049.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00049.json.bz2",
+    "sha256": "d9d23b6835f767147b318a903c597d7d80a27db280533d0d0fdd075c2198ed8b"
+  },
+  "alexandria/alexandria_00050.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00050.json.bz2",
+    "sha256": "d880dacb69a4b89a0c86f53a86b90b99978734daec77b2ba61ddbdcfac10ecf2"
+  },
+  "alexandria/alexandria_00051.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00051.json.bz2",
+    "sha256": "3edf333cc16aabfee08e5183483ee20d72ab10da42ccdb32a335c68ee2851ba3"
+  },
+  "alexandria/alexandria_00052.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00052.json.bz2",
+    "sha256": "0a3c37988e96dab5ad6e5c903146972bb445a60038aa3afef75642f4e6abd888"
+  },
+  "alexandria/alexandria_00053.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00053.json.bz2",
+    "sha256": "e210b5ad336c8c3a0acaea5336ac4574774d0ee9b918a667fc5179155990ac6b"
+  },
+  "alexandria/alexandria_00054.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00054.json.bz2",
+    "sha256": "542cfbf80ffcbc8c7ba17d40c98680c277c134be2836adfcbc8b3b1e78e95bc3"
+  },
+  "alexandria/alexandria_00055.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00055.json.bz2",
+    "sha256": "9dc18de87ca07ee4c4c0adae741b73a6b2340e6882514b8a4437ada08e95dd4b"
+  },
+  "alexandria/alexandria_00056.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00056.json.bz2",
+    "sha256": "2a850bdc485b8db4d8b45ab2a8081752dc48e0e663a1a9a3fefc265fa2b79163"
+  },
+  "alexandria/alexandria_00057.json.bz2": {
+    "url": "https://alexandria.icams.rub.de/data/pbe/2025.07.02/alexandria_00057.json.bz2",
+    "sha256": "de56135e0de8eb728e90bca38aef92d0c8ac499673bbceb3636e12bc1bbf2f83"
+  },
+  "jarvis/bulk.zip": {
+    "url": "https://ndownloader.figshare.com/files/64391379",
+    "sha256": "f9e0a3309f0000d5de1ec9e49c93963109ea45e63f451103f8f6595d2eabf7f5"
+  },
+  "jarvis/3d.zip": {
+    "url": "https://ndownloader.figshare.com/files/38521619",
+    "sha256": "d4c64660e9e1fa45c82bd8868a96ec10162195eed69636445972c05550d8d0d6"
+  },
+  "jarvis/2d.zip": {
+    "url": "https://ndownloader.figshare.com/files/38521268",
+    "sha256": "eb38d5d16c15e8b9afeef964a47dd6434d2770fc601c21eab35b354ac2b06914"
+  },
+  "gf180/LICENSE": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/LICENSE",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "gf180/design.ngspice": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/design.ngspice",
+    "sha256": "8d9721a5bf8f079d3fddbd03339af9a0c84d4feb06db8e06465fbd02c7500508"
+  },
+  "gf180/models_regression.py": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/regression/mos_iv_vgs/models_regression.py",
+    "sha256": "e71528011944a80bb3b76fd1b93b114dfed439327c315f708fe80d6a7984ae81"
+  },
+  "gf180/nmos_3p3_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/nmos_3p3_iv.nl_out.xlsx",
+    "sha256": "d122c5eda7a6e69a67d16eba4e5d2056efbed26110881b0fdb68334500c0d18a"
+  },
+  "gf180/nmos_6p0_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/nmos_6p0_iv.nl_out.xlsx",
+    "sha256": "c6ec44a9e1ec4e200998f4e0a17785e3783ff789b46e251f88354147da3a459f"
+  },
+  "gf180/nmos_6p0_nat_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/nmos_6p0_nat_iv.nl_out.xlsx",
+    "sha256": "1c056342eb270919a499346e128f1a77ffbbf087fd16c768175af046f3378b22"
+  },
+  "gf180/pmos_3p3_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/pmos_3p3_iv.nl_out.xlsx",
+    "sha256": "8d4a23f6f4badb0c583dbc7490af0fa1872edca42ca12977d004e98716c8ef30"
+  },
+  "gf180/pmos_6p0_iv.nl_out.xlsx": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/testing/180MCU_SPICE_DATA/MOS/pmos_6p0_iv.nl_out.xlsx",
+    "sha256": "6da92b96eb1259b2f53741615baa7fa7f12646f55065657a6d2a27c7a13fefd1"
+  },
+  "gf180/sm141064.ngspice": {
+    "url": "https://raw.githubusercontent.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/sm141064.ngspice",
+    "sha256": "73fc67d38747d95ce03f3c2ba5f0a25c98f56a293363a9df4c971a3a28a3dcda"
+  },
+  "diode/data/1n4004_forward.csv": {
+    "url": "https://raw.githubusercontent.com/blueberrye-io/diode-iv-measurements/eb3630f1bc57d71ea3b39652beac6ad36ab29a6e/data/1n4004_forward.csv",
+    "sha256": "fa9b50010b3c276aa917238742a2d9d1e02b38139b848358d6fd54ea2f1414b4"
+  },
+  "diode/data/1n4004_reverse.csv": {
+    "url": "https://raw.githubusercontent.com/blueberrye-io/diode-iv-measurements/eb3630f1bc57d71ea3b39652beac6ad36ab29a6e/data/1n4004_reverse.csv",
+    "sha256": "8bcb38c451bf62453a6e4be5cfd25d9faeb884b989ead3f61f78e0717326c873"
+  },
+  "diode/data/1n4004_reverse_10uA_range.csv": {
+    "url": "https://raw.githubusercontent.com/blueberrye-io/diode-iv-measurements/eb3630f1bc57d71ea3b39652beac6ad36ab29a6e/data/1n4004_reverse_10uA_range.csv",
+    "sha256": "486e388db82a3408c1c55262605f3692c653a2bb521837bb809010f92736c1ee"
+  },
+  "diode/data/1n5229b_reverse.csv": {
+    "url": "https://raw.githubusercontent.com/blueberrye-io/diode-iv-measurements/eb3630f1bc57d71ea3b39652beac6ad36ab29a6e/data/1n5229b_reverse.csv",
+    "sha256": "4e49d76fc3530081fb6ce3915edf5dcd7d457f0421cedd1c466876e7aadc65a1"
+  },
+  "diode/data/sb560_forward.csv": {
+    "url": "https://raw.githubusercontent.com/blueberrye-io/diode-iv-measurements/eb3630f1bc57d71ea3b39652beac6ad36ab29a6e/data/sb560_forward.csv",
+    "sha256": "feea3cec7cd5fa03b12718196ed7623a2a3d1453a630a150ab51ca33fb27a225"
+  },
+  "diode/data/sb560_reverse.csv": {
+    "url": "https://raw.githubusercontent.com/blueberrye-io/diode-iv-measurements/eb3630f1bc57d71ea3b39652beac6ad36ab29a6e/data/sb560_reverse.csv",
+    "sha256": "86ebe050c7fa3973430373273e139871c10e190dd9cca9735a24342ded5d651f"
+  },
+  "optics/database/data/main/Si/nk/Green-2008.yml": {
+    "url": "https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/Si/nk/Green-2008.yml",
+    "sha256": "4b785ec47ca9a5ac71626dc90194115fba00575689a52c2baf1e78676c752ce4"
+  },
+  "optics/database/data/main/SiO2/nk/Malitson.yml": {
+    "url": "https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/SiO2/nk/Malitson.yml",
+    "sha256": "c587670f397241ecb93a1af3279d6fe7ed67888e587e399074b0eab729c92b52"
+  },
+  "optics/database/data/main/Si3N4/nk/Luke.yml": {
+    "url": "https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/Si3N4/nk/Luke.yml",
+    "sha256": "36afc6d0536f0ed184d052f2fc00da440ce7ef9eff8ca99cb52a5b86692fd1a3"
+  },
+  "optics/database/data/main/HfO2/nk/Al-Kuhaili.yml": {
+    "url": "https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/HfO2/nk/Al-Kuhaili.yml",
+    "sha256": "180c5980068a809dae42362fab08d350a408cfa94c355ffc931dd184eb5b8f34"
+  },
+  "optics/database/data/main/TiO2/nk/Siefke.yml": {
+    "url": "https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/TiO2/nk/Siefke.yml",
+    "sha256": "9b03947949e54cd98f58a989bd031a5fddb1a36a9d9f7fd64d5ff2bd68c2885c"
+  },
+  "optics/database/data/main/MgF2/nk/Dodge-o.yml": {
+    "url": "https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/main/MgF2/nk/Dodge-o.yml",
+    "sha256": "86f453a855b8eadc7890dc75674f43de1c31d700b375d3cdd81377b143865338"
+  },
+  "sem/Figure1a_30k_50mJ.bmp": {
+    "url": "https://researchdata.bath.ac.uk/363/1/Figure1a_30k_50mJ.bmp",
+    "sha256": "82ca7f8eb7a4446d9414a13ee64b70f0ec6f358291f3ebf3449ff0d1ffe6340e"
+  },
+  "sem/Figure1b_30k_60mJ.bmp": {
+    "url": "https://researchdata.bath.ac.uk/363/2/Figure1b_30k_60mJ.bmp",
+    "sha256": "20db9b171f5ac00669a2c669baa8c82ef044954e1031c01e22043b53f698132d"
+  },
+  "sem/Figure1c_30k_70mJ.bmp": {
+    "url": "https://researchdata.bath.ac.uk/363/3/Figure1c_30k_70mJ.bmp",
+    "sha256": "7e85ef12015b265a43d8cdce05a75c113b17a399bca68f5ee52ea8284a295370"
+  },
+  "sem/Figure1d_30k1_80mJ.bmp": {
+    "url": "https://researchdata.bath.ac.uk/363/4/Figure1d_30k1_80mJ.bmp",
+    "sha256": "b64799a99fd79e2314d92c691720dc22b4cc027a8cdf70a1c155235d20f6de78"
+  },
+  "sem/Figure2_resist_linewidth_function_of_exposure_data.txt": {
+    "url": "https://researchdata.bath.ac.uk/363/5/Figure2_resist_linewidth_function_of_exposure_data.txt",
+    "sha256": "7ed9ab1f1553d0eee2ee5d4450a1288f891393f2641abbab4f8b638dd7ff115c"
+  },
+  "diffraction/exp_bandgap_dataset.zip": {
+    "url": "https://zenodo.org/records/20777921/files/exp_bandgap_dataset.zip",
+    "sha256": "de6e56f269694b876aa8179ff61d7f06bea34a931fc77a155691a30dbb298c2b"
+  },
+  "diffraction/opxrd.zip": {
+    "url": "https://zenodo.org/records/15298026/files/opxrd.zip",
+    "sha256": "38b62bcddf976debb3e41d2597d3f14ac6c1f1c8a33565a84a98ef38ba3b6044"
+  }
+}

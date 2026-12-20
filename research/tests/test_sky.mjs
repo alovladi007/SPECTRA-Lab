@@ -111,3 +111,26 @@ console.log(
   strict.severe,
   capped.severe,
 )
+
+// A small reversal can lie within the absolute spacing tolerance. Its sign
+// must still invalidate the sweep even when no bias tuple is repeated.
+const profile = (v) =>
+  [
+    'BEGIN_HEADER',
+    'END_HEADER',
+    'BEGIN_DB',
+    'ICCAP_VAR VG 0',
+    'ICCAP_VAR VS 0',
+    'ICCAP_VAR VB 0',
+    '# VD IG ID',
+    ...v.map((x) => x + ' 0 0'),
+    'END_DB',
+  ].join('\n')
+const fine = Array.from({ length: 16 }, (_, i) => i * 1e-10)
+assert.equal(parseMdm(profile([...fine].reverse()), 'VD')[0].v.length, 16)
+fine[5] = 3.5e-10
+assert.throws(() => parseMdm(profile(fine), 'VD'), /monotone/)
+assert.throws(
+  () => parseMdm(profile([...Array(15).keys(), 15.000001]), 'VD'),
+  /monotone/,
+)

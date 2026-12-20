@@ -27,7 +27,9 @@ SEED = 643821
 def parse(text, axis):
     parts = text.split("BEGIN_DB")
     records = []
-    if not parts[0].strip().endswith("END_HEADER") or len(parts) < 2:
+    if len(text) > 1600000 or not 2 <= len(parts) <= 101:
+        raise ValueError("Expected up to 1.6 MB and 1–100 data blocks")
+    if not parts[0].strip().endswith("END_HEADER"):
         raise ValueError("Expected IC-CAP header and data")
     for raw in parts[1:]:
         before, sep, block = raw.partition("#")
@@ -44,7 +46,10 @@ def parse(text, axis):
             raise ValueError("Unsupported terminal assignment")
         if not block.strip().endswith("END_DB"):
             raise ValueError("Incomplete data block")
-        header, *points = block.strip().splitlines()[:-1]
+        lines = [line for line in block.strip().splitlines() if line.strip()]
+        if len(lines) < 2 or lines[-1].strip() != "END_DB" or not lines[0].split():
+            raise ValueError("Expected a table and block terminator")
+        header, *points = lines[:-1]
         cols = header.split()
         if (
             cols[0] != axis
@@ -52,7 +57,9 @@ def parse(text, axis):
             or len(set(cols)) != len(cols)
         ):
             raise ValueError("Unsupported channels")
-        values = np.asarray([l.split() for l in points if l.strip()], dtype=float)
+        if not 16 <= len(points) <= 4096:
+            raise ValueError("Expected 16–4096 points")
+        values = np.asarray([l.split() for l in points], dtype=float)
         if (
             values.ndim != 2
             or values.shape[1] != len(cols)
@@ -61,7 +68,12 @@ def parse(text, axis):
         ):
             raise ValueError("Nonfinite measurement")
         v = values[:, 0]
-        if len(v) < 16 or not np.allclose(np.diff(v), v[1] - v[0], atol=1e-9) or v[1] == v[0]:
+        if np.max(np.abs(values)) > 1e5 or max(map(abs, bias.values())) > 1e5:
+            raise ValueError("Instrument range exceeded")
+        steps = np.diff(v)
+        if not (np.all(steps > 0) or np.all(steps < 0)) or not np.allclose(
+            steps, steps[0], rtol=0, atol=1e-9
+        ):
             raise ValueError("Expected regular samples")
         records.append({**bias, **dict(zip(cols, values.T))})
     return records

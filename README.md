@@ -6,13 +6,23 @@ A semiconductor characterization and manufacturing-execution platform. Combines 
 
 ## Semiconductor research studio
 
-Visit **Dashboard → Research studio** at `/dashboard/research` after signing in. This research branch adds a read-only analysis API, fifteen work areas, tested local exports and a portable edition. The historical deployment status above covers the earlier release. These new calculations, models and workflows are experimental.
+Visit **Dashboard → Research studio** at `/dashboard/research` after signing in. This research branch adds a read-only analysis API, interactive work areas, tested local exports and a portable edition. The historical deployment status above covers the earlier release. These new calculations, models and workflows are experimental.
 
 [Run, validate and reproduce the studio](research/README.md) · [Read the engineering review and research findings](docs/SPECTRA-Research-Report.md)
 
 [Complete database, both Qwen base models, training indexes and offline Studio](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts)
 
-Preview required space, verified files and interrupted transfers with `python -m research.restore_assets --plan`. Run `python -m research.restore_assets` from this research checkout. Use `--offline` on the complete artifacts branch or `--check` to verify installed files. For a small source checkout use `git clone --single-branch --branch research/semiconductor-discovery https://github.com/alovladi007/SPECTRA-Lab.git`.
+Preview required space, verified files and interrupted transfers with `python -m research.restore_assets --plan`. Run `python -m research.restore_assets` from this research checkout. Use `--offline` on the complete artifacts branch or `--check` to verify installed files. For a small source checkout use `git clone --depth 1 --single-branch --branch research/polymorph-atlas https://github.com/alovladi007/SPECTRA-Lab.git`.
+
+### Phase study archive
+
+The [two training CSVs and their replay files](research/phase_inputs/README.md)
+cover 74,698 calculations. The [original data archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/polymorph-sources/originals)
+preserves 89 upstream files, including the 58 Alexandria structure archives.
+Use the [combined checkout](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery)
+for the current research code, original inputs, database, both Qwen base models
+and the latest [offline phase study](https://github.com/alovladi007/SPECTRA-Lab/blob/artifacts/semiconductor-discovery/artifacts/studio/SPECTRA-Phase-Study.html).
+Download the HTML and open it locally. The older Studio remains pinned for reproducibility.
 
 ## Architecture
 
