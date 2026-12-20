@@ -418,6 +418,27 @@ export function Screen({
               : 'End of results.'}
           </p>
         )}
+        {mode === 2 && active && (
+          <details>
+            <summary>Reproduce all matches locally</summary>
+            <p>
+              Save this result with Export page. If you have a local copy of the
+              same Alexandria release, place the JSON in the SPECTRA repository
+              root and run this command there.
+            </p>
+            <code>
+              python -m research.screen_cohort SPECTRA-screen.json
+              data-local/pbe/alexandria.sqlite cohort
+            </code>
+            <p className="sp-note">
+              The command checks the saved page and writes every matching
+              calculation to a new cohort folder, including earlier and later
+              pages. It reads the local database without contacting the server.
+              Add <code>--verify</code> to check the CSV and receipt again. Keep
+              the original JSON for verification.
+            </p>
+          </details>
+        )}
         {error && <p role="alert">{error}</p>}
       </section>
       {(mode !== 2 || remote) && (

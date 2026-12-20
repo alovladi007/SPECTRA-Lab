@@ -241,6 +241,24 @@ python -m research.replay_screen SPECTRA-screen.json --db data-local/pbe/alexand
 
 Use the last command for a mounted page. It checks the SQLite file against the pinned release before using a read-only connection. Bundled exports use the local atlas, check the source manifest identifier and recompute the filter audit. Both paths check ordered records, pagination and continuation. This tests reproducibility under the supplied filters. It cannot authenticate the author or prove that the filters, attribution or local source files have never changed.
 
+### Reproduce the entire authenticated selection locally
+
+Select **Full PBE database** in Crystal screen and use **Export page** on any nonempty page. Keep that original JSON. If you also have the restored SQLite release, the following commands expand the page locally and verify the result. Supply a new directory on the first invocation. No service credentials are needed to read your local copy.
+
+```bash
+python -m research.screen_cohort SPECTRA-screen.json data-local/pbe/alexandria.sqlite cohort
+python -m research.screen_cohort SPECTRA-screen.json data-local/pbe/alexandria.sqlite cohort --verify
+```
+
+The export includes earlier and later matches, even beyond the interactive offset limit. It does not request any additional pages from the service. It checks the pinned database hash and saved page, verifies shard metadata and source ordinals for each match, and counts distinct compositions with a temporary SQLite table. Allow space for the CSV and temporary data. The command refuses to overwrite an existing directory. Use a local immutable copy throughout.
+
+- `calculations.csv` uses UTF-8, LF endings and a header. The order is ascending gap, hull, direct gap and SQLite row ID. Formation energy is blank when missing. Shards and ordinals start at zero. The final checksum column identifies each row’s upstream source archive.
+- `receipt.json` records the original page hash, database and catalog hashes, filters, units, row count, distinct composition count, counts by shard, missing formation energies and the complete CSV hash. Keep the receipt with both the input and output. Verification checks the saved bytes, repeats the full query and compares the regenerated receipt. A matching receipt establishes reproducibility against the local release, without proving authorship or the time of collection.
+
+At Studio defaults (0.5–3 eV, direct gap margin 0.05 eV, maximum hull energy 0.05 eV/atom, no element or space group filter), the released index yields 115,590 calculations across 92,208 compositions and all 58 shards. One formation energy is missing. The filters here allow positive hull energies. The bundled on-hull collection requires zero.
+
+Run `python -m unittest research.tests.test_screen_cohort` for fast checks. To verify a second page from an authenticated test viewer, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite --cohort`. The test checks all 21,329,467 CSV bytes against the regression digest, verifies the output again and tests corruption beyond the anchor page.
+
 ### Alternative structures at fixed composition
 
 Group the released Alexandria PBE calculations by their sorted integer element ratios reduced to lowest terms. Display formulas can differ at the same composition. For each group, subtract the lowest reported formation energy per atom from every reported value. This is a within-composition difference. The published energy above hull measures a different quantity involving competing compositions. No phase stability or thermal probability is inferred from the energy window.

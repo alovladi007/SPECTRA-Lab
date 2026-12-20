@@ -152,23 +152,30 @@ def replay_portable(data, f):
     return rows, False
 
 
+MOUNTED_ROWS = """SELECT m.id, m.formula, m.composition, m.system, m.sg, m.gap, m.direct, m.hull,
+             m.formation, m.shard, m.ordinal, s.file, s.sha256
+             FROM material AS m{access} JOIN source AS s ON m.shard=s.shard
+             WHERE m.gap BETWEEN :gap_min AND :gap_max AND m.hull BETWEEN 0 AND :max_hull
+             AND m.direct BETWEEN m.gap AND m.gap+:direct_margin+1e-10
+             AND (:space_group IS NULL OR m.sg=:space_group)
+             AND (:element IS NULL OR instr('-'||m.system||'-','-'||:element||'-')>0)
+             ORDER BY m.gap, m.hull, m.direct, m.rowid"""
+
+
 def replay_mounted(data, f, db):
     require(data["scope"] == "page" and data["offset"] <= 10000, "Invalid mounted page")
     require(data["query"] == "" and data["geometryFilter"] is None, "Unsupported mounted filter")
     require("manifest" not in data and "audit" not in data, "Unexpected portable metadata")
+    require(
+        f["element"] is None or re.fullmatch("[A-Z][a-z]?", f["element"]),
+        "Invalid mounted element",
+    )
     require(db is not None, "Use --db with the released Alexandria SQLite file")
     meta = json.loads(Path(__file__).with_name("asset_manifest.json").read_bytes())
     size, expected_digest = meta["database"]["alexandria.sqlite"]
     require(db.stat().st_size == size, "Different database size")
     require(digest(db) == expected_digest, "Different database")
-    sql = """SELECT m.id, m.formula, m.composition, m.system, m.sg, m.gap, m.direct, m.hull,
-             m.formation, m.shard, m.ordinal, s.file, s.sha256
-             FROM material AS m JOIN source AS s ON m.shard=s.shard
-             WHERE m.gap BETWEEN :gap_min AND :gap_max AND m.hull BETWEEN 0 AND :max_hull
-             AND m.direct BETWEEN m.gap AND m.gap+:direct_margin+1e-10
-             AND (:space_group IS NULL OR m.sg=:space_group)
-             AND (:element IS NULL OR instr('-'||m.system||'-','-'||:element||'-')>0)
-             ORDER BY m.gap, m.hull, m.direct, m.rowid LIMIT 31 OFFSET :offset"""
+    sql = MOUNTED_ROWS.format(access="") + " LIMIT 31 OFFSET :offset"
     with closing(sqlite3.connect(db.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as con:
         con.row_factory = sqlite3.Row
         rows = [dict(r) for r in con.execute(sql, f | {"offset": data["offset"]})]

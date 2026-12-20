@@ -433,6 +433,10 @@ def exercise(browser, url, user=None, tokens=None):
         assert full["scope"] == "page" and full["limit"] == 30 and full["offset"] == 0
         assert not studio.get_by_role("button", name="Export all matches").count()
         assert all(r["file"] and len(r["sha256"]) == 64 for r in full["rows"])
+        local = studio.get_by_text("Reproduce all matches locally", exact=True)
+        local.click()
+        studio.get_by_text("python -m research.screen_cohort", exact=False).wait_for()
+        local.click()
         studio.get_by_text("Compare structures for ", exact=False).first.click()
         load = studio.get_by_role("button", name="Load alternatives from full index")
         export = studio.get_by_role("button", name="Export structure comparison")

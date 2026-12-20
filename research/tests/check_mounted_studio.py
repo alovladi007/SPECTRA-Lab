@@ -13,7 +13,7 @@ import tempfile
 import uuid
 
 
-def check(database, browser=None, esbuild=None, proxy=False, parity=False):
+def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohort=False):
     if not database.is_file():
         raise FileNotFoundError(database)
     with tempfile.TemporaryDirectory() as work:
@@ -83,6 +83,10 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False):
                     )
                 client.headers.update({"Authorization": "Bearer " + tokens["access_token"]})
                 assert client.get(root + "/status").json() == {"full_index": True}
+                if cohort:
+                    from research.tests.check_screen_cohort import check as check_cohort
+
+                    check_cohort(client, root, database, Path(work))
                 if parity:
                     from research.tests.check_screen_parity import check as compare_screens
 
@@ -131,9 +135,14 @@ if __name__ == "__main__":
         action="store_true",
         help="Check all on-hull records using Node and authenticated pages",
     )
+    parser.add_argument(
+        "--cohort",
+        action="store_true",
+        help="Expand and verify a complete local cohort from an authenticated page",
+    )
     args = parser.parse_args()
     if args.proxy and not args.browser:
         parser.error("--proxy requires --browser and --esbuild")
     if bool(args.browser) != bool(args.esbuild):
         parser.error("Supply --browser and --esbuild together")
-    check(args.database, args.browser, args.esbuild, args.proxy, args.parity)
+    check(args.database, args.browser, args.esbuild, args.proxy, args.parity, args.cohort)
