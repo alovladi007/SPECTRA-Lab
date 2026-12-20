@@ -13,7 +13,7 @@ import tempfile
 import uuid
 
 
-def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohort=False):
+def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohort=False, sky=False):
     if not database.is_file():
         raise FileNotFoundError(database)
     with tempfile.TemporaryDirectory() as work:
@@ -73,6 +73,7 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohor
                 for headers in ({}, refresh):
                     for path in (
                         "/status",
+                        "/sky130/0",
                         "/atlas/portable",
                         "/atlas/families",
                         "/record/agm003195681/family",
@@ -83,6 +84,10 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohor
                     )
                 client.headers.update({"Authorization": "Bearer " + tokens["access_token"]})
                 assert client.get(root + "/status").json() == {"full_index": True}
+                if sky:
+                    from research.tests.check_sky_parity import check_pairs
+
+                    check_pairs(client, root)
                 if cohort:
                     from research.tests.check_screen_cohort import check as check_cohort
 
@@ -140,9 +145,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Expand and verify a complete local cohort from an authenticated page",
     )
+    parser.add_argument(
+        "--sky", action="store_true", help="Verify every authenticated SKY130 pair and drain sweep"
+    )
     args = parser.parse_args()
     if args.proxy and not args.browser:
         parser.error("--proxy requires --browser and --esbuild")
     if bool(args.browser) != bool(args.esbuild):
         parser.error("Supply --browser and --esbuild together")
-    check(args.database, args.browser, args.esbuild, args.proxy, args.parity, args.cohort)
+    check(args.database, args.browser, args.esbuild, args.proxy, args.parity, args.cohort, args.sky)

@@ -118,7 +118,16 @@ export function parseMdm(text: string, axis: Axis): Block[] {
     }
     const v = read(axis),
       step = v[1] - v[0]
-    if (!step || v.some((x, i) => i && Math.abs(x - v[i - 1] - step) > 1e-9))
+    if (
+      !step ||
+      v.some((x, i) => {
+        if (!i) return false
+        const diff = x - v[i - 1]
+        return (
+          Math.sign(diff) !== Math.sign(step) || Math.abs(diff - step) > 1e-9
+        )
+      })
+    )
       throw Error('Use a uniformly spaced monotone sweep.')
     return {
       axis,

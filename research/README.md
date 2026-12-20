@@ -491,6 +491,19 @@ The default profile removes two rows at each end. Each terminal is projected off
 
 For the prediction test, detrend each half independently. Divide each of the two auxiliary first-half residual vectors by its Euclidean norm. Solve ridge regression on the two resulting columns with a 0.05 diagonal penalty and translate coefficients back to the input units. Evaluate once on the remaining half, retaining its simultaneous auxiliary channels. For cross-bias transfer the two whole sweeps replace the two halves. Control fits take the next file in sorted stratum order with wraparound. The gain is one minus residual error energy divided by drain energy after detrending. This is conditional reconstruction. Sensitivity to shared signals is useful even if the correct physical explanation is unknown. No channel is automatically corrected.
 
+#### Independently verify a terminal export
+
+Use **Export terminal analysis**. For a released device the first command retrieves both original sweeps from the checksum-verified local ZIP. For an imported pair use the second command with the two matching files. The browser orders file hashes as IDVD then IDVG regardless of upload order. Web Crypto must be available when loading local files. An earlier local report without file hashes requires a fresh export.
+
+```bash
+python -m research.replay_sky SPECTRA-SKY130.json
+python -m research.replay_sky SPECTRA-SKY130.json --drain SPECTRA-IDVD.mdm --gate SPECTRA-IDVG.mdm
+```
+
+The report contains the raw currents. Keep it with the original MDM files under the same access policy. This replay compares voltage, current and intersection values exactly, including gate currents below one nA. It independently fits and checks the selected drain sweep with NumPy least squares, a real FFT and a two-variable ridge solve. The derived quantities use an absolute and relative tolerance of 1e-8 in their displayed units. Hash agreement cannot establish whether two locally supplied sweeps came from the same physical specimen.
+
+Run `python -m unittest research.tests.test_sky_replay` and `node research/tests/test_sky.mjs` for parser and replay checks. For an end-to-end comparison, use `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite --sky`. The regression reads all 518 authenticated pairs and compares the six embedded pairs byte for byte. It checks all 659,764 bias points, 8,292 intersections and 6,096 drain sweeps. Of these sweeps 5,976 support the conditional reconstruction. Others do not yield predictions.
+
 ### Transfer failure review
 
 This exploratory replay preserves all 452 eligible SKY130 tests. It fits to the same archive used to design the checks. Withhold the complete target layout, resample the remaining layout medians with replacement 2,048 times, and count how often their coefficients reduce earlier zero-body drain residual energy. Votes are correlated. Some families have only two other layouts available.

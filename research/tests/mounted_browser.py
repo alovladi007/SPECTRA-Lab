@@ -143,10 +143,11 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
         "/atlas/secom_feedback",
         "/atlas/overlay_study",
         "/atlas/screening",
+        "/sky130/517",
     }
     assert {root + path for path in expected} <= requests
     assert any(path.endswith("/family") for path in requests)
-    print(f"Mounted browser verified four studies via {len(requests)} API paths")
+    print(f"Mounted browser verified five studies via {len(requests)} API paths")
 
 
 def browse(origin, executable, token, errors):
@@ -222,6 +223,16 @@ def browse(origin, executable, token, errors):
             assert ref["sha256"] == selected["sha256"] and ref["file"] == selected["file"]
             cohorts = export("Export composition study")["cohortComparison"]
             assert cohorts["unlinked"]["n"] == 462557
+            from research.replay_sky import replay as replay_sky
+
+            click("SKY130")
+            choice = studio.get_by_role("combobox", name="Device pair")
+            choice.select_option("517")
+            studio.get_by_role("heading", name="pfet_", exact=False).first.wait_for()
+            terminal = export("Export terminal analysis")
+            replay_sky(terminal)
+            assert choice.input_value() == "517"
+            assert len(terminal["source"]["sha256"]) == 2
             click("Yield review")
             first = export("Export daily inspection")
             sweep = first["capacitySweep"]["steps"]

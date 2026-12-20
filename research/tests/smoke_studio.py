@@ -783,6 +783,13 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_role("heading", name="Local IC-CAP pair", exact=True).wait_for()
     actual = json.loads(download("Export terminal analysis"))
     assert actual["intersections"] == other["intersections"]
+    assert actual["fileSha256"] == other["source"]["sha256"]
+    assert actual["source"] == "Local IC-CAP files"
+    studio.get_by_text("Verify this terminal analysis", exact=True).click()
+    studio.get_by_text("python -m research.replay_sky", exact=False).wait_for()
+    studio.get_by_label("Local MDM pair").set_input_files([inputs[0], inputs[0]])
+    studio.get_by_text("Previous pair retained.", exact=False).wait_for()
+    assert json.loads(download("Export terminal analysis")) == actual
     studio.get_by_role("combobox", name="Drain sweep").select_option("1")
     assert json.loads(download("Export terminal analysis"))["selected"] == 1
     go("Evidence", "Research evidence")

@@ -1,3 +1,4 @@
+import { checksum } from './fileDigest'
 import React, { useMemo, useRef, useState } from 'react'
 import {
   original,
@@ -32,12 +33,6 @@ type Uploaded = {
   url: string
   name: string
   proof: ImageProof | null
-}
-async function checksum(data: ArrayBuffer) {
-  const hash = await globalThis.crypto.subtle.digest('SHA-256', data)
-  return Array.from(new Uint8Array(hash), (v) =>
-    v.toString(16).padStart(2, '0'),
-  ).join('')
 }
 async function loadImage(file: File): Promise<Uploaded> {
   if (

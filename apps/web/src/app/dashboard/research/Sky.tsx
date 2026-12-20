@@ -1,3 +1,4 @@
+import { checksum } from './fileDigest'
 import { SkyGuard } from './SkyGuard'
 import type { Guard } from './skySensitivity'
 import { LayoutTest, transferTrace } from './skyModel'
@@ -487,7 +488,9 @@ export function SkyBench({
   offline: boolean
   fetcher: (url: string) => Promise<unknown>
 }) {
-  const [pair, update] = useState(data.examples[0]),
+  const [pair, update] = useState<SkyPair & { localHashes?: string[] }>(
+      data.examples[0],
+    ),
     [picked, change] = useState(0),
     [msg, notice] = useState(''),
     [filter, restrict] = useState('')
@@ -507,7 +510,7 @@ export function SkyBench({
     data.pairs[id].path.toLowerCase().includes(filter.toLowerCase().trim()),
   )
   const meta = record?.path
-  const commit = (r: SkyPair) => {
+  const commit = (r: typeof pair) => {
     const input = skyPair(r.files)
     const zero = input.output.findIndex((v) => v.held === 0 && v.body === 0)
     change(Math.max(0, zero))
@@ -521,7 +524,10 @@ export function SkyBench({
       const response =
         data.examples.find((x) => x.id === id) ??
         ((await fetcher('/sky130/' + id)) as SkyPair)
-      if (job === token.current) commit(response)
+      if (job !== token.current) return
+      if (response.id !== id)
+        throw Error('Received a different measurement pair.')
+      commit(response)
     } catch (e) {
       if (job === token.current) notice((e as Error).message)
     }
@@ -531,9 +537,30 @@ export function SkyBench({
     try {
       if (files.length !== 2 || files.some((x) => x.size > 1600000))
         throw Error('Choose exactly two IC-CAP files under 1.6 MB each.')
-      const raw = await Promise.all(files.map((x) => x.text()))
-      if (/#VG\s/.test(raw[0])) raw.reverse()
-      if (job === token.current) commit({ id: -1, files: [raw[0], raw[1]] })
+      const entries = await Promise.all(
+        files.map(async (file) => {
+          const bytes = await file.arrayBuffer()
+          const text = new TextDecoder('utf-8', {
+            fatal: true,
+            ignoreBOM: true,
+          }).decode(bytes)
+          const axis = text.match(/BEGIN_DB[^#]*#\s*(VD|VG)\b/)?.[1]
+          const hash = globalThis.crypto?.subtle
+            ? await checksum(bytes)
+            : undefined
+          return { text, axis, hash }
+        }),
+      )
+      if (entries[0].axis === 'VG') entries.reverse()
+      const [d, g] = entries
+      if (d.axis !== 'VD' || g.axis !== 'VG')
+        throw Error('Use one drain sweep and one gate sweep.')
+      if (job === token.current)
+        commit({
+          id: -1,
+          files: [d.text, g.text],
+          localHashes: d.hash && g.hash ? [d.hash, g.hash] : undefined,
+        })
     } catch (e) {
       if (job === token.current)
         notice((e as Error).message + ' Previous pair retained.')
@@ -547,6 +574,7 @@ export function SkyBench({
           source: record
             ? { revision: data.revision, path: meta, sha256: record.hashes }
             : 'Local IC-CAP files',
+          fileSha256: pair.localHashes,
           units: 'V, A for terminal currents. Residuals and predictions in nA.',
           selected: picked,
           settings: { trimEachEnd: 2, polynomialDegree: 2, ridge: 0.05 },
@@ -703,6 +731,34 @@ export function SkyBench({
             both belong to the same device. Files stay in this browser.
           </small>
           {msg && <span role="status">{msg}</span>}
+          <details>
+            <summary>Verify this terminal analysis</summary>
+            <p>
+              The export includes the measured currents from both files. Keep it
+              with the original sweeps.
+            </p>
+            {meta || pair.localHashes ? (
+              <>
+                <p>From the repository root, run</p>
+                <code>
+                  python -m research.replay_sky SPECTRA-SKY130.json
+                  {!meta && ' --drain SPECTRA-IDVD.mdm --gate SPECTRA-IDVG.mdm'}
+                </code>
+                <p className="sp-note">
+                  {meta
+                    ? 'Uses the released SKY130 archive.'
+                    : 'Use the two MDM downloads below or substitute the paths to your original files.'}{' '}
+                  Checks both file digests, exact voltage matches and the
+                  selected drain sweep.
+                </p>
+              </>
+            ) : (
+              <p>
+                Local file hashes are unavailable. Open the Studio in a secure
+                browser context and load both files again to enable replay.
+              </p>
+            )}
+          </details>
           <Export
             label="Drain sweep MDM"
             action={() => save('SPECTRA-IDVD.mdm', pair.files[0])}
