@@ -1,13 +1,16 @@
 """Run the real dashboard research page against a temporary loopback API.
 
 This exercises the page component, browser auth header, router and downloads.
-The full Next.js shell and proxy are covered separately by smoke_studio.py.
+The optional loopback proxy tests the Next.js handlers. smoke_studio.py also
+exercises the full Next.js shell.
 """
 
 import json
+import os
 import socket
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Thread
 
@@ -26,7 +29,40 @@ createRoot(document.getElementById('app')).render(<ResearchPage />)
 """
 
 
-def exercise(router, token, work, executable, esbuild):
+@contextmanager
+def next_handlers(origin, work, esbuild):
+    bundle = Path(work) / "proxy.cjs"
+    port = Path(work) / "proxy.port"
+    subprocess.run(
+        [
+            esbuild.resolve(),
+            "--bundle",
+            "--platform=node",
+            "--external:next/server",
+            "--outfile=" + str(bundle),
+        ],
+        cwd=WEB,
+        input=Path(__file__).with_name("mounted_proxy.mjs").read_bytes(),
+        check=True,
+    )
+    env = dict(os.environ, ANALYSIS_INTERNAL_URL=origin, NODE_PATH=str(WEB / "node_modules"))
+    with subprocess.Popen(["node", bundle, port], cwd=WEB, env=env) as proxy:
+        try:
+            deadline = time.monotonic() + 15
+            while not port.exists() or not port.stat().st_size:
+                if proxy.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError("Local Next.js handler test failed to start")
+                time.sleep(0.02)
+            yield f"http://127.0.0.1:{int(port.read_text())}"
+        finally:
+            proxy.terminate()
+            try:
+                proxy.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proxy.kill()
+
+
+def exercise(router, token, work, executable, esbuild, proxy=False):
     app = FastAPI()
     app.include_router(router)
     bundle = Path(work) / "research.js"
@@ -88,7 +124,12 @@ def exercise(router, token, work, executable, esbuild):
                 if not thread.is_alive() or time.monotonic() > deadline:
                     raise RuntimeError("Local test server failed to start")
                 time.sleep(0.01)
-            browse(origin, executable, token, errors)
+            if proxy:
+                with next_handlers(origin, work, esbuild) as forwarded:
+                    browse(forwarded, executable, token, errors)
+                print("Verified requests through Next.js GET and POST handlers")
+            else:
+                browse(origin, executable, token, errors)
         finally:
             server.should_exit = True
             thread.join(timeout=10)
