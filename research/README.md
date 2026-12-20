@@ -287,6 +287,8 @@ The checker reconstructs the 28-column training array in import order and verifi
 
 Studio declines to predict for elements or space groups missing from training. The checker requires exactly those abstentions. Two of the 582,319 test rows use space group 222, absent from the training fold. The composition-only control uses no measured space group. The original PyTorch metrics include all test rows, including both of these cases.
 
+Top-decile precision now uses the original test order for exact score ties. In the composition-only hull ranking, six calculations of As₂MnO₇Zn compete for the last five places. Five meet the hull limit, and one, `agm013241013`, is above it at 0.05056131 eV/atom. Changing NumPy's CPU sorting path on identical scores gave 52,389 or 52,390 qualifying records in the first 58,231. Stable ordering gave the published 52,389 in each trial. The replay prints both the stable result and the default sort, the full tie range and per-metric differences. No score rounding is used to create ties.
+
 To retain the input for later work, use a directory with the restored database and no import CSVs. The first command below writes `training.npy` without fitting or replacing model weights. A partial set of import CSVs is an error. A complete set takes precedence over the database.
 
 ```bash

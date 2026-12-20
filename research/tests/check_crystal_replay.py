@@ -110,16 +110,15 @@ def compare(actual, expected, mask):
 
 
 def cutoff(scores, labels, published):
-    """Diagnose exact cutoff ties without changing the original NumPy ranking."""
+    """Report both the stable selection and the old CPU-dependent tie ordering."""
     k = len(scores) // 10
     if not k or scores.shape != labels.shape or scores.ndim != 1:
         raise ValueError("Expected at least ten aligned scores")
     if not np.isfinite(scores).all() or not np.isin(labels, [0, 1]).all():
         raise ValueError("Invalid cutoff data")
-    # The training report used argsort with its default (unstable) tie order.
-    selected = np.argsort(-scores)[:k]
+    previous = np.argsort(-scores)[:k]
     stable = np.argsort(-scores, kind="stable")[:k]
-    threshold = scores[selected[-1]]
+    threshold = scores[stable[-1]]
     above = scores > threshold
     equal = scores == threshold
     guaranteed = int(labels[above].sum())
@@ -136,8 +135,8 @@ def cutoff(scores, labels, published):
         most=guaranteed + min(hits, slots),
         mean=guaranteed + slots * hits / n,
         original_hits=round(published * k),
-        replay_hits=int(labels[selected].sum()),
-        stable_hits=int(labels[stable].sum()),
+        replay_hits=int(labels[stable].sum()),
+        default_sort_hits=int(labels[previous].sum()),
     )
 
 
