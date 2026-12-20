@@ -83,3 +83,51 @@ const empty = commonHoldout(
 )
 assert.deepEqual(empty.indices, [])
 assert(empty.scores.every((v) => v.rms === null && v.p95 === null))
+
+// Changing file order must preserve measured positions and fitted quantities,
+// while exported vectors, weights and zero-based indices follow the input CSV.
+const reversed = data.map((_, i) => data.length - i - 1)
+const shuffled = data.map((_, i) => (i * 31) % data.length)
+assert.equal(new Set(shuffled).size, data.length)
+let invariant = 0
+for (const order of [1, 2, 3])
+  for (const robust of [true, false])
+    for (const strategy of plans) {
+      const first = assess(data, 150, order, robust, 36, strategy)
+      for (const permutation of [reversed, shuffled]) {
+        const input = permutation.map((i) => data[i])
+        const changed = assess(input, 150, order, robust, 36, strategy)
+        assert.deepEqual(
+          changed.selection.map((i) => permutation[i]),
+          first.selection,
+        )
+        for (const key of ['weights', 'residuals', 'predicted', 'cv']) {
+          assert.deepEqual(
+            changed[key],
+            permutation.map((i) => first[key][i]),
+          )
+        }
+        for (const key of [
+          'coeff',
+          'sparseCoefficients',
+          'raw',
+          'fitted',
+          'blocked',
+          'planning',
+          'regions',
+        ]) {
+          assert.deepEqual(changed[key], first[key])
+        }
+        invariant++
+      }
+      const zeros = data.map((r) => ({
+        ...r,
+        x: r.x === 0 ? -0 : r.x,
+        y: r.y === 0 ? -0 : r.y,
+      }))
+      assert.deepEqual(assess(zeros, 150, order, robust, 36, strategy), first)
+    }
+console.log(
+  invariant,
+  'permuted wafer fits are invariant, including original row indices and signed-zero sectors',
+)

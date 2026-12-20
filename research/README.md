@@ -379,6 +379,14 @@ The [later-wafer simulation study](wafer_confirmation.md) compares the three fix
 
 The [five-split follow-up](wafer_split_study.md) uses 1,024 new seed pairs in each of the same four scenarios. It compares choosing a common strategy across the five splits with selecting a separate reference winner on each split and using D-optimal throughout. The [paired results](wafer_split_study.csv) include split agreement, out-of-sample error and uncertainty calculated across wafer pairs.
 
+### Reproduce the main wafer analysis
+
+The primary **Overlay → Export analysis** report now records the design order. Studio sorts the main analysis by y then x in ascending order for site selection, fitting and numerical reductions. This matches the simulation generator. Output vectors, weights and site indices follow the uploaded row order. The fixed audit keeps its own x then y ordering. Both paths assign coordinates with either spelling of zero to the same angular sector.
+
+Before this correction, reversing the 213 rows in the seed-413 simulation changed 13 of the 36 D-optimal locations, 29 space-filling locations and 19 alternating locations under the cubic robust model. The exact same inputs now give identical chosen coordinates and error summaries under reversal and permutation. This addresses ordering dependence. It does not correct a change of wafer origin or orientation.
+
+Run `python -m research.replay_overlay SPECTRA-overlay.json` to recompute the fit, weights, six held-out sector errors, selected sites, sparse coefficients and unsigned distance summaries. When the comparison is available, the verifier also reconstructs the set excluded by all three designs, checking each strategy's error on those sites. An empty common set has null scores. A report without comparison data is identified separately. Earlier reports without a design order are checked using input order. Re-export CSVs containing signed zero if an earlier report used a different sector convention.
+
 ### Overlay sampling study
 
 Use **How many marks meet an error target?** to compare the nine simulated budgets. Choose the metric above the plot, then set an inclusive limit in nm. The first crossing can be temporary. For example, with quadratic vector Huber fits and local excursions, space filling first reaches a mean RMS of at most 0.84 nm at 48 marks but exceeds it at 120. No tested budget sustains that target through all larger counts. Requiring every simulated field takes the maximum of the four scenario summaries at each budget, without pooling their distributions. Select a count to inspect the simulation. Only the separate **Use** buttons change sampling on the current wafer. The JSON records the target, metric, scenario indices, limiting field and results at each budget. A missing crossing is null.

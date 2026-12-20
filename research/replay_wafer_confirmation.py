@@ -30,6 +30,10 @@ def measurements(rows, radius):
 
 
 def fit(x, y, robust):
+    return weighted_fit(x, y, robust)[0]
+
+
+def weighted_fit(x, y, robust):
     weights = np.ones(len(y))
 
     def solve():
@@ -48,7 +52,7 @@ def fit(x, y, robust):
             weights = new
             if change < 1e-5:
                 break
-    return solve()
+    return solve(), weights
 
 
 def summary(e):

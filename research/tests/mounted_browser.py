@@ -255,6 +255,11 @@ def browse(origin, executable, token, errors):
             assert candidate["formula"] == target["composition"]
             assert candidate["spaceGroup"] == target["sg"]
             click("Overlay")
+            from research.replay_overlay import verify as verify_overlay
+
+            original = export("Export analysis")
+            count, held_out = verify_overlay(original)
+            assert count == 213 and held_out > 0
             click("Run fixed audit")
             audit = export("Export fixed audit")
             assert len(audit["results"]) == 27
@@ -278,5 +283,6 @@ def browse(origin, executable, token, errors):
             batch = export("Export confirmation")
             assert len(batch["results"]) == 8
             verify_plan(raw, fingerprint, batch)
+            assert export("Export analysis") == original
         finally:
             browser.close()

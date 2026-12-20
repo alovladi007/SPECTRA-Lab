@@ -234,7 +234,7 @@ export function design(
 function sector(r: Mark) {
   return Math.min(
     5,
-    Math.floor(((Math.atan2(r.y, r.x) + Math.PI) * 3) / Math.PI),
+    Math.floor(((Math.atan2(r.y || 0, r.x || 0) + Math.PI) * 3) / Math.PI),
   )
 }
 export function assess(
@@ -244,6 +244,37 @@ export function assess(
   robust: boolean,
   n: number,
   strategy: SitePlan = 'information',
+) {
+  // Preserve the benchmark's row-major tie order, including for imported CSVs.
+  // Do all reductions in this order too, then restore the input indices.
+  const original = rows
+    .map((_, i) => i)
+    .sort((i, j) => rows[i].y - rows[j].y || rows[i].x - rows[j].x)
+  const ordered = original.map((i) => rows[i])
+  const undo = <T>(values: T[]) => {
+    const out = new Array<T>(values.length)
+    original.forEach((index, j) => {
+      out[index] = values[j]
+    })
+    return out
+  }
+  const result = assessOrdered(ordered, radius, order, robust, n, strategy)
+  return {
+    ...result,
+    weights: undo(result.weights),
+    residuals: undo(result.residuals),
+    cv: undo(result.cv),
+    predicted: undo(result.predicted),
+    selection: result.selection.map((i) => original[i]),
+  }
+}
+function assessOrdered(
+  rows: Mark[],
+  radius: number,
+  order: Order,
+  robust: boolean,
+  n: number,
+  strategy: SitePlan,
 ) {
   const cv: Vector[] = Array(rows.length)
   const groups = rows.map(sector)

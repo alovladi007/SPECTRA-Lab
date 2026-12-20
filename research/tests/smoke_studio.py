@@ -581,6 +581,18 @@ def exercise(browser, url, user=None, tokens=None):
     result = json.loads(download("Export analysis"))
     assert len(result["analysis"]["selection"]) == 36
     assert result["analysis"]["strategy"] == "information"
+    assert result["designOrder"] == "y then x ascending"
+    lines = example.splitlines()
+    upload("\n".join([lines[0], *reversed(lines[1:])]))
+    reversed_input = json.loads(download("Export analysis"))
+    assert reversed_input["rows"] == result["rows"][::-1]
+    ordered, flipped = result["analysis"], reversed_input["analysis"]
+    assert flipped["selection"] == [212 - i for i in ordered["selection"]]
+    for field in ("predicted", "weights", "residuals", "cv"):
+        assert flipped[field] == ordered[field][::-1]
+    assert flipped["planning"] == ordered["planning"]
+    upload(example)
+    assert json.loads(download("Export analysis")) == result
     studio.get_by_role("button", name="Run fixed audit", exact=True).click()
     audit = json.loads(download("Export fixed audit"))
     assert audit["source"] == "Imported CSV" and audit["rows"] == result["rows"]

@@ -255,6 +255,7 @@ export function Overlay({ study }: { study: WaferStudy }) {
                     source,
                     units: { radius: 'mm', positions: 'mm', overlay: 'nm' },
                     coordinates: 'u = x/radius, v = y/radius',
+                    designOrder: 'y then x ascending',
                     terms: terms.slice(0, m.coeff.x.length),
                     rows,
                     analysis: m,
@@ -489,7 +490,9 @@ export function Overlay({ study }: { study: WaferStudy }) {
           <small>
             Use the header <code>x_mm,y_mm,dx_nm,dy_nm</code>. Supply 24–1,500
             unique sites. Coordinates start at the center, with +x right and +y
-            up. Switching tabs clears this analysis.
+            up. Ties in the main site selection use ascending y then x. Exported
+            indices refer to the original row order. Switching tabs clears this
+            analysis.
           </small>
           <button
             className="sp-link"
