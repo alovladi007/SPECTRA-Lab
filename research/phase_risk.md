@@ -74,7 +74,7 @@ At 196 reviews the model selected 159 conflicts (81.1% precision, 16.8% recall) 
 
 ### Rebuild the model and inspect a study export
 
-With the default population settings, export both **Mixed outcomes** and **All pass (2+)** under separate names. The second expansion yields 24,304 rows across 9,991 compositions. The trainer requires the exact SHA-256 digest of each expansion. Preserve the linked JSON files for credit and settings.
+The [archived phase inputs](phase_inputs/README.md) include both training CSVs, source packets and audit results. To repeat the export with the default population settings, save both **Mixed outcomes** and **All pass (2+)** under separate names. The second expansion yields 24,304 rows across 9,991 compositions. The trainer requires the exact SHA-256 digest of each expansion. Preserve the linked JSON files for credit and settings.
 
 ```bash
 python -m research.replay_phase_risk mixed.json --database "$db" --csv mixed.csv
