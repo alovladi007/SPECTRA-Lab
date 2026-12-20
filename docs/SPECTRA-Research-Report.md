@@ -1,6 +1,6 @@
 # SPECTRA semiconductor research review
 
-**Research branch · 18 December 2026**
+**Research branch · 18 December 2026 · Recovery and verification updated 20 December 2026**
 Base [SPECTRA-Lab at fa1bbde](https://github.com/alovladi007/SPECTRA-Lab/tree/fa1bbde6865287d3c1be706e4d766f3c621bb2ad) · Branch `research/semiconductor-discovery`
 
 ## What is worth testing first
@@ -141,31 +141,27 @@ Before fabrication, relax cells and competitors at matched settings, test denser
 
 ## How to use and verify the release
 
-1. Open **SPECTRA-Studio.html** in a modern browser. The offline version includes 58,546 filtered calculations, all 4,646 geometric links and the analysis panels. Use **Evidence** to start from an answered research question.
-2. Use **SPECTRA-Lab.zip** for the source snapshot. To preserve Git history, use the bundle instead. Run these commands inside a clean clone containing the base commit. The first command checks the prerequisite without changing branches.
+The [complete Git archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) contains the source, offline Studio, full SQLite index, training partitions and both Qwen checkpoints. It also includes the adapters and their test predictions. For offline recovery, clone the archive branch once. Use Python 3.11 or newer with SQLite and LZMA. Reserve approximately 16 GB for the Git objects, working tree and installed files together.
 
 ```bash
-git bundle verify /path/to/SPECTRA-Research.bundle
-git fetch /path/to/SPECTRA-Research.bundle refs/heads/research/semiconductor-discovery:refs/heads/research/semiconductor-discovery
-git switch research/semiconductor-discovery
-python -m research.verify
+git clone --single-branch --depth 1 --branch artifacts/semiconductor-discovery https://github.com/alovladi007/SPECTRA-Lab.git
+cd SPECTRA-Lab
+python -m research.restore_assets --plan
+python -m research.restore_assets --offline
+python -m research.restore_assets --check
+python -m research.verify --db data-local/pbe/alexandria.sqlite
 ```
 
-3. For full queries, unpack **SPECTRA-Alexandria-PBE.tar.xz** in its own directory. The SQLite file contains scalar values, source positions and IDs for 5,777,914 structures across 58 verified archives and 3,258,894 reduced compositions. It omits the upstream volumetric data. The service uses a read-only mount. Its integrity can be checked with the following commands.
+For a smaller installation, use the [research source branch](https://github.com/alovladi007/SPECTRA-Lab/tree/research/semiconductor-discovery). Run `python -m research.restore_assets studio` for just the portable edition. Open **data-local/SPECTRA-Studio.html** in a modern browser. It includes 58,546 filtered calculations, all 4,646 geometric links and the analysis panels. Use **Evidence** to start from an answered research question.
 
-```bash
-mkdir -p data-local
-tar -xJf /path/to/SPECTRA-Alexandria-PBE.tar.xz -C data-local
-(cd data-local && sha256sum -c SHA256SUMS)
-python -m research.verify --db data-local/alexandria.sqlite
-```
+Run `python -m research.restore_assets database` for full queries. The read-only database contains scalar values, source positions and IDs for 5,777,914 calculations across 58 verified PBE shards and 3,258,894 reduced compositions. It omits the upstream volumetric data and full atomic geometries. The verifier reconstructs each shard's original scalar CSV stream and compares its hash with the import record.
 
 The SHA-256 of the compressed archive is `ac5d6029165008f038be1cef9a183c69a9a061a442e42b47653c7644080e45b5`. The database hash is `9f5162b5b425baccf3685c5f4b9fe907509a5bd7df60ab3d89cccf289bc55f2c`.
 
-See `research/README.md` in the source package for setup, pinned sources, training instructions, credits and reproduction stages. The release includes fitted adapters, prediction files and the trained small networks. Obtain the separately pinned Qwen base weights with the provided downloader. Publicly accessible datasets and model licenses differ. Preserve the source notices and review each dataset's terms before distributing an industry product.
+See the [research guide](../research/README.md) for setup, pinned sources, training instructions, credits and reproduction stages. From the source branch, restore the 1.5B and 0.5B weights with `python -m research.restore_assets model` and `python -m research.restore_assets small`. Publicly accessible datasets and model licenses differ. Preserve the source notices and review each dataset's terms before distributing an industry product.
 
 ## Validation and limits
 
-The tests exercised the original analysis unit suite, local model training, browser inference, an offline Chromium session including mobile widths, exported model replay with ngspice 44.2, TypeScript, ESLint and data integrity. The integrated service test uses ephemeral credentials and a local PostgreSQL instance. The earlier 12-area build passed with LIMS, analysis and simulated process control. The 15-area build passed standalone browser tests. Docker and a connected fab were outside these tests.
+The tests exercised the original analysis unit suite, local model training, browser inference, an offline Chromium session including mobile widths, exported model replay with ngspice 44.2, TypeScript, ESLint and data integrity. The integrated service test uses ephemeral credentials and a local PostgreSQL instance. The [December 20 Studio verification](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50601981902/job/156138833082) exercised all 15 areas both offline and through the authenticated dashboard with LIMS, analysis and simulated process control. The rebuilt standalone file matched the independent local build byte for byte. The same Studio job passed 110 Python tests and the application type check. The numerical model replays are separate checks. Docker and a connected fab were outside these tests.
 
 For an industrial pilot, start with one instrument family and one predeclared decision. Freeze the input files, measurement procedure and error budget before fitting. Reserve entire later lots and an unseen tool for testing. Compare against an independent reference and the incumbent workflow. Report false alarms, missed defects, drift, operator overrides, cost per inspection and intervals by lot. Require metrology review and change control before moving from read-only analysis to a production decision. No company has endorsed or qualified this work.
