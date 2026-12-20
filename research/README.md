@@ -8,6 +8,17 @@ The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts
 
 For a read-only check of the source archive, run `python -m research.restore_assets --audit --offline` from the complete checkout. This reads one part at a time and compares both individual parts and concatenated files with their pinned sizes and SHA-256 digests. No second copy or extraction is required. Omit `--offline` on the code branch to retrieve any missing parts from the pinned GitHub revision. A full audit can transfer about 4.6 GB. Use `model --audit` or another selection to limit the transfer. Use `--check` separately to check installed files, including the unpacked SQLite database.
 
+### Verify compatibility after restoring an archive
+
+The following commands use the standard library. The first reads the model configurations and first verified part of each weight file. It checks the complete declared tensor layout against the archived byte counts, including every query and value projection used by the three adapters. Omit `--offline` for a code-only checkout. It needs about 24 MB of source data. Run the full audit above to verify every weight byte. Use the separate inference checks in the model sections to test scores.
+
+The second rebuilds both training indexes in temporary directories from the restored SQLite database. It compares the generated manifests and train, validation and test offsets with all eight archived digests. It independently checks per-task labels and membership against the database. The original files remain read-only.
+
+```bash
+python -m research.tests.check_adapter_shapes --offline
+PYTHONPATH=.:services/analysis python -m research.tests.check_index_rebuild data-local/pbe/alexandria.sqlite
+```
+
 ## Try the research tools
 
 1. In **Crystal screen**, start with the close geometry filter. Select a match, inspect all three gap calculations and compare the two source hull fields with the reconstruction. Export the page with the screening bounds.
@@ -149,6 +160,8 @@ The original window replay ranks all tests in a forward window. Daily inspection
 
 For each of 512 draws per window, resample complete historical days with replacement, fit preprocessing and all three estimators again and rank the original future tests. Independent seeds identify the draw and window. The refit range uses lower empirical quantiles at 2.5% and 97.5% of captured failures. Repeat selection measures the expected fraction of the original queue selected again. Both statistics condition on these future observations and exclude uncertainty about process drift, simulator assumptions and production readiness. No lab or manufacturing system receives these queues.
 
+At 10% capacity the original logistic model found 12 of 46 failures. Across the 512 refits the median number of failures found was 8 with a central percentile range of 5–12. The mean fraction of original inspections selected again was 50.46%. A random inspector with the same daily capacities would find 4.76 failures on average under the conditional comparison.
+
 The daily-inspection stage resumes fingerprinted checkpoints. Use `python -m research.secom_release CACHE/refits` for the final release including the raw ranks, replay quantiles and source cross-checks. The standard-library verifier checks every rank permutation and reconciles it with the source dates and labels.
 
 ### How reporting delays change yield review
@@ -156,6 +169,8 @@ The daily-inspection stage resumes fingerprinted checkpoints. Use `python -m res
 Open **Yield review → Daily inspection** below the original window study. Both panels use the same model and capacity controls. The initial seven-day lag can be changed by selecting a table cell. Inspect a date for training coverage, the selected source rows and any missed failures. Export the current daily queues, the zero-delay control, comparison counts and conditional random distribution together. The random reference convolves hypergeometric counts for independent daily draws without replacement, conditional on each day’s failure count and review slots.
 
 To regenerate the 54 schedules independently of the separate bootstrap study, run `python -m research.secom_feedback CACHE/feedback` followed by `node research/tests/test_inspection.mjs`. The feedback release uses the original SECOM archive, with no network access or GPU required.
+
+Use **Refit stability** to compare 512 resampled training histories against the original daily rankings. The date buttons expose selected rows, failures, the random control and per-row selection frequencies. The stability estimates use the original window refits and immediate historical labels. The separate reporting controls change the inspection replay only.
 
 Compare refits at the start of a forward window, the first observed test date of each ISO week or each observed day. For a delay of *D* calendar days, the fit excludes the anchor date and the preceding *D* days. Use all earlier labels or only the 14 or 28 calendar days immediately before the cutoff. Every model ranks the same daily cohort and receives exactly the same inspection capacity. The 54 schedules use 213 distinct training intervals across 51 future test dates. The release check recomputes the date boundaries and training counts, checks the daily membership and matches the zero-delay, all-history window rankings to the original study.
 

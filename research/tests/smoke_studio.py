@@ -268,6 +268,23 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_label("Refit frequency").select_option("week")
     studio.get_by_label("Inspection date").select_option("20")
     assert json.loads(download("Export daily inspection"))["current"]["hits"] == 9
+    assert daily["overlap"] <= 111
+    assert len(daily["gained"]) - len(daily["lost"]) == -6
+    studio.get_by_label("History before cutoff").select_option("14")
+    studio.get_by_label("Reporting lag").select_option("3")
+    replay = json.loads(download("Export daily inspection"))
+    assert replay["current"]["span"] == 14 and replay["current"]["delay"] == 3
+    assert replay["current"]["reviewed"] == 111
+    go("Refit stability", "Refit stability across dates")
+    studio.get_by_role("combobox", name="Forward window").select_option("3")
+    studio.locator(".sp-days button").last.click()
+    daily = json.loads(download("Export refit stability"))
+    assert daily["selectedDate"] == daily["days"][-1]["date"]
+    assert len(daily["days"]) == 51 and daily["reviews"] == 111
+    studio.get_by_role("slider", name="Share inspected").press("End")
+    all_rows = json.loads(download("Export refit stability"))
+    assert all_rows["found"] == all_rows["failures"] == 46
+    assert all_rows["reviews"] == 1117 and all_rows["expectedOverlap"] == 1
     go("Hull audit", "Release sensitivity audit")
     assert "12,104" in studio.inner_text()
     go("Models", "Composition models")

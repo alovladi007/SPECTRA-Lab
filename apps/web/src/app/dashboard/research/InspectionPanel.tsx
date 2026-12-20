@@ -37,6 +37,15 @@ export function Inspection({
     (r) => r.delay === delay && r.cadence === cadence,
   )!
   const reference = results.find((r) => r.cadence === cadence && r.delay === 0)!
+  const baseline = new Set(reference.days.flatMap((d) => d.queue))
+  const reviewed = new Set(current.days.flatMap((d) => d.queue))
+  const gained = current.days
+    .flatMap((d) => d.caught)
+    .filter((id) => !baseline.has(id))
+  const lost = reference.days
+    .flatMap((d) => d.caught)
+    .filter((id) => !reviewed.has(id))
+  const overlap = [...reviewed].filter((id) => baseline.has(id)).length
   const random = useMemo(() => randomReview(current.days), [current])
   const day = current.days[date]
   const delays = results
@@ -76,6 +85,9 @@ export function Inspection({
                     'Floor of cumulative capacity within each window, less prior slots.',
                   current,
                   zeroDelay: reference,
+                  overlap,
+                  gained,
+                  lost,
                   random,
                   breakdown,
                 },
@@ -160,6 +172,24 @@ export function Inspection({
             {current.hits} failures. With immediately available prior days, they
             found {reference.hits}.
           </p>
+          <details>
+            <summary>
+              {overlap} shared inspections · {gained.length} failures gained ·{' '}
+              {lost.length} lost
+            </summary>
+            <p>
+              Relative to zero delay at the same refit frequency and history,{' '}
+              {current.reviewed - overlap} review slots changed. UCI source rows
+              below start at 1.
+            </p>
+            <p>
+              Failures found only with this delay —{' '}
+              {gained.join(', ') || 'none'}
+            </p>
+            <p>
+              Failures found only with zero delay — {lost.join(', ') || 'none'}
+            </p>
+          </details>
           <p className="sp-note">
             Every column ranks the same {fmt(current.total)} tests one day at a
             time. Unused fractions carry to the next day within each window. The

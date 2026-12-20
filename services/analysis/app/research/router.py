@@ -35,6 +35,7 @@ Dataset = Literal[
     "layers",
     "secom",
     "secom_feedback",
+    "secom_stability",
     "population",
     "portable",
     "links",

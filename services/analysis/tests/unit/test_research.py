@@ -27,14 +27,15 @@ def client(monkeypatch):
 def test_all_research_endpoints_require_auth(client):
     for path in (
         "/status",
-        "/atlas/optics",
         "/atlas/secom_feedback",
+        "/atlas/optics",
         "/atlas/sky_guard",
         "/atlas/symmetry",
         "/atlas/film_grid",
         "/atlas/film_process",
         "/atlas/topics",
         "/atlas/title_router",
+        "/atlas/secom_stability",
         "/sky130/0",
         "/record/agm1",
     ):
@@ -65,6 +66,9 @@ def test_data_catalog_and_missing_index(client):
     assert len(atlas("secom")["folds"]) == 4
     feedback = atlas("secom_feedback")
     assert feedback["fits"] == 213 and len(feedback["profiles"]) == 54
+    sensitivity = atlas("secom_stability")
+    assert sensitivity["draws"] == 512
+    assert sum(map(len, sensitivity["windows"])) == 51
     assert len(atlas("ensemble")["models"]) == 3
     ranking = atlas("symmetry")
     assert len(ranking["cases"]) == ranking["test"]["informative"]

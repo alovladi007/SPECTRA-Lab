@@ -562,6 +562,46 @@
     padding: 12px clamp(5px, 0.88cqw, 13px);
   }
 }
+.sp-days {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  margin: 18px 0 25px;
+  padding: 3px;
+}
+.sp-days button {
+  color: var(--ink);
+  background: #f5f8fa;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  flex: 1;
+  min-width: 59px;
+  padding: 10px 4px;
+  white-space: nowrap;
+}
+.sp-days button[aria-pressed='true'],
+.sp-days button:hover {
+  background: #eaf8f5;
+  border-color: #00867b;
+}
+.sp-day-bars,
+.sp-day-bars > span {
+  display: flex;
+  align-items: end;
+}
+.sp-day-bars {
+  justify-content: center;
+  height: 68px;
+  margin: 10px 0;
+}
+.sp-day-bars > span {
+  width: 22px;
+  background: #cbdbe2;
+}
+.sp-day-bars > span > span {
+  background: #00867b;
+  width: 100%;
+}
 .sp-tolerance .sp-budget {
   grid-template-columns: 53px minmax(0, 1fr) 62px;
   gap: 5px;
