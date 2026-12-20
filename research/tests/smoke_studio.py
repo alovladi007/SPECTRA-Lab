@@ -252,6 +252,13 @@ def exercise(browser, url, user=None, tokens=None):
     go("Models", "Composition models")
     studio.get_by_role("heading", name="Reported gaps · GaN").wait_for()
     assert "3.400 eV" in studio.inner_text()
+    go("Held-out cases", "Compare space groups")
+    studio.get_by_role("combobox", name="Comparison outcome").select_option("mixed")
+    sampled = json.loads(download("Export symmetry ranking"))
+    assert any(0 < r["observed"]["pass"] < r["observed"]["rows"] for r in sampled["candidates"])
+    studio.get_by_role("button", name="Load comparison into virtual candidate").click()
+    assert studio.get_by_label("Formula", exact=True).input_value() == sampled["formula"]
+    assert sum(r["votes"] for r in sampled["candidates"]) == 256
     studio.get_by_label("Formula", exact=True).fill("Og")
     assert studio.get_by_role("alert").count() == 1
     studio.get_by_role("button", name="Si", exact=True).click()

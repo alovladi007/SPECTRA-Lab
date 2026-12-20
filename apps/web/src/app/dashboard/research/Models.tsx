@@ -1,3 +1,5 @@
+import { SymmetryReview } from './SymmetryReview'
+import type { Symmetry } from './crystal'
 import { Reported, Reports } from './Reported'
 import { Transfer, TransferData } from './Transfer'
 import React, { useState } from 'react'
@@ -15,6 +17,7 @@ export interface Strata {
 const tasks = ['PBE gap ≥ 0.5 eV', 'Hull ≤ 50 meV/atom', 'Both criteria']
 export function Models({
   net,
+  symmetry,
   transfer,
   blind,
   reported,
@@ -23,6 +26,7 @@ export function Models({
   strata,
 }: {
   net: Ensemble
+  symmetry: Symmetry
   transfer: TransferData
   blind: BlindNet
   reported: Reports
@@ -159,6 +163,18 @@ export function Models({
           </small>
         </section>
       </div>
+      {scores && (
+        <SymmetryReview
+          net={net}
+          model={symmetry}
+          formula={formula}
+          sg={Number(sg)}
+          load={(f, s) => {
+            setFormula(f)
+            change(String(s))
+          }}
+        />
+      )}
       <section className="sp-panel">
         <h3>Held-out chemical systems</h3>
         <div className="sp-stats">

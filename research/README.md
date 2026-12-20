@@ -83,6 +83,7 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
 | catalog | index | Fetch JARVIS and SECOM, audit, solve hulls, build the 2D and yield sets, verify matched geometries |
+| symmetry | restored SQLite index and ensemble | Train the relative symmetry ranker and resample chemical systems |
 | ensemble | catalog | Fit three networks, export to the browser, evaluate by chemical system, propose substitutions |
 | candidates | ensemble | Retrieve selected parents, relax two starts, compute Γ and eight-point phonon screens |
 | competition | candidates | Select competing phases by linear programming, retrieve and independently relax each phase |
@@ -111,6 +112,16 @@ The numerical jobs use deterministic seeds where applicable. Basis libraries, CP
 Three independently initialized networks use stoichiometry-weighted and presence sums over learned elemental embeddings and a space group embedding. A shared nonlinear readout predicts three binary targets. These are a PBE gap of at least 0.5 eV, a reported hull at most 50 meV/atom, and both together. Two tiny negative hull values pass the training tolerance. The display retains the original values. A model score estimates a pattern in this particular computational archive. It cannot determine a polymorph or an experimental gap from a formula.
 
 The first eight hex digits of SHA-256 of the sorted, hyphen-delimited chemical system modulo ten assign fold 0 to test, 1 to validation and 2 through 9 to training. This keeps all stoichiometries and polymorphs of an element set together. Elements and related chemistries still cross folds. Seeds 17, 37 and 73 run five epochs. Weights ship as NumPy arrays and as browser JSON. The TypeScript inference implementation is compared to Python outputs on reference cases.
+
+### Same formula, different space groups
+
+Under **Models → Compare space groups**, supply alternative space-group numbers for a single composition. “Held-out cases” provides the 2,996 test formulas with different pass fractions. A group passes with the observed fraction of its indexed records meeting both thresholds. This representation omits coordinates. It cannot resolve different structures assigned to the same formula and group.
+
+The additional linear score uses the three frozen networks’ final hidden activations and three mean outputs. It compares alternatives within a formula. The training set contains 23,331 informative formulas and 138,335 unequal pairs. Each formula has equal mass, divided among its pairs in proportion to the absolute difference in pass fractions. Fit a penalty on the standardized coefficients using the validation partition. The 256 refits resample training chemical systems while keeping the feature extractor, feature scales and penalty fixed. Browser votes use the exported float32 refits. Exact ties select the lowest group number.
+
+On the reused test set, 66,836 of 69,832 formulas with multiple space groups have identical fractions across groups. Across all multi-group formulas the new and original choices respectively give 6.840% and 6.801% mean pass fractions. On the smaller, label-selected subset the means are 77.46% and 76.54%. The new choice has a higher fraction on 105 formulas and a lower fraction on 77. The paired difference on that subset is 0.92 percentage points with a 95% interval from 0.08 to 1.78 points, resampling 1,958 complete chemical systems 4,096 times. This interval conditions on the fitted models and evaluation subset. It excludes model-selection uncertainty. The comparison remains exploratory.
+
+The release archives the full training history and all coefficients under `research/models/symmetry/`. The browser parity test checks all 11,975 alternatives, including every refit vote. Regeneration uses the same hash-partitioned training array as the symmetry-free control.
 
 ### When space group is unknown
 

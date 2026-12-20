@@ -38,6 +38,7 @@ Dataset = Literal[
     "crystal",
     "gap",
     "ensemble",
+    "symmetry",
     "transfer",
     "blind",
     "reported",

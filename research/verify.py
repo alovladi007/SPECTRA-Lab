@@ -25,7 +25,7 @@ CHECKS = HOME / "release.json"
 def paths():
     return sorted(
         p
-        for folder in [ATLAS, HOME / "models", HOME / "gf180"]
+        for folder in [ATLAS, HOME / "models", HOME / "gf180", HOME / "secom"]
         for p in folder.rglob("*")
         if p.is_file() and not p.name.startswith(".") and "__pycache__" not in p.parts
     )
@@ -181,6 +181,9 @@ def verify(dbfile=None):
         check_router(data("topics"), data("title_router"))
 
         check(decisions(data("topics")) == data("topics")["decisions"], "Title results")
+    from research.symmetry_checks import check_symmetry
+
+    check_symmetry()
     check_sky()
     check_sem()
     check_patterns()

@@ -28,6 +28,7 @@ def test_all_research_endpoints_require_auth(client):
     for path in (
         "/status",
         "/atlas/optics",
+        "/atlas/symmetry",
         "/atlas/topics",
         "/atlas/title_router",
         "/sky130/0",
@@ -55,6 +56,9 @@ def test_data_catalog_and_missing_index(client):
     assert len(atlas("optics")["designs"]) == 20
     assert len(atlas("secom")["folds"]) == 4
     assert len(atlas("ensemble")["models"]) == 3
+    ranking = atlas("symmetry")
+    assert len(ranking["cases"]) == ranking["test"]["informative"]
+    assert ranking["identity"]["draws"] == 256
     assert sum(atlas("crystal")[k] for k in ("train", "validation", "test")) == 5777914
 
 

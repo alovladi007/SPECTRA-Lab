@@ -46,7 +46,7 @@ import { Yield, Study } from './Yield'
 import { Screen, LinkRow, Population, Row } from './Screen'
 import { Interface } from './Interface'
 import { Models, Strata } from './Models'
-import type { Ensemble, LM, Metrics, BlindNet } from './crystal'
+import type { Symmetry, Ensemble, LM, Metrics, BlindNet } from './crystal'
 import type { Layer } from './stack'
 import type { Optics } from './optics'
 import './studio.css'
@@ -85,6 +85,7 @@ type Dataset = {
   layers: Layer[]
   crystal: Metrics
   ensemble: Ensemble
+  symmetry: Symmetry
   transfer: TransferData
   blind: BlindNet
   reported: Reports
@@ -109,6 +110,7 @@ const tabs = [
     need: [
       'crystal',
       'ensemble',
+      'symmetry',
       'transfer',
       'reported',
       'blind',
@@ -283,6 +285,7 @@ export function Studio({
               <Models
                 report={data.crystal}
                 net={data.ensemble}
+                symmetry={data.symmetry}
                 transfer={data.transfer}
                 blind={data.blind}
                 reported={data.reported}
