@@ -475,6 +475,14 @@ def exercise(browser, url, user=None, tokens=None):
     assert studio.get_by_role("combobox", name="Research area").input_value() == "Power devices"
     assert studio.get_by_role("button", name="Export reading list (1)").count() == 1
     go("Overlay", "Wafer overlay")
+    studio.get_by_label("Comparison metric").select_option("p95")
+    studio.get_by_label("Error target (nm)").fill("0.5")
+    target = json.loads(download("Export simulation study"))["budgetScreen"]
+    assert [r["first"] for r in target["results"]] == [60, 48, 60]
+    studio.get_by_role("button", name="Space filling sustained budget, 48 marks").click()
+    assert studio.get_by_label("Study budget").input_value() == "48"
+    studio.get_by_label("Require all simulated fields").check()
+    assert json.loads(download("Export simulation study"))["budgetScreen"]["fields"] == [0, 1, 2, 3]
     example = download("Download simulated CSV")
 
     def upload(data):
