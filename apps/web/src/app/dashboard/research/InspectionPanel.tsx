@@ -4,6 +4,7 @@ import {
   replay,
   randomReview,
   pairedWindows,
+  capacitySteps,
 } from './inspection'
 import { StudyTable } from './StudyViewport'
 import type { Feedback, Method, Cadence } from './inspection'
@@ -21,11 +22,13 @@ export function Inspection({
   feedback,
   method,
   capacity,
+  setCapacity,
 }: {
   study: Study
   feedback: Feedback
   method: Method
   capacity: number
+  setCapacity: (value: number) => void
 }) {
   const [cadence, setCadence] = useState<Cadence>('window')
   const [span, setSpan] = useState(0)
@@ -43,6 +46,14 @@ export function Inspection({
     (r) => r.delay === delay && r.cadence === cadence,
   )!
   const reference = results.find((r) => r.cadence === cadence && r.delay === 0)!
+  const steps = useMemo(() => {
+    const policy = feedback.profiles.find(
+      (p) => p.span === span && p.delay === delay && p.cadence === cadence,
+    )!
+    return capacitySteps(replay(calendar, feedback, policy, method, 100))
+  }, [calendar, feedback, span, delay, cadence, method])
+  const step = steps[capacity - 1]
+  const dips = steps.filter((s) => s.delta < 0)
   const windows = pairedWindows(current, reference)
   const gained = windows.flatMap((w) => w.gained)
   const lost = windows.flatMap((w) => w.lost)
@@ -96,6 +107,11 @@ export function Inspection({
                   lost,
                   random,
                   breakdown,
+                  capacitySweep: {
+                    comparison:
+                      'One percentage point above the preceding budget, from zero. Added and removed count all movements. Gained and lost list failed source rows only. Expected is random review under the same daily limits.',
+                    steps,
+                  },
                 },
                 null,
                 2,
@@ -267,6 +283,95 @@ export function Inspection({
         </section>
       </div>
       <section className="sp-panel">
+        <h4>What changes with one more percentage point?</h4>
+        <p>
+          Moving from {capacity - 1}% to {capacity}% adds {step.added} reviews
+          and drops {step.removed} from the earlier queues. The change in
+          failures found is {signed(step.delta)}.
+        </p>
+        <p className="sp-note">
+          Daily slots come from differences between rounded cumulative
+          allowances. A larger budget can shift a slot to an earlier day even
+          when all rankings stay fixed. In this replay, {dips.length} of 100
+          steps reduce the number of failures found.
+        </p>
+        {dips.length > 0 && (
+          <label>
+            Explore a decline
+            <select
+              value={step.delta < 0 ? capacity : ''}
+              onChange={(e) => setCapacity(+e.target.value)}
+            >
+              <option disabled value="">
+                Select a capacity step
+              </option>
+              {dips.map((v) => (
+                <option key={v.capacity} value={v.capacity}>
+                  {v.capacity - 1}% → {v.capacity}% · {signed(v.delta)} found
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <StudyTable name="Inspection capacity sensitivity">
+          <table>
+            <thead>
+              <tr>
+                <th>Capacity</th>
+                <th>Reviews</th>
+                <th>Added</th>
+                <th>Dropped</th>
+                <th>Failures found</th>
+                <th>Change</th>
+                <th>Random mean</th>
+              </tr>
+            </thead>
+            <tbody>
+              {steps.slice(Math.max(0, capacity - 4), capacity + 3).map((s) => (
+                <tr key={s.capacity} data-on={capacity === s.capacity}>
+                  <td>
+                    <button
+                      className="sp-link"
+                      aria-pressed={s.capacity === capacity}
+                      onClick={() => setCapacity(s.capacity)}
+                    >
+                      {s.capacity}%
+                    </button>
+                  </td>
+                  <td>{s.reviewed}</td>
+                  <td>{s.added}</td>
+                  <td>{s.removed}</td>
+                  <td>{s.hits}</td>
+                  <td>{signed(s.delta)}</td>
+                  <td>{s.expected.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </StudyTable>
+        {(['gained', 'lost'] as const).map((key) => (
+          <p key={key}>
+            Failed rows {key} at {capacity}%{' '}
+            {step[key].length
+              ? step[key].map(({ id, date: when }) => (
+                  <button
+                    key={id}
+                    className="sp-link"
+                    onClick={() =>
+                      choose(current.days.findIndex((d) => d.date === when))
+                    }
+                  >
+                    {id} · {when}
+                  </button>
+                ))
+              : '— none'}
+          </p>
+        ))}
+        <p className="sp-note">
+          Select a failed row to inspect its date above. The export includes
+          every capacity from 1% through 100%. These comparisons reuse the same
+          test dates.
+        </p>
         <h4>Does one window drive the difference?</h4>
         <p>
           At {delay} days of lag, the change in failures found across all

@@ -231,3 +231,57 @@ export function pairedWindows(
       current.hits - reference.hits - (row.hits - row.zeroDelayHits),
   }))
 }
+
+// At a higher percentage the cumulative allowance cannot shrink, but a daily
+// increment can. Hold rankings fixed and track exactly which reviews move.
+export function capacitySteps(full: ReturnType<typeof replay>) {
+  if (full.capacity !== 100 || full.days.some((d) => d.queue.length !== d.n))
+    throw Error('Complete daily rankings required')
+  const previous = full.days.map(() => 0)
+  return Array.from({ length: 100 }, (_, j) => {
+    const capacity = j + 1
+    let reviewed = 0,
+      hits = 0,
+      expected = 0,
+      added = 0,
+      removed = 0
+    const gained: { date: string; id: number }[] = [],
+      lost: { date: string; id: number }[] = []
+    let window = -1,
+      before = 0
+    full.days.forEach((day, i) => {
+      if (window !== day.window) {
+        before = 0
+        window = day.window
+      }
+      const slots =
+        Math.floor(((before + day.n) * capacity) / 100) -
+        Math.floor((before * capacity) / 100)
+      before += day.n
+      reviewed += slots
+      expected += (slots * day.failed.length) / day.n
+      added += Math.max(0, slots - previous[i])
+      removed += Math.max(0, previous[i] - slots)
+      for (const id of day.failed) {
+        const rank = day.queue.indexOf(id)
+        if (rank < 0) throw Error('Missing failure in complete ranking')
+        if (rank < slots) {
+          hits++
+          if (rank >= previous[i]) gained.push({ date: day.date, id })
+        } else if (rank < previous[i]) lost.push({ date: day.date, id })
+      }
+      previous[i] = slots
+    })
+    return {
+      capacity,
+      reviewed,
+      hits,
+      expected,
+      added,
+      removed,
+      gained,
+      lost,
+      delta: gained.length - lost.length,
+    }
+  })
+}

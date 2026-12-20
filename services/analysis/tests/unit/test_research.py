@@ -102,8 +102,8 @@ def test_screen_units_elements_pagination_and_validation(client, tmp_path, monke
         INSERT INTO material VALUES('a','Si','Si1','Si',227,1.2,1.2,0.,0,0,0);
         INSERT INTO material VALUES('b','SnS','S1Sn1','S-Sn',10,1.5,1.55,.05,-1,0,1);
         INSERT INTO material VALUES('c','CdS','Cd1S1','Cd-S',20,1.5,1.51,.04,-1,0,2);
-        CREATE TABLE source(shard,file,sha256);
-        INSERT INTO source VALUES(0,'one','abc');
+        CREATE TABLE source(shard INTEGER PRIMARY KEY,file,sha256,rows);
+        INSERT INTO source VALUES(0,'one','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',6);
     """
     )
     db.close()
@@ -115,6 +115,8 @@ def test_screen_units_elements_pagination_and_validation(client, tmp_path, monke
         assert client.post(url, json={"space_group": invalid}).status_code == 422
     page = client.post(url, json={"element": "S", "space_group": 10}).json()
     assert page["query"]["space_group"] == 10
+    assert page["rows"][0]["file"] == "one"
+    assert page["rows"][0]["sha256"] == "a" * 64
     assert [row["id"] for row in page["rows"]] == ["b"]
     assert not client.post(url, json={"element": "S", "space_group": 227}).json()["rows"]
     body = {"element": "S", "limit": 1}
@@ -122,7 +124,7 @@ def test_screen_units_elements_pagination_and_validation(client, tmp_path, monke
     assert "more" in data and data["more"] and data["rows"][0]["id"] == "c", data
     data = client.post(url, json=dict(body, offset=1)).json()
     assert not data["more"] and data["rows"][0]["id"] == "b"
-    assert client.get("/api/v1/research/record/b").json()["sha256"] == "abc"
+    assert client.get("/api/v1/research/record/b").json()["sha256"] == "a" * 64
     assert client.get("/api/v1/research/record/no").status_code == 404
     with sqlite3.connect(path) as db:
         db.executemany(
@@ -135,10 +137,47 @@ def test_screen_units_elements_pagination_and_validation(client, tmp_path, monke
         )
     family = client.get("/api/v1/research/record/b/family").json()
     assert family["composition"] == "S1Sn1"
+    assert all(row["file"] == "one" and row["sha256"] == "a" * 64 for row in family["rows"])
     assert [r["id"] for r in family["rows"]] == ["d", "b", "e"]
     assert client.get("/api/v1/research/record/e/family").json() == family
     assert client.get("/api/v1/research/record/no/family").status_code == 404
     assert client.get("/api/v1/research/record/" + "X" * 41 + "/family").status_code == 422
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "UPDATE source SET sha256='short' WHERE shard=1",
+        "UPDATE source SET rows=1 WHERE shard=1",
+        "DELETE FROM source WHERE shard=1",
+    ],
+)
+def test_incomplete_family_provenance(client, tmp_path, monkeypatch, change):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    path = tmp_path / "partial.sqlite"
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE material(id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal);
+            INSERT INTO material VALUES('a','Si','Si1','Si',227,1.2,1.2,0.,0,0,0);
+            INSERT INTO material VALUES('b','Si','Si1','Si',227,1.3,1.3,0.,-1,1,1);
+            CREATE TABLE source(shard INTEGER PRIMARY KEY,file,sha256,rows);
+        """)
+        db.executemany(
+            "INSERT INTO source VALUES (?,?,?,?)",
+            [(0, "a.bz2", "a" * 64, 1), (1, "b.bz2", "b" * 64, 2)],
+        )
+    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(path))
+    root = "/api/v1/research"
+    assert [v["file"] for v in client.get(root + "/record/a/family").json()["rows"]] == [
+        "b.bz2",
+        "a.bz2",
+    ]
+    with sqlite3.connect(path) as db:
+        db.execute(change)
+    assert client.get(root + "/record/a").status_code == 200
+    assert client.get(root + "/record/b").status_code == 503
+    assert client.get(root + "/record/a/family").status_code == 503
+    assert client.post(root + "/screen", json={}).status_code == 503
 
 
 def test_amplitudes_bare_and_quarter_wave():

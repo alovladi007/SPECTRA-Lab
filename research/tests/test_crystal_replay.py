@@ -9,7 +9,36 @@ import numpy as np
 import pytest
 
 from research import blind
-from research.tests.check_crystal_replay import compare, export_prompts, support_masks
+from research.tests.check_crystal_replay import compare, cutoff, export_prompts, support_masks
+
+
+def test_exact_tie_at_the_review_budget():
+    scores = np.array([4, 3, 3, 3, *([0] * 16)], dtype=np.float32)
+    labels = np.array([1, 0, 1, 1, *([0] * 16)])
+    d = cutoff(scores, labels, 1.0)
+    assert (d["budget"], d["group"], d["slots"]) == (2, 3, 1)
+    assert (d["fewest"], d["most"], d["replay_hits"], d["original_hits"]) == (1, 2, 1, 2)
+    assert d["mean"] == pytest.approx(1 + 2 / 3)
+    scores[2] = np.nextafter(scores[2], np.float32(4))
+    d = cutoff(scores, labels, 0.5)
+    assert d["group"] == 1 and d["fewest"] == d["most"] == d["replay_hits"] == 2
+    assert d["original_hits"] == 1
+    with pytest.raises(ValueError):
+        cutoff(scores, labels[:-1], 1.0)
+
+
+def test_training_metric_preserves_original_order_at_ties():
+    pytest.importorskip("torch")
+    from research.composition import evaluate
+
+    # Put the only positive in the second tied position, beyond this budget.
+    scores = np.repeat(np.array([4, 3, 3, 3, *([0] * 16)])[:, None], 3, axis=1)
+    labels = np.zeros_like(scores, dtype=np.float32)
+    labels[2] = 1
+    for a, b in ((1, 2), (2, 1)):
+        summary = evaluate(labels, scores)
+        assert all(r["precision_at_10pct"] == float(labels[1, 0]) / 2 for r in summary.values())
+        labels[[a, b]] = labels[[b, a]]
 
 
 @pytest.fixture()

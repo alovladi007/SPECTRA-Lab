@@ -118,7 +118,9 @@ def evaluate(labels, scores):
             roc_auc=float(roc_auc_score(y, p)),
             ap=float(average_precision_score(y, p)),
             brier=float(brier_score_loss(y, p)),
-            precision_at_10pct=float(y[np.argsort(-p)[:k]].mean()),
+            # Repeated compositions can tie across the cutoff. Preserve the
+            # original test order just as the screening and strata reports do.
+            precision_at_10pct=float(y[np.argsort(-p, kind="stable")[:k]].mean()),
         )
     return report
 

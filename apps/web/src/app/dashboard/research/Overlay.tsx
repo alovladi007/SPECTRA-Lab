@@ -10,6 +10,7 @@ import {
   Vector,
 } from './wafer'
 import { OverlayStudy } from './OverlayStudy'
+import { FixedAudit } from './FixedAudit'
 import type { WaferStudy } from './waferStudy'
 import type { SitePlan } from './wafer'
 import { planNames, commonHoldout } from './planComparison'
@@ -432,6 +433,13 @@ export function Overlay({ study }: { study: WaferStudy }) {
           </button>
         </section>
       </div>
+      <FixedAudit
+        rows={rows}
+        radius={radius}
+        order={order}
+        robust={robust}
+        source={source}
+      />
       <OverlayStudy
         study={study}
         order={order}

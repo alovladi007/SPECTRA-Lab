@@ -385,9 +385,20 @@ def exercise(browser, url, user=None, tokens=None):
     different = json.loads(download("Export composition study"))
     assert different["selectedComposition"] == coverage["examples"][1]["key"]
     assert different["selectedRecords"] != coverage["selectedRecords"]
+    cohorts = coverage["cohortComparison"]
+    assert cohorts["denominator"] == "compared"
+    combined = cohorts["linked"]["n"] + cohorts["unlinked"]["n"]
+    assert combined == next(r["compared"] for r in coverage["all"]["series"] if r["window"] == 100)
+    positive = studio.get_by_role("checkbox", name="Require at least one gap")
+    positive.check()
+    restricted = json.loads(download("Export composition study"))["cohortComparison"]
+    assert restricted["denominator"] == "positive"
+    assert restricted["linked"]["n"] == series["positive"]
+    positive.uncheck()
     same = studio.get_by_role("checkbox", name="Compare gaps within the same space group")
     same.check()
     grouped = json.loads(download("Export composition study"))
+    assert grouped["cohortComparison"]["outcome"] == "withinGroup"
     assert grouped["exampleScope"] == "within-space-group"
     assert len(grouped["examples"]) == series["sameGroup"]
     chosen = next(v for v in grouped["examples"] if v["key"] == grouped["selectedComposition"])
@@ -409,6 +420,8 @@ def exercise(browser, url, user=None, tokens=None):
         studio.get_by_role("button", name="Search all 5,777,914").click()
         full = json.loads(download("Export page"))
         assert len(full["rows"]) == 30
+        assert "manifest" not in full
+        assert all(r["file"] and len(r["sha256"]) == 64 for r in full["rows"])
         studio.get_by_text("Compare structures for ", exact=False).first.click()
         load = studio.get_by_role("button", name="Load alternatives from full index")
         export = studio.get_by_role("button", name="Export structure comparison")
@@ -417,6 +430,9 @@ def exercise(browser, url, user=None, tokens=None):
             load.click()
         compared = json.loads(download("Export structure comparison"))
         assert compared["reference"] == full["rows"][0]["id"]
+        assert compared["collection"] == "Mounted Alexandria index"
+        selected = next(r for r in compared["result"]["records"] if r["id"] == compared["reference"])
+        assert selected["sha256"] == full["rows"][0]["sha256"]
         assert compared["composition"] == full["rows"][0]["composition"]
         studio.get_by_role("button", name="Next →").click()
         studio.get_by_text("Page 2", exact=True).wait_for()
@@ -428,6 +444,18 @@ def exercise(browser, url, user=None, tokens=None):
     assert daily["current"]["reviewed"] == 111 and daily["current"]["hits"] == 6
     assert daily["zeroDelay"]["hits"] == 12
     assert sum(w["delta"] for w in daily["windows"]) == -6
+    sweep = daily["capacitySweep"]["steps"]
+    assert len(sweep) == 100 and [s["capacity"] for s in sweep if s["delta"] < 0] == [
+        13, 23, 32, 74, 86
+    ]
+    studio.get_by_role("combobox", name="Explore a decline", exact=True).select_option("13")
+    studio.get_by_role("button", name="827 · 2008-09-13", exact=True).click()
+    shifted = json.loads(download("Export daily inspection"))
+    assert shifted["selectedDate"] == "2008-09-13" and shifted["current"]["reviewed"] == 143
+    assert shifted["current"]["capacity"] == 13 and shifted["current"]["hits"] == 6
+    studio.get_by_role("region", name="Inspection capacity sensitivity").get_by_role(
+        "button", name="10%", exact=True
+    ).click()
     last = daily["windows"][-1]
     area = studio.get_by_role("region", name="Reporting lag by test window")
     area.get_by_role("button").last.click()
@@ -524,10 +552,26 @@ def exercise(browser, url, user=None, tokens=None):
     upload("bad")
     studio.get_by_role("alert").wait_for()
     upload(example)
-    studio.get_by_text("Imported CSV", exact=False).wait_for()
+    # The fixed-audit panel also identifies its input as an imported CSV.
+    studio.get_by_text("Imported CSV · 300 mm · 213 measurement sites", exact=False).wait_for()
     result = json.loads(download("Export analysis"))
     assert len(result["analysis"]["selection"]) == 36
     assert result["analysis"]["strategy"] == "information"
+    studio.get_by_role("button", name="Run fixed audit", exact=True).click()
+    audit = json.loads(download("Export fixed audit"))
+    assert audit["source"] == "Imported CSV" and audit["rows"] == result["rows"]
+    reserved = {r["index"] for r in audit["audit"]}
+    assert len(reserved) == 42 and len(audit["results"]) == 27
+    for fit in audit["results"]:
+        assert reserved.isdisjoint(fit["selection"])
+        assert {r["index"] for r in fit["residuals"]} == reserved
+    studio.get_by_role("combobox", name="Audit split", exact=True).select_option("317")
+    studio.get_by_role("combobox", name="Audit metric", exact=True).select_option("p95")
+    studio.get_by_role("button", name="Inspect audit at 60 marks").click()
+    other_audit = json.loads(download("Export fixed audit"))
+    assert other_audit["audit"] != audit["audit"] and other_audit["selectedBudget"] == 60
+    assert other_audit["metric"] == "p95" and other_audit["seed"] == 317
+    assert json.loads(download("Export analysis"))["analysis"] == result["analysis"]
     studio.get_by_label("Site selection").select_option("coverage")
     panel = json.loads(download("Export analysis"))
     assert panel["analysis"]["strategy"] == "coverage"

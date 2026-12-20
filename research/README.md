@@ -84,6 +84,10 @@ export ALEXANDRIA_HOST_FILE="$PWD/data-local/pbe/alexandria.sqlite"
 docker compose -f docker-compose.yml -f research/compose.index.yml up -d --build
 ```
 
+Mounted screen, record and family responses carry the archive filename, SHA-256, shard and zero-based ordinal from the mounted index. Missing source metadata, malformed digests or out-of-range positions return HTTP 503 so a partial family cannot be mistaken for a complete one. The service checks metadata consistency. Run the release verifier to check the actual database. Full-index exports retain each row’s source fields and avoid attributing a locally mounted index to the portable manifest.
+
+To test the authenticated service without starting Next.js, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite` in the analysis environment. It uses a temporary local viewer, checks anonymous and refresh-token rejection, and reconciles two result pages and sampled families to the repository source manifest.
+
 For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path before starting the analysis service. Keep the file immutable while the service runs. The manifest pins the exact distributed file. SQLite builds with different library versions can produce bytewise different databases. Check rebuilt indexes against source hashes, row counts and reference queries in a separate checkout. Stop services before replacing an index.
 
 | Method | Research path | Purpose |
@@ -193,6 +197,18 @@ Choose **Compare gaps within the same space group** to rank each linked composit
 
 At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of at least 0.5 eV (3.85%). That includes 3,035 where the spread occurs within one space group. For the subset linked to JARVIS, 956 of 2,465 meet the same threshold (38.78%). This comparison is sensitive to the original selection criteria. Requiring at least one gap of 0.1 eV or more changes the denominators to 73,923 and 2,429. The corresponding fractions are 24.23% and 39.36%. Neither fraction estimates experimental reproducibility.
 
+**Linked versus unlinked compositions** subtracts linked counts from the full release before comparing cohorts. Both standardized shares use the pooled distribution of eligible compositions across element-count groups with coverage on both sides. Empty groups carry no weight. When there is no common support the difference is unavailable. The export retains the exact counts, weights, exclusions and rates as fractions. The within-group option changes the numerator to compositions meeting the spread threshold within at least one space group.
+
+At 50 meV/atom and a 0.5 eV spread, 956 of 2,465 linked and 16,955 of 462,557 unlinked compositions qualify. Standardizing for element count gives 34.64% versus 3.66%, a difference of 30.97 percentage points before rounding. Requiring a gap of at least 0.1 eV in each eligible composition changes this difference to 5.21 points. This sensitivity reflects the selection of the comparison population. Other differences in composition, screening criteria and calculation coverage remain. Run `node research/tests/test_disjoint.mjs` to reconcile all 1,080 settings.
+
+### Fixed audit on a measured wafer
+
+In **Overlay**, choose **Run fixed audit** to compare all three sampling plans and every feasible study budget on the same measured marks. The ordinary unsampled RMS changes its test set as the budget changes. The fixed audit reserves approximately one fifth of the marks in each of six angular sectors before any plan selects sites. It orders sites by x and then y, shuffles within each sector using the chosen seed and reserves at least one mark per sector. The pool stays in coordinate order to resolve design ties consistently under CSV row permutations. All fits exclude the reserved marks.
+
+The error table uses the measured vector minus the prediction at each reserved site. The signed means show directional bias. The sector with the largest RMS can have few sites, so examine its count. The five splits can overlap and share measurement noise. Confirm a selected plan on later wafers. The separate fixed audit JSON contains the current wafer, indices, coefficients, every reserved residual and sector summaries. Local measurements stay out of the simulated study export.
+
+Run `node research/tests/test_wafer_audit.mjs` for the independent polynomial, holdout isolation, CSV permutation, geometry and budget checks.
+
 ### Overlay sampling study
 
 Use **How many marks meet an error target?** to compare the nine simulated budgets. Choose the metric above the plot, then set an inclusive limit in nm. The first crossing can be temporary. For example, with quadratic vector Huber fits and local excursions, space filling first reaches a mean RMS of at most 0.84 nm at 48 marks but exceeds it at 120. No tested budget sustains that target through all larger counts. Requiring every simulated field takes the maximum of the four scenario summaries at each budget, without pooling their distributions. Select a count to inspect the simulation. Only the separate **Use** buttons change sampling on the current wafer. The JSON records the target, metric, scenario indices, limiting field and results at each budget. A missing crossing is null.
@@ -241,6 +257,8 @@ The daily-inspection stage resumes fingerprinted checkpoints. Use `python -m res
 
 Open **Yield review → Daily inspection** below the original window study. Both panels use the same model and capacity controls. The initial seven-day lag can be changed by selecting a table cell. Inspect a date for training coverage, the selected source rows and any missed failures. Export the current daily queues, the zero-delay control, comparison counts and conditional random distribution together. The random reference convolves hypergeometric counts for independent daily draws without replacement, conditional on each day’s failure count and review slots.
 
+The capacity table keeps the daily rankings fixed and compares each integer capacity with the previous percentage point. The first step compares 1% with no reviews. The cumulative allowance is rounded down within each forward window. One day can lose a slot even when the window gains slots. In the seven-day, all-history logistic replay with window refits, moving from 12% to 13% increases reviews from 132 to 143. Sixteen rows enter and five leave. Failure 827 on September 13, 2008 leaves the queue, reducing the total caught from seven to six. Select a decline to update both replays or select a failed row to inspect the affected date. The daily JSON includes all 100 steps, the expected number of failures under random daily selection and the failed source IDs gained or lost. Run `node research/tests/test_capacity.mjs` to compare every step with independent queue differences across all policies and methods.
+
 To regenerate the 54 schedules independently of the separate bootstrap study, run `python -m research.secom_feedback CACHE/feedback` followed by `node research/tests/test_inspection.mjs`. The feedback release uses the original SECOM archive, with no network access or GPU required.
 
 Use **Refit stability** to compare 512 resampled training histories against the original daily rankings. The date buttons expose selected rows, failures, the random control and per-row selection frequencies. The stability estimates use the original window refits and immediate historical labels. The separate reporting controls change the inspection replay only.
@@ -268,6 +286,8 @@ python -m research.tests.check_crystal_replay data-local/pbe/alexandria.sqlite
 The checker reconstructs the 28-column training array in import order and verifies its SHA-256 against the symmetry study. It sends only reduced formulas and space groups to the Studio predictors. It separately evaluates all six archived NumPy checkpoints in PyTorch, using a constant group for the composition-only model. The comparison covers every test row. Task order is gap, hull, then both. Score differences or changes in the published aggregate metrics above 0.00001 fail the check. The diagnostic also counts changes at a score threshold of 0.5.
 
 Studio declines to predict for elements or space groups missing from training. The checker requires exactly those abstentions. Two of the 582,319 test rows use space group 222, absent from the training fold. The composition-only control uses no measured space group. The original PyTorch metrics include all test rows, including both of these cases.
+
+Top-decile precision now uses the original test order for exact score ties. In the composition-only hull ranking, six calculations of As₂MnO₇Zn compete for the last five places. Five meet the hull limit, and one, `agm013241013`, is above it at 0.05056131 eV/atom. Changing NumPy's CPU sorting path on identical scores gave 52,389 or 52,390 qualifying records in the first 58,231. Stable ordering gave the published 52,389 in each trial. The replay prints both the stable result and the default sort, the full tie range and per-metric differences. No score rounding is used to create ties.
 
 To retain the input for later work, use a directory with the restored database and no import CSVs. The first command below writes `training.npy` without fitting or replacing model weights. A partial set of import CSVs is an error. A complete set takes precedence over the database.
 
