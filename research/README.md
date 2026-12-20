@@ -153,6 +153,10 @@ The daily-inspection stage resumes fingerprinted checkpoints. Use `python -m res
 
 ### How reporting delays change yield review
 
+Open **Yield review → Daily inspection** below the original window study. Both panels use the same model and capacity controls. The initial seven-day lag can be changed by selecting a table cell. Inspect a date for training coverage, the selected source rows and any missed failures. Export the current daily queues, the zero-delay control, comparison counts and conditional random distribution together. The random reference convolves hypergeometric counts for independent daily draws without replacement, conditional on each day’s failure count and review slots.
+
+To regenerate the 54 schedules independently of the separate bootstrap study, run `python -m research.secom_feedback CACHE/feedback` followed by `node research/tests/test_inspection.mjs`. The feedback release uses the original SECOM archive, with no network access or GPU required.
+
 Compare refits at the start of a forward window, the first observed test date of each ISO week or each observed day. For a delay of *D* calendar days, the fit excludes the anchor date and the preceding *D* days. Use all earlier labels or only the 14 or 28 calendar days immediately before the cutoff. Every model ranks the same daily cohort and receives exactly the same inspection capacity. The 54 schedules use 213 distinct training intervals across 51 future test dates. The release check recomputes the date boundaries and training counts, checks the daily membership and matches the zero-delay, all-history window rankings to the original study.
 
 At 10% capacity the four windows allocate 111 reviews over 1,117 tests with 46 failures. With all history and no extra lag, logistic regression found 12 failures with four window refits, 8 with eight weekly refits and 8 with 51 daily refits. With a seven-day lag those counts were 6, 9 and 9. This retrospective comparison uses the same dates repeatedly. A new evaluation period would be needed to estimate the performance of a policy chosen from the table.

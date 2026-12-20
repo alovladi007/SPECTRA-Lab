@@ -262,6 +262,12 @@ def exercise(browser, url, user=None, tokens=None):
     assert "Direct" in download("Export POSCAR")
     go("Yield review", "Yield review simulator")
     assert studio.locator("table tr").count() > 1
+    daily = json.loads(download("Export daily inspection"))
+    assert daily["current"]["reviewed"] == 111 and daily["current"]["hits"] == 6
+    assert daily["zeroDelay"]["hits"] == 12
+    studio.get_by_label("Refit frequency").select_option("week")
+    studio.get_by_label("Inspection date").select_option("20")
+    assert json.loads(download("Export daily inspection"))["current"]["hits"] == 9
     go("Hull audit", "Release sensitivity audit")
     assert "12,104" in studio.inner_text()
     go("Models", "Composition models")

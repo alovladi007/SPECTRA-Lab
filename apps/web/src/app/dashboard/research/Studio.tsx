@@ -44,6 +44,7 @@ import { Devices, DeviceLibrary } from './Devices'
 import type { FilmGrid, ProcessStudy } from './filmGrid'
 import { Film } from './Film'
 import { Audit, AuditData, Hulls } from './Audit'
+import type { Feedback } from './inspection'
 import { Yield, Study } from './Yield'
 import { Screen, LinkRow, Population, Row } from './Screen'
 import { Interface } from './Interface'
@@ -82,6 +83,7 @@ type Dataset = {
   film_grid: FilmGrid
   film_process: ProcessStudy
   secom: Study
+  secom_feedback: Feedback
   audit: AuditData
   hulls: Hulls
   population: Population
@@ -111,7 +113,11 @@ const tabs = [
     need: ['population', 'portable', 'links', 'geometry'],
   },
   { label: '2D interfaces', icon: Boxes, need: ['layers'] },
-  { label: 'Yield review', icon: ChartNoAxesCombined, need: ['secom'] },
+  {
+    label: 'Yield review',
+    icon: ChartNoAxesCombined,
+    need: ['secom', 'secom_feedback'],
+  },
   { label: 'Hull audit', icon: ScanLine, need: ['audit', 'hulls'] },
   {
     label: 'Models',
@@ -246,7 +252,9 @@ export function Studio({
             />
           )}
           {tab === 2 && <Interface data={data.layers} />}
-          {tab === 3 && <Yield data={data.secom} />}
+          {tab === 3 && (
+            <Yield data={data.secom} feedback={data.secom_feedback} />
+          )}
           {tab === 4 && <Audit audit={data.audit} hulls={data.hulls} />}
           {tab === 9 && <Devices data={data.devices} />}
           {tab === 11 && (

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Export, fmt, pct, Range, Reference, Stat, save } from './common'
-type Key = 'trees' | 'linear' | 'missing'
+import { Inspection } from './InspectionPanel'
+import type { Feedback, Method as Key } from './inspection'
 interface Fold {
   train: number
   train_fail: number
@@ -23,7 +24,7 @@ export interface Study {
   folds: Fold[]
   source: string[]
 }
-export function Yield({ data }: { data: Study }) {
+export function Yield({ data, feedback }: { data: Study; feedback: Feedback }) {
   const [model, change] = useState<Key>('linear'),
     [budget, allocate] = useState(10)
   const [period, setPeriod] = useState(0),
@@ -205,6 +206,12 @@ export function Yield({ data }: { data: Study }) {
           .
         </p>
       </section>
+      <Inspection
+        study={data}
+        feedback={feedback}
+        capacity={budget}
+        method={model}
+      />
     </>
   )
 }

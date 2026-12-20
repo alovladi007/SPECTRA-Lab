@@ -34,6 +34,7 @@ Dataset = Literal[
     "hulls",
     "layers",
     "secom",
+    "secom_feedback",
     "population",
     "portable",
     "links",

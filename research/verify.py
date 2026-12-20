@@ -188,6 +188,9 @@ def verify(dbfile=None):
     from research.symmetry_checks import check_symmetry
 
     check_symmetry()
+    from research.feedback_checks import check_feedback
+
+    check_feedback()
     check_sky()
     check_sem()
     check_patterns()

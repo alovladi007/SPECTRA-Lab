@@ -57,6 +57,7 @@
     "services/analysis/app/research/atlas/relax.json": "e26822e6d77435cdf629592c93b4fe760c2d4646116166e2b662a2b9c8dc3f9f",
     "services/analysis/app/research/atlas/reported.json": "7b49fdef684a6a8b8e378323d20b6ebfe99b2d5ef62a7013a5bd9b0cc3f586fc",
     "services/analysis/app/research/atlas/secom.json": "ed739fda03cb1dee5b93ae818dc4647c92ee1320948e528f4859e9ebf8350879",
+    "services/analysis/app/research/atlas/secom_feedback.json": "ae556ae780c6b0049146066fd5749cc1e20ce422f5dfc36322e2a8d8107274f6",
     "services/analysis/app/research/atlas/sem.json": "e458c8cdb43c25f8ab2f9b8a50b9e562a7d0b30032d548716ef325d99513eb21",
     "services/analysis/app/research/atlas/sem_audit.json": "2d2f6687ab04c6f0670885b78e8ecc3452fe1f23bb55e34e8a3d0803c6ecde69",
     "services/analysis/app/research/atlas/sky.json": "2116ae36c3bcdc44351b70c813d09a595d0ac887bb96d0c4c0d2a06052773430",
