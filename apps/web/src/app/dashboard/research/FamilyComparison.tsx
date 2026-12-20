@@ -1,10 +1,11 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Export, fmt, pct, save, Stat } from './common'
 import {
   alternatives,
   comparePhases,
   fromIndex,
   population,
+  spreadExamples,
   type Bounds,
   type Phase,
   type FamilyCatalog,
@@ -266,11 +267,12 @@ export function FamilyDetails(
               </div>
             </div>
             <p className="sp-note">
-              Teal points pass the PBE gap, hull and direct margin bounds above.
-              Orange points miss at least one bound. Gray indicates incomplete
-              data. Geometry and JARVIS criteria apply only in the paired
-              search. The window compares formation energies within a
-              composition and does not measure distance to the convex hull.
+              Teal points pass the space-group, PBE gap, hull and direct margin
+              filters above. Orange points miss at least one bound. Gray
+              indicates incomplete data. Geometry and JARVIS criteria apply only
+              in the paired search. The window compares formation energies
+              within a composition and does not measure distance to the convex
+              hull.
             </p>
             <label>
               <input
@@ -333,10 +335,19 @@ export function FamilyDetails(
   )
 }
 
-export function FamilyPopulation(props: Settings) {
+export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
   const { study, energy, change, credit } = props
   const [bin, select] = useState(-1),
     [threshold, setThreshold] = useState(0.5)
+  const [focus, pick] = useState('')
+  const { catalog } = props
+  const ranked = useMemo(
+    () => spreadExamples(catalog, energy, threshold, bin),
+    [catalog, energy, threshold, bin],
+  )
+  const example = ranked.find((v) => v.key === focus) ?? ranked[0]
+  const members = example ? alternatives(catalog, example.key) : []
+  const base = members[0]?.formation
   const all = population(study, 'all', bin, threshold),
     linked = population(study, 'linked', bin, threshold)
   const i = study.windows.indexOf(energy)
@@ -350,12 +361,25 @@ export function FamilyPopulation(props: Settings) {
           credit,
           description: note,
           energy,
+          examples: ranked,
+          selectedComposition: example?.key ?? null,
+          selectedRecords: members,
+          catalogScript: catalog.script,
           all,
           linked,
           database: study.database,
           script: study.script,
           links: study.links,
-          units: { spread: 'eV', window: 'meV/atom' },
+          units: {
+            spread: 'eV',
+            low: 'eV',
+            high: 'eV',
+            gap: 'eV',
+            direct: 'eV',
+            hull: 'eV/atom',
+            formation: 'eV/atom',
+            window: 'meV/atom',
+          },
           denominator:
             'Reduced compositions with at least two reported gaps and formation energies inside each window. Positive means at least one gap of 0.1 eV or more.',
         },
@@ -473,6 +497,73 @@ export function FamilyPopulation(props: Settings) {
           </tbody>
         </table>
       </div>
+      <h3>Linked examples by gap spread</h3>
+      {example ? (
+        <>
+          <p>
+            Explore all {fmt(ranked.length)} qualifying compositions, ranked by
+            largest gap spread. These comparisons include calculations outside
+            the search filters.
+          </p>
+          <label>
+            Ranked composition
+            <select value={example.key} onChange={(e) => pick(e.target.value)}>
+              {ranked.map((r, j) => (
+                <option key={r.key} value={r.key}>
+                  {j + 1}. {r.key} · {r.spread.toFixed(4)} eV
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {example.count} of {members.length} calculations for {example.key}{' '}
+            have reported gaps in the energy window. Their gaps range from{' '}
+            {example.low.toFixed(4)} to {example.high.toFixed(4)} eV.
+          </p>
+          <div className="sp-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Alexandria ID</th>
+                  <th>In window</th>
+                  <th>Above min (meV/atom)</th>
+                  <th>SG</th>
+                  <th>Gap (eV)</th>
+                  <th>Direct (eV)</th>
+                  <th>Shard / row</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((r) => {
+                  const delta =
+                    base == null || r.formation == null
+                      ? null
+                      : 1000 * (r.formation - base)
+                  const inside = delta !== null && delta <= energy + 1e-9
+                  return (
+                    <tr key={r.id} data-on={inside}>
+                      <td>{r.id}</td>
+                      <td>{inside ? 'Yes' : 'No'}</td>
+                      <td>{number(delta, 3)}</td>
+                      <td>{r.sg}</td>
+                      <td>{number(r.gap)}</td>
+                      <td>{number(r.direct)}</td>
+                      <td>
+                        {r.shard} / {r.ordinal}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <p>
+          No linked composition meets these bounds. Widen the window or reduce
+          the threshold.
+        </p>
+      )}
       <details>
         <summary>Coverage and interpretation</summary>
         <p>

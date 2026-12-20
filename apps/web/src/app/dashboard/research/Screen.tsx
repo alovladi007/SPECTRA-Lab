@@ -91,7 +91,8 @@ export function Screen({
   const [grade, check] = useState('close')
   const [mode, setMode] = useState(0),
     [query, search] = useState(''),
-    [element, setEl] = useState('')
+    [element, setEl] = useState(''),
+    [group, setGroup] = useState(0)
   const [gapMin, lo] = useState(0.5),
     [gapMax, hi] = useState(3),
     [hull, adjust] = useState(50),
@@ -108,7 +109,8 @@ export function Screen({
   const filters = {
     gap_min: gapMin,
     gap_max: gapMax,
-    max_hull: hull / 1000,
+    max_hull: mode === 1 ? 0 : hull / 1000,
+    space_group: group || null,
     direct_margin: direct / 1000,
     element: el || null,
   }
@@ -136,6 +138,7 @@ export function Screen({
             (grade === 'all' || geometry[r.id]?.geometry === grade) &&
             byName(r.id + ' ' + r.jid, r.formula) &&
             byElement(r.composition) &&
+            (!group || r.sg === group) &&
             Math.min(r.gap, r.opt, r.mbj) >= gapMin &&
             Math.max(r.gap, r.opt, r.mbj) <= gapMax &&
             Math.max(r.hull, r.reconstructed) <= hull / 1000 &&
@@ -147,6 +150,7 @@ export function Screen({
       return portable
         .filter(
           (r) =>
+            (!group || r[3] === group) &&
             r[4] >= gapMin &&
             r[4] <= gapMax &&
             r[5] - r[4] <= direct / 1000 + 1e-10 &&
@@ -161,6 +165,7 @@ export function Screen({
     mode,
     q,
     el,
+    group,
     geometry,
     grade,
     hull,
@@ -287,6 +292,23 @@ export function Screen({
                 </select>
               </label>
             )}
+            <label>
+              Space group number
+              <select
+                value={group}
+                onChange={(e) => {
+                  setGroup(+e.target.value)
+                  reset()
+                }}
+              >
+                <option value={0}>Any group</option>
+                {Array.from({ length: 230 }, (_, i) => (
+                  <option value={i + 1} key={i + 1}>
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label>
               Require element
               <input
@@ -425,12 +447,7 @@ export function Screen({
                 full={full}
                 fetcher={fetcher}
                 catalog={catalog}
-                filters={{
-                  gap_min: gapMin,
-                  gap_max: gapMax,
-                  max_hull: hull / 1000,
-                  direct_margin: direct / 1000,
-                }}
+                filters={filters}
               />
               <details>
                 <summary>Recover the selected geometry</summary>
@@ -523,7 +540,7 @@ export function Screen({
           )}
         </section>
       )}
-      <FamilyPopulation {...comparison} />
+      <FamilyPopulation {...comparison} catalog={catalog} />
       <p className="sp-note">
         Adapted from{' '}
         <Reference href="https://doi.org/10.1088/2515-7639/ae6620">

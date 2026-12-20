@@ -263,7 +263,15 @@ def exercise(browser, url, user=None, tokens=None):
     assert reference["selected"]["design"] == selected["confirmation"]["base"]["design"]
     go("Crystal screen", "Crystal screening")
     assert studio.get_by_text("537 matches", exact=True).count() == 1
-    assert len(json.loads(download("Export page"))["rows"]) == 30
+    initial = json.loads(download("Export page"))
+    assert len(initial["rows"]) == 30
+    group = initial["rows"][0]["sg"]
+    space_group = studio.get_by_label("Space group number", exact=True)
+    space_group.select_option(str(group))
+    subset = json.loads(download("Export page"))
+    assert subset["filters"]["space_group"] == group and subset["rows"]
+    assert all(row["sg"] == group for row in subset["rows"])
+    space_group.select_option("0")
     studio.get_by_text("Compare structures for ", exact=False).first.click()
     family = json.loads(download("Export structure comparison"))
     assert family["result"]["window"] == 50 and any(
@@ -275,11 +283,20 @@ def exercise(browser, url, user=None, tokens=None):
     assert coverage["all"]["records"] == 5777914
     assert coverage["linked"]["compositions"] == 4123 and coverage["energy"] == 100
     assert coverage["linked"]["series"][4]["changed"] == 956
+    series = next(row for row in coverage["linked"]["series"] if row["window"] == 100)
+    assert len(coverage["examples"]) == series["changed"]
+    studio.get_by_role("combobox", name="Ranked composition").select_option(index=1)
+    different = json.loads(download("Export composition study"))
+    assert different["selectedComposition"] == coverage["examples"][1]["key"]
+    assert different["selectedRecords"] != coverage["selectedRecords"]
     studio.get_by_label("Minimum gap spread").select_option("1")
     studio.get_by_label("Elements in composition").select_option(label="2")
     pair = json.loads(download("Export composition study"))
     assert pair["all"]["elements"] == "2" and pair["linked"]["spread"] == 1
     studio.locator("select").first.select_option("1")
+    portable = json.loads(download("Export page"))
+    assert portable["filters"]["max_hull"] == 0
+    assert portable["filters"]["space_group"] is None
     studio.get_by_role("searchbox").fill("GaN")
     studio.get_by_role("button", name="Export page").wait_for()
     if tokens:
@@ -408,6 +425,8 @@ def exercise(browser, url, user=None, tokens=None):
     assert changed["rows"] == result["rows"] and changed["source"] == "Imported CSV"
     assert len(changed["analysis"]["selection"]) == 28
     assert changed["analysis"]["strategy"] == "coverage"
+    studio.get_by_role("heading", name="Replay the largest RMS", exact=False).wait_for()
+    assert not studio.get_by_text("Replay disagrees", exact=False).count()
     simulated = json.loads(download("Export simulation study"))
     assert simulated["active"] == "coverage" and simulated["scenario"] == "Edge noise"
     assert simulated["budget"] == 28 and len(simulated["study"]["rows"]) == 648

@@ -105,6 +105,12 @@ def test_screen_units_elements_pagination_and_validation(client, tmp_path, monke
     url = "/api/v1/research/screen"
     for body in [{"limit": 201}, {"offset": -1}, {"element": "Sn%"}, {"gap_min": 4}, {"path": "x"}]:
         assert client.post(url, json=body).status_code == 422
+    for invalid in [0, 231]:
+        assert client.post(url, json={"space_group": invalid}).status_code == 422
+    page = client.post(url, json={"element": "S", "space_group": 10}).json()
+    assert page["query"]["space_group"] == 10
+    assert [row["id"] for row in page["rows"]] == ["b"]
+    assert not client.post(url, json={"element": "S", "space_group": 227}).json()["rows"]
     body = {"element": "S", "limit": 1}
     data = client.post(url, json=body).json()
     assert "more" in data and data["more"] and data["rows"][0]["id"] == "c", data

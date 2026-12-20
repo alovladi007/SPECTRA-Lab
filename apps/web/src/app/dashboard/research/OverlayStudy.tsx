@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { Export, fmt, pct, save } from './common'
 import { type SitePlan, type Order, design, fit } from './wafer'
 import {
@@ -47,7 +47,7 @@ export function OverlayStudy({
     p95: '95th percentile of RMS',
     peak95: '95th percentile of peak error',
   }
-  function download() {
+  const { sample, comparison } = useMemo(() => {
     const sample = trial(selected.worstSeed, scenario)
     const comparison = plans.map((plan) => {
       const selection = design(sample.rows, radius, order, budget, plan)
@@ -59,6 +59,10 @@ export function OverlayStudy({
       )
       return { plan, selection, coeff, ...auditError(sample.audit, coeff) }
     })
+    return { sample, comparison }
+  }, [selected.worstSeed, scenario, order, budget, robust])
+  const replay = comparison.find((row) => row.plan === active)!
+  function download() {
     save(
       'SPECTRA-overlay-simulation.json',
       JSON.stringify(
@@ -258,6 +262,38 @@ export function OverlayStudy({
         The paired RMS change is relative to D-optimal, with one Monte Carlo
         standard error.
       </p>
+      <h3>Replay the largest RMS for {planNames[active]}</h3>
+      <p>
+        Seed {selected.worstSeed} gave this plan its largest audit RMS at the
+        selected budget. All plans below use that same simulated wafer. Use the
+        averages above for comparisons across wafers.
+      </p>
+      {Math.abs(replay.rms - selected.worst) > 1e-7 && (
+        <p role="alert">
+          Replay disagrees with the archived value. Verify the study before
+          relying on the results.
+        </p>
+      )}
+      <div className="sp-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Plan</th>
+              <th>Audit RMS (nm)</th>
+              <th>Peak (nm)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {comparison.map((r) => (
+              <tr key={r.plan} data-on={r.plan === active}>
+                <td>{planNames[r.plan]}</td>
+                <td>{r.rms.toFixed(4)}</td>
+                <td>{r.peak.toFixed(4)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <details>
         <summary>How are the wafers generated and scored?</summary>
         <p>
