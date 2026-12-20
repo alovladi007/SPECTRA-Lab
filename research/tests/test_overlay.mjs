@@ -47,3 +47,39 @@ for (const order of [1, 2, 3]) {
   assert.equal(r.cv.filter(Boolean).length, data.length)
   console.log(order, data.length, r.raw.rms, r.blocked.rms, r.planning.rms)
 }
+
+import { commonHoldout } from '../../apps/web/src/app/dashboard/research/planComparison.ts'
+import { plans } from '../../apps/web/src/app/dashboard/research/waferStudy.ts'
+for (const order of [1, 2, 3]) {
+  const results = plans.map((method) =>
+    assess(data, 150, order, false, 36, method),
+  )
+  const { indices, scores } = commonHoldout(results)
+  assert(indices.length >= data.length - 3 * 36)
+  for (const [j, result] of results.entries()) {
+    assert.equal(new Set(result.selection).size, 36)
+    assert.deepEqual(result.selection, design(exact, 150, order, 36, plans[j]))
+    assert.deepEqual(
+      result.selection,
+      design(data, 150, order, 64, plans[j]).slice(0, 36),
+    )
+    assert(indices.every((i) => !result.selection.includes(i)))
+    const errors = indices.map((i) => result.predicted[i])
+    const rms = Math.sqrt(
+      errors.reduce((s, v) => s + v.dx ** 2 + v.dy ** 2, 0) / errors.length,
+    )
+    assert(Math.abs(scores[j].rms - rms) < 1e-10)
+  }
+}
+const empty = commonHoldout(
+  [0, 1].map((i) => ({
+    strategy: plans[i],
+    selection: [i],
+    predicted: [
+      { dx: 1, dy: 0 },
+      { dx: 0, dy: 1 },
+    ],
+  })),
+)
+assert.deepEqual(empty.indices, [])
+assert(empty.scores.every((v) => v.rms === null && v.p95 === null))

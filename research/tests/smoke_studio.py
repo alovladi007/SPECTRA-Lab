@@ -328,6 +328,15 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_text("Imported CSV", exact=False).wait_for()
     result = json.loads(download("Export analysis"))
     assert len(result["analysis"]["selection"]) == 36
+    studio.get_by_label("Site selection").select_option("coverage")
+    panel = json.loads(download("Export analysis"))
+    assert panel["analysis"]["strategy"] == "coverage"
+    common = panel["commonHoldout"]
+    assert len(common["scores"]) == 3 and common["indices"]
+    assert all(
+        len(item["selection"]) == 36 and set(item["selection"]).isdisjoint(common["indices"])
+        for item in common["scores"]
+    )
     go("Transistors", "Transistor model verification")
     studio.get_by_role("combobox", name="Transistor", exact=True).select_option("4")
     sweep = json.loads(download("Export sweep"))
