@@ -55,6 +55,41 @@ python -m research.tests.check_adapter_shapes --offline
 PYTHONPATH=.:services/analysis python -m research.tests.check_index_rebuild data-local/pbe/alexandria.sqlite
 ```
 
+## Archive coverage and separate downloads
+
+The [combined archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery)
+contains the [phase training data](phase_inputs/README.md), runtime assets and
+89 original files. The [originals verification](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50674788278)
+reassembled and hashed each file in a fresh checkout. The [runtime verification](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50674491337)
+checked 398 parts, reproduced the published phase fit byte for byte with single-threaded
+BLAS and exercised thirteen Studio downloads.
+
+Two upstream files are retrieved separately following the
+[source and redistribution notes](#sources-and-redistribution).
+Use Python 3.11 or later. Run the first command once with network access.
+The second command only verifies the two local files. Use the same cache
+directory when running the transfer and literature studies.
+
+```sh
+python3 -m research.restore_benchmarks data-local
+python3 -m research.restore_benchmarks data-local --offline
+```
+
+| Cache file | Bytes | Study |
+| --- | ---: | --- |
+| matbench_expt_gap.json.gz | 37,200 | Matbench, 4,604 experimental gap records |
+| dong.zip | 23,714,038 | Dong et al. literature database, including source text |
+
+The [download check](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50675385865)
+verified both original SHA-256 digests, the Matbench schema and the literature
+ZIP integrity. The helper refuses to replace a conflicting local file.
+
+The [Crossref manifest](crossref.json) records 72 original queries and response
+hashes. The [frozen title index](../services/analysis/app/research/atlas/publications.json)
+is included. The original HTTP response bodies were unavailable at archival time.
+All 72 replayed requests returned different bytes. A metadata refresh is a new
+observation and can change retrieval order and citation counts.
+
 ## Phase sensitivity and conflict prediction
 
 Open **Phase sensitivity** to compare near-minimum PBE calculations across all 3,258,894 reduced compositions, inspect transitions as the energy window changes and export traceable evidence. **Conflict prediction** evaluates a fixed model on 1,957 held-out compositions with a passing minimum and nearby alternatives. The [study guide](phase_risk.md) includes the cohort definitions, SQL export, training method, test results and independent replay commands.
