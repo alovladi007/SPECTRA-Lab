@@ -101,7 +101,7 @@ def verify_link(data, confirmation, results, audit):
     check(p["frozen"] == r["coeff"], "Locked fit differs")
 
 
-def verify(data, confirmation=None):
+def verify(data, confirmation=None, *, one_budget=False):
     radius, order, robust = data["radius"], data["order"], data["robust"]
     check(type(order) is int and order in (1, 2, 3) and radius in (100, 150), "Invalid geometry")
     check(
@@ -117,6 +117,8 @@ def verify(data, confirmation=None):
     compare("candidates", data["candidates"], candidates)
     sizes = [n for n in BUDGETS if n <= len(candidates)]
     check(type(data["selectedBudget"]) is int and data["selectedBudget"] in sizes, "Invalid budget")
+    if one_budget:
+        sizes = [data["selectedBudget"]]
     compare("sizes", data["sizes"], sizes)
     held = [r["index"] for r in audit]
     sectors = np.array([r["sector"] for r in audit])

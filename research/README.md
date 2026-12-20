@@ -298,6 +298,8 @@ Run `node research/tests/test_wafer_audit.mjs` for the independent polynomial, h
 
 Open **Compare all five audit splits** for the selected mark count. The table reports the mean, range and number of splits attaining the lowest error for each plan. Changing the metric updates all five columns. Each tied minimum counts for every tied plan. The splits reuse one wafer. Overlap counts indicate the number of shared reserved marks, and the mean weights each split equally. The JSON download contains all measured rows, the five sets of audit indices, a symmetric overlap matrix, all 15 fits and their residuals. Opening the comparison leaves the locked plan unchanged. Run `node research/tests/test_wafer_splits.mjs` for numerical and permutation checks.
 
+Replay the comparison with `python -m research.replay_wafer_splits SPECTRA-wafer-splits.json`. This verifies the split sequence and common model settings, reconstructs all 15 designs, evaluates the fits with NumPy and checks overlap, means, extrema and tied minimum counts. The example wafer has 138 unique reserved positions, with 6 to 11 in common per pair of splits. Run `python -m unittest research.tests.test_split_replay` to test all three metrics, exact ties and changed exports.
+
 To independently reconstruct every budget and plan from the reference wafer, run the following with NumPy installed. Export the audit with the same budget that you lock for later measurements. Omit the optional confirmation argument to check only the reference.
 
 ```bash
