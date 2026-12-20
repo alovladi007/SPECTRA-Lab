@@ -325,6 +325,8 @@ To recompute the exported fits and audit errors with a second solver, run `pytho
 
 The [later-wafer simulation study](wafer_confirmation.md) compares the three fixed designs with a fourth rule that chooses the lowest reference RMS. Across four scenarios with 36 fit marks, the reference winner repeated on 32.7% to 33.7% of later wafers. The report includes [all 48 summaries](wafer_confirmation.csv), paired Monte Carlo errors, independent scoring tests and rerun commands.
 
+The [five-split follow-up](wafer_split_study.md) uses 1,024 new seed pairs in each of the same four scenarios. It compares choosing a common strategy across the five splits with selecting a separate reference winner on each split and using D-optimal throughout. The [paired results](wafer_split_study.csv) include split agreement, out-of-sample error and uncertainty calculated across wafer pairs.
+
 ### Overlay sampling study
 
 Use **How many marks meet an error target?** to compare the nine simulated budgets. Choose the metric above the plot, then set an inclusive limit in nm. The first crossing can be temporary. For example, with quadratic vector Huber fits and local excursions, space filling first reaches a mean RMS of at most 0.84 nm at 48 marks but exceeds it at 120. No tested budget sustains that target through all larger counts. Requiring every simulated field takes the maximum of the four scenario summaries at each budget, without pooling their distributions. Select a count to inspect the simulation. Only the separate **Use** buttons change sampling on the current wafer. The JSON records the target, metric, scenario indices, limiting field and results at each budget. A missing crossing is null.

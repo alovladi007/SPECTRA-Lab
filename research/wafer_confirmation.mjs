@@ -28,7 +28,7 @@ const se = (v) => {
 }
 const minIndex = (values) =>
   values.reduce((best, r, i) => (r < values[best] ? i : best), 0)
-export function pair(index, scenario) {
+export function pair(index, scenario, splitSeed = split) {
   const reference = trial(seed + 2 * index, scenario)
   const later = trial(seed + 2 * index + 1, scenario)
   const report = fixedAudit(
@@ -36,7 +36,7 @@ export function pair(index, scenario) {
     150,
     3,
     true,
-    split,
+    splitSeed,
     plans,
     budgets,
     engine,
