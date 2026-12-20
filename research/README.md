@@ -233,6 +233,17 @@ In **Crystal screen**, open **How the filters affected this collection**. The co
 
 For a full-index page, open the file in a signed-in session with the index mounted. Studio sends the validated scalar filters, limit and offset to the existing screen endpoint. It compares the returned records, including archive names and hashes, before replacing the current view. A changed file or an unavailable release leaves the current selection intact. Run `node research/tests/test_screen_archive.mjs` for regression checks. Use the Python verifier below to check the pinned database file itself.
 
+**All matches CSV** saves one row per matching calculation for a bundled collection in the same order as **Export all matches**. An empty result still includes a header. For the full index use **Page CSV** with **Export page**. Those two downloads share the same page limits. Keep the JSON for the filters, licensing, source information and any sensitivity analysis.
+
+The CSV includes the zero-based shard and ordinal. Bundled rows repeat the manifest identifier. Mounted rows use the archive filename and SHA-256. Blank numeric fields indicate missing values. The paired CSV also contains the JARVIS identifier, OptB88vdW and mBJ gaps, prior and current reported hull fields, reconstructed hull energy, geometry class, volume ratio and a JSON array of mixture components. As in the release audit, the reported hull fields are interpreted as eV/atom. Different databases and releases can use different reference phases.
+
+Check both files together. The verifier recomputes the JSON selection before comparing CSV headers, ordered values, missing data and source positions. It accepts equivalent decimal formatting. Byte identity of a reformatted CSV is a separate question.
+
+```bash
+python -m research.replay_screen SPECTRA-screen-cohort.json --csv SPECTRA-screen-cohort.csv
+python -m research.replay_screen SPECTRA-screen.json --csv SPECTRA-screen.csv --db data-local/pbe/alexandria.sqlite
+```
+
 The default close-geometry comparison starts with 4,646 pairs. After geometry, three-gap bounds, both hull checks and the direct gap margin, 537 calculations remain across 527 reduced compositions. The on-hull screen starts with 58,546 PBE calculations and retains 22,435 across 22,425 compositions at the default bounds. Run `node research/tests/test_crystal_selection.mjs` to reproduce selection checks.
 
 To check a page or full portable cohort independently, run the corresponding command from the repository root.

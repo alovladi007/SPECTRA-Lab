@@ -252,3 +252,76 @@ export async function reopenScreen(
     remote: 'more' in result ? result : null,
   }
 }
+
+// Keep the JSON as the complete description of the screen. The companion CSV
+// retains the same membership, row order, units and source positions.
+function cell(value: unknown) {
+  if (value === null) return ''
+  if (value === undefined) throw Error('Missing crystal field.')
+  const s = typeof value === 'string' ? value : JSON.stringify(value)
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+export function screenTable(data: ReturnType<typeof screenArchive>) {
+  const paired = data.source === methods[0]
+  const mounted = data.source === methods[2]
+  const header = [
+    'id',
+    'formula',
+    'composition',
+    'sg',
+    'gap_eV',
+    'direct_eV',
+    'hull_eV_atom',
+    'shard',
+    'ordinal',
+    ...(paired
+      ? [
+          'jid',
+          'opt_eV',
+          'mbj_eV',
+          'prior_eV_atom',
+          'current_eV_atom',
+          'reconstructed_eV_atom',
+          'geometry',
+          'volume_ratio',
+          'mixture_json',
+        ]
+      : ['system', 'formation_eV_atom']),
+    ...(mounted ? ['file', 'sha256'] : ['manifest_sha256']),
+  ]
+  const lines = [header.join(',')]
+  for (const row of data.rows) {
+    const record: Record<string, unknown> = { ...row }
+    const extra = paired
+      ? [
+          record.jid,
+          record.opt,
+          record.mbj,
+          record.prior,
+          record.current,
+          record.reconstructed,
+          record.geometry,
+          record.volume_ratio,
+          record.mixture,
+        ]
+      : [record.system, record.formation]
+    lines.push(
+      [
+        row.id,
+        row.formula,
+        row.composition,
+        row.sg,
+        row.gap,
+        row.direct,
+        row.hull,
+        row.shard,
+        row.ordinal,
+        ...extra,
+        ...(mounted ? [record.file, record.sha256] : [data.manifest]),
+      ]
+        .map(cell)
+        .join(','),
+    )
+  }
+  return lines.join('\r\n') + '\r\n'
+}

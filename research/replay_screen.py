@@ -2,6 +2,8 @@
 
 import argparse
 from contextlib import closing
+import csv
+from decimal import Decimal, InvalidOperation
 import gzip
 import json
 import math
@@ -206,13 +208,92 @@ def replay(data, db=None):
     return len(expected)
 
 
+def check_table(data, path):
+    """Compare CSV fields with a replayed screen, including nulls, units and source order."""
+    fields = [
+        ("id", "id"),
+        ("formula", "formula"),
+        ("composition", "composition"),
+        ("sg", "sg"),
+        ("gap_eV", "gap"),
+        ("direct_eV", "direct"),
+        ("hull_eV_atom", "hull"),
+        ("shard", "shard"),
+        ("ordinal", "ordinal"),
+    ]
+    if data["source"] == PAIRS:
+        fields.extend(
+            [
+                ("jid", "jid"),
+                ("opt_eV", "opt"),
+                ("mbj_eV", "mbj"),
+                ("prior_eV_atom", "prior"),
+                ("current_eV_atom", "current"),
+                ("reconstructed_eV_atom", "reconstructed"),
+                ("geometry", "geometry"),
+                ("volume_ratio", "volume_ratio"),
+                ("mixture_json", "mixture"),
+            ]
+        )
+    else:
+        fields.extend([("system", "system"), ("formation_eV_atom", "formation")])
+    if data["source"] == MOUNTED:
+        fields.extend([("file", "file"), ("sha256", "sha256")])
+    else:
+        fields.append(("manifest_sha256", "manifest"))
+
+    def matches(value, expected):
+        if expected is None:
+            return value == ""
+        if isinstance(expected, str):
+            return value == expected
+        if isinstance(expected, list):
+            return equal(json.loads(value), expected)
+        return bool(
+            re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", value)
+        ) and Decimal(value) == Decimal(str(expected))
+
+    with path.open("r", encoding="utf-8", newline="") as f:
+        rows = csv.reader(f, strict=True)
+        require(next(rows, None) == [name for name, _ in fields], "Unexpected CSV header")
+        for line, record in enumerate(data["rows"], 2):
+            cells = next(rows, None)
+            require(
+                cells is not None and len(cells) == len(fields),
+                f"Missing row or field at CSV line {line}",
+            )
+            for (name, key), value in zip(fields, cells, strict=True):
+                expected = data["manifest"] if key == "manifest" else record[key]
+                require(matches(value, expected), f"Different {name} at CSV line {line}")
+        require(next(rows, None) is None, "Extra CSV records")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path)
     parser.add_argument("--db", type=Path)
+    parser.add_argument("--csv", type=Path, help="Check a companion Studio table in the same order")
     args = parser.parse_args()
     try:
         report = json.loads(args.export.read_bytes())
-        print("Verified", replay(report, args.db), "rows in", report["source"], report["scope"])
-    except (OSError, TypeError, ValueError, KeyError, sqlite3.Error) as exc:
+        count = replay(report, args.db)
+        if args.csv:
+            check_table(report, args.csv)
+        print(
+            "Verified",
+            count,
+            "rows in",
+            report["source"],
+            report["scope"],
+            "and CSV" if args.csv else "",
+        )
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+        KeyError,
+        sqlite3.Error,
+        csv.Error,
+        InvalidOperation,
+    ) as exc:
         parser.error(str(exc))

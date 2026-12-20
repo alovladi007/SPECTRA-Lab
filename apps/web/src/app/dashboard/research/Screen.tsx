@@ -12,6 +12,7 @@ import {
   pageSize,
   reopenScreen,
   screenArchive,
+  screenTable,
 } from './screenArchive'
 import { ScreenSensitivity } from './ScreenSensitivity'
 import { StudyTable } from './StudyViewport'
@@ -147,24 +148,35 @@ export function Screen({
   const rows =
     mode === 2 ? results : results.slice(pg * pageSize, (pg + 1) * pageSize)
   const active = rows[pick]
-  function exportScreen(complete: boolean, analysis?: Sensitivity) {
+  function exportScreen(
+    complete: boolean,
+    analysis?: Sensitivity,
+    table = false,
+  ) {
     if (complete && !local) return
     const result = local ?? remote
     if (!result) return
+    const data = screenArchive(
+      { mode, grade, query: q, filters, page: pg, complete },
+      { manifest: pop.manifest_sha256, geometry },
+      result,
+      analysis,
+    )
+    if (table) {
+      save(
+        complete ? 'SPECTRA-screen-cohort.csv' : 'SPECTRA-screen.csv',
+        screenTable(data),
+        'text/csv;charset=utf-8',
+      )
+      return
+    }
     save(
       analysis
         ? 'SPECTRA-screen-sensitivity.json'
         : complete
           ? 'SPECTRA-screen-cohort.json'
           : 'SPECTRA-screen.json',
-      JSON.stringify(
-        screenArchive(
-          { mode, grade, query: q, filters, page: pg, complete },
-          { manifest: pop.manifest_sha256, geometry },
-          result,
-          analysis,
-        ),
-      ),
+      JSON.stringify(data),
       'application/json',
     )
   }
@@ -266,6 +278,12 @@ export function Screen({
               action={() => exportScreen(true)}
             />
           )}
+          {(local || active) && (
+            <Export
+              label={local ? 'All matches CSV' : 'Page CSV'}
+              action={() => exportScreen(!!local, undefined, true)}
+            />
+          )}
         </div>
       </div>
       <section className="sp-panel">
@@ -284,6 +302,15 @@ export function Screen({
             Bundled collections are checked locally. A full-index page requires
             signed-in access and sends just the filters and page bounds to the
             mounted index. The JSON file stays in this tab.
+          </p>
+          <p className="sp-note">
+            Keep the JSON with its companion CSV. To verify both from the
+            repository, run{' '}
+            <code>
+              {mode === 2
+                ? 'python -m research.replay_screen SPECTRA-screen.json --csv SPECTRA-screen.csv --db data-local/pbe/alexandria.sqlite'
+                : 'python -m research.replay_screen SPECTRA-screen-cohort.json --csv SPECTRA-screen-cohort.csv'}
+            </code>
           </p>
           <label>
             Open saved screen
