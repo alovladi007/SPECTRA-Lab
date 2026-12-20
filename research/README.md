@@ -472,7 +472,16 @@ python -m research.tests.check_contrast_replay data-local/pbe/alexandria.sqlite 
 
 Each check verifies the database and the partition files, reconstructs each question, reads the printed values as decimals and grades an independently calculated answer. The individual check reads the hull threshold from the question. The paired check swaps records, converts units and handles withheld values. It also compares the entire test result and prompt order with the archived control. No model weights or API calls are needed.
 
-Each split emits a SHA-256 digest over its ordered UTF-8 prompts, separated and terminated by zero bytes. For paired prompts the order within each trio follows the evaluation export. Retain the digests when comparing experiments. A successful replay validates the generated inputs and grading. It does not measure a trained model's ability to answer.
+Each split emits a SHA-256 digest over its ordered UTF-8 prompts, separated and terminated by zero bytes. For paired prompts the order within each trio follows the evaluation export. Both commands check the reconstructed results against the [six recorded prompt streams](evidence_replay.json). The standard release verifier checks the totals and consistency of that file without regenerating the questions.
+
+| Partition | Individual questions | Paired questions | Errors from ignoring units in paired questions |
+| --- | ---: | ---: | ---: |
+| Training | 4,613,129 | 6,919,692 | 1,352,973 |
+| Validation | 582,466 | 873,699 | 171,175 |
+| Test | 582,319 | 873,477 | 170,616 |
+| Total | 5,777,914 | 8,666,868 | 1,694,764 |
+
+The decimal controls reproduced all 14,444,782 reference decisions, including the required source IDs. The two task families reuse the same PBE calculation archive. A successful replay validates the generated inputs and grading. It does not measure a trained model's ability to answer.
 
 ### Evaluate a model
 

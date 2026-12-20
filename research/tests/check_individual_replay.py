@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 
 from research.alexandria import digest
+from research.evidence_checks import match
 from research.restore_assets import MANIFEST
 from research.sources import ATLAS
 from services.analysis.app.ml.rlhf.atlas_pairs import AtlasPairs, TASKS, grade
@@ -94,6 +95,7 @@ def run(database, index, splits):
             raise ValueError("Unexpected offsets for " + split)
         with closing(AtlasPairs(database, index, split, verified=True)) as rows:
             result = replay(rows, reference)
+        match("individual", result)
         print(json.dumps(result, sort_keys=True), flush=True)
 
 
