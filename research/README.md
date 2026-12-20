@@ -88,6 +88,8 @@ Mounted screen, record and family responses carry the archive filename, SHA-256,
 
 To test the authenticated service without starting Next.js, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite` in the analysis environment. It uses a temporary local viewer, checks anonymous and refresh-token rejection, and reconciles two result pages and sampled families to the repository source manifest.
 
+For a browser check, install Playwright for Python and the web dependencies. Append `--browser /path/to/chromium --esbuild apps/web/node_modules/.bin/esbuild` to the same command. It bundles the dashboard research page, starts a temporary loopback API and verifies the viewer header and five JSON downloads across Crystal screen, Yield review and Overlay. The separate `smoke_studio.py` live check includes the Next.js shell and proxy.
+
 For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path before starting the analysis service. Keep the file immutable while the service runs. The manifest pins the exact distributed file. SQLite builds with different library versions can produce bytewise different databases. Check rebuilt indexes against source hashes, row counts and reference queries in a separate checkout. Stop services before replacing an index.
 
 | Method | Research path | Purpose |

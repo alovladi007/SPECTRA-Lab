@@ -1,0 +1,168 @@
+"""Run the real dashboard research page against a temporary loopback API.
+
+This exercises the page component, browser auth header, router and downloads.
+The full Next.js shell and proxy are covered separately by smoke_studio.py.
+"""
+
+import json
+import socket
+import subprocess
+import time
+from pathlib import Path
+from threading import Thread
+
+import uvicorn
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, HTMLResponse
+
+from playwright.sync_api import sync_playwright
+
+WEB = Path(__file__).resolve().parents[2] / "apps/web"
+ENTRY = """
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import ResearchPage from './src/app/dashboard/research/page'
+createRoot(document.getElementById('app')).render(<ResearchPage />)
+"""
+
+
+def exercise(router, token, work, executable, esbuild):
+    app = FastAPI()
+    app.include_router(router)
+    bundle = Path(work) / "research.js"
+    subprocess.run(
+        [
+            esbuild.resolve(),
+            "--bundle",
+            "--minify",
+            "--loader=tsx",
+            "--target=es2022",
+            '--define:process.env.NODE_ENV="production"',
+            "--outfile=" + str(bundle),
+        ],
+        cwd=WEB,
+        input=ENTRY,
+        text=True,
+        check=True,
+    )
+    page_html = (
+        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/research.css">'
+        '<main id="app"></main><script src="/research.js"></script>'
+    )
+    errors = []
+    requests = set()
+
+    @app.get("/dashboard/research")
+    def dashboard():
+        return HTMLResponse(page_html)
+
+    @app.get("/research.js")
+    def script():
+        return FileResponse(bundle)
+
+    @app.get("/research.css")
+    def style():
+        return FileResponse(bundle.with_suffix(".css"))
+
+    @app.middleware("http")
+    async def verify_viewer(request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path.startswith("/api/v1/research/"):
+            requests.add(path)
+            if request.headers.get("authorization") != "Bearer " + token:
+                errors.append("Missing viewer authorization on " + path)
+            if response.status_code != 200:
+                errors.append((path, response.status_code))
+        return response
+
+    server = uvicorn.Server(uvicorn.Config(app, log_level="warning", ws="none"))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 10
+            while not server.started:
+                if not thread.is_alive() or time.monotonic() > deadline:
+                    raise RuntimeError("Local test server failed to start")
+                time.sleep(0.01)
+            browse(origin, executable, token, errors)
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert not errors, errors
+    root = "/api/v1/research"
+    expected = {"/status", "/screen", "/atlas/family_study", "/atlas/secom_feedback",
+                "/atlas/overlay_study"}
+    assert {root + path for path in expected} <= requests
+    assert any(path.endswith("/family") for path in requests)
+    print(f"Mounted browser verified three studies via {len(requests)} API paths")
+
+
+def browse(origin, executable, token, errors):
+    with sync_playwright() as tool:
+        browser = tool.chromium.launch(
+            executable_path=str(executable.resolve()),
+            args=[
+                "--disable-gpu",
+                "--no-zygote",
+                "--disable-dev-shm-usage",
+                "--js-flags=--max-old-space-size=122 --max-semi-space-size=2",
+            ],
+        )
+        try:
+            page = browser.new_page(accept_downloads=True)
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.route(
+                "**/*",
+                lambda route: route.continue_()
+                if route.request.url.startswith(origin + "/")
+                else route.abort(),
+            )
+            storage = json.dumps(json.dumps({"access_token": token}))
+            page.add_init_script(
+                f"if (location.origin === {json.dumps(origin)}) "
+                f"localStorage.setItem('auth_tokens', {storage})"
+            )
+            page.goto(origin + "/dashboard/research", wait_until="domcontentloaded")
+            studio = page.locator(".sp-studio")
+
+            def click(label):
+                studio.get_by_role("button", name=label, exact=True).click()
+
+            def export(label):
+                with page.expect_download() as download:
+                    click(label)
+                return json.loads(download.value.path().read_bytes())
+
+            studio.locator("h2").wait_for()
+            click("Crystal screen")
+            studio.get_by_text("Full index mounted", exact=True).wait_for()
+            studio.get_by_role("combobox", name="Collection", exact=True).select_option("2")
+            click("Search all 5,777,914")
+            screen = export("Export page")
+            assert len(screen["rows"]) == 30 and "manifest" not in screen
+            selected = screen["rows"][0]
+            studio.locator("summary").filter(has_text="Compare structures for").first.click()
+            click("Load alternatives from full index")
+            family = export("Export structure comparison")
+            assert family["reference"] == selected["id"]
+            members = family["result"]["records"]
+            ref = next(r for r in members if r["id"] == selected["id"])
+            assert ref["sha256"] == selected["sha256"] and ref["file"] == selected["file"]
+            cohorts = export("Export composition study")["cohortComparison"]
+            assert cohorts["unlinked"]["n"] == 462557
+            click("Yield review")
+            first = export("Export daily inspection")
+            assert len(first["capacitySweep"]["steps"]) == 100
+            click("Overlay")
+            click("Run fixed audit")
+            audit = export("Export fixed audit")
+            assert len(audit["results"]) == 27
+            reserved = {site["index"] for site in audit["audit"]}
+            assert all(reserved.isdisjoint(r["selection"]) for r in audit["results"])
+        finally:
+            browser.close()
