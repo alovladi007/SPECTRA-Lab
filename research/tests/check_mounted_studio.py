@@ -13,7 +13,7 @@ import tempfile
 import uuid
 
 
-def check(database):
+def check(database, browser=None, esbuild=None):
     if not database.is_file():
         raise FileNotFoundError(database)
     with tempfile.TemporaryDirectory() as work:
@@ -63,6 +63,11 @@ def check(database):
             assert source["file"] == row["file"] and source["sha256"] == row["sha256"]
 
         try:
+            if browser:
+                from research.tests.mounted_browser import exercise
+
+                exercise(router, tokens["access_token"], work, browser, esbuild)
+
             with TestClient(app) as client:
                 for path in ("/status", "/atlas/families", "/record/agm003195681/family"):
                     assert client.get(root + path).status_code == 401
@@ -106,4 +111,9 @@ def check(database):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
-    check(parser.parse_args().database)
+    parser.add_argument("--browser", type=Path)
+    parser.add_argument("--esbuild", type=Path)
+    args = parser.parse_args()
+    if bool(args.browser) != bool(args.esbuild):
+        parser.error("Supply --browser and --esbuild together")
+    check(args.database, args.browser, args.esbuild)

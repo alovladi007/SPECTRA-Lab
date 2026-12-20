@@ -32,7 +32,9 @@ def test_training_metric_preserves_original_order_at_ties():
     from research.composition import evaluate
 
     # Put the only positive in the second tied position, beyond this budget.
-    scores = np.repeat(np.array([4, 3, 3, 3, *([0] * 16)])[:, None], 3, axis=1)
+    # The joint evaluator also computes Brier loss, so these must be probabilities.
+    probabilities = np.array([0.9, 0.7, 0.7, 0.7, *([0.1] * 16)], dtype=np.float32)
+    scores = np.repeat(probabilities[:, None], 3, axis=1)
     labels = np.zeros_like(scores, dtype=np.float32)
     labels[2] = 1
     for a, b in ((1, 2), (2, 1)):

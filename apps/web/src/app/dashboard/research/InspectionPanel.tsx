@@ -110,6 +110,8 @@ export function Inspection({
                   capacitySweep: {
                     comparison:
                       'One percentage point above the preceding budget, from zero. Added and removed count all movements. Gained and lost list failed source rows only. Expected is random review under the same daily limits.',
+                    bounds:
+                      'Hindsight counts only. Sum the minimum and maximum possible hits for each fixed daily queue size. windowMaximum permits moving reviews within each window. Misses partition into window capacity, daily allocation and the remaining difference from perfect daily rankings.',
                     steps,
                   },
                 },
@@ -141,6 +143,25 @@ export function Inspection({
               }
             />
           </div>
+          <h4>How many failures could these slots cover?</h4>
+          <p>
+            With the same daily slot counts, any ranking would find between{' '}
+            {step.minimumHits} and {step.maximumHits} of {current.failures}{' '}
+            failures. Moving slots freely within each window gives an upper
+            limit of {step.windowMaximum}.
+          </p>
+          <p>
+            Of {current.failures - current.hits} missed failures,{' '}
+            {step.missedAtWindowLimit} exceed whole-window capacity,{' '}
+            {step.missedFromDailyLimits} more exceed daily limits and{' '}
+            {step.missedWithinDailyQueues} remain below the best possible daily
+            ranking.
+          </p>
+          <p className="sp-note">
+            These bounds use the observed labels after testing. They describe
+            counts only. They cannot identify which specific failures a new
+            model would find.
+          </p>
           <h4>Failures found at equal capacity</h4>
           <StudyTable name="Reporting lag by refit frequency">
             <table>
@@ -273,6 +294,11 @@ export function Inspection({
             {day.last}, including {day.trainFails} failures. The fit excludes
             its own date and the preceding {delay} days.
           </p>
+          <p>
+            On this date, {day.caught.length} of {day.failed.length} failures
+            were found. With {day.slots} slots the possible range is{' '}
+            {day.minimumHits}–{day.maximumHits}.
+          </p>
           <p>Review queue in rank order</p>
           <b>{day.queue.join(', ') || 'No slots on this date'}</b>
           <p>Missed failure rows</p>
@@ -323,6 +349,7 @@ export function Inspection({
                 <th>Dropped</th>
                 <th>Failures found</th>
                 <th>Change</th>
+                <th>Possible with daily slots</th>
                 <th>Random mean</th>
               </tr>
             </thead>
@@ -343,6 +370,9 @@ export function Inspection({
                   <td>{s.removed}</td>
                   <td>{s.hits}</td>
                   <td>{signed(s.delta)}</td>
+                  <td>
+                    {s.minimumHits}–{s.maximumHits}
+                  </td>
                   <td>{s.expected.toFixed(2)}</td>
                 </tr>
               ))}
@@ -433,6 +463,7 @@ export function Inspection({
                 <th>Reviews</th>
                 <th>Found</th>
                 <th>Missed</th>
+                <th>Daily maximum</th>
               </tr>
             </thead>
             <tbody>
@@ -449,6 +480,7 @@ export function Inspection({
                   </td>
                   <td>{r.caught.length}</td>
                   <td>{r.failed.length - r.caught.length}</td>
+                  <td>{r.maximumHits}</td>
                 </tr>
               ))}
             </tbody>

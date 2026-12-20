@@ -1,6 +1,7 @@
 """Keep the offline atlas, authenticated API and signed-in tab data in sync."""
 
 import ast
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -43,3 +44,13 @@ def test_offline_blocks_are_covered_by_release():
     for path in ATLAS.iterdir():
         if path.is_file() and path.name.endswith((".json", ".json.gz")):
             assert str(path.relative_to(ROOT)) in release["artifacts"]
+
+
+def test_mounted_source_catalog_matches_release():
+    sources = json.loads((ROOT / "research/alexandria.json").read_bytes())
+    atlas = json.loads((ATLAS / "population.json").read_bytes())
+    assert len(sources) == atlas["shards"]
+    assert sum(r["rows"] for r in sources) == atlas["rows"]
+    catalog = [[i, r["file"], r["sha256"], r["rows"]] for i, r in enumerate(sources)]
+    expected = hashlib.sha256(json.dumps(catalog, separators=(",", ":")).encode()).hexdigest()
+    assert f'SOURCE_CATALOG = "{expected}"' in (ATLAS.parent / "router.py").read_text()

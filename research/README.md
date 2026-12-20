@@ -84,15 +84,19 @@ export ALEXANDRIA_HOST_FILE="$PWD/data-local/pbe/alexandria.sqlite"
 docker compose -f docker-compose.yml -f research/compose.index.yml up -d --build
 ```
 
+The signed-in Studio enables the full-index collection after the service opens SQLite read-only, checks the projection columns, matches the ordered metadata for all 58 source shards and counts 5,777,914 rows. A missing configuration keeps portable mode available. An invalid mount returns HTTP 503 on the status check and Studio displays a notice. The service caches successful checks by file identity and timestamps. This is a coverage check. Use `python -m research.verify --db PATH` for the full release integrity and row projection checks.
+
 Mounted screen, record and family responses carry the archive filename, SHA-256, shard and zero-based ordinal from the mounted index. Missing source metadata, malformed digests or out-of-range positions return HTTP 503 so a partial family cannot be mistaken for a complete one. The service checks metadata consistency. Run the release verifier to check the actual database. Full-index exports retain each row’s source fields and avoid attributing a locally mounted index to the portable manifest.
 
 To test the authenticated service without starting Next.js, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite` in the analysis environment. It uses a temporary local viewer, checks anonymous and refresh-token rejection, and reconciles two result pages and sampled families to the repository source manifest.
+
+For a browser check, install Playwright for Python and the web dependencies. Append `--browser /path/to/chromium --esbuild apps/web/node_modules/.bin/esbuild` to the same command. It bundles the dashboard research page, starts a temporary loopback API and verifies the viewer header and seven JSON downloads across Crystal screen, Yield review, Models and Overlay. One test follows a parenthesized source formula from the screening list into the candidate export and checks both the reduced composition and space group. The separate `smoke_studio.py` live check includes the Next.js shell and proxy.
 
 For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path before starting the analysis service. Keep the file immutable while the service runs. The manifest pins the exact distributed file. SQLite builds with different library versions can produce bytewise different databases. Check rebuilt indexes against source hashes, row counts and reference queries in a separate checkout. Stop services before replacing an index.
 
 | Method | Research path | Purpose |
 | --- | --- | --- |
-| GET | `/status` | Whether a database file is configured and present |
+| GET | `/status` | Whether the mounted index matches the release catalog and row count |
 | GET | `/atlas/{key}` | Fetch a named artifact from the allowlist |
 | POST | `/screen` | Bounded scalar query with optional exact element and space group |
 | GET | `/record/{id}` | Return the matching record with upstream file name and SHA-256 |
@@ -146,6 +150,18 @@ python -m research.checkpoints --family-study data-local/family-study \
 ```
 
 The checker compares the final composition cursor and count arrays, reconstructs the chronological UCI row order and all daily ranks for 213 fits, and compares the 24 simulation batches with all 648 frozen summaries. Missing or changed checkpoints cause a nonzero exit. For a partial wafer run it reports the matched count and missing batch names. These checks establish agreement with the release. To independently regenerate results, run the stages below in an isolated checkout with a new cache.
+
+### Resume the 4,096-seed wafer comparison
+
+From the repository root with Node.js 22.18 or later, run the following command. The two directories may be empty for a fresh run.
+
+```bash
+node research/tests/replay_wafer.mjs data-local/overlay data-local/overlay-seeds
+```
+
+The first directory holds original trial batches. The verifier compares each available batch with the release and regenerates only missing batches. It never writes the original trials or the atlas. For each missing combination of model order, robust fit and simulated field, it checkpoints paired RMS and peak errors for all 27 designs every 128 seeds in the second directory. Restart the same command to resume. Each block binds the study metadata, code hashes, fit settings, starting offset and values to a checksum. Use a new seed directory after changing the driver.
+
+The final comparison requires exact agreement on all 648 rows, including paired changes, Monte Carlo standard errors, win and tie counts, and worst seeds. The report separates rows checked from existing summaries from rows reconstructed from individual seeds. The Python checkpoint command above checks only original trial files. Run `node research/tests/test_wafer_resume.mjs` for fast cache integrity tests.
 
 ### Reproduction stages
 
@@ -256,6 +272,10 @@ The daily-inspection stage resumes fingerprinted checkpoints. Use `python -m res
 ### How reporting delays change yield review
 
 Open **Yield review → Daily inspection** below the original window study. Both panels use the same model and capacity controls. The initial seven-day lag can be changed by selecting a table cell. Inspect a date for training coverage, the selected source rows and any missed failures. Export the current daily queues, the zero-delay control, comparison counts and conditional random distribution together. The random reference convolves hypergeometric counts for independent daily draws without replacement, conditional on each day’s failure count and review slots.
+
+**Inspection limits.** Compare failures found with the range attainable under the same daily slot counts. For a date with *N* rows, *F* failures and *S* slots, reviewing passes first gives at least max(0, S − (N − F)) failures. Reviewing failures first gives at most min(S, F). Sum each bound across dates. Pooling rows and slots separately within each forward window gives a second upper bound that allows reviews to move between days. All bounds use labels in hindsight. They do not predict future performance or attribute individual misses to the schedule.
+
+With the default 10% budget, window refits and seven-day delay, logistic regression finds 6 of 46 failures. Perfect rankings could find 38 at the same daily allocations and 46 if slots could move within each window. The daily inspection export partitions the 40 misses into 0 beyond whole-window capacity, 8 more beyond daily capacity and 32 below the daily upper bound. Run `node research/tests/test_capacity.mjs` to reconstruct both extreme orderings and the window bound at all 16,200 settings.
 
 The capacity table keeps the daily rankings fixed and compares each integer capacity with the previous percentage point. The first step compares 1% with no reviews. The cumulative allowance is rounded down within each forward window. One day can lose a slot even when the window gains slots. In the seven-day, all-history logistic replay with window refits, moving from 12% to 13% increases reviews from 132 to 143. Sixteen rows enter and five leave. Failure 827 on September 13, 2008 leaves the queue, reducing the total caught from seven to six. Select a decline to update both replays or select a failed row to inspect the affected date. The daily JSON includes all 100 steps, the expected number of failures under random daily selection and the failed source IDs gained or lost. Run `node research/tests/test_capacity.mjs` to compare every step with independent queue differences across all policies and methods.
 

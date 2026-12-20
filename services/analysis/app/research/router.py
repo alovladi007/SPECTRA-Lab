@@ -88,12 +88,54 @@ def database():
     path = Path(location)
     if not path.is_file():
         raise HTTPException(503, "Configured Alexandria database is missing")
-    return path.resolve().as_uri() + "?mode=ro&immutable=1"
+    return path.resolve()
+
+
+def connect_index(path: Path):
+    return sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", timeout=1, uri=True)
+
+
+# SHA-256 of the ordered [shard, file, sha256, rows] tuples from the released
+# research/alexandria.json. The analysis image only ships the atlas.
+SOURCE_CATALOG = "e8392c39112265040798c016bbb401baa242277240ce8cf58f54faba5bd2180f"
+
+
+@lru_cache(maxsize=1)
+def check_mount(path: Path, _stamp: tuple[int, ...]):
+    """Check release coverage once for each immutable file identity."""
+    expected = json.loads(payload("population"))
+    try:
+        with closing(connect_index(path)) as db:
+            db.execute(
+                "SELECT id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal "
+                "FROM material LIMIT 0"
+            )
+            sources = db.execute(
+                "SELECT shard,file,sha256,rows FROM source ORDER BY shard LIMIT ?",
+                (expected["shards"] + 1,),
+            ).fetchall()
+            encoded = json.dumps(sources, separators=(",", ":")).encode()
+            if (
+                len(sources) != expected["shards"]
+                or hashlib.sha256(encoded).hexdigest() != SOURCE_CATALOG
+                or db.execute("SELECT count(*) FROM material").fetchone()[0] != expected["rows"]
+            ):
+                raise HTTPException(503, "Mounted index does not match the Alexandria release")
+    except (sqlite3.Error, TypeError) as exc:
+        raise HTTPException(503, "Unreadable Alexandria index or incompatible schema") from exc
 
 
 @router.get("/status")
 def status():
-    return {"full_index": database() is not None}
+    path = database()
+    if path is None:
+        return {"full_index": False}
+    try:
+        stat = path.stat()
+    except OSError as exc:
+        raise HTTPException(503, "Configured Alexandria database is unavailable") from exc
+    check_mount(path, (stat.st_dev, stat.st_ino, stat.st_size, stat.st_ctime_ns, stat.st_mtime_ns))
+    return {"full_index": True}
 
 
 @lru_cache(maxsize=10)
@@ -156,11 +198,11 @@ class Screen(BaseModel):
 
 
 def query(sql, params):
-    uri = database()
-    if not uri:
+    path = database()
+    if not path:
         raise HTTPException(503, "The full Alexandria index is not mounted")
     try:
-        with closing(sqlite3.connect(uri, timeout=1, uri=True)) as db:
+        with closing(connect_index(path)) as db:
             deadline = time.monotonic() + 5
             db.set_progress_handler(lambda: int(time.monotonic() > deadline), 10000)
             db.row_factory = sqlite3.Row
