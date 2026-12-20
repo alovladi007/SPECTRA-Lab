@@ -2135,13 +2135,13 @@
     },
     {
       "name": "studio/SPECTRA-Studio.html",
-      "size": 10190730,
-      "sha256": "905b1eb99826d241b4db02c7dd355bed326ebb5d6ddadb19947110a1ff59f314",
+      "size": 10334294,
+      "sha256": "42042641ba1a33f6aac65df90386898d85256e3c6739a11137fe931de27b1fee",
       "parts": [
         [
           "artifacts/studio/SPECTRA-Studio.html",
-          10190730,
-          "905b1eb99826d241b4db02c7dd355bed326ebb5d6ddadb19947110a1ff59f314"
+          10334294,
+          "42042641ba1a33f6aac65df90386898d85256e3c6739a11137fe931de27b1fee"
         ]
       ]
     }
@@ -2164,5 +2164,5 @@
       "9f5162b5b425baccf3685c5f4b9fe907509a5bd7df60ab3d89cccf289bc55f2c"
     ]
   },
-  "revision": "c4838457e6f9875be96c2fa3999c6aa5f0f00ecb"
+  "revision": "fe7357d39b8d998c9c2f66f8e5bcc318f74e1754"
 }
