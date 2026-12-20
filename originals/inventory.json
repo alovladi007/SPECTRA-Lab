@@ -878,5 +878,393 @@
     ],
     "sha256": "542cfbf80ffcbc8c7ba17d40c98680c277c134be2836adfcbc8b3b1e78e95bc3",
     "size": 61606897
+  },
+  "alexandria/alexandria_00055.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00055.json.bz2.part0000",
+        40000000,
+        "22e5284919ccaae5e23adaf514fb81f8ada17f5a1e0ec2dcf1b05556b7a8cd05"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00055.json.bz2.part0001",
+        21971545,
+        "b94adc6ed1306e3d977c5e5393bb417e6e0a58ac52c563db4970fc75f51040cc"
+      ]
+    ],
+    "sha256": "9dc18de87ca07ee4c4c0adae741b73a6b2340e6882514b8a4437ada08e95dd4b",
+    "size": 61971545
+  },
+  "alexandria/alexandria_00056.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00056.json.bz2.part0000",
+        40000000,
+        "a3fa7e0c268ba60bdf637bb0be5eac73fae7fc2274f4916817e8d6212bd42839"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00056.json.bz2.part0001",
+        21712798,
+        "f835c7c780b0ce2cd5da33161a422ad6c3a4585531b6cad97a244efd555d2147"
+      ]
+    ],
+    "sha256": "2a850bdc485b8db4d8b45ab2a8081752dc48e0e663a1a9a3fefc265fa2b79163",
+    "size": 61712798
+  },
+  "alexandria/alexandria_00057.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00057.json.bz2.part0000",
+        40000000,
+        "904cbad5db22a850cf43356f4d0368f288bc4e85589a69befa39e585f373fa4b"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00057.json.bz2.part0001",
+        8067300,
+        "98e39f3bef172305c8444847bc98b7a78bed7c443b4515e3fff350a9c223f229"
+      ]
+    ],
+    "sha256": "de56135e0de8eb728e90bca38aef92d0c8ac499673bbceb3636e12bc1bbf2f83",
+    "size": 48067300
+  },
+  "diffraction/exp_bandgap_dataset.zip": {
+    "parts": [
+      [
+        "originals/files/diffraction/exp_bandgap_dataset.zip",
+        24517233,
+        "de6e56f269694b876aa8179ff61d7f06bea34a931fc77a155691a30dbb298c2b"
+      ]
+    ],
+    "sha256": "de6e56f269694b876aa8179ff61d7f06bea34a931fc77a155691a30dbb298c2b",
+    "size": 24517233
+  },
+  "diode/data/1n4004_forward.csv": {
+    "parts": [
+      [
+        "originals/files/diode/data/1n4004_forward.csv",
+        5904,
+        "fa9b50010b3c276aa917238742a2d9d1e02b38139b848358d6fd54ea2f1414b4"
+      ]
+    ],
+    "sha256": "fa9b50010b3c276aa917238742a2d9d1e02b38139b848358d6fd54ea2f1414b4",
+    "size": 5904
+  },
+  "diode/data/1n4004_reverse.csv": {
+    "parts": [
+      [
+        "originals/files/diode/data/1n4004_reverse.csv",
+        1441,
+        "8bcb38c451bf62453a6e4be5cfd25d9faeb884b989ead3f61f78e0717326c873"
+      ]
+    ],
+    "sha256": "8bcb38c451bf62453a6e4be5cfd25d9faeb884b989ead3f61f78e0717326c873",
+    "size": 1441
+  },
+  "diode/data/1n4004_reverse_10uA_range.csv": {
+    "parts": [
+      [
+        "originals/files/diode/data/1n4004_reverse_10uA_range.csv",
+        1977,
+        "486e388db82a3408c1c55262605f3692c653a2bb521837bb809010f92736c1ee"
+      ]
+    ],
+    "sha256": "486e388db82a3408c1c55262605f3692c653a2bb521837bb809010f92736c1ee",
+    "size": 1977
+  },
+  "diode/data/1n5229b_reverse.csv": {
+    "parts": [
+      [
+        "originals/files/diode/data/1n5229b_reverse.csv",
+        4211,
+        "4e49d76fc3530081fb6ce3915edf5dcd7d457f0421cedd1c466876e7aadc65a1"
+      ]
+    ],
+    "sha256": "4e49d76fc3530081fb6ce3915edf5dcd7d457f0421cedd1c466876e7aadc65a1",
+    "size": 4211
+  },
+  "diode/data/sb560_forward.csv": {
+    "parts": [
+      [
+        "originals/files/diode/data/sb560_forward.csv",
+        3991,
+        "feea3cec7cd5fa03b12718196ed7623a2a3d1453a630a150ab51ca33fb27a225"
+      ]
+    ],
+    "sha256": "feea3cec7cd5fa03b12718196ed7623a2a3d1453a630a150ab51ca33fb27a225",
+    "size": 3991
+  },
+  "diode/data/sb560_reverse.csv": {
+    "parts": [
+      [
+        "originals/files/diode/data/sb560_reverse.csv",
+        1466,
+        "86ebe050c7fa3973430373273e139871c10e190dd9cca9735a24342ded5d651f"
+      ]
+    ],
+    "sha256": "86ebe050c7fa3973430373273e139871c10e190dd9cca9735a24342ded5d651f",
+    "size": 1466
+  },
+  "gf180/LICENSE": {
+    "parts": [
+      [
+        "originals/files/gf180/LICENSE",
+        11358,
+        "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      ]
+    ],
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "size": 11358
+  },
+  "gf180/design.ngspice": {
+    "parts": [
+      [
+        "originals/files/gf180/design.ngspice",
+        3249,
+        "8d9721a5bf8f079d3fddbd03339af9a0c84d4feb06db8e06465fbd02c7500508"
+      ]
+    ],
+    "sha256": "8d9721a5bf8f079d3fddbd03339af9a0c84d4feb06db8e06465fbd02c7500508",
+    "size": 3249
+  },
+  "gf180/models_regression.py": {
+    "parts": [
+      [
+        "originals/files/gf180/models_regression.py",
+        15607,
+        "e71528011944a80bb3b76fd1b93b114dfed439327c315f708fe80d6a7984ae81"
+      ]
+    ],
+    "sha256": "e71528011944a80bb3b76fd1b93b114dfed439327c315f708fe80d6a7984ae81",
+    "size": 15607
+  },
+  "gf180/nmos_3p3_iv.nl_out.xlsx": {
+    "parts": [
+      [
+        "originals/files/gf180/nmos_3p3_iv.nl_out.xlsx",
+        3443614,
+        "d122c5eda7a6e69a67d16eba4e5d2056efbed26110881b0fdb68334500c0d18a"
+      ]
+    ],
+    "sha256": "d122c5eda7a6e69a67d16eba4e5d2056efbed26110881b0fdb68334500c0d18a",
+    "size": 3443614
+  },
+  "gf180/nmos_6p0_iv.nl_out.xlsx": {
+    "parts": [
+      [
+        "originals/files/gf180/nmos_6p0_iv.nl_out.xlsx",
+        4401967,
+        "c6ec44a9e1ec4e200998f4e0a17785e3783ff789b46e251f88354147da3a459f"
+      ]
+    ],
+    "sha256": "c6ec44a9e1ec4e200998f4e0a17785e3783ff789b46e251f88354147da3a459f",
+    "size": 4401967
+  },
+  "gf180/nmos_6p0_nat_iv.nl_out.xlsx": {
+    "parts": [
+      [
+        "originals/files/gf180/nmos_6p0_nat_iv.nl_out.xlsx",
+        3028464,
+        "1c056342eb270919a499346e128f1a77ffbbf087fd16c768175af046f3378b22"
+      ]
+    ],
+    "sha256": "1c056342eb270919a499346e128f1a77ffbbf087fd16c768175af046f3378b22",
+    "size": 3028464
+  },
+  "gf180/pmos_3p3_iv.nl_out.xlsx": {
+    "parts": [
+      [
+        "originals/files/gf180/pmos_3p3_iv.nl_out.xlsx",
+        3536719,
+        "8d4a23f6f4badb0c583dbc7490af0fa1872edca42ca12977d004e98716c8ef30"
+      ]
+    ],
+    "sha256": "8d4a23f6f4badb0c583dbc7490af0fa1872edca42ca12977d004e98716c8ef30",
+    "size": 3536719
+  },
+  "gf180/pmos_6p0_iv.nl_out.xlsx": {
+    "parts": [
+      [
+        "originals/files/gf180/pmos_6p0_iv.nl_out.xlsx",
+        4400717,
+        "6da92b96eb1259b2f53741615baa7fa7f12646f55065657a6d2a27c7a13fefd1"
+      ]
+    ],
+    "sha256": "6da92b96eb1259b2f53741615baa7fa7f12646f55065657a6d2a27c7a13fefd1",
+    "size": 4400717
+  },
+  "gf180/sm141064.ngspice": {
+    "parts": [
+      [
+        "originals/files/gf180/sm141064.ngspice",
+        1348553,
+        "73fc67d38747d95ce03f3c2ba5f0a25c98f56a293363a9df4c971a3a28a3dcda"
+      ]
+    ],
+    "sha256": "73fc67d38747d95ce03f3c2ba5f0a25c98f56a293363a9df4c971a3a28a3dcda",
+    "size": 1348553
+  },
+  "jarvis/2d.zip": {
+    "parts": [
+      [
+        "originals/files/jarvis/2d.zip",
+        8394653,
+        "eb38d5d16c15e8b9afeef964a47dd6434d2770fc601c21eab35b354ac2b06914"
+      ]
+    ],
+    "sha256": "eb38d5d16c15e8b9afeef964a47dd6434d2770fc601c21eab35b354ac2b06914",
+    "size": 8394653
+  },
+  "jarvis/3d.zip": {
+    "parts": [
+      [
+        "originals/files/jarvis/3d.zip.part0000",
+        40000000,
+        "b9e37ae6f3b46da5e75abd1107033bf4a561e0564f2d0e272354398fbe54358e"
+      ],
+      [
+        "originals/files/jarvis/3d.zip.part0001",
+        811489,
+        "36e9085a6d8817d04c497828288eda4be7772b6bde8a2eda7015e70e63bb3cfc"
+      ]
+    ],
+    "sha256": "d4c64660e9e1fa45c82bd8868a96ec10162195eed69636445972c05550d8d0d6",
+    "size": 40811489
+  },
+  "jarvis/bulk.zip": {
+    "parts": [
+      [
+        "originals/files/jarvis/bulk.zip.part0000",
+        40000000,
+        "248aad97afdd7e026eb3ba7129ed50ae6e7b0e054e6c3b1813019ba0230b8e7f"
+      ],
+      [
+        "originals/files/jarvis/bulk.zip.part0001",
+        8447610,
+        "b4d0032a4e8c7f97164655076dc4078cb15f87a19eee4c5ecd59821042724612"
+      ]
+    ],
+    "sha256": "f9e0a3309f0000d5de1ec9e49c93963109ea45e63f451103f8f6595d2eabf7f5",
+    "size": 48447610
+  },
+  "optics/database/data/main/HfO2/nk/Al-Kuhaili.yml": {
+    "parts": [
+      [
+        "originals/files/optics/database/data/main/HfO2/nk/Al-Kuhaili.yml",
+        590,
+        "180c5980068a809dae42362fab08d350a408cfa94c355ffc931dd184eb5b8f34"
+      ]
+    ],
+    "sha256": "180c5980068a809dae42362fab08d350a408cfa94c355ffc931dd184eb5b8f34",
+    "size": 590
+  },
+  "optics/database/data/main/MgF2/nk/Dodge-o.yml": {
+    "parts": [
+      [
+        "originals/files/optics/database/data/main/MgF2/nk/Dodge-o.yml",
+        573,
+        "86f453a855b8eadc7890dc75674f43de1c31d700b375d3cdd81377b143865338"
+      ]
+    ],
+    "sha256": "86f453a855b8eadc7890dc75674f43de1c31d700b375d3cdd81377b143865338",
+    "size": 573
+  },
+  "optics/database/data/main/Si/nk/Green-2008.yml": {
+    "parts": [
+      [
+        "originals/files/optics/database/data/main/Si/nk/Green-2008.yml",
+        5575,
+        "4b785ec47ca9a5ac71626dc90194115fba00575689a52c2baf1e78676c752ce4"
+      ]
+    ],
+    "sha256": "4b785ec47ca9a5ac71626dc90194115fba00575689a52c2baf1e78676c752ce4",
+    "size": 5575
+  },
+  "optics/database/data/main/Si3N4/nk/Luke.yml": {
+    "parts": [
+      [
+        "originals/files/optics/database/data/main/Si3N4/nk/Luke.yml",
+        657,
+        "36afc6d0536f0ed184d052f2fc00da440ce7ef9eff8ca99cb52a5b86692fd1a3"
+      ]
+    ],
+    "sha256": "36afc6d0536f0ed184d052f2fc00da440ce7ef9eff8ca99cb52a5b86692fd1a3",
+    "size": 657
+  },
+  "optics/database/data/main/SiO2/nk/Malitson.yml": {
+    "parts": [
+      [
+        "originals/files/optics/database/data/main/SiO2/nk/Malitson.yml",
+        973,
+        "c587670f397241ecb93a1af3279d6fe7ed67888e587e399074b0eab729c92b52"
+      ]
+    ],
+    "sha256": "c587670f397241ecb93a1af3279d6fe7ed67888e587e399074b0eab729c92b52",
+    "size": 973
+  },
+  "optics/database/data/main/TiO2/nk/Siefke.yml": {
+    "parts": [
+      [
+        "originals/files/optics/database/data/main/TiO2/nk/Siefke.yml",
+        52162,
+        "9b03947949e54cd98f58a989bd031a5fddb1a36a9d9f7fd64d5ff2bd68c2885c"
+      ]
+    ],
+    "sha256": "9b03947949e54cd98f58a989bd031a5fddb1a36a9d9f7fd64d5ff2bd68c2885c",
+    "size": 52162
+  },
+  "sem/Figure1a_30k_50mJ.bmp": {
+    "parts": [
+      [
+        "originals/files/sem/Figure1a_30k_50mJ.bmp",
+        308278,
+        "82ca7f8eb7a4446d9414a13ee64b70f0ec6f358291f3ebf3449ff0d1ffe6340e"
+      ]
+    ],
+    "sha256": "82ca7f8eb7a4446d9414a13ee64b70f0ec6f358291f3ebf3449ff0d1ffe6340e",
+    "size": 308278
+  },
+  "sem/Figure1b_30k_60mJ.bmp": {
+    "parts": [
+      [
+        "originals/files/sem/Figure1b_30k_60mJ.bmp",
+        308278,
+        "20db9b171f5ac00669a2c669baa8c82ef044954e1031c01e22043b53f698132d"
+      ]
+    ],
+    "sha256": "20db9b171f5ac00669a2c669baa8c82ef044954e1031c01e22043b53f698132d",
+    "size": 308278
+  },
+  "sem/Figure1c_30k_70mJ.bmp": {
+    "parts": [
+      [
+        "originals/files/sem/Figure1c_30k_70mJ.bmp",
+        308278,
+        "7e85ef12015b265a43d8cdce05a75c113b17a399bca68f5ee52ea8284a295370"
+      ]
+    ],
+    "sha256": "7e85ef12015b265a43d8cdce05a75c113b17a399bca68f5ee52ea8284a295370",
+    "size": 308278
+  },
+  "sem/Figure1d_30k1_80mJ.bmp": {
+    "parts": [
+      [
+        "originals/files/sem/Figure1d_30k1_80mJ.bmp",
+        308278,
+        "b64799a99fd79e2314d92c691720dc22b4cc027a8cdf70a1c155235d20f6de78"
+      ]
+    ],
+    "sha256": "b64799a99fd79e2314d92c691720dc22b4cc027a8cdf70a1c155235d20f6de78",
+    "size": 308278
+  },
+  "sem/Figure2_resist_linewidth_function_of_exposure_data.txt": {
+    "parts": [
+      [
+        "originals/files/sem/Figure2_resist_linewidth_function_of_exposure_data.txt",
+        565,
+        "7ed9ab1f1553d0eee2ee5d4450a1288f891393f2641abbab4f8b638dd7ff115c"
+      ]
+    ],
+    "sha256": "7ed9ab1f1553d0eee2ee5d4450a1288f891393f2641abbab4f8b638dd7ff115c",
+    "size": 565
   }
 }
