@@ -318,5 +318,85 @@
     ],
     "sha256": "3eb1917c34aa932ce2a439a87c36f071fff3e69a916e852be76e76047b04fb4e",
     "size": 61805401
+  },
+  "alexandria/alexandria_00020.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00020.json.bz2.part0000",
+        40000000,
+        "ac3e99ab03bd4865dbf10ea258932d54cf349c6a5a479326f1dfe79c0b9baaad"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00020.json.bz2.part0001",
+        21864484,
+        "e2c905a92be4907fb913e01b875407101a65084d77b8789f4f04986f5c206ec4"
+      ]
+    ],
+    "sha256": "79613a88e584e3b693f80dbf19d9c06c969291c2de1e529ac0217037ce6dff1e",
+    "size": 61864484
+  },
+  "alexandria/alexandria_00021.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00021.json.bz2.part0000",
+        40000000,
+        "286bda6f562a261949c99ef2e75c799af631785d4ab16966dfb9a182e4f1f814"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00021.json.bz2.part0001",
+        21937080,
+        "af7c424bac746ec8677eaf6116c086553e732c2a7d9d11ca2f171c346bbed2cd"
+      ]
+    ],
+    "sha256": "c2e2162118d00308729653f9c1715abbfac82f87e893fd98f606b6cf22e39242",
+    "size": 61937080
+  },
+  "alexandria/alexandria_00022.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00022.json.bz2.part0000",
+        40000000,
+        "67793e79e001e1f894b84d975e52e0eeca5766961972adc289010574006d9ed0"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00022.json.bz2.part0001",
+        22053354,
+        "8ed5cdf1de40ca32dcfb6fe66b1d37e87e5d1b3f8c712cc5d843c073269ee825"
+      ]
+    ],
+    "sha256": "abb11a1356372da430789419d9726eb749b7ecbb2ebbf31e18f9af6d4bbec5d2",
+    "size": 62053354
+  },
+  "alexandria/alexandria_00023.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00023.json.bz2.part0000",
+        40000000,
+        "2c38eb703fc941630f8d0f10fcd33fc61f9fa2f1f7e3d7b23ba0cec1b8f7a080"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00023.json.bz2.part0001",
+        21705038,
+        "c97b5c9af0bb82e0ca2ad0f630586c9bb600d2830d7683c3ac8c5539e11f9df6"
+      ]
+    ],
+    "sha256": "d626f659ceaaa2706c7a78a24ceddde46efaf10f8605acdd411d098725916a24",
+    "size": 61705038
+  },
+  "alexandria/alexandria_00024.json.bz2": {
+    "parts": [
+      [
+        "originals/files/alexandria/alexandria_00024.json.bz2.part0000",
+        40000000,
+        "8712411db01e431faff439031bbc69c5c41cfdfb9ce17ce870e11cd401a3b2c9"
+      ],
+      [
+        "originals/files/alexandria/alexandria_00024.json.bz2.part0001",
+        21699846,
+        "06d3a8b5ff642bfcaf596fd1e929e2c8bd8ec057934ca7140c11bd70de8215d7"
+      ]
+    ],
+    "sha256": "be7ef563449159d90ffaf33c53987663d0eb07e23c80b2f8a9c2b8e36600a013",
+    "size": 61699846
   }
 }
