@@ -137,6 +137,8 @@ The families stage reads the SQLite file in immutable mode. It exports all calcu
 
 For each inclusive window from 0 to 200 meV/atom, count a composition as comparable if at least two calculations have both a gap and a formation energy in range. A reported formation energy still anchors the minimum if the corresponding gap is missing. Each comparable composition counts once. The spread is the largest minus the smallest fundamental PBE gap. The within-group test asks whether any two calculations sharing a valid space-group number meet the spread threshold. Repeated calculations need not correspond to distinct polymorphs, and a shared space-group number does not imply identical atomic coordinates. A separate count records families spanning the 0.1 eV cutoff, with the upper side including equality. Compare the linked subset to the full archive to see the effect of selecting compositions through cross-database links.
 
+Use the space-group selector to restrict search results to a single group (1–230). In the portable on-hull collection, exported screen bounds always specify zero hull distance. The population study stays independent of those search filters. Choose an element count, spread threshold and energy window to rank qualifying linked compositions. The study export includes the ranked list and every calculation for the selected example, including any outside the window, with source shard and row numbers.
+
 At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of at least 0.5 eV (3.85%). That includes 3,035 where the spread occurs within one space group. For the subset linked to JARVIS, 956 of 2,465 meet the same threshold (38.78%). This comparison is sensitive to the original selection criteria. Requiring at least one gap of 0.1 eV or more changes the denominators to 73,923 and 2,429. The corresponding fractions are 24.23% and 39.36%. Neither fraction estimates experimental reproducibility.
 
 ### Overlay sampling study
@@ -146,6 +148,8 @@ The original overlay panel reports errors on the open wafer, including its six w
 Each of four scenarios shares 4,096 seeds across all three polynomial orders, both estimators, nine site budgets and three selection methods. That gives 2,654,208 fits. Each draws from 213 noisy candidate marks on an 18 mm grid. All plans begin with the same greedy information-based anchors, one for each term. D-optimal continues that rule. Space filling adds the point farthest from the selected set. Alternating starts with space filling after the anchors, then alternates with the information rule. All plans select by position alone. Score the predicted displacement against the noiseless underlying field at 208 different points shifted by 9 mm along both axes.
 
 All cases include a smooth cubic distortion, random shift, rotation and independent Gaussian noise of 0.28 nm per component. The local excursion adds a 2–4 nm Gaussian bump with a random direction and location. Edge noise scales the noise standard deviation by 1 + 3r⁴ for normalized radius r. In the mark error case, 3.5% of marks in expectation acquire an offset of (+6, −5) nm. RMS is the square root of the mean squared vector length. Percentiles use the nearest rank across wafers. The paired change reports the mean RMS difference from D-optimal plus or minus one Monte Carlo standard error. These results apply to the stated simulation assumptions. Validate with independent measured lots before choosing a sampling plan.
+
+The replay table uses the simulated wafer with the largest audit RMS for the active plan at the selected settings. It refits all three plans on that seed and checks the active RMS against the archive. Choosing the worst seed for one plan biases the comparison. Use the paired summary for average performance.
 
 For a robust cubic fit with 36 marks, space filling lowers mean RMS compared with D-optimal by 0.01215 nm (Monte Carlo standard error 0.00053 nm) under a localized excursion. With larger edge noise it raises mean RMS by 0.05561 nm (standard error 0.00158 nm). The comparison uses the same 4,096 seeds for each method. Both differences concern the simulated noiseless audit points.
 
@@ -274,6 +278,18 @@ The Literature tab shares one reading list between search and the review of 720 
 All 2,880 training titles precede 2021. Vocabulary, document frequency, TF-IDF normalization and multinomial logistic regression use only those titles. We selected regularization and temperature by validation log loss on the 384 titles from 2021–22, scoring with the same signed 8-bit weights as the browser. The full-title classifier matches 688 of 720 retrieval labels from 2023–26 and includes 719 in its top three. The adapter and its original linear control share a shorter input capped at 22 Qwen tokens. Treat all results on this reused test set as descriptive.
 
 Removing every normalized word found in the 72 original search queries leaves 206 matches, counting two titles without usable features as misses. The mask is the union of all 147 query words across categories. A control retaining the same number of tokens in each title at random averages 580.67 matches across 128 draws. The intervention also removes real scientific vocabulary. It demonstrates dependence on the vocabulary, without isolating the cause. The browser test replays every masked and unmasked decision, checks scores and sums the term contributions against the difference between the two leading logits.
+
+#### Replay the archived title scores
+
+Run the following after restoring the medium checkpoint and installing the separate research dependencies. Only temporary frozen states are written. No training or download from a model host is necessary.
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m research.tests.check_topic_replay data-local/base-medium
+```
+
+The check uses the first held-out DOI in each retrieval category for the three-loader comparison. It then evaluates all 720 test titles with their original prefix batches of 12 and scoring batches of six, retaining original neighbors of the same token length. It repeats the last four layers one title at a time. It reports score drift, changed first choices and top-three set differences separately. The command fails on a changed first choice or an absolute difference above 0.00001.
+
+In the [first CPU run](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50596940128), both screening adapters matched their standard loaders. The compact title classifier agreed with all 12 archived first choices but differed by up to 0.03714 in probability. The [independent replay](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50598069013) on an AMD EPYC 9V74 with PyTorch 2.16.0+cpu reproduced every probability on the 12-title loader comparison and all 8,640 compact test scores. It matched 609 of 720 retrieval labels and placed 693 in its top three. The score discrepancy in the earlier run remains unexplained. Keep the original per-DOI file as the evaluation record and retain runtime information with fresh results.
 
 ### Evidence routing
 

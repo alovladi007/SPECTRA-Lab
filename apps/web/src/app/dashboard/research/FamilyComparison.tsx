@@ -1,10 +1,12 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { StudyTable, useStudyWidth } from './StudyViewport'
 import { Export, fmt, pct, save, Stat } from './common'
 import {
   alternatives,
   comparePhases,
   fromIndex,
   population,
+  spreadExamples,
   type Bounds,
   type Phase,
   type FamilyCatalog,
@@ -51,6 +53,7 @@ export function FamilyDetails(
     [error, report] = useState('')
   const [expanded, expand] = useState(false),
     [only, restrict] = useState(false)
+  const { ref, width } = useStudyWidth(630)
   const [focus, pick] = useState(active.id)
   const rows = remote ?? alternatives(catalog, active.composition)
   async function load() {
@@ -72,7 +75,7 @@ export function FamilyDetails(
   const detail = result.records.find((r) => r.id === focus) ?? selected
   const points = result.records.filter((r) => r.inside && r.gap !== null)
   const top = Math.max(0.1, ...points.map((r) => r.gap!)) * 1.08
-  const x = (n: number) => 49 + (n / Math.max(energy, 1)) * 550,
+  const x = (n: number) => 49 + (n / Math.max(energy, 1)) * (width - 80),
     y = (v: number) => 207 - (175 * v) / top
   function download() {
     save(
@@ -179,8 +182,9 @@ export function FamilyDetails(
               <div>
                 {points.length > 0 ? (
                   <svg
-                    className="sp-chart"
-                    viewBox="0 0 630 263"
+                    ref={ref}
+                    className="sp-chart sp-study-plot"
+                    viewBox={`0 0 ${width} 263`}
                     role="img"
                     aria-label="PBE gap against relative formation energy for calculations within the chosen energy window"
                   >
@@ -188,7 +192,7 @@ export function FamilyDetails(
                       <g key={z}>
                         <line
                           x1={49}
-                          x2={599}
+                          x2={width - 31}
                           y1={y(top * z)}
                           y2={y(top * z)}
                           stroke="#dbe5ea"
@@ -206,7 +210,7 @@ export function FamilyDetails(
                     <text x="49" y="17">
                       PBE gap (eV)
                     </text>
-                    <text x="324" y="251" textAnchor="middle">
+                    <text x={width / 2 + 9} y="251" textAnchor="middle">
                       Above minimum (meV/atom)
                     </text>
                     {points.map((r) => (
@@ -266,11 +270,12 @@ export function FamilyDetails(
               </div>
             </div>
             <p className="sp-note">
-              Teal points pass the PBE gap, hull and direct margin bounds above.
-              Orange points miss at least one bound. Gray indicates incomplete
-              data. Geometry and JARVIS criteria apply only in the paired
-              search. The window compares formation energies within a
-              composition and does not measure distance to the convex hull.
+              Teal points pass the space-group, PBE gap, hull and direct margin
+              filters above. Orange points miss at least one bound. Gray
+              indicates incomplete data. Geometry and JARVIS criteria apply only
+              in the paired search. The window compares formation energies
+              within a composition and does not measure distance to the convex
+              hull.
             </p>
             <label>
               <input
@@ -280,7 +285,7 @@ export function FamilyDetails(
               />{' '}
               Show only rows inside the energy window
             </label>
-            <div className="sp-scroll">
+            <StudyTable name="Structure calculations">
               <table>
                 <thead>
                   <tr>
@@ -326,17 +331,26 @@ export function FamilyDetails(
                     ))}
                 </tbody>
               </table>
-            </div>
+            </StudyTable>
           </>
         ))}
     </details>
   )
 }
 
-export function FamilyPopulation(props: Settings) {
+export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
   const { study, energy, change, credit } = props
   const [bin, select] = useState(-1),
     [threshold, setThreshold] = useState(0.5)
+  const [focus, pick] = useState('')
+  const { catalog } = props
+  const ranked = useMemo(
+    () => spreadExamples(catalog, energy, threshold, bin),
+    [catalog, energy, threshold, bin],
+  )
+  const example = ranked.find((v) => v.key === focus) ?? ranked[0]
+  const members = example ? alternatives(catalog, example.key) : []
+  const base = members[0]?.formation
   const all = population(study, 'all', bin, threshold),
     linked = population(study, 'linked', bin, threshold)
   const i = study.windows.indexOf(energy)
@@ -350,12 +364,25 @@ export function FamilyPopulation(props: Settings) {
           credit,
           description: note,
           energy,
+          examples: ranked,
+          selectedComposition: example?.key ?? null,
+          selectedRecords: members,
+          catalogScript: catalog.script,
           all,
           linked,
           database: study.database,
           script: study.script,
           links: study.links,
-          units: { spread: 'eV', window: 'meV/atom' },
+          units: {
+            spread: 'eV',
+            low: 'eV',
+            high: 'eV',
+            gap: 'eV',
+            direct: 'eV',
+            hull: 'eV/atom',
+            formation: 'eV/atom',
+            window: 'meV/atom',
+          },
           denominator:
             'Reduced compositions with at least two reported gaps and formation energies inside each window. Positive means at least one gap of 0.1 eV or more.',
         },
@@ -439,7 +466,7 @@ export function FamilyPopulation(props: Settings) {
         subset was selected using properties that include gap size. This filter
         accounts for only one difference between the groups.
       </p>
-      <div className="sp-scroll">
+      <StudyTable name="Composition statistics">
         <table>
           <thead>
             <tr>
@@ -472,7 +499,74 @@ export function FamilyPopulation(props: Settings) {
             ))}
           </tbody>
         </table>
-      </div>
+      </StudyTable>
+      <h3>Linked examples by gap spread</h3>
+      {example ? (
+        <>
+          <p>
+            Explore all {fmt(ranked.length)} qualifying compositions, ranked by
+            largest gap spread. These comparisons include calculations outside
+            the search filters.
+          </p>
+          <label>
+            Ranked composition
+            <select value={example.key} onChange={(e) => pick(e.target.value)}>
+              {ranked.map((r, j) => (
+                <option key={r.key} value={r.key}>
+                  {j + 1}. {r.key} · {r.spread.toFixed(4)} eV
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {example.count} of {members.length} calculations for {example.key}{' '}
+            have reported gaps in the energy window. Their gaps range from{' '}
+            {example.low.toFixed(4)} to {example.high.toFixed(4)} eV.
+          </p>
+          <StudyTable name="Ranked composition records">
+            <table>
+              <thead>
+                <tr>
+                  <th>Alexandria ID</th>
+                  <th>In window</th>
+                  <th>Above min (meV/atom)</th>
+                  <th>SG</th>
+                  <th>Gap (eV)</th>
+                  <th>Direct (eV)</th>
+                  <th>Shard / row</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((r) => {
+                  const delta =
+                    base == null || r.formation == null
+                      ? null
+                      : 1000 * (r.formation - base)
+                  const inside = delta !== null && delta <= energy + 1e-9
+                  return (
+                    <tr key={r.id} data-on={inside}>
+                      <td>{r.id}</td>
+                      <td>{inside ? 'Yes' : 'No'}</td>
+                      <td>{number(delta, 3)}</td>
+                      <td>{r.sg}</td>
+                      <td>{number(r.gap)}</td>
+                      <td>{number(r.direct)}</td>
+                      <td>
+                        {r.shard} / {r.ordinal}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </StudyTable>
+        </>
+      ) : (
+        <p>
+          No linked composition meets these bounds. Widen the window or reduce
+          the threshold.
+        </p>
+      )}
       <details>
         <summary>Coverage and interpretation</summary>
         <p>

@@ -8,6 +8,7 @@ exact ASCII bytes, including uncommon characters encoded as JSON escapes.
 import argparse
 import base64
 import gzip
+import hashlib
 import json
 import lzma
 from pathlib import Path
@@ -27,6 +28,9 @@ def check(path):
     if len(blocks) != len(expected) or {k.decode() for k, _ in blocks} != set(expected):
         raise ValueError("Missing or repeated data block")
     compact = b"LZMA-JS 2.3.2" in html
+    size, count = len(html), len(blocks)
+    del html
+    source_hashes = {}
     for key, encoded in blocks:
         source = expected[key.decode()].read_bytes()
         value = (
@@ -42,31 +46,46 @@ def check(path):
             decoded = gzip.decompress(packed)
         if decoded != raw:
             raise ValueError(f"Changed block {key}")
+        source_hashes[key.decode()] = hashlib.sha256(raw).hexdigest()
+        del source, value, raw, packed, decoded
     if compact:
+        # Keep only reference digests while Node decodes the large payloads.
+        del blocks, encoded
         check_js = r"""
 const fs=require('node:fs'), {LZMA}=require(process.argv[1])
 const text=fs.readFileSync(process.argv[2],'utf8')
 const hashes={}
-for (const [,name,value] of text.matchAll(/id="atlas-([^"]+)">([^<]+)</g)) {
+function checkBlock(name,value) {
   const raw=LZMA.decompress(new Int8Array(Buffer.from(value,'base64')))
   JSON.parse(raw)
   hashes[name]=require('node:crypto').createHash('sha256').update(raw).digest('hex')
 }
+for (const [,name,value] of text.matchAll(/id="atlas-([^"]+)">([^<]+)</g)) {
+  checkBlock(name,value)
+  if (value.length>100000) global.gc()
+}
 console.log(JSON.stringify(hashes))
 """
-        import hashlib
 
         result = subprocess.run(
-            ["node", "-e", check_js, str((CODEC / "lzma-d.js").resolve()), str(path)],
+            [
+                "node",
+                "--expose-gc",
+                "-e",
+                check_js,
+                str((CODEC / "lzma-d.js").resolve()),
+                str(path),
+            ],
             capture_output=True,
             check=True,
         )
         hashes = json.loads(result.stdout)
-        for key, encoded in blocks:
-            decoded = lzma.decompress(base64.b64decode(encoded), format=lzma.FORMAT_ALONE)
-            if hashes[key.decode()] != hashlib.sha256(decoded).hexdigest():
-                raise ValueError(f"Decoder mismatch {key}")
-    print("Verified", len(blocks), "blocks,", len(html), "bytes,", "compact" if compact else "gzip")
+        if hashes != source_hashes:
+            changed = sorted(
+                k for k in set(hashes) | set(source_hashes) if hashes.get(k) != source_hashes.get(k)
+            )
+            raise ValueError(f"Decoder mismatch {changed}")
+    print("Verified", count, "blocks,", size, "bytes,", "compact" if compact else "gzip")
 
 
 if __name__ == "__main__":

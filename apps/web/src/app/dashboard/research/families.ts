@@ -11,7 +11,7 @@ export interface Phase {
 export interface FamilyCatalog {
   keys: string[]
   offsets: number[]
-  columns: Record<keyof Phase, number[]>
+  columns: { [K in keyof Phase]: K extends 'id' ? number[] : Phase[K][] }
   database: string
   links: string
   script: string
@@ -21,6 +21,7 @@ export interface Bounds {
   gap_max: number
   max_hull: number
   direct_margin: number
+  space_group?: number | null
 }
 interface Counts {
   records: number
@@ -99,7 +100,8 @@ export function comparePhases(rows: Phase[], window: number, filters: Bounds) {
     const match =
       r.gap === null || r.direct === null || r.hull === null
         ? null
-        : r.gap >= filters.gap_min &&
+        : (filters.space_group == null || r.sg === filters.space_group) &&
+          r.gap >= filters.gap_min &&
           r.gap <= filters.gap_max &&
           r.hull >= 0 &&
           r.hull <= filters.max_hull &&
@@ -155,4 +157,44 @@ export function population(
       }
     }),
   }
+}
+
+// Compute examples from the unscreened linked catalog. Ties retain the
+// lexicographic source order. Each composition contributes at most one row.
+export function spreadExamples(
+  data: FamilyCatalog,
+  limit: number,
+  threshold: number,
+  bin: number,
+) {
+  const result: {
+    key: string
+    low: number
+    high: number
+    spread: number
+    count: number
+  }[] = []
+  const c = data.columns
+  for (const [j, key] of data.keys.entries()) {
+    const elements = (key.match(/[A-Z]/g) ?? []).length
+    if (bin >= 0 && Math.min(5, elements) !== bin + 1) continue
+    const start = data.offsets[j]
+    const base = c.formation[start]
+    if (base == null) continue
+    let low = Infinity,
+      high = -Infinity,
+      count = 0
+    for (let i = start; i < data.offsets[j + 1]; i++) {
+      const energy = c.formation[i],
+        gap = c.gap[i]
+      if (energy == null || 1000 * (energy - base) > limit + 1e-9) break
+      if (gap == null) continue
+      low = Math.min(low, gap)
+      high = Math.max(high, gap)
+      count++
+    }
+    if (count >= 2 && high - low + 1e-12 >= threshold)
+      result.push({ key, low, high, spread: high - low, count })
+  }
+  return result.sort((a, b) => b.spread - a.spread)
 }

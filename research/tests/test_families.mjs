@@ -5,6 +5,7 @@ import {
   comparePhases,
   fromIndex,
   population,
+  spreadExamples,
 } from '../../apps/web/src/app/dashboard/research/families.ts'
 
 const load = (k) =>
@@ -123,3 +124,45 @@ for (const [scope, compared, positive, changed, sameGroup] of [
       for (const r of population(study, scope, bin, cutoff).series)
         assert(r.changed <= r.positive && r.positive <= r.compared)
 }
+
+for (const group of [null, 5, 6])
+  assert.equal(
+    comparePhases([{ ...first, sg: 5 }], 50, { ...bounds, space_group: group })
+      .matches,
+    group === 6 ? 0 : 1,
+  )
+for (const bin of [-1, ...study.bins.keys()]) {
+  for (const threshold of study.spreads) {
+    for (const counts of population(study, 'linked', bin, threshold).series) {
+      const ranked = spreadExamples(catalog, counts.window, threshold, bin)
+      assert.equal(ranked.length, counts.changed)
+      assert.equal(new Set(ranked.map((r) => r.key)).size, counts.changed)
+      assert(
+        ranked.every(
+          (r, i) => r.count >= 2 && (!i || ranked[i - 1].spread >= r.spread),
+        ),
+      )
+      for (const r of ranked.slice(0, 2)) {
+        const ref = comparePhases(
+          alternatives(catalog, r.key),
+          counts.window,
+          bounds,
+        )
+        assert.equal(ref.observed, r.count)
+        assert.equal(ref.spread, r.spread)
+      }
+    }
+  }
+}
+
+// A missing gap can anchor the formation minimum. A missing energy
+// cannot qualify a gap, even if it would be the largest in the group.
+const incomplete = {
+  keys: ['X1'],
+  offsets: [0, 4],
+  columns: { formation: [-2, -1.975, -1.95, null], gap: [null, 1, 2, 5] },
+}
+assert.deepEqual(spreadExamples(incomplete, 25, 0.5, -1), [])
+assert.deepEqual(spreadExamples(incomplete, 50, 0.5, -1), [
+  { key: 'X1', count: 2, low: 1, high: 2, spread: 1 },
+])

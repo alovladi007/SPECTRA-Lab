@@ -36,7 +36,7 @@ The [checkpoint upload](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/
 
 ## December 20 Studio update
 
-The [research source](https://github.com/alovladi007/SPECTRA-Lab/commit/dec2781a9a0df1363feb7d560b2aa2039e80af6d) includes the fixed-composition PBE comparisons, the simulated overlay study, coating sensitivity checks and the inspection and literature reviews. The portable Studio has 49 independently decoded data blocks. The authenticated dashboard can also query the entire restored SQLite index. See the [research guide](../research/README.md) for data coverage, simulation assumptions and reproduction commands.
+The [research source](https://github.com/alovladi007/SPECTRA-Lab/commit/e1283abe7c0f7c74c6d15c6208c453f45c488d0b) includes space-group filtering, ranked fixed-composition PBE comparisons, the simulated overlay study and its worst-case replay, coating sensitivity checks and the inspection and literature reviews. The portable Studio has 49 independently decoded data blocks. Use the column arrows on narrow displays or focus a wide table and use the keyboard. The authenticated dashboard can also query the entire restored SQLite index. See the [research guide](../research/README.md) for data coverage, simulation assumptions and reproduction commands.
 
 To keep an older standalone file while installing the new one, restore into a different output directory. The command refuses to overwrite a file with different contents.
 
