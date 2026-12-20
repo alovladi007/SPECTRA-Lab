@@ -1,0 +1,175 @@
+{
+  "database_sha256": "9f5162b5b425baccf3685c5f4b9fe907509a5bd7df60ab3d89cccf289bc55f2c",
+  "individual": {
+    "test": {
+      "baseline_correct": 526124,
+      "counts": {
+        "gap_order": {
+          "no": 0,
+          "unknown": 0,
+          "yes": 194314
+        },
+        "hull_limit": {
+          "no": 147517,
+          "unknown": 0,
+          "yes": 46857
+        },
+        "joint_screen": {
+          "no": 184293,
+          "unknown": 0,
+          "yes": 9338
+        }
+      },
+      "prompt_sha256": "bd5f73279e659908285a30218a481a8698a75e8e014127288abd550317768d6d",
+      "split": "test",
+      "verified": 582319
+    },
+    "train": {
+      "baseline_correct": 4174677,
+      "counts": {
+        "gap_order": {
+          "no": 0,
+          "unknown": 0,
+          "yes": 1537673
+        },
+        "hull_limit": {
+          "no": 1174408,
+          "unknown": 0,
+          "yes": 363357
+        },
+        "joint_screen": {
+          "no": 1462596,
+          "unknown": 0,
+          "yes": 75095
+        }
+      },
+      "prompt_sha256": "968b8660c4481a93c60a76ead8776009aec08a5112b19c1ca561fa0999da1627",
+      "split": "train",
+      "verified": 4613129
+    },
+    "validation": {
+      "baseline_correct": 526620,
+      "counts": {
+        "gap_order": {
+          "no": 0,
+          "unknown": 0,
+          "yes": 193721
+        },
+        "hull_limit": {
+          "no": 147125,
+          "unknown": 0,
+          "yes": 46593
+        },
+        "joint_screen": {
+          "no": 185774,
+          "unknown": 0,
+          "yes": 9253
+        }
+      },
+      "prompt_sha256": "eaf81fe887afb0df06376b5e05668625050a1db9e6ee2f9ffb9052e33a4bdfe9",
+      "split": "validation",
+      "verified": 582466
+    }
+  },
+  "paired": {
+    "test": {
+      "complete": 120543,
+      "correct": 702861,
+      "errors": {
+        "wrong_decision": 170616
+      },
+      "fields": {
+        "direct gap": {
+          "correct": 256745,
+          "n": 285801
+        },
+        "energy above hull": {
+          "correct": 221478,
+          "n": 322923
+        },
+        "formation energy": {
+          "correct": 179651,
+          "n": 218889
+        },
+        "fundamental gap": {
+          "correct": 44987,
+          "n": 45864
+        }
+      },
+      "groups": 291159,
+      "masked_correct": 291159,
+      "method": "raw digits without conversion",
+      "n": 873477,
+      "prompt_sha256": "8ad6c01af6a1d75aef1387700a1bc0db3e8e5cbe6c568a10ea1ca89cc3e41f09",
+      "reversed_correct": 120543,
+      "split": "test",
+      "verified": 873477
+    },
+    "train": {
+      "complete": 953591,
+      "correct": 5566719,
+      "errors": {
+        "wrong_decision": 1352973
+      },
+      "fields": {
+        "direct gap": {
+          "correct": 2034733,
+          "n": 2265213
+        },
+        "energy above hull": {
+          "correct": 1753736,
+          "n": 2557443
+        },
+        "formation energy": {
+          "correct": 1421368,
+          "n": 1732989
+        },
+        "fundamental gap": {
+          "correct": 356882,
+          "n": 364047
+        }
+      },
+      "groups": 2306564,
+      "masked_correct": 2306564,
+      "method": "raw digits without conversion",
+      "n": 6919692,
+      "prompt_sha256": "8c0a6ed55d52aedf8806ea5295c84cd95223c831320d56b77b8cd42b6fc8f373",
+      "reversed_correct": 953591,
+      "split": "train",
+      "verified": 6919692
+    },
+    "validation": {
+      "complete": 120058,
+      "correct": 702524,
+      "errors": {
+        "wrong_decision": 171175
+      },
+      "fields": {
+        "direct gap": {
+          "correct": 257067,
+          "n": 286551
+        },
+        "energy above hull": {
+          "correct": 221709,
+          "n": 323154
+        },
+        "formation energy": {
+          "correct": 179319,
+          "n": 218676
+        },
+        "fundamental gap": {
+          "correct": 44429,
+          "n": 45318
+        }
+      },
+      "groups": 291233,
+      "masked_correct": 291233,
+      "method": "raw digits without conversion",
+      "n": 873699,
+      "prompt_sha256": "6b6b222ad964d3b12d98be332d86bf7d81c12aeff81523065d4dbc4f5d2e51c9",
+      "reversed_correct": 120058,
+      "split": "validation",
+      "verified": 873699
+    }
+  }
+}

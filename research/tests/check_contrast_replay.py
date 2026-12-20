@@ -14,6 +14,7 @@ from pathlib import Path
 
 from research.alexandria import digest
 from research.compare_units import evaluate
+from research.evidence_checks import reconcile, match
 from research.restore_assets import MANIFEST
 from research.sources import ATLAS
 from services.analysis.app.ml.rlhf.contrast import Contrasts
@@ -36,25 +37,6 @@ class Progress:
         return result
 
 
-def reconcile(result, release):
-    split = result["split"]
-    partition = release["partitions"][split]
-    groups = partition["groups"]
-    if (
-        result["groups"] != groups
-        or result["n"] != partition["examples"]
-        or result["verified"] != 3 * groups
-        or result["masked_correct"] != groups
-        or result["complete"] != result["reversed_correct"]
-        or result["correct"] + sum(result["errors"].values()) != result["n"]
-        or {task: row["n"] for task, row in result["fields"].items()}
-        != {k: 3 * v for k, v in partition["properties"].items()}
-    ):
-        raise ValueError(f"Incomplete comparison coverage in {split}")
-    if split == "test" and result != release["control"]:
-        raise ValueError("Test prompt order or grading differs from the release")
-
-
 def run(database, index, splits):
     release = json.loads((ATLAS / "contrast.json").read_bytes())
     inventory = json.loads(MANIFEST.read_bytes())
@@ -72,6 +54,7 @@ def run(database, index, splits):
         with closing(Contrasts(database, index, split, verified=True)) as rows:
             result = evaluate(Progress(rows))
         reconcile(result, release)
+        match("paired", result)
         print(json.dumps(result, sort_keys=True), flush=True)
 
 

@@ -7,7 +7,7 @@ import pytest
 
 from research.sources import ATLAS
 from research.tests.check_individual_replay import read
-from research.tests.check_contrast_replay import reconcile
+from research.evidence_checks import REFERENCE, check_results, match, reconcile
 from services.analysis.app.ml.rlhf.atlas_pairs import example, task_for
 
 
@@ -53,3 +53,29 @@ def test_test_signature_and_counts():
     incorrect["fields"]["energy above hull"]["n"] -= 1
     with pytest.raises(ValueError, match="coverage"):
         reconcile(incorrect, release)
+
+
+def test_all_prompt_signatures_and_control_totals():
+    data = json.loads(REFERENCE.read_bytes())
+    one = json.loads((ATLAS / "instructions.json").read_bytes())
+    paired = json.loads((ATLAS / "contrast.json").read_bytes())
+    check_results(data, one, paired)
+    for kind in ("individual", "paired"):
+        for result in data[kind].values():
+            match(kind, result)
+            with pytest.raises(ValueError, match="Different"):
+                match(kind, dict(result, prompt_sha256="f" * 64))
+    assert sum(r["verified"] for r in data["individual"].values()) == 5777914
+    assert sum(r["verified"] for r in data["paired"].values()) == 8666868
+    for key in ("verified", "baseline_correct"):
+        broken = deepcopy(data)
+        broken["individual"]["train"][key] -= 1
+        with pytest.raises(ValueError, match="individual"):
+            check_results(broken, one, paired)
+    duplicate = deepcopy(data)
+    duplicate["paired"]["train"]["prompt_sha256"] = data["individual"]["test"]["prompt_sha256"]
+    with pytest.raises(ValueError, match="fingerprint"):
+        check_results(duplicate, one, paired)
+    del data["paired"]["validation"]
+    with pytest.raises(ValueError, match="Incomplete"):
+        check_results(data, one, paired)

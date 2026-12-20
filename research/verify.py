@@ -18,6 +18,7 @@ from research.sources import ATLAS
 from research.asset_checks import check_release
 from research.pbe_projections import verify as verify_projections
 from research.screening_cohort import check as check_screening
+from research.evidence_checks import verify as verify_evidence
 from research.experimental_checks import check_sem, check_patterns, check_sky
 
 HOME = Path(__file__).resolve().parent
@@ -126,6 +127,7 @@ def verify(dbfile=None):
     )
     instructions = data("instructions")
     contrast = data("contrast")
+    verify_evidence(instructions, contrast)
     for release in [instructions, contrast]:
         check(
             release["database_sha256"] == manifest["database_sha256"], "Question evidence release"
