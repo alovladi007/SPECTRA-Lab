@@ -241,6 +241,27 @@ python -m research.replay_screen SPECTRA-screen.json --db data-local/pbe/alexand
 
 Use the last command for a mounted page. It checks the SQLite file against the pinned release before using a read-only connection. Bundled exports use the local atlas, check the source manifest identifier and recompute the filter audit. Both paths check ordered records, pagination and continuation. This tests reproducibility under the supplied filters. It cannot authenticate the author or prove that the filters, attribution or local source files have never changed.
 
+### Check how a single slider step affects the results
+
+In **Crystal screen**, open **How sensitive is this screen to the cutoffs?** and select **Compare one-step changes**. Each row moves one slider up or down by one allowed tick. The gap limits move by 0.05 eV, the direct margin by 5 meV and the maximum hull by 5 meV/atom. A step outside the allowed range or across the other gap bound is skipped. The on-hull collection keeps its fixed zero hull limit. Geometry, search, element and space group stay fixed.
+
+**Export sensitivity** saves the complete baseline selection, the changed counts and the sorted Alexandria IDs of the calculations that pass every check. Verify the JSON with `python -m research.replay_screen SPECTRA-screen-sensitivity.json`. Each distinct composition counted in the intersection must have at least one individual calculation that passed all settings. Different polymorphs passing different checks do not qualify. The union includes the baseline and each single-step screen. It excludes candidates that require relaxing two cutoffs at once.
+
+For **Full PBE database**, use the exported page and a local release copy. The command below checks the release SHA-256 and the page, then streams candidate rows in composition order. The local report contains counts and source hashes. It omits individual IDs. Use a fresh filename for the first command.
+
+```bash
+python -m research.screen_sensitivity SPECTRA-screen.json data-local/pbe/alexandria.sqlite > sensitivity.json
+python -m research.screen_sensitivity SPECTRA-screen.json data-local/pbe/alexandria.sqlite --verify sensitivity.json
+```
+
+| Default screen | Single-step changes | Baseline calculations | Pass all | Pass at least one | Compositions passing all |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Close pairs | 8 | 537 | 494 | 580 | 484 |
+| On-hull | 6 | 22,435 | 21,059 | 23,848 | 21,051 |
+| Full PBE | 8 | 115,590 | 103,139 | 127,956 | 82,562 |
+
+The default full screen uses 0.5–3 eV, a 50 meV direct margin and a 50 meV/atom hull ceiling. Lowering the hull ceiling to 45 meV/atom removes 5,312 calculations. Raising it to 55 adds 4,923. These numbers measure dependence on chosen cutoffs within this calculation release. They provide no experimental confidence interval or evidence of synthesizability.
+
 ### Reproduce the entire authenticated selection locally
 
 Select **Full PBE database** in Crystal screen and use **Export page** on any nonempty page. Keep that original JSON. If you also have the restored SQLite release, the following commands expand the page locally and verify the result. Supply a new directory on the first invocation. No service credentials are needed to read your local copy.

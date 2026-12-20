@@ -6,6 +6,7 @@ from unittest import TestCase
 
 from research.replay_screen import MOUNTED, UNITS
 from research.screen_cohort import run
+from research.screen_sensitivity import run as analyze
 
 EXPECTED = "663a5e2a7e58d07d2f303338c55610814660a6adaab34ca3b3c8ce8a72d7b2b6"
 
@@ -32,6 +33,21 @@ def check(client, root, database, work):
         rows=result["rows"],
     )
     page.write_text(json.dumps(data), encoding="utf-8")
+    analysis = analyze(page, database)["sensitivity"]
+    assert analysis["baseline"] == dict(calculations=115590, compositions=92208)
+    assert analysis["always"] == dict(calculations=103139, compositions=82562)
+    assert analysis["any"] == dict(calculations=127956, compositions=101720)
+    assert [(c["calculations"], c["compositions"]) for c in analysis["changes"]] == [
+        (117748, 93967),
+        (113518, 90527),
+        (113396, 90548),
+        (117774, 93867),
+        (112170, 89714),
+        (118691, 94437),
+        (110278, 87996),
+        (120513, 96122),
+    ]
+    print("Reproduced all eight one-step variations and their intersection and union")
     out = work / "full"
     report = run(page, database, out)
     assert report["sha256"] == EXPECTED

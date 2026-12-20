@@ -114,6 +114,12 @@ def replay_portable(data, f):
     apply(
         "space_group", "Space group", lambda r: not f["space_group"] or r["sg"] == f["space_group"]
     )
+    if "sensitivity" in data:
+        from research.screen_sensitivity import bundled
+
+        require(data["scope"] == "cohort", "Sensitivity requires the complete bundled screen")
+        expected_sensitivity = bundled(rows, f, not pairs)
+        require(equal(data["sensitivity"], expected_sensitivity), "Slider sensitivity differs")
     apply(
         "gap",
         "All three band gaps" if pairs else "PBE gap",
@@ -165,7 +171,10 @@ MOUNTED_ROWS = """SELECT m.id, m.formula, m.composition, m.system, m.sg, m.gap, 
 def replay_mounted(data, f, db):
     require(data["scope"] == "page" and data["offset"] <= 10000, "Invalid mounted page")
     require(data["query"] == "" and data["geometryFilter"] is None, "Unsupported mounted filter")
-    require("manifest" not in data and "audit" not in data, "Unexpected portable metadata")
+    require(
+        "manifest" not in data and "audit" not in data and "sensitivity" not in data,
+        "Unexpected portable metadata",
+    )
     require(
         f["element"] is None or re.fullmatch("[A-Z][a-z]?", f["element"]),
         "Invalid mounted element",

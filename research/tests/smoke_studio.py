@@ -366,9 +366,18 @@ def exercise(browser, url, user=None, tokens=None):
     assert len(cohort["rows"]) == cohort["audit"]["matches"] == 537
     assert cohort["rows"][:30] == initial["rows"] and initial["more"]
     assert sum(s["excluded"] for s in cohort["audit"]["stages"]) == 4646 - 537
+    details = studio.get_by_text("How sensitive is this screen to the cutoffs?", exact=True)
+    details.click()
+    studio.get_by_role("button", name="Compare one-step changes").click()
+    study = json.loads(download("Export sensitivity"))
+    assert study.pop("sensitivity")["always"] == dict(calculations=494, compositions=484)
+    assert study == cohort
+    assert json.loads(download("Export page")) == initial
+    details.click()
     group = initial["rows"][0]["sg"]
     space_group = studio.get_by_role("combobox", name="Space group number", exact=True)
     space_group.select_option(str(group))
+    assert not studio.get_by_role("button", name="Export sensitivity", include_hidden=True).count()
     subset = json.loads(download("Export page"))
     assert subset["filters"]["space_group"] == group and subset["rows"]
     assert all(row["sg"] == group for row in subset["rows"])

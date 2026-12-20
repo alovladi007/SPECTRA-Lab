@@ -193,7 +193,22 @@ def browse(origin, executable, token, errors):
             studio.locator("h2").wait_for()
             click("Crystal screen")
             studio.get_by_text("Full index mounted", exact=True).wait_for()
-            studio.get_by_role("combobox", name="Collection", exact=True).select_option("2")
+            from research.replay_screen import replay
+
+            collection = studio.get_by_role("combobox", name="Collection", exact=True)
+            details = studio.get_by_text("How sensitive is this screen to the cutoffs?", exact=True)
+            for mode, n, common in (("0", 537, 494), ("1", 22435, 21059)):
+                collection.select_option(mode)
+                details.click()
+                click("Compare one-step changes")
+                analysis = export("Export sensitivity")
+                assert replay(analysis) == n
+                assert len(analysis["sensitivity"]["commonIds"]) == common
+                assert export("Export page")["rows"] == analysis["rows"][:30]
+                details.click()
+                del analysis
+            collection.select_option("2")
+            assert not details.count()
             click("Search all 5,777,914")
             screen = export("Export page")
             assert len(screen["rows"]) == 30 and "manifest" not in screen

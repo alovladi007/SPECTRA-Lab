@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import {
   split,
+  screenSensitivity,
   screenCollection,
 } from '../../apps/web/src/app/dashboard/research/crystalSelection.ts'
 const read = (name) =>
@@ -136,4 +137,59 @@ console.log(
   'pairs and',
   records.length,
   'on-hull records, plus boundary cases',
+)
+
+for (const [source, f, n, both, either] of [
+  [pairs, defaults, 8, [494, 484], [580, 568]],
+  [portable, { ...defaults, max_hull: 0 }, 6, [21059, 21051], [23848, 23837]],
+]) {
+  const result = screenSensitivity(source, f, '')
+  const baseline = check(source, f).rows.map((r) => r.id)
+  assert.equal(result.changes.length, n)
+  const runs = [new Set(baseline)]
+  for (const c of result.changes) {
+    const expected = check(source, { ...f, [c.field]: c.value })
+    const ids = new Set(expected.rows.map((r) => r.id))
+    runs.push(ids)
+    assert.equal(ids.size, c.calculations)
+    assert.equal(expected.audit.compositions, c.compositions)
+    assert.equal(c.gained, [...ids].filter((id) => !runs[0].has(id)).length)
+    assert.equal(c.lost, baseline.filter((id) => !ids.has(id)).length)
+  }
+  assert.deepEqual(
+    result.commonIds,
+    baseline.filter((id) => runs.every((r) => r.has(id))).sort(),
+  )
+  assert.deepEqual(result.always, {
+    calculations: both[0],
+    compositions: both[1],
+  })
+  assert.deepEqual(result.any, {
+    calculations: either[0],
+    compositions: either[1],
+  })
+}
+const collapsed = {
+  ...defaults,
+  gap_min: 1,
+  gap_max: 1,
+  direct_margin: 0,
+  max_hull: 0,
+}
+assert.deepEqual(
+  screenSensitivity(portable, collapsed, 'missing-record').changes.map(
+    (c) => c.value,
+  ),
+  [0.95, 1.05, 0.005],
+)
+assert.throws(
+  () => screenSensitivity(pairs, { ...defaults, gap_max: 1.03 }, ''),
+  RangeError,
+)
+assert.equal(
+  screenSensitivity(all, defaults, '  JVASP-1996 ').any.calculations,
+  0,
+)
+console.log(
+  'Verified one-step changes, core IDs, union, ties, fixed search and slider limits',
 )

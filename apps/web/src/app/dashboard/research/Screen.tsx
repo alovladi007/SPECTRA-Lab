@@ -1,5 +1,12 @@
 import React, { useState, useMemo } from 'react'
-import { screenCollection, split, spread } from './crystalSelection'
+import {
+  screenCollection,
+  screenSensitivity,
+  type Sensitivity,
+  split,
+  spread,
+} from './crystalSelection'
+import { ScreenSensitivity } from './ScreenSensitivity'
 import { StudyTable } from './StudyViewport'
 import { FamilyDetails, FamilyPopulation } from './FamilyComparison'
 import type { FamilyCatalog, FamilyStudy } from './families'
@@ -106,7 +113,9 @@ export function Screen({
     }),
     [gapMin, gapMax, mode, hull, group, direct, el],
   )
+  const [sensitivity, compare] = useState<Sensitivity | null>(null)
   const reset = () => {
+    compare(null)
     select(0)
     page(0)
     setRemote(null)
@@ -116,28 +125,32 @@ export function Screen({
     () => (mode === 1 ? portable.map(split) : []),
     [mode, portable],
   )
-  const local = useMemo(
+  const source = useMemo(
     () =>
-      mode === 2
-        ? null
-        : screenCollection(
-            mode === 0
-              ? { kind: 'pairs', links, geometry, grade }
-              : { kind: 'portable', records },
-            filters,
-            q,
-          ),
-    [mode, links, geometry, grade, records, filters, q],
+      mode === 0
+        ? { kind: 'pairs' as const, links, geometry, grade }
+        : mode === 1
+          ? { kind: 'portable' as const, records }
+          : null,
+    [mode, links, geometry, grade, records],
+  )
+  const local = useMemo(
+    () => source && screenCollection(source, filters, q),
+    [source, filters, q],
   )
   const results = local?.rows ?? remote?.rows ?? []
   const rows =
     mode === 2 ? results : results.slice(pg * pageSize, (pg + 1) * pageSize)
   const active = rows[pick]
-  function exportScreen(complete: boolean) {
+  function exportScreen(complete: boolean, analysis?: Sensitivity) {
     if (complete && !local) return
     const items = complete ? results : rows
     save(
-      complete ? 'SPECTRA-screen-cohort.json' : 'SPECTRA-screen.json',
+      analysis
+        ? 'SPECTRA-screen-sensitivity.json'
+        : complete
+          ? 'SPECTRA-screen-cohort.json'
+          : 'SPECTRA-screen.json',
       JSON.stringify({
         credit,
         source: methods[mode],
@@ -160,6 +173,7 @@ export function Screen({
             ? remote?.more
             : (pg + 1) * pageSize < results.length,
         audit: local?.audit,
+        sensitivity: analysis,
         rows: items.map((r) => (mode === 0 ? { ...r, ...geometry[r.id] } : r)),
       }),
       'application/json',
@@ -408,6 +422,30 @@ export function Screen({
             </p>
           </details>
         )}
+        {source && (
+          <details>
+            <summary>How sensitive is this screen to the cutoffs?</summary>
+            {sensitivity ? (
+              <ScreenSensitivity
+                report={sensitivity}
+                download={() => exportScreen(true, sensitivity)}
+              />
+            ) : (
+              <>
+                <p>
+                  Test each available slider one step above and below its
+                  current value without changing your selection.
+                </p>
+                <button
+                  className="sp-action"
+                  onClick={() => compare(screenSensitivity(source, filters, q))}
+                >
+                  Compare one-step changes
+                </button>
+              </>
+            )}
+          </details>
+        )}
         {mode === 2 && remote && (
           <p className="sp-note">
             Export page saves the current server response only.{' '}
@@ -437,6 +475,11 @@ export function Screen({
               Add <code>--verify</code> to check the CSV and receipt again. Keep
               the original JSON for verification.
             </p>
+            <p>To test one-step slider changes across the full index, run</p>
+            <code>
+              python -m research.screen_sensitivity SPECTRA-screen.json
+              data-local/pbe/alexandria.sqlite
+            </code>
           </details>
         )}
         {error && <p role="alert">{error}</p>}

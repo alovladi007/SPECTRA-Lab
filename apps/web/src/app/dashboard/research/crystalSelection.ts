@@ -130,3 +130,86 @@ export function screenCollection(
     },
   }
 }
+
+const ticks = [
+  ['gap_min', 50],
+  ['gap_max', 50],
+  ['direct_margin', 5],
+  ['max_hull', 5],
+] as const
+
+// Reuse the actual selector on the whole collection, including rows outside
+// the current screen. A relaxed bound can admit a previously excluded row.
+export function screenSensitivity(
+  source: Parameters<typeof screenCollection>[0],
+  filters: CrystalBounds,
+  query: string,
+) {
+  const { rows } = screenCollection(source, filters, query)
+  const ids = new Set(rows.map((r) => r.id))
+  const common = new Set(ids)
+  const union = new Map(rows.map((r) => [r.id, r.composition]))
+  const changes: {
+    field: (typeof ticks)[number][0]
+    value: number
+    calculations: number
+    compositions: number
+    gained: number
+    lost: number
+  }[] = []
+  for (const [field, step] of ticks) {
+    if (source.kind === 'portable' && field === 'max_hull') continue
+    const start = Math.round(filters[field] * 1000)
+    if (start % step !== 0 || start / 1000 !== filters[field])
+      throw new RangeError('Expected a Studio slider value')
+    for (const delta of [-step, step]) {
+      const value = (start + delta) / 1000
+      const f = { ...filters, [field]: value }
+      if (
+        f.gap_min < 0 ||
+        f.gap_max > 10 ||
+        f.gap_min > f.gap_max ||
+        f.direct_margin < 0 ||
+        f.direct_margin > 1 ||
+        f.max_hull < 0 ||
+        f.max_hull > 0.3
+      )
+        continue
+      const next = screenCollection(source, f, query)
+      const matches = new Set<string>()
+      let gained = 0
+      for (const r of next.rows) {
+        matches.add(r.id)
+        union.set(r.id, r.composition)
+        if (!ids.has(r.id)) gained++
+      }
+      for (const key of common) if (!matches.has(key)) common.delete(key)
+      changes.push({
+        field,
+        value,
+        gained,
+        lost: ids.size + gained - matches.size,
+        calculations: next.audit.matches,
+        compositions: next.audit.compositions,
+      })
+    }
+  }
+  function totals(keys: Set<string>) {
+    return {
+      calculations: keys.size,
+      compositions: new Set(Array.from(keys, (key) => union.get(key))).size,
+    }
+  }
+  return {
+    version: 1,
+    baseline: totals(ids),
+    always: totals(common),
+    any: {
+      calculations: union.size,
+      compositions: new Set(union.values()).size,
+    },
+    changes,
+    commonIds: [...common].sort(),
+  }
+}
+export type Sensitivity = ReturnType<typeof screenSensitivity>
