@@ -95,11 +95,17 @@ def exercise(router, token, work, executable, esbuild):
     assert not thread.is_alive()
     assert not errors, errors
     root = "/api/v1/research"
-    expected = {"/status", "/screen", "/atlas/family_study", "/atlas/secom_feedback",
-                "/atlas/overlay_study"}
+    expected = {
+        "/status",
+        "/screen",
+        "/atlas/family_study",
+        "/atlas/secom_feedback",
+        "/atlas/overlay_study",
+        "/atlas/screening",
+    }
     assert {root + path for path in expected} <= requests
     assert any(path.endswith("/family") for path in requests)
-    print(f"Mounted browser verified three studies via {len(requests)} API paths")
+    print(f"Mounted browser verified four studies via {len(requests)} API paths")
 
 
 def browse(origin, executable, token, errors):
@@ -109,6 +115,9 @@ def browse(origin, executable, token, errors):
             args=[
                 "--disable-gpu",
                 "--no-zygote",
+                "--disable-extensions",
+                "--disable-background-networking",
+                "--renderer-process-limit=1",
                 "--disable-dev-shm-usage",
                 "--js-flags=--max-old-space-size=122 --max-semi-space-size=2",
             ],
@@ -118,9 +127,11 @@ def browse(origin, executable, token, errors):
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.route(
                 "**/*",
-                lambda route: route.continue_()
-                if route.request.url.startswith(origin + "/")
-                else route.abort(),
+                lambda route: (
+                    route.continue_()
+                    if route.request.url.startswith(origin + "/")
+                    else route.abort()
+                ),
             )
             storage = json.dumps(json.dumps({"access_token": token}))
             page.add_init_script(
@@ -163,6 +174,19 @@ def browse(origin, executable, token, errors):
             assert selected["maximumHits"] == 38 and selected["windowMaximum"] == 46
             assert selected["missedFromDailyLimits"] == 8
             assert selected["missedWithinDailyQueues"] == 32
+            click("Models")
+            comparison = export("Export screening comparison")
+            assert len(comparison["list"]) == 2048 and comparison["overlap"] == 141
+            changed = set(comparison["view"]["matchingIds"])
+            assert len(changed) == 126
+            target = next(
+                r for r in comparison["list"] if r["id"] in changed and "(" in r["formula"]
+            )
+            studio.get_by_role("searchbox", name="Find a material").fill(target["id"])
+            click("Load screening record " + target["id"])
+            candidate = export("Export scores")
+            assert candidate["formula"] == target["composition"]
+            assert candidate["spaceGroup"] == target["sg"]
             click("Overlay")
             click("Run fixed audit")
             audit = export("Export fixed audit")
