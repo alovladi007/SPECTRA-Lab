@@ -67,6 +67,8 @@ python -m pytest -q -o addopts='' services/analysis/tests/unit research/tests
 python research/tests/smoke_studio.py SPECTRA-Studio.html --browser "$(command -v chromium)" --db data-local/pbe/alexandria.sqlite
 ```
 
+For the smaller portable build, append `--compact` to the preview command. This preserves the same data and controls. Python uses LZMA for each block and embeds the bundled MIT-licensed decoder only in this file. The default preview continues to use native gzip streams. Run `python -m research.tests.check_preview SPECTRA-Studio.html` to compare every block to the source release. Compact verification runs both Python and Node decoders. The production dashboard keeps using the authenticated service.
+
 Omit `--db` for the offline browser test alone. Omit `--browser` to use Playwright's installed Chromium. For a test with real PostgreSQL, LIMS, analysis and simulated process control, add `--stack` to the browser command. Install each service's dependencies and provide PostgreSQL tools or pgserver 0.1.4. Run as a non-root user. The reference browser environment paired Playwright 1.53 with Chromium 138. Add `--live-only` to skip the standalone test. The live test requires no existing production credentials. It checks anonymous and refresh-token rejection, reads an authenticated source record, exercises the portal and invokes pagination. Use `--record` on the verifier only when deliberately establishing a newly reviewed release. Rehashing modified files is not validation.
 
 ## Reproduce the computations

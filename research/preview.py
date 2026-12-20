@@ -3,6 +3,8 @@
 import argparse
 import base64
 import gzip
+import hashlib
+import lzma
 from html import escape
 import json
 import re
@@ -14,6 +16,7 @@ from pathlib import Path
 
 from research.sources import ATLAS
 
+CODEC = Path(__file__).parent / "vendor/lzma"
 WEB = Path(__file__).resolve().parents[1] / "apps/web"
 ENTRY = """
 import React from 'react'
@@ -33,8 +36,7 @@ async function start(){
     return packed
   })()
 
-  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const data=await new Response(stream).json()
+  const data=await unpack(bytes)
   if(key!=='portable')return data
   const [ids,formula,sg,gap,diff,formation,shard,ordinal,composition]=data
   return ids.map((id,i)=>[
@@ -43,7 +45,7 @@ async function start(){
   }
   createRoot(root).render(<Studio fetcher={fetcher} offline/>)
 }
-start().catch(e=>{root.textContent='Unable to open the offline data. Use a modern browser with gzip stream support. '+e.message})
+start().catch(e=>{root.textContent='Unable to open the offline data. Use a modern browser. '+e.message})
 """
 
 
@@ -78,7 +80,54 @@ def columns(rows):
     return list(zip(*result))
 
 
-def render(out, esbuild):
+def decoder(compact):
+    if not compact:
+        return """
+async function unpack(bytes){
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream).json()
+}
+"""
+    source = (CODEC / "lzma-d.js").read_bytes()
+    if (
+        hashlib.sha256(source).hexdigest()
+        != "a2937e4e4e7b375050ac52ac1e18b96ba25c0d1c8de971b06a1fb3f639a9994e"
+    ):
+        raise ValueError("Unexpected offline decoder")
+    return (
+        "const codec={};(function(){\n"
+        + source.decode()
+        + "\n}).call(codec);"
+        + """
+// Limit simultaneous decoder allocations when a tab requests many blocks.
+let pending=Promise.resolve()
+async function unpack(bytes){
+  const task=pending.then(()=>new Promise((resolve,reject)=>{
+    codec.LZMA.decompress(new Int8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength),
+      (value,error)=>error?reject(error):resolve(value))
+  }))
+  pending=task.then(()=>undefined,()=>undefined)
+  return JSON.parse(await task)
+}
+"""
+    )
+
+
+def pack(value, compact):
+    raw = json.dumps(value, allow_nan=False, separators=(",", ":")).encode("ascii")
+    if compact:
+        result = lzma.compress(
+            raw,
+            format=lzma.FORMAT_ALONE,
+            filters=[dict(id=lzma.FILTER_LZMA1, preset=6, dict_size=1 << 20)],
+        )
+        if lzma.decompress(result, format=lzma.FORMAT_ALONE) != raw:
+            raise ValueError("Failed compact round trip")
+        return result
+    return gzip.compress(raw, compresslevel=7, mtime=0)
+
+
+def render(out, esbuild, compact=False):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "app.js"
         subprocess.run(
@@ -91,34 +140,45 @@ def render(out, esbuild):
                 '--define:process.env.NODE_ENV="production"',
                 "--outfile=" + str(path),
             ],
-            input=ENTRY,
+            input=decoder(compact) + ENTRY,
             text=True,
             cwd=WEB,
             check=True,
         )
         css = path.with_suffix(".css").read_text()
         js = path.read_text().replace("</script", r"<\/script")
+
     def chunk(key, value):
-        packed=gzip.compress(json.dumps(value,allow_nan=False,separators=(",",":")).encode(),compresslevel=7,mtime=0)
-        encoded=base64.b64encode(packed).decode()
+        packed = pack(value, compact)
+        encoded = base64.b64encode(packed).decode()
         return f'<script type="application/octet-stream" id="atlas-{key}">{encoded}</script>'
-    data=[chunk(p.stem,json.loads(p.read_bytes())) for p in sorted(ATLAS.glob("*.json"))]
-    data.append(chunk("portable",columns(json.loads(gzip.decompress((ATLAS / "portable.json.gz").read_bytes())))))
-    encoded="\n".join(data)
+
+    data = [chunk(p.stem, json.loads(p.read_bytes())) for p in sorted(ATLAS.glob("*.json"))]
+    data.append(
+        chunk(
+            "portable",
+            columns(json.loads(gzip.decompress((ATLAS / "portable.json.gz").read_bytes()))),
+        )
+    )
+    encoded = "\n".join(data)
     licenses = {
         k: WEB / "node_modules" / k / "LICENSE"
         for k in ("react", "react-dom", "scheduler", "lucide-react")
     }
     licenses["GF180MCU"] = Path(__file__).parent / "gf180/LICENSE"
+    if compact:
+        licenses["LZMA-JS 2.3.2"] = CODEC / "LICENSE"
     notices = "".join(
         f'<h3>{key}</h3><pre style="white-space:pre-wrap">{escape(p.read_text())}</pre>'
         for key, p in licenses.items()
     )
-    if (ATLAS/"sky130.zip").exists():
-        with zipfile.ZipFile(ATLAS/"sky130.zip") as z:
-            notices+="<h3>SKY130 raw data · processed by SPECTRA</h3>"
-            for name in ("AUTHORS","LICENSE"):
-                notices+='<pre style="white-space:pre-wrap">'+escape(z.read(name).decode())+'</pre>'
+    if (ATLAS / "sky130.zip").exists():
+        with zipfile.ZipFile(ATLAS / "sky130.zip") as z:
+            notices += "<h3>SKY130 raw data · processed by SPECTRA</h3>"
+            for name in ("AUTHORS", "LICENSE"):
+                notices += (
+                    '<pre style="white-space:pre-wrap">' + escape(z.read(name).decode()) + "</pre>"
+                )
     out.write_text(
         f"""<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -130,7 +190,7 @@ def render(out, esbuild):
 {encoded}
 <script>{js}</script></body></html>"""
     )
-    print(out, out.stat().st_size, "bytes",len(data),"independent data blocks")
+    print(out, out.stat().st_size, "bytes", len(data), "independent data blocks")
 
 
 if __name__ == "__main__":
@@ -142,5 +202,10 @@ if __name__ == "__main__":
         default=shutil.which("esbuild"),
         required=not shutil.which("esbuild"),
     )
+    p.add_argument(
+        "--compact",
+        action="store_true",
+        help="Use the bundled lossless LZMA decoder for a smaller offline file",
+    )
     args = p.parse_args()
-    render(args.output, args.esbuild.resolve())
+    render(args.output, args.esbuild.resolve(), args.compact)
