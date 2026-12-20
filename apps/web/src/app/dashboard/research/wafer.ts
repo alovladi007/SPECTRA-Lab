@@ -121,7 +121,8 @@ function basis(r: Mark, radius: number, order: Order) {
   ].slice(0, width(order))
 }
 // Reorthogonalized QR on the weighted design matrix, shared by x and y.
-function solve(X: number[][], obs: Mark[], weights: number[]) {
+class CoverageError extends Error {}
+function factor(X: number[][], weights: number[]) {
   const scale = weights.map(Math.sqrt)
   const q: number[][] = []
   const R = X[0].map(() => X[0].map(() => 0))
@@ -135,11 +136,15 @@ function solve(X: number[][], obs: Mark[], weights: number[]) {
       }
     R[j][j] = Math.sqrt(dot(v, v))
     if (!(R[j][j] > R[0][0] * 1e-7))
-      throw Error(
+      throw new CoverageError(
         'Insufficient spatial coverage. Lower the degree or add sites in other wafer regions.',
       )
     q.push(v.map((t) => t / R[j][j]))
   }
+  return { scale, q, R }
+}
+function solve(X: number[][], obs: Mark[], weights: number[]) {
+  const { scale, q, R } = factor(X, weights)
   function back(k: 'dx' | 'dy') {
     const z = obs.map((r, i) => r[k] * scale[i]),
       c = q.map((v) => dot(v, z))
@@ -151,6 +156,81 @@ function solve(X: number[][], obs: Mark[], weights: number[]) {
   }
   return { x: back('dx'), y: back('dy') }
 }
+// Equal-weight geometry diagnostic, independent of all observed vectors.
+// With independent per-axis fit errors of SD sigma, the prediction SD at
+// a reserved mark z is sigma * ||R^(-T) z||. No normal equations needed.
+export function planGeometry(
+  training: Mark[],
+  reserved: Mark[],
+  radius: number,
+  order: Order,
+) {
+  if (
+    ![1, 2, 3].includes(order) ||
+    ![100, 150].includes(radius) ||
+    training.length < width(order) + 2 ||
+    training.length > 120 ||
+    !reserved.length ||
+    training.length + reserved.length > 1500
+  )
+    throw Error('Check the plan size, diameter and polynomial order.')
+  const seen = new Set<string>()
+  for (const { x, y } of [...training, ...reserved]) {
+    const key = x + ',' + y
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      Math.hypot(x, y) > radius + 1e-6 ||
+      seen.has(key)
+    )
+      throw Error('Check training and reserved positions.')
+    seen.add(key)
+  }
+  const X = training.map((r) => basis(r, radius, order))
+  const Z = reserved.map((r) => basis(r, radius, order))
+  function factors(matrix: number[][]) {
+    const { R } = factor(
+      matrix,
+      matrix.map(() => 1),
+    )
+    return Z.map((row) => {
+      const v = row.slice()
+      for (let j = 0; j < v.length; j++) {
+        for (let k = 0; k < j; k++) v[j] -= R[k][j] * v[k]
+        v[j] /= R[j][j]
+      }
+      return Math.sqrt(dot(v, v))
+    })
+  }
+  const summary = (values: number[]) => ({
+    pooled: Math.sqrt(dot(values, values) / values.length),
+    peak: Math.max(...values),
+  })
+  const full = factors(X)
+  const sites = reserved.map(({ x, y }, index) => ({
+    index,
+    x,
+    y,
+    factor: full[index],
+  }))
+  const omissions = training.map(({ x, y }, index) => {
+    let after = null
+    try {
+      after = summary(factors(X.filter((_, j) => j !== index)))
+    } catch (e) {
+      if (!(e instanceof CoverageError)) throw e
+    }
+    return { index, x, y, after }
+  })
+  return {
+    version: 1,
+    model: 'equal-weight',
+    full: summary(full),
+    sites,
+    omissions,
+  }
+}
+
 type Coeff = { x: number[]; y: number[] }
 function residual(c: Coeff, b: number[], r: Mark) {
   return { dx: r.dx - dot(c.x, b), dy: r.dy - dot(c.y, b) }

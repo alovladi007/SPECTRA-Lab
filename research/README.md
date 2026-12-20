@@ -400,6 +400,27 @@ The [later-wafer simulation study](wafer_confirmation.md) compares the three fix
 
 The [five-split follow-up](wafer_split_study.md) uses 1,024 new seed pairs in each of the same four scenarios. It compares choosing a common strategy across the five splits with selecting a separate reference winner on each split and using D-optimal throughout. The [paired results](wafer_split_study.csv) include split agreement, out-of-sample error and uncertainty calculated across wafer pairs.
 
+#### Precision of a locked sampling plan
+
+Open **How much does each fit mark affect precision?** after locking a plan. The calculation uses the fit and reserved positions only. For a fit matrix X = QR and reserved polynomial basis vector z, solve Rᵀv = z. The prediction noise factor is the Euclidean length of v. Independent errors with standard deviation σ per measured component contribute a standard deviation of σ times that factor to the corresponding prediction. The RMS factor pools the variances across reserved marks before taking a square root. A separate factorization after removing each fit mark shows which omissions would hurt that precision most. A failed coverage check has no numerical score. Every required measurement is still mandatory for confirmation.
+
+This is an equal-weight baseline even when robust fitting is enabled. It excludes correlation, spatial bias, model mismatch and noise at the reserved positions. These sources can substantially change measured residuals. **Export plan geometry** saves all reserved factors and every omission with the locked plan fingerprint. Verify the report with both files and NumPy.
+
+```bash
+python -m research.replay_wafer_geometry SPECTRA-wafer-plan.json SPECTRA-wafer-geometry.json
+node research/tests/test_plan_geometry.mjs
+OPENBLAS_NUM_THREADS=1 python -m research.check_wafer_geometry
+```
+
+The last command checks 405 simulated plans from five splits, three polynomial orders, nine budgets and three strategies on the 213-mark reference. It independently reconstructs the plans and the minimum-norm weights for 22,770 single-mark omissions. All retained spatial coverage on this grid. The table counts the lowest RMS factor among the three plans at fixed order, split and budget. Ties within 10⁻⁹ are counted separately. The split layouts overlap.
+
+| Design condition | D-optimal | Space filling | Alternating | Ties |
+| --- | ---: | ---: | ---: | ---: |
+| Complete | 118 | 7 | 10 | 0 |
+| Worst single omission per design | 113 | 7 | 15 | 0 |
+
+A low prediction noise factor does not guarantee small errors on a physical wafer. Use the reserved measurements and later wafers to evaluate the locked plan.
+
 ### Reproduce the main wafer analysis
 
 The primary **Overlay → Export analysis** report now records the design order. Studio sorts the main analysis by y then x in ascending order for site selection, fitting and numerical reductions. This matches the simulation generator. Output vectors, weights and site indices follow the uploaded row order. The fixed audit keeps its own x then y ordering. Both paths assign coordinates with either spelling of zero to the same angular sector.
