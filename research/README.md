@@ -427,6 +427,23 @@ The last command checks 405 simulated plans from five splits, three polynomial o
 
 A low prediction noise factor does not guarantee small errors on a physical wafer. Use the reserved measurements and later wafers to evaluate the locked plan.
 
+#### Check the precision calculation on independent simulated audit marks
+
+Run `node research/tests/test_wafer_precision.mjs` to repeat 24,576 ordinary cubic fits from the released study. Each design uses 36 of 213 measured marks and predicts both components at the 208 shifted noiseless locations. The test reproduces the published mean RMS, worst RMS and worst seed for every row below. It also squares each wafer's vector RMS before averaging. Squaring the published mean RMS would give a different statistic.
+
+For each measured component, a unit perturbation at one fit mark gives its influence on every prediction. With independent component errors, sum the squared influences times the corresponding variances and average across prediction locations. Include both components. For a uniform standard deviation of 0.28 nm, this reduces to twice the variance times the squared RMS prediction factor. For the edge-noise trial the component standard deviation at normalized radius r is 0.28 × (1 + 3r⁴) nm. Each row uses 4,096 seeds. The discrepancy column divides the observed minus predicted mean squared error by its Monte Carlo standard error across seeds.
+
+| Field | Plan | Predicted nm² | Observed nm² | Discrepancy in standard errors |
+| --- | --- | ---: | ---: | ---: |
+| Smooth | D-optimal | 0.036682 | 0.036979 | 1.256 |
+| Smooth | Space filling | 0.036391 | 0.036198 | −1.005 |
+| Smooth | Alternating | 0.034984 | 0.034951 | −0.160 |
+| Edge noise | D-optimal | 0.198051 | 0.199289 | 1.156 |
+| Edge noise | Space filling | 0.257700 | 0.257230 | −0.330 |
+| Edge noise | Alternating | 0.215186 | 0.214936 | −0.219 |
+
+The lowest observed mean squared error moves from alternating to D-optimal as the noise pattern changes. Studio's equal-variance diagnostic alone cannot predict that change. This comparison is limited to the simulated cubic fields and ordinary fits. Robust fitting, localized model errors and tool correlation require separate checks.
+
 ### Reproduce the main wafer analysis
 
 The primary **Overlay → Export analysis** report now records the design order. Studio sorts the main analysis by y then x in ascending order for site selection, fitting and numerical reductions. This matches the simulation generator. Output vectors, weights and site indices follow the uploaded row order. The fixed audit keeps its own x then y ordering. Both paths assign coordinates with either spelling of zero to the same angular sector.
