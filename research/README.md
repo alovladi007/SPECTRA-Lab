@@ -508,7 +508,20 @@ python -m unittest research.tests.test_sem_replay
 
 The verifier reads the embedded grayscale bitmaps, checks each original byte digest against `sem_sources.json`, and independently locates the 11 scale-bar ticks. It reconstructs the line profiles, crossing coordinates, block tracking and separate least-squares edge trends. The curvature fit is scored by leaving one line out at a time. The 499 circular shifts use the same deterministic seed as the Studio, and the test is omitted for incomplete blocks. A report with fewer than 12 complete blocks or under 80% coverage must omit the fitted model and tracks. The raw sweep contains 48 combinations and 240 trim cases including zero trim.
 
-The replay covers the four bundled Bath exposures, both contrast directions and both calibration settings. Local image exports omit the raw pixels, so the verifier rejects them. The reference widths come from the archived dose table in the atlas. The comparison checks numerical reproducibility on the same pixels. It cannot independently establish calibration accuracy, material properties or the physical cause of an observed pattern.
+The replay covers the four bundled Bath exposures, both contrast directions and both calibration settings. The reference widths come from the archived dose table in the atlas. The comparison checks numerical reproducibility on the same pixels. It cannot independently establish calibration accuracy, material properties or the physical cause of an observed pattern.
+
+#### Replay an analysis of a local grating
+
+Keep the original image. In a secure browser context, **Export SEM analysis** saves the file name, dimensions, SHA-256 of the original bytes and SHA-256 of the decoded opaque RGBA pixels. It also contains the measured profiles, coordinates and scores. The original image is excluded. Treat these measurements and file identifiers as potentially sensitive. Opening a different image supersedes pending reads and prevents a stale selection from replacing the latest analysis.
+
+Run the command with the original file and the saved report. The local decoder requires Pillow in addition to NumPy. The four bundled images use the native BMP reader and need only NumPy.
+
+```bash
+python -m research.replay_sem SPECTRA-SEM.json --image grating.png
+python -m unittest research.tests.test_sem_local
+```
+
+Use a single opaque BMP, PNG or JPEG with the same bytes as the selected file. The verifier applies EXIF orientation and checks both file and pixel digests before replaying the measurement. It stops on decoder differences, including those caused by color profiles, rounding or JPEG decoding. Use a lossless grayscale PNG or BMP for future comparisons if necessary. Reanalyze after changing an image. A report without checksums needs a new export from a secure context. Manual nm/px is a supplied input and cannot be independently certified by this check. With no manual scale, measurements remain in pixels.
 
 #### Full threshold and polarity study
 

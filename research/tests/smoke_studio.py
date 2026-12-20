@@ -727,6 +727,12 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_label("Manual scale").fill("6.5")
     local = json.loads(download("Export SEM analysis"))
     assert local["input"] == {"local": "local.bmp"} and local["pixel_nm"] == 6.5
+    proof = local["imageProof"]
+    assert proof["fileSha256"] == original["sha256"]
+    assert (proof["width"], proof["height"]) == (640, 480)
+    assert len(proof["rgbaSha256"]) == 64
+    studio.get_by_text("Verify this image locally", exact=True).click()
+    studio.get_by_text("python -m research.replay_sem", exact=False).wait_for()
     go("SKY130", "SKY130 terminal measurements")
     geometry = json.loads(download("Export geometry test"))
     assert geometry["study"]["overall"]["n"] == 452

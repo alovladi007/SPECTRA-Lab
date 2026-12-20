@@ -1,8 +1,9 @@
-"""Recompute a Studio SEM report from the four pinned Bath micrographs."""
+"""Recompute a Studio SEM report from a pinned Bath micrograph or a local source image."""
 
 import argparse
 from base64 import b64decode
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 
@@ -37,8 +38,8 @@ def sources():
     return frames, dict(atlas["curve"]), sha256(raw).hexdigest()
 
 
-def measure(image, cut, bright):
-    field = image[10:420, 10:630].astype(float)
+def measure(image, cut, bright, bottom=60):
+    field = image[10 : len(image) - bottom, 10:-10].astype(float)
     if not bright:
         field = 255 - field
     vertical = bool(np.std(field.mean(0)) > np.std(field.mean(1)))
@@ -168,16 +169,61 @@ def analyze(field, m, block, trim):
     return scores, model
 
 
-def replay(data):
-    frames, _, _ = sources()
-    source = data["input"]
+def local_image(data, path):
+    check(path is not None, "Local images require --image and the original image file")
+    check(type(data["input"]["local"]) is str, "Invalid file name")
+    proof = data.get("imageProof")
+    check(isinstance(proof, dict), "Re-export the image with checksums in a secure context")
+    with path.open("rb") as stream:
+        raw = stream.read(8 * 1024 * 1024 + 1)
+    check(len(raw) <= 8 * 1024 * 1024, "Image exceeds 8 MiB")
+    check(sha256(raw).hexdigest() == proof["fileSha256"], "Different original file")
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as exc:
+        raise ValueError("Install Pillow to check local SEM images") from exc
+    try:
+        with Image.open(BytesIO(raw), formats=("BMP", "JPEG", "PNG")) as image:
+            w, h = image.size
+            check(
+                min(w, h) >= 100 and max(w, h) <= 4096 and w * h <= 2400000,
+                "Invalid image dimensions",
+            )
+            check(getattr(image, "n_frames", 1) == 1, "Select a single-frame image")
+            decoded = ImageOps.exif_transpose(image).convert("RGBA")
+            rgba = np.asarray(decoded)
+    except Image.DecompressionBombError as exc:
+        raise ValueError("Image exceeds allowed dimensions") from exc
+    compare("image width", proof["width"], decoded.width)
+    compare("image height", proof["height"], decoded.height)
+    check(np.all(rgba[:, :, 3] == 255), "Transparent pixels")
     check(
-        "local" not in source, "Local images require their own pixel data. Use a bundled SEM image."
+        sha256(rgba.tobytes()).hexdigest() == proof["rgbaSha256"],
+        "Decoded pixels differ. Check color profiles, orientation and the image decoder.",
     )
-    check(source["dose"] in frames, "Unknown dose")
-    source, image, scale = frames[source["dose"]]
-    compare("input", data["input"], source)
-    compare("roi", data["roi"], dict(margin=10, bottom=60))
+    a = rgba[:, :, :3].astype(float)
+    return 0.2126 * a[:, :, 0] + 0.7152 * a[:, :, 1] + 0.0722 * a[:, :, 2]
+
+
+def replay(data, image_path=None):
+    source = data["input"]
+    local = "local" in source
+    if local:
+        image = local_image(data, image_path)
+        bottom = data["roi"]["bottom"]
+        check(type(bottom) is int and 0 <= bottom <= len(image) - 70, "Invalid bottom margin")
+        check(data["calibration"] == "manual", "Expected manual calibration")
+        pixel = data["pixel_nm"]
+        check(pixel is None or (numeric(pixel) and 0 < pixel <= 1e6), "Invalid manual scale")
+    else:
+        check(image_path is None, "--image is only for local measurements")
+        check("imageProof" not in data, "Unexpected local metadata")
+        frames, _, _ = sources()
+        check(source["dose"] in frames, "Unknown dose")
+        source, image, scale = frames[source["dose"]]
+        compare("input", data["input"], source)
+        bottom = 60
+    compare("roi", data["roi"], dict(margin=10, bottom=bottom))
     check(data["units"] == "pixels except pixel_nm", "Unexpected units")
     cut, bright, block, trim = (data[k] for k in ("threshold", "bright", "block", "endTrim"))
     check(
@@ -186,11 +232,13 @@ def replay(data):
     )
     check(type(bright) is bool and type(block) is int and block in BLOCKS, "Invalid tracking")
     check(type(trim) is int and trim in TRIMS, "Invalid end trim")
-    field, m = measure(image, cut, bright)
+    field, m = measure(image, cut, bright, bottom)
+    check(2 * trim < len(field) - 12, "Invalid crop")
     compare("measurement", data["measurement"], m)
-    check(data["calibration"] in ("scale ticks", "nominal pitch"), "Invalid calibration")
-    pixel = scale if data["calibration"] == "scale ticks" else 400 / m["pitch"]
-    compare("pixel scale", data["pixel_nm"], pixel)
+    if not local:
+        check(data["calibration"] in ("scale ticks", "nominal pitch"), "Invalid calibration")
+        pixel = scale if data["calibration"] == "scale ticks" else 400 / m["pitch"]
+        compare("pixel scale", data["pixel_nm"], pixel)
     tracks, model = analyze(field, m, block, trim)
     compare("tracks", data["tracks"], tracks)
     compare("model", data["model"], model)
@@ -262,14 +310,20 @@ if __name__ == "__main__":
         default=ATLAS / "sem_audit.json",
         help="Analysis or sensitivity sweep. Defaults to the checked-in sweep.",
     )
+    parser.add_argument(
+        "--image", type=Path, help="Original local BMP, PNG or JPEG from the report"
+    )
     args = parser.parse_args()
     try:
         report = json.loads(args.export.read_bytes())
         check(isinstance(report, dict), "Expected a JSON object")
         if "input" in report:
-            lines, blocks = replay(report)
+            lines, blocks = replay(report, args.image)
+            if args.image:
+                print("Verified original file and RGBA pixels. Manual scale is a supplied input.")
             print(f"Verified {lines} complete lines and {blocks} retained blocks")
         else:
+            check(args.image is None, "A sensitivity sweep uses only the archived images")
             count, trims = sweep(report)
             print(
                 f"Verified {count} SEM settings and {trims} trim cases against four source bitmaps"
