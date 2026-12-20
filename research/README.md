@@ -182,6 +182,8 @@ From the repository root with Node.js 22.18 or later, run the following command.
 node research/tests/replay_wafer.mjs data-local/overlay data-local/overlay-seeds
 ```
 
+The launcher runs the original calculation in a temporary directory. It checks the study against the release manifest, the historical engine against the published engine hash, and the driver against the original checkpoint producer hash. The two byte-exact snapshots in `research/tests/wafer_release/` are replay fixtures. Keep both unchanged. Studio continues to use the current numerical module. Existing checkpoints from the original driver can be resumed without rewriting them. The test for this command also generates a fresh 128-seed block of 3,456 fits and checks reuse after an interrupted run.
+
 The first directory holds original trial batches. The verifier compares each available batch with the release and regenerates only missing batches. It never writes the original trials or the atlas. For each missing combination of model order, robust fit and simulated field, it checkpoints paired RMS and peak errors for all 27 designs every 128 seeds in the second directory. Restart the same command to resume. Each block binds the study metadata, code hashes, fit settings, starting offset and values to a checksum. Use a new seed directory after changing the driver.
 
 The final comparison requires exact agreement on all 648 rows, including paired changes, Monte Carlo standard errors, win and tie counts, and worst seeds. The report separates rows checked from existing summaries from rows reconstructed from individual seeds. The Python checkpoint command above checks only original trial files. Run `node research/tests/test_wafer_resume.mjs` for fast cache integrity tests.
