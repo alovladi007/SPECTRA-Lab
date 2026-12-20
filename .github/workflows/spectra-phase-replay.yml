@@ -1,0 +1,91 @@
+name: Verify the SPECTRA archives and freeze phase inputs
+on:
+  push:
+    branches: [artifacts/phase-replay]
+    paths: ['.github/workflows/spectra-phase-replay.yml']
+permissions:
+  contents: write
+concurrency: spectra-phase-replay
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Read the complete pinned archive and verify the database
+        run: |
+          git clone --no-checkout --depth 1 --single-branch -b artifacts/semiconductor-discovery https://github.com/alovladi007/SPECTRA-Lab.git ../archive
+          python -u - <<'PY'
+          from research.restore_assets import source, restore, audit_parts, MANIFEST, ROOT
+          import json
+          from pathlib import Path
+          m = json.loads(MANIFEST.read_bytes())
+          fetch = source(Path('../archive').resolve(), 'ca1532bb255cd50f65099195ede3cdc716d0eb11', True)
+          restore(m, ROOT / 'data-local', 'database', fetch)
+          audit_parts(m, 'all', fetch)
+          PY
+      - name: Build and verify the offline Studio
+        run: |
+          python -m pip install numpy==2.3.5 playwright==1.53.0
+          npm install --prefix "$RUNNER_TEMP/build" --ignore-scripts --no-audit --no-fund react@19.2.8 react-dom@19.2.8 lucide-react@1.28.0 esbuild@0.25.12
+          ln -s "$RUNNER_TEMP/build/node_modules" apps/web/node_modules
+          mkdir -p research/phase_inputs
+          python -m research.preview SPECTRA-Phase-Study.html --esbuild apps/web/node_modules/.bin/esbuild
+          python -m research.tests.check_preview SPECTRA-Phase-Study.html
+      - name: Export original study selections and reconstruct training records
+        run: |
+          python -u - <<'PY'
+          from pathlib import Path
+          import json, shutil
+          from playwright.sync_api import sync_playwright
+          from research.replay_phase_risk import expand, replay
+          from research.replay_phase_triage import replay as verify
+          from research.phase_triage import INPUTS
+          folder = Path('research/phase_inputs')
+          db = Path('data-local/pbe/alexandria.sqlite').resolve()
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
+              page = browser.new_page()
+              page.set_default_timeout(90000)
+              page.goto(Path('SPECTRA-Phase-Study.html').resolve().as_uri())
+              def click(label):
+                  page.get_by_role("button", name=label, exact=True).click()
+              def export(label, filename):
+                  with page.expect_download() as pending:
+                      click(label)
+                  path = folder / filename
+                  pending.value.save_as(path)
+                  return json.loads(path.read_bytes())
+              click("Phase sensitivity")
+              mixed = replay(export("Export phase study", "default.json"))
+              click("All pass (2+)")
+              agree = replay(export("Export phase study", "agree.json"))
+              click("Conflict prediction")
+              print(verify(export("Export conflict review", "model.json")))
+              browser.close()
+          for packet, kind, name in [(mixed, 'mixed', 'phase-evidence.csv'), (agree, 'agree', 'phase-agree.csv')]:
+              result = expand(packet, db, folder / name)
+              print(result)
+              assert result["sha256"] == INPUTS[kind]
+          PY
+          python -m research.phase_transfer_rows data-local/pbe/alexandria.sqlite > research/phase_inputs/last-gates.json
+          python -m research.phase_triage research/phase_inputs/phase-agree.csv research/phase_inputs/phase-evidence.csv --output "$RUNNER_TEMP/triage.json"
+          cmp "$RUNNER_TEMP/triage.json" services/analysis/app/research/atlas/phase_triage.json
+      - name: Publish only the verified data and offline build
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          (cd research/phase_inputs && sha256sum *.csv *.json > SHA256SUMS)
+          git add -f -- research/phase_inputs SPECTRA-Phase-Study.html
+          git ls-files --stage -- research/phase_inputs SPECTRA-Phase-Study.html > phase-objects.txt
+          git add phase-objects.txt
+          git diff --cached --quiet || git commit -m 'Archive verified phase training data, review packets and offline Study'
+          git push origin HEAD:refs/heads/artifacts/phase-replay
+      - name: Exercise all phase downloads
+        run: python -m research.tests.check_phase_browser "$(command -v google-chrome)" SPECTRA-Phase-Study.html --database data-local/pbe/alexandria.sqlite
