@@ -528,6 +528,21 @@ def exercise(browser, url, user=None, tokens=None):
     result = json.loads(download("Export analysis"))
     assert len(result["analysis"]["selection"]) == 36
     assert result["analysis"]["strategy"] == "information"
+    studio.get_by_role("button", name="Run fixed audit", exact=True).click()
+    audit = json.loads(download("Export fixed audit"))
+    assert audit["source"] == "Imported CSV" and audit["rows"] == result["rows"]
+    reserved = {r["index"] for r in audit["audit"]}
+    assert len(reserved) == 42 and len(audit["results"]) == 27
+    for fit in audit["results"]:
+        assert reserved.isdisjoint(fit["selection"])
+        assert {r["index"] for r in fit["residuals"]} == reserved
+    studio.get_by_role("combobox", name="Audit split", exact=True).select_option("317")
+    studio.get_by_role("combobox", name="Audit metric", exact=True).select_option("p95")
+    studio.get_by_role("button", name="Inspect audit at 60 marks").click()
+    other_audit = json.loads(download("Export fixed audit"))
+    assert other_audit["audit"] != audit["audit"] and other_audit["selectedBudget"] == 60
+    assert other_audit["metric"] == "p95" and other_audit["seed"] == 317
+    assert json.loads(download("Export analysis"))["analysis"] == result["analysis"]
     studio.get_by_label("Site selection").select_option("coverage")
     panel = json.loads(download("Export analysis"))
     assert panel["analysis"]["strategy"] == "coverage"

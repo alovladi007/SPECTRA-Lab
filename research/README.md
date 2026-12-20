@@ -193,6 +193,14 @@ Choose **Compare gaps within the same space group** to rank each linked composit
 
 At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of at least 0.5 eV (3.85%). That includes 3,035 where the spread occurs within one space group. For the subset linked to JARVIS, 956 of 2,465 meet the same threshold (38.78%). This comparison is sensitive to the original selection criteria. Requiring at least one gap of 0.1 eV or more changes the denominators to 73,923 and 2,429. The corresponding fractions are 24.23% and 39.36%. Neither fraction estimates experimental reproducibility.
 
+### Fixed audit on a measured wafer
+
+In **Overlay**, choose **Run fixed audit** to compare all three sampling plans and every feasible study budget on the same measured marks. The ordinary unsampled RMS changes its test set as the budget changes. The fixed audit reserves approximately one fifth of the marks in each of six angular sectors before any plan selects sites. It orders sites by x and then y, shuffles within each sector using the chosen seed and reserves at least one mark per sector. The pool stays in coordinate order to resolve design ties consistently under CSV row permutations. All fits exclude the reserved marks.
+
+The error table uses the measured vector minus the prediction at each reserved site. The signed means show directional bias. The sector with the largest RMS can have few sites, so examine its count. The five splits can overlap and share measurement noise. Confirm a selected plan on later wafers. The separate fixed audit JSON contains the current wafer, indices, coefficients, every reserved residual and sector summaries. Local measurements stay out of the simulated study export.
+
+Run `node research/tests/test_wafer_audit.mjs` for the independent polynomial, holdout isolation, CSV permutation, geometry and budget checks.
+
 ### Overlay sampling study
 
 Use **How many marks meet an error target?** to compare the nine simulated budgets. Choose the metric above the plot, then set an inclusive limit in nm. The first crossing can be temporary. For example, with quadratic vector Huber fits and local excursions, space filling first reaches a mean RMS of at most 0.84 nm at 48 marks but exceeds it at 120. No tested budget sustains that target through all larger counts. Requiring every simulated field takes the maximum of the four scenario summaries at each budget, without pooling their distributions. Select a count to inspect the simulation. Only the separate **Use** buttons change sampling on the current wafer. The JSON records the target, metric, scenario indices, limiting field and results at each budget. A missing crossing is null.
