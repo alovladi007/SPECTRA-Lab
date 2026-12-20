@@ -17,14 +17,32 @@ import subprocess
 
 from research.preview import ATLAS, CODEC, columns
 
+RELEASE = Path(__file__).resolve().parents[1] / "release.json"
 
-def check(path):
+
+def release_inputs(files):
+    """Bind the set of embedded data sources to the published atlas."""
+    artifacts = json.loads(RELEASE.read_bytes())["artifacts"]
+    prefix = "services/analysis/app/research/atlas/"
+    wanted = {
+        key[len(prefix) :]: digest
+        for key, digest in artifacts.items()
+        if key.startswith(prefix) and key.endswith((".json", ".json.gz"))
+    }
+    difference = set(wanted).symmetric_difference(p.name for p in files)
+    if difference or not wanted:
+        raise ValueError(f"Release atlas file set differs: {sorted(difference)}")
+    return wanted
+
+
+def check(path, *, release=False):
     html = path.read_bytes()
     blocks = re.findall(
         rb'<script type="application/octet-stream" id="atlas-([^"]+)">([^<]+)</script>', html
     )
     expected = {p.stem: p for p in ATLAS.glob("*.json")}
     expected["portable"] = ATLAS / "portable.json.gz"
+    pinned = release_inputs(expected.values()) if release else None
     if len(blocks) != len(expected) or {k.decode() for k, _ in blocks} != set(expected):
         raise ValueError("Missing or repeated data block")
     compact = b"LZMA-JS 2.3.2" in html
@@ -32,7 +50,10 @@ def check(path):
     del html
     source_hashes = {}
     for key, encoded in blocks:
-        source = expected[key.decode()].read_bytes()
+        filename = expected[key.decode()]
+        source = filename.read_bytes()
+        if pinned is not None and hashlib.sha256(source).hexdigest() != pinned[filename.name]:
+            raise ValueError(f"Release SHA-256 differs for {filename.name}")
         value = (
             columns(json.loads(gzip.decompress(source)))
             if key == b"portable"
@@ -89,10 +110,16 @@ console.log(JSON.stringify(hashes))
                 k for k in set(hashes) | set(source_hashes) if hashes.get(k) != source_hashes.get(k)
             )
             raise ValueError(f"Decoder mismatch {changed}")
+    if pinned is not None:
+        print("Matched", len(pinned), "source file hashes in research/release.json")
     print("Verified", count, "blocks,", size, "bytes,", "compact" if compact else "gzip")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("file", type=Path)
-    check(p.parse_args().file)
+    p.add_argument(
+        "--release", action="store_true", help="Require the exact published source files"
+    )
+    args = p.parse_args()
+    check(args.file, release=args.release)

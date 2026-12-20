@@ -19,7 +19,7 @@ def capture(executable, url, user=None, session=None):
 
 
 def portable_exports(executable, preview):
-    check(preview)
+    check(preview, release=True)
     return capture(executable, preview.resolve().as_uri())
 
 
