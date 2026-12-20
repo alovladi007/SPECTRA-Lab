@@ -9,7 +9,22 @@ import numpy as np
 import pytest
 
 from research import blind
-from research.tests.check_crystal_replay import compare, export_prompts, support_masks
+from research.tests.check_crystal_replay import compare, cutoff, export_prompts, support_masks
+
+
+def test_exact_tie_at_the_review_budget():
+    scores = np.array([4, 3, 3, 3, *([0] * 16)], dtype=np.float32)
+    labels = np.array([1, 0, 1, 1, *([0] * 16)])
+    d = cutoff(scores, labels, 1.0)
+    assert (d["budget"], d["group"], d["slots"]) == (2, 3, 1)
+    assert (d["fewest"], d["most"], d["stable_hits"], d["original_hits"]) == (1, 2, 1, 2)
+    assert d["mean"] == pytest.approx(1 + 2 / 3)
+    scores[2] = np.nextafter(scores[2], np.float32(4))
+    d = cutoff(scores, labels, 0.5)
+    assert d["group"] == 1 and d["fewest"] == d["most"] == d["replay_hits"] == 2
+    assert d["original_hits"] == 1
+    with pytest.raises(ValueError):
+        cutoff(scores, labels[:-1], 1.0)
 
 
 @pytest.fixture()

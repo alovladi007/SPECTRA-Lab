@@ -109,6 +109,38 @@ def compare(actual, expected, mask):
     )
 
 
+def cutoff(scores, labels, published):
+    """Diagnose exact cutoff ties without changing the original NumPy ranking."""
+    k = len(scores) // 10
+    if not k or scores.shape != labels.shape or scores.ndim != 1:
+        raise ValueError("Expected at least ten aligned scores")
+    if not np.isfinite(scores).all() or not np.isin(labels, [0, 1]).all():
+        raise ValueError("Invalid cutoff data")
+    # The training report used argsort with its default (unstable) tie order.
+    selected = np.argsort(-scores)[:k]
+    stable = np.argsort(-scores, kind="stable")[:k]
+    threshold = scores[selected[-1]]
+    above = scores > threshold
+    equal = scores == threshold
+    guaranteed = int(labels[above].sum())
+    n = int(equal.sum())
+    hits = int(labels[equal].sum())
+    slots = k - int(above.sum())
+    return dict(
+        budget=k,
+        threshold=float(threshold),
+        group=n,
+        positives=hits,
+        slots=slots,
+        fewest=guaranteed + max(0, slots - (n - hits)),
+        most=guaranteed + min(hits, slots),
+        mean=guaranteed + slots * hits / n,
+        original_hits=round(published * k),
+        replay_hits=int(labels[selected].sum()),
+        stable_hits=int(labels[stable].sum()),
+    )
+
+
 def replay(source, prepared):
     with TemporaryDirectory() as folder:
         scratch = Path(folder)
@@ -118,7 +150,7 @@ def replay(source, prepared):
         masks = support_masks(rows, network)
         output = studio(rows, network, scratch)
     import torch
-    from research.composition import evaluate, targets
+    from research.composition import evaluate, targets, TASKS
 
     torch.set_num_threads(2)
     y = targets(torch.from_numpy(rows)).numpy()
@@ -128,6 +160,17 @@ def replay(source, prepared):
         reference = native(rows, name, report)
         result = compare(output[:, i, :], reference, masks[name])
         summary = evaluate(y, reference)
+        for column, task in enumerate(TASKS):
+            published = report["metrics"][task]
+            boundary = cutoff(reference[:, column], y[:, column], published["precision_at_10pct"])
+            diffs = {key: value - published[key] for key, value in summary[task].items()}
+            print(
+                json.dumps(
+                    dict(cutoff=name, task=task, **boundary, differences=diffs),
+                    allow_nan=False,
+                ),
+                flush=True,
+            )
         drift = {
             task: max(abs(value - report["metrics"][task][key]) for key, value in scores.items())
             for task, scores in summary.items()
