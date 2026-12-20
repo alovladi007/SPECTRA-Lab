@@ -12,6 +12,14 @@ from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
 
 
+def count_direct_window(db):
+    """Match the Studio and authenticated screen at the inclusive 50 meV boundary."""
+    return db.execute(
+        """SELECT count(*) FROM material NOT INDEXED WHERE hull BETWEEN 0 AND 0.05
+           AND gap BETWEEN 0.5 AND 3 AND direct BETWEEN gap AND gap+0.05+1e-10"""
+    ).fetchone()[0]
+
+
 def export(root):
     db = sqlite3.connect((root / "pbe/alexandria.sqlite").resolve().as_uri() + "?mode=ro", uri=True)
     metadata = json.loads(MANIFEST.read_text())
@@ -35,10 +43,7 @@ def export(root):
                        ORDER BY gap,id"""
     ).fetchall()
     report["portable"] = len(lite)
-    report["direct_window"] = db.execute(
-        """SELECT count(*) FROM material WHERE hull BETWEEN 0 AND 0.05
-         AND gap BETWEEN 0.5 AND 3 AND direct-gap BETWEEN 0 AND 0.05"""
-    ).fetchone()[0]
+    report["direct_window"] = count_direct_window(db)
     print(report, flush=True)
     payload = json.dumps(lite, allow_nan=False, separators=(",", ":")).encode()
     (ATLAS / "portable.json.gz").write_bytes(gzip.compress(payload, mtime=0))

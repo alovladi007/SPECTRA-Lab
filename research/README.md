@@ -278,6 +278,8 @@ The export includes earlier and later matches, even beyond the interactive offse
 
 At Studio defaults (0.5–3 eV, direct gap margin 0.05 eV, maximum hull energy 0.05 eV/atom, no element or space group filter), the released index yields 115,590 calculations across 92,208 compositions and all 58 shards. One formation energy is missing. The filters here allow positive hull energies. The bundled on-hull collection requires zero.
 
+The frozen population summary records 115,560 for `direct_window`. Its original subtraction test excluded 30 of the 59 calculations whose gap difference is exactly 0.0500 eV in the reported decimals. The binary subtraction error at these 30 records ranges from 4.16 × 10⁻¹⁷ to 2.64 × 10⁻¹⁶ eV. Current Studio queries, cohort exports and future catalog builds include the boundary with a 10⁻¹⁰ eV comparison tolerance. The archived payload is unchanged.
+
 Run `python -m unittest research.tests.test_screen_cohort` for fast checks. To verify a second page from an authenticated test viewer, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite --cohort`. The test checks all 21,329,467 CSV bytes against the regression digest, verifies the output again and tests corruption beyond the anchor page.
 
 ### Alternative structures at fixed composition
