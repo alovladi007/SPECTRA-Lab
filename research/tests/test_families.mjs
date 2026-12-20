@@ -219,3 +219,34 @@ assert.deepEqual(spreadExamples(tie, 60, 0.5, -1, true), [
   },
 ])
 console.log('Reconciled 270 within-group rankings and their endpoint IDs.')
+
+// Mounted searches must keep the selected source location and shard digest.
+const mounted = {
+  ...first,
+  sg: 227,
+  shard: 3,
+  ordinal: 6,
+  file: 'three.bz2',
+  sha256: 'a'.repeat(64),
+}
+const response = { composition: 'X1', rows: [mounted] }
+assert.equal(fromIndex(response, 'one', 'X1', mounted)[0].file, 'three.bz2')
+for (const patch of [
+  { sha256: 'b'.repeat(64) },
+  { ordinal: 7 },
+  { shard: 4 },
+  { gap: 0.51 },
+  { sg: 2 },
+  { file: '' },
+]) {
+  assert.throws(
+    () =>
+      fromIndex(
+        { ...response, rows: [{ ...mounted, ...patch }] },
+        'one',
+        'X1',
+        mounted,
+      ),
+    /metadata/,
+  )
+}

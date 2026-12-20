@@ -420,6 +420,8 @@ def exercise(browser, url, user=None, tokens=None):
         studio.get_by_role("button", name="Search all 5,777,914").click()
         full = json.loads(download("Export page"))
         assert len(full["rows"]) == 30
+        assert "manifest" not in full
+        assert all(r["file"] and len(r["sha256"]) == 64 for r in full["rows"])
         studio.get_by_text("Compare structures for ", exact=False).first.click()
         load = studio.get_by_role("button", name="Load alternatives from full index")
         export = studio.get_by_role("button", name="Export structure comparison")
@@ -428,6 +430,9 @@ def exercise(browser, url, user=None, tokens=None):
             load.click()
         compared = json.loads(download("Export structure comparison"))
         assert compared["reference"] == full["rows"][0]["id"]
+        assert compared["collection"] == "Mounted Alexandria index"
+        selected = next(r for r in compared["result"]["records"] if r["id"] == compared["reference"])
+        assert selected["sha256"] == full["rows"][0]["sha256"]
         assert compared["composition"] == full["rows"][0]["composition"]
         studio.get_by_role("button", name="Next →").click()
         studio.get_by_text("Page 2", exact=True).wait_for()

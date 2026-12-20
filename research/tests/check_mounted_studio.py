@@ -1,0 +1,109 @@
+"""Exercise authenticated research endpoints against an immutable release database.
+
+Run as a separate Python process with the repository and services/analysis on
+PYTHONPATH. No browser, external login database or running server is required.
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import secrets
+import tempfile
+import uuid
+
+
+def check(database):
+    if not database.is_file():
+        raise FileNotFoundError(database)
+    with tempfile.TemporaryDirectory() as work:
+        os.environ.update(
+            DATABASE_URL="sqlite:///" + work + "/viewer.sqlite",
+            TESTING="true",
+            JWT_SECRET=secrets.token_hex(32),
+            SPECTRA_ALEXANDRIA_DB=str(database.resolve()),
+            REDIS_URL="",
+        )
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from app.research.router import router
+        from research.alexandria import MANIFEST
+        from services.shared.auth.jwt import create_token_pair
+        from services.shared.db.base import get_engine
+        from services.shared.db.models import Organization, User
+
+        manifest = json.loads(MANIFEST.read_bytes())
+        engine = get_engine()
+        viewer = dict(
+            id=str(uuid.uuid4()),
+            organization_id=str(uuid.uuid4()),
+            name="Test viewer",
+            role="viewer",
+            email="audit@example.invalid",
+        )
+        Organization.__table__.create(engine)
+        User.__table__.create(engine)
+        with engine.begin() as conn:
+            conn.execute(
+                Organization.__table__.insert().values(
+                    id=viewer["organization_id"], name="Test", slug="test"
+                )
+            )
+            conn.execute(User.__table__.insert().values(**viewer, is_active=True))
+        tokens = create_token_pair(
+            viewer["id"], viewer["organization_id"], viewer["role"], viewer["email"]
+        )
+        app = FastAPI()
+        app.include_router(router)
+        root = "/api/v1/research"
+
+        def verify_source(row):
+            source = manifest[row["shard"]]
+            assert 0 <= row["ordinal"] < source["rows"]
+            assert source["file"] == row["file"] and source["sha256"] == row["sha256"]
+
+        try:
+            with TestClient(app) as client:
+                for path in ("/status", "/atlas/families", "/record/agm003195681/family"):
+                    assert client.get(root + path).status_code == 401
+                    refresh = {"Authorization": "Bearer " + tokens["refresh_token"]}
+                    assert client.get(root + path, headers=refresh).status_code == 401
+                client.headers.update({"Authorization": "Bearer " + tokens["access_token"]})
+                assert client.get(root + "/status").json() == {"full_index": True}
+                for key in ("family_study", "overlay_study", "secom_feedback", "screening"):
+                    response = client.get(root + "/atlas/" + key)
+                    assert response.is_success and response.json()
+                seen = set()
+                checked = 0
+                for offset in (0, 30):
+                    page = client.post(root + "/screen", json={"offset": offset, "limit": 30})
+                    assert page.is_success, page.text[:200]
+                    records = page.json()["rows"]
+                    assert len(records) == 30
+                    for row in records:
+                        assert row["id"] not in seen
+                        seen.add(row["id"])
+                        verify_source(row)
+                    for row in records[::10]:
+                        path = root + "/record/" + row["id"]
+                        single = client.get(path).json()
+                        verify_source(single)
+                        family = client.get(path + "/family").json()
+                        assert family["composition"] == row["composition"]
+                        members = family["rows"]
+                        assert sum(r["id"] == row["id"] for r in members) == 1
+                        for member in members:
+                            verify_source(member)
+                            assert member["composition"] == row["composition"]
+                            if member["id"] == row["id"]:
+                                assert all(v == row[k] == single[k] for k, v in member.items())
+                            checked += 1
+                print(f"Verified viewer access, {len(seen)} screen rows and {checked} family rows")
+        finally:
+            engine.dispose()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("database", type=Path)
+    check(parser.parse_args().database)

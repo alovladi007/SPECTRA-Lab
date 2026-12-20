@@ -7,6 +7,7 @@ import json
 import hashlib
 import zipfile
 import os
+import re
 import sqlite3
 import time
 from contextlib import closing
@@ -170,11 +171,31 @@ def query(sql, params):
         ) from exc
 
 
+def sourced_rows(sql, params):
+    """Keep the mounted index's own shard provenance on each exported calculation."""
+    rows = query(sql, params)
+    for row in rows:
+        total = row.pop("source_count")
+        if (
+            not isinstance(row["file"], str)
+            or not row["file"]
+            or not isinstance(row["sha256"], str)
+            or not re.fullmatch("[0-9a-f]{64}", row["sha256"])
+            or type(total) is not int
+            or type(row["ordinal"]) is not int
+            or not 0 <= row["ordinal"] < total
+        ):
+            raise HTTPException(503, "Incomplete Alexandria source metadata")
+    return rows
+
+
 @router.post("/screen")
 def screen(body: Screen):
     """Return a page of PBE calculations under explicit physical bounds."""
-    sql = """SELECT id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal
-           FROM material WHERE gap BETWEEN ? AND ? AND hull BETWEEN 0 AND ?
+    sql = """SELECT m.id,formula,composition,system,sg,gap,direct,hull,formation,m.shard,ordinal,
+                  s.file,s.sha256,s.rows AS source_count
+           FROM material m LEFT JOIN source s ON s.shard=m.shard
+           WHERE gap BETWEEN ? AND ? AND hull BETWEEN 0 AND ?
            AND direct >= gap AND direct <= gap + ? + 1e-10"""
     args = [body.gap_min, body.gap_max, body.max_hull, body.direct_margin]
     if body.element:
@@ -183,8 +204,8 @@ def screen(body: Screen):
     if body.space_group:
         sql += " AND sg=?"
         args.append(body.space_group)
-    sql += " ORDER BY gap,hull,direct,rowid LIMIT ? OFFSET ?"
-    rows = query(sql, (*args, body.limit + 1, body.offset))
+    sql += " ORDER BY gap,hull,direct,m.rowid LIMIT ? OFFSET ?"
+    rows = sourced_rows(sql, (*args, body.limit + 1, body.offset))
     return {"rows": rows[: body.limit], "more": len(rows) > body.limit, "query": body.model_dump()}
 
 
@@ -192,8 +213,8 @@ def screen(body: Screen):
 def record(material_id: str):
     if len(material_id) > 40:
         raise HTTPException(422, "Invalid identifier")
-    matches = query(
-        """SELECT m.*,s.file,s.sha256 FROM material m JOIN source s
+    matches = sourced_rows(
+        """SELECT m.*,s.file,s.sha256,s.rows AS source_count FROM material m LEFT JOIN source s
                     ON m.shard=s.shard WHERE id=?""",
         (material_id,),
     )
@@ -207,9 +228,11 @@ def family(material_id: str):
     """Retrieve every calculation of the same reduced composition, across space groups."""
     if len(material_id) > 40:
         raise HTTPException(422, "Invalid identifier")
-    rows = query(
-        """SELECT id,composition,sg,gap,direct,hull,formation,shard,ordinal
-           FROM material WHERE composition=(SELECT composition FROM material WHERE id=?)
+    rows = sourced_rows(
+        """SELECT m.id,composition,sg,gap,direct,hull,formation,m.shard,ordinal,
+                  s.file,s.sha256,s.rows AS source_count
+           FROM material m LEFT JOIN source s ON s.shard=m.shard
+           WHERE composition=(SELECT composition FROM material WHERE id=?)
            ORDER BY formation IS NULL,formation,id LIMIT 4097""",
         (material_id,),
     )

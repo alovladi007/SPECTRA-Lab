@@ -35,6 +35,8 @@ export type RecordRow = {
   formation: number | null
   shard: number
   ordinal: number
+  file?: string
+  sha256?: string
   composition: string
 }
 export interface LinkRow extends Omit<RecordRow, 'system' | 'formation'> {
@@ -220,7 +222,11 @@ export function Screen({
                   {
                     credit,
                     source: methods[mode],
-                    manifest: pop.manifest_sha256,
+                    manifest: mode === 2 ? undefined : pop.manifest_sha256,
+                    provenance:
+                      mode === 2
+                        ? 'Each file and SHA-256 comes from the mounted source table. Shard and ordinal start at zero.'
+                        : 'Bundled Alexandria manifest SHA-256. Shard and ordinal start at zero.',
                     filters,
                     geometryFilter: mode === 0 ? grade : null,
                     query: mode === 2 ? '' : q,
@@ -441,7 +447,8 @@ export function Screen({
                 </p>
               )}
               <FamilyDetails
-                key={active.id}
+                key={mode + active.id}
+                mounted={mode === 2}
                 {...comparison}
                 active={active}
                 full={full}

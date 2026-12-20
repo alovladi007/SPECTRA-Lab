@@ -7,11 +7,17 @@ export interface Phase {
   hull: number | null
   shard: number
   ordinal: number
+  file?: string
+  sha256?: string
 }
 export interface FamilyCatalog {
   keys: string[]
   offsets: number[]
-  columns: { [K in keyof Phase]: K extends 'id' ? number[] : Phase[K][] }
+  columns: {
+    [K in Exclude<keyof Phase, 'file' | 'sha256'>]: K extends 'id'
+      ? number[]
+      : Phase[K][]
+  }
   database: string
   links: string
   script: string
@@ -70,7 +76,12 @@ export function alternatives(data: FamilyCatalog, key: string): Phase[] {
   }
   return rows
 }
-export function fromIndex(reply: unknown, id: string, key: string): Phase[] {
+export function fromIndex(
+  reply: unknown,
+  id: string,
+  key: string,
+  expected?: Pick<Phase, 'shard' | 'ordinal' | 'sg' | 'gap' | 'sha256'>,
+): Phase[] {
   const data = reply as {
     composition: string
     rows: (Phase & { composition: string })[]
@@ -84,6 +95,28 @@ export function fromIndex(reply: unknown, id: string, key: string): Phase[] {
     new Set(data.rows.map((r) => r.id)).size !== data.rows.length
   )
     throw Error('Index results do not match this selection.')
+  if (expected) {
+    const selected = data.rows.find((r) => r.id === id)!
+    if (
+      selected.sg !== expected.sg ||
+      selected.gap !== expected.gap ||
+      selected.shard !== expected.shard ||
+      selected.ordinal !== expected.ordinal ||
+      (expected.sha256 !== undefined && selected.sha256 !== expected.sha256) ||
+      data.rows.some(
+        (r) =>
+          !r.file ||
+          !/^[a-f0-9]{64}$/.test(r.sha256 ?? '') ||
+          !Number.isSafeInteger(r.ordinal) ||
+          r.ordinal < 0 ||
+          !Number.isSafeInteger(r.shard) ||
+          r.shard < 0,
+      )
+    )
+      throw Error(
+        'Source metadata changed. Refresh the screening results before comparing calculations.',
+      )
+  }
   return data.rows
 }
 export function comparePhases(rows: Phase[], window: number, filters: Bounds) {

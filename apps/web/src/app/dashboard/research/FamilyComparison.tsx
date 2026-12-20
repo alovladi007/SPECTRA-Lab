@@ -41,7 +41,11 @@ const note =
 
 export function FamilyDetails(
   props: Settings & {
-    active: { id: string; composition: string; formula: string; gap: number }
+    active: Pick<
+      Phase,
+      'id' | 'sg' | 'gap' | 'shard' | 'ordinal' | 'sha256'
+    > & { composition: string; formula: string }
+    mounted: boolean
     catalog: FamilyCatalog
     full: boolean
     fetcher: (url: string, body?: unknown) => Promise<unknown>
@@ -56,7 +60,8 @@ export function FamilyDetails(
     [only, restrict] = useState(false)
   const { ref, width } = useStudyWidth(630)
   const [focus, pick] = useState(active.id)
-  const rows = remote ?? alternatives(catalog, active.composition)
+  const rows =
+    remote ?? (props.mounted ? [] : alternatives(catalog, active.composition))
   async function load() {
     setBusy(true)
     report('')
@@ -64,7 +69,7 @@ export function FamilyDetails(
       const response = await fetcher(
         '/record/' + encodeURIComponent(active.id) + '/family',
       )
-      setRemote(fromIndex(response, active.id, active.composition))
+      setRemote(fromIndex(response, active.id, active.composition, active))
     } catch (e) {
       report(e instanceof Error ? e.message : 'Comparison unavailable.')
     } finally {
@@ -92,6 +97,9 @@ export function FamilyDetails(
           composition: active.composition,
           inspected: focus,
           database: remote ? undefined : catalog.database,
+          provenance: remote
+            ? 'Each file and SHA-256 comes from the mounted source table. Shard and ordinal start at zero.'
+            : 'Bundled database SHA-256. Shard and ordinal start at zero.',
           sourceCode: remote ? undefined : catalog.script,
           units: {
             gap: 'eV',

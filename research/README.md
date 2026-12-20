@@ -84,6 +84,10 @@ export ALEXANDRIA_HOST_FILE="$PWD/data-local/pbe/alexandria.sqlite"
 docker compose -f docker-compose.yml -f research/compose.index.yml up -d --build
 ```
 
+Mounted screen, record and family responses carry the archive filename, SHA-256, shard and zero-based ordinal from the mounted index. Missing source metadata, malformed digests or out-of-range positions return HTTP 503 so a partial family cannot be mistaken for a complete one. The service checks metadata consistency. Run the release verifier to check the actual database. Full-index exports retain each row’s source fields and avoid attributing a locally mounted index to the portable manifest.
+
+To test the authenticated service without starting Next.js, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite` in the analysis environment. It uses a temporary local viewer, checks anonymous and refresh-token rejection, and reconciles two result pages and sampled families to the repository source manifest.
+
 For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path before starting the analysis service. Keep the file immutable while the service runs. The manifest pins the exact distributed file. SQLite builds with different library versions can produce bytewise different databases. Check rebuilt indexes against source hashes, row counts and reference queries in a separate checkout. Stop services before replacing an index.
 
 | Method | Research path | Purpose |
