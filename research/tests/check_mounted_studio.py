@@ -13,7 +13,7 @@ import tempfile
 import uuid
 
 
-def check(database, browser=None, esbuild=None, proxy=False):
+def check(database, browser=None, esbuild=None, proxy=False, parity=False):
     if not database.is_file():
         raise FileNotFoundError(database)
     with tempfile.TemporaryDirectory() as work:
@@ -69,12 +69,24 @@ def check(database, browser=None, esbuild=None, proxy=False):
                 exercise(router, tokens["access_token"], work, browser, esbuild, proxy=proxy)
 
             with TestClient(app) as client:
-                for path in ("/status", "/atlas/families", "/record/agm003195681/family"):
-                    assert client.get(root + path).status_code == 401
-                    refresh = {"Authorization": "Bearer " + tokens["refresh_token"]}
-                    assert client.get(root + path, headers=refresh).status_code == 401
+                refresh = {"Authorization": "Bearer " + tokens["refresh_token"]}
+                for headers in ({}, refresh):
+                    for path in (
+                        "/status",
+                        "/atlas/portable",
+                        "/atlas/families",
+                        "/record/agm003195681/family",
+                    ):
+                        assert client.get(root + path, headers=headers).status_code == 401
+                    assert (
+                        client.post(root + "/screen", json={}, headers=headers).status_code == 401
+                    )
                 client.headers.update({"Authorization": "Bearer " + tokens["access_token"]})
                 assert client.get(root + "/status").json() == {"full_index": True}
+                if parity:
+                    from research.tests.check_screen_parity import check as compare_screens
+
+                    compare_screens(client, root, database, verify_source)
                 for key in ("family_study", "overlay_study", "secom_feedback", "screening"):
                     response = client.get(root + "/atlas/" + key)
                     assert response.is_success and response.json()
@@ -114,9 +126,14 @@ if __name__ == "__main__":
     parser.add_argument("--browser", type=Path)
     parser.add_argument("--esbuild", type=Path)
     parser.add_argument("--proxy", action="store_true", help="Exercise the Next.js API handlers")
+    parser.add_argument(
+        "--parity",
+        action="store_true",
+        help="Check all on-hull records using Node and authenticated pages",
+    )
     args = parser.parse_args()
     if args.proxy and not args.browser:
         parser.error("--proxy requires --browser and --esbuild")
     if bool(args.browser) != bool(args.esbuild):
         parser.error("Supply --browser and --esbuild together")
-    check(args.database, args.browser, args.esbuild, args.proxy)
+    check(args.database, args.browser, args.esbuild, args.proxy, args.parity)
