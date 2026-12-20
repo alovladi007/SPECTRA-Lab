@@ -1,4 +1,5 @@
 'use client'
+import { PhaseWitness } from './PhaseWitness'
 import { PhaseTriage } from './PhaseTriage'
 import type { Triage } from './phaseModel'
 import { PhaseRisk } from './PhaseRisk'
@@ -246,7 +247,7 @@ export function Studio({
       })
     return () => controller.abort()
   }, [tab, attempt, fetcher])
-  const [prediction, predict] = useState(false)
+  const [phaseView, setPhaseView] = useState('Population study')
   const ready = tabs[tab].need.every((k) => cache[k])
   const data = cache as Dataset
   return (
@@ -319,18 +320,32 @@ export function Studio({
           )}
           {tab === 15 && (
             <>
-              <div className="sp-segment" role="group" aria-label="Phase study">
-                <button
-                  aria-pressed={!prediction}
-                  onClick={() => predict(false)}
-                >
-                  Population study
-                </button>
-                <button aria-pressed={prediction} onClick={() => predict(true)}>
-                  Conflict prediction
-                </button>
+              <div
+                className="sp-segment"
+                role="group"
+                aria-label="Phase study"
+                style={{ flexWrap: 'wrap', maxWidth: '100%' }}
+              >
+                {[
+                  'Population study',
+                  'Conflict prediction',
+                  'Window transfer',
+                ].map((name) => (
+                  <button
+                    key={name}
+                    aria-pressed={phaseView === name}
+                    onClick={() => setPhaseView(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
               </div>
-              {prediction ? (
+              {phaseView === 'Window transfer' ? (
+                <PhaseWitness
+                  data={data.phase_triage}
+                  credit={data.phase_risk.credit}
+                />
+              ) : phaseView === 'Conflict prediction' ? (
                 <PhaseTriage
                   data={data.phase_triage}
                   credit={data.phase_risk.credit}

@@ -1,6 +1,7 @@
 """Exercise the bundled UI and replay its downloads at desktop and phone widths."""
 
 import json
+import subprocess
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -61,10 +62,29 @@ def exercise(page, url):
     page.get_by_label("Rank in model selection").press("End")
     page.locator(".sp-work summary").click()
     page.get_by_role("region", name="Log odds contributions", exact=True).wait_for()
+    button("Window transfer").click()
+    page.get_by_role("heading", name="Window transfer", exact=True).wait_for()
+    for width in (375, 1280):
+        page.set_viewport_size({"width": width, "height": 820})
+        page.wait_for_function("document.documentElement.scrollWidth<=window.innerWidth")
+        page.get_by_label("Transfer window").select_option("10")
+        page.get_by_label("Mixture weighting").select_option("25")
+        page.get_by_text("414 of 1,957", exact=True).wait_for()
+        page.get_by_text("7.36%", exact=True).wait_for()
+    with page.expect_download() as pending:
+        button("Export window study").click()
+    export = pending.value.path()
+    payload = json.loads(export.read_bytes())
+    assert payload["window"] == 10 and payload["scale"] == 25
+    subprocess.run(
+        ["node", "research/tests/test_phase_witness.mjs", str(export)],
+        check=True,
+        cwd=Path(__file__).resolve().parents[2],
+    )
     button("Population study").click()
     button("Export phase study").wait_for()
     assert not errors, errors
-    print("Verified phase screen, mobile layout, transitions and four downloads")
+    print("Verified phase screen, mobile layout, transitions and five downloads")
 
 
 if __name__ == "__main__":
