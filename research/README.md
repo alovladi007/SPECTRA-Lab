@@ -237,6 +237,8 @@ For a full-index page, open the file in a signed-in session with the index mount
 
 The CSV includes the zero-based shard and ordinal. Bundled rows repeat the manifest identifier. Mounted rows use the archive filename and SHA-256. Blank numeric fields indicate missing values. The paired CSV also contains the JARVIS identifier, OptB88vdW and mBJ gaps, prior and current reported hull fields, reconstructed hull energy, geometry class, volume ratio and a JSON array of mixture components. As in the release audit, the reported hull fields are interpreted as eV/atom. Different databases and releases can use different reference phases.
 
+Python replay enforces the Studio slider increments of 50 meV for band gaps, 5 meV for the direct margin and 5 meV/atom for the hull cutoff. It checks both source labels when either is present. Minimal numerical test inputs without either label remain supported. The file readers reject duplicate JSON keys and non-finite numbers, including in local cohort receipts and saved sensitivity results.
+
 Check both files together. The verifier recomputes the JSON selection before comparing CSV headers, ordered values, missing data and source positions. It accepts equivalent decimal formatting. Byte identity of a reformatted CSV is a separate question.
 
 ```bash

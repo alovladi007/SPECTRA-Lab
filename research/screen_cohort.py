@@ -12,7 +12,7 @@ from pathlib import Path
 import sqlite3
 
 from research.alexandria import MANIFEST, digest
-from research.replay_screen import MOUNTED, MOUNTED_ROWS, equal, replay, require
+from research.replay_screen import MOUNTED, MOUNTED_ROWS, equal, read_json, replay, require
 from research.sources import ATLAS
 
 FIELDS = (
@@ -139,14 +139,14 @@ def generate(db, data, raw, out):
 
 def run(page, db, directory, *, verify=False):
     raw = page.read_bytes()
-    data = json.loads(raw)
+    data = read_json(raw)
     require(data["source"] == MOUNTED and data["scope"] == "page", "Use a Full PBE database page")
     if not verify and directory.exists():
         raise FileExistsError(directory)
     target = directory / "calculations.csv"
     report = directory / "receipt.json"
     if verify:
-        saved = json.loads(report.read_bytes())
+        saved = read_json(report.read_bytes())
         require(isinstance(saved, dict), "Invalid receipt")
         require(
             target.stat().st_size == saved["bytes"] and digest(target) == saved["sha256"],

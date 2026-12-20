@@ -7,18 +7,14 @@ import json
 from pathlib import Path
 import sqlite3
 
-from research.replay_screen import MOUNTED, equal, replay, require
-
-# Integer millielectronvolts avoid drifting across inclusive decimal cutoffs.
-STEPS = {"gap_min": 50, "gap_max": 50, "direct_margin": 5, "max_hull": 5}
+from research.replay_screen import MOUNTED, STEPS, equal, read_json, replay, require, slider_tick
 
 
 def variants(filters, on_hull):
     for field, step in STEPS.items():
         if field == "max_hull" and on_hull:
             continue
-        n = round(filters[field] * 1000)
-        require(n / 1000 == filters[field] and n % step == 0, f"Off-grid slider {field}")
+        n = slider_tick(field, filters[field])
         for delta in (-step, step):
             value = (n + delta) / 1000
             f = filters | {field: value}
@@ -126,7 +122,7 @@ def run(page, database):
     from research.screen_cohort import CREDIT
 
     raw = page.read_bytes()
-    data = json.loads(raw)
+    data = read_json(raw)
     require(data["source"] == MOUNTED, "Use a Full PBE database page")
     before = database.stat()
     replay(data, database)
@@ -161,7 +157,7 @@ if __name__ == "__main__":
         report = run(args.page, args.database)
         if args.verify:
             require(
-                equal(json.loads(args.verify.read_bytes()), report), "Report differs from replay"
+                equal(read_json(args.verify.read_bytes()), report), "Report differs from replay"
             )
             print("Verified full-index slider sensitivity")
         else:
