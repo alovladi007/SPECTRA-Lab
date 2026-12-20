@@ -1,16 +1,25 @@
 import React, { useState } from 'react'
 import { Export, Stat, fmt, mean, pct, save } from './common'
-import { gridRanking, type FilmGrid, type ProcessStudy } from './filmGrid'
+import {
+  gridRanking,
+  driftRanking,
+  recheck,
+  type Confirmation,
+  type FilmGrid,
+  type ProcessStudy,
+} from './filmGrid'
 import { reflectance, type Optics } from './optics'
 
 export function FilmSearch({
   grid,
   study,
+  confirmation,
   data,
   apply,
 }: {
   grid: FilmGrid
   study: ProcessStudy
+  confirmation: Confirmation
   data: Optics
   apply: (
     design: number,
@@ -24,7 +33,17 @@ export function FilmSearch({
     [tol, tolerance] = useState(3),
     [budget, limit] = useState(400),
     [id, inspect] = useState(-1)
-  const ranking = gridRanking(grid, cap, tol, budget),
+  const [order, sort] = useState('peak')
+  const byRate = driftRanking(
+    gridRanking(grid, cap, tol, budget),
+    study,
+    threshold,
+  )
+  const comparison = recheck(byRate, confirmation, threshold)
+  const ranking =
+      order === 'peak'
+        ? [...byRate].sort((a, b) => a.gridRank - b.gridRank)
+        : byRate,
     choice = ranking.find((r) => r.design === id) ?? ranking[0]
   const { design, films, nm, worst, atWorst } = choice
   const nominal = reflectance(data, films, nm, 0)
@@ -69,6 +88,15 @@ export function FilmSearch({
           objective:
             'Maximum over sampled angles and thickness offsets of equally weighted unpolarized band mean reflectance in air on silicon.',
           ranking,
+          order,
+          confirmation: comparison && {
+            ...comparison,
+            n: confirmation.n,
+            seeds: confirmation.seeds,
+            script: confirmation.script,
+            process: confirmation.process,
+            note: 'Fixed choices on fresh scrambled points. Minimum of pooled shares over the three error scenarios. Changes compare per-sequence minima.',
+          },
           selected: choice,
           nominalNormal: nominal,
           wavelengthNm: data.wavelength,
@@ -165,7 +193,7 @@ export function FilmSearch({
             {ranking.length}
           </h3>
           <button className="sp-link" onClick={() => inspect(-1)}>
-            Show best pair
+            Show first-ranked pair
           </button>
         </div>
         <div className="sp-stats">
@@ -298,11 +326,112 @@ export function FilmSearch({
             counts at each limit.
           </p>
         </details>
+        <div className="sp-row">
+          <label>
+            Rank film pairs by
+            <select
+              value={order}
+              onChange={(e) => {
+                sort(e.target.value)
+                inspect(-1)
+              }}
+            >
+              <option value="peak">Lowest worst sampled mean</option>
+              <option value="share">Highest minimum share meeting limit</option>
+            </select>
+          </label>
+          <button
+            className="sp-link"
+            onClick={() => {
+              angle(60)
+              tolerance(1)
+              limit(400)
+              setThreshold(2)
+              sort('share')
+              inspect(-1)
+            }}
+          >
+            Load a ranking disagreement
+          </button>
+        </div>
+        <p>
+          {comparison
+            ? 'The two criteria select different film pairs.'
+            : 'The two criteria select the same film pair.'}{' '}
+          The minimum share is the lowest fraction meeting the{' '}
+          {pct(study.limits[threshold], 1)} limit across the three thickness
+          scenarios. Ties favor the lower worst sampled mean. The comparison
+          uses one fixed thickness design per pair.
+        </p>
+        {comparison && (
+          <>
+            <h3>Check on fresh samples</h3>
+            <p>
+              The choices below were fixed before testing{' '}
+              {confirmation.seeds.length} new scrambled sequences of{' '}
+              {fmt(confirmation.n)} points. Each share pools all sequences
+              within a scenario and then takes the smallest of the three shares.
+            </p>
+            <div className="sp-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Criterion</th>
+                    <th>Inspect pair</th>
+                    <th>Worst grid mean</th>
+                    <th>Initial minimum share</th>
+                    <th>Fresh minimum share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[comparison.base, comparison.target].map((r, i) => (
+                    <tr key={r.design} data-on={r.design === design}>
+                      <td>
+                        {i ? 'Highest minimum share' : 'Lowest worst mean'}
+                      </td>
+                      <td>
+                        <button
+                          className="sp-link"
+                          onClick={() => inspect(r.design)}
+                        >
+                          Inspect {r.films.join(' / ')}
+                        </button>
+                      </td>
+                      <td>{pct(r.worst, 3)}</td>
+                      <td>{pct(r.minimum, 2)}</td>
+                      <td>
+                        {pct(
+                          (i ? comparison.alternative : comparison.original)
+                            .minimum,
+                          2,
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              The share-based choice changed the fresh minimum by{' '}
+              {comparison.gain > 0 ? '+' : ''}
+              {(100 * comparison.gain).toFixed(2)} percentage points. In
+              individual paired sequences it scored higher {comparison.positive}{' '}
+              times and tied {comparison.ties} times. These repeats test
+              integration variability under the same optical model.
+            </p>
+          </>
+        )}
       </section>
       <div className="sp-layout">
         <section className="sp-panel">
           <h3>Ranked designs</h3>
-          <p>Select a pair to inspect its most demanding condition.</p>
+          <p>
+            Sorted by{' '}
+            {order === 'peak'
+              ? 'lowest worst sampled mean'
+              : 'highest minimum share meeting the limit'}
+            . Select a pair to inspect it above.
+          </p>
           <div className="sp-scroll">
             <table>
               <thead>
@@ -311,6 +440,7 @@ export function FilmSearch({
                   <th>Nominal (nm)</th>
                   <th>Worst mean</th>
                   <th>Angle</th>
+                  <th>Minimum share</th>
                 </tr>
               </thead>
               <tbody>
@@ -328,6 +458,7 @@ export function FilmSearch({
                     <td>{row.nm.join(' / ')}</td>
                     <td>{pct(row.worst, 3)}</td>
                     <td>{row.angle}°</td>
+                    <td>{pct(row.minimum, 2)}</td>
                   </tr>
                 ))}
               </tbody>

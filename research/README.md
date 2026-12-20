@@ -56,8 +56,9 @@ For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path bef
 | GET | `/atlas/{key}` | Fetch a named artifact from the allowlist |
 | POST | `/screen` | Bounded scalar query with optional exact element and space group |
 | GET | `/record/{id}` | Return the matching record with upstream file name and SHA-256 |
+| GET | `/record/{id}/family` | Return all calculations at the same reduced composition, ordered by formation energy and ID. Requires the full index. Groups above 4,096 records return HTTP 413. |
 
-Use eV for gaps and direct margin, eV/atom for maximum hull. The UI converts meV to eV. Up to 200 records per call and 10,000 offset are supported. A five-second SQLite execution budget bounds broad queries. Use a local analysis job for scans of the entire database. To retrieve a structure using the index in data-local, run the following command from the repository root.
+Use eV for gaps and direct margin, eV/atom for maximum hull. The UI converts meV to eV. The screening endpoint allows up to 200 records per call and an offset up to 10,000. A five-second SQLite execution budget bounds broad queries. Use a local analysis job for scans of the entire database. To retrieve a structure using the index in data-local, run the following command from the repository root.
 
 ```bash
 python -m research.extract data-local/pbe agm003195681 > POSCAR
@@ -136,11 +137,17 @@ The families stage reads the SQLite file in immutable mode. It exports all calcu
 
 For each inclusive window from 0 to 200 meV/atom, count a composition as comparable if at least two calculations have both a gap and a formation energy in range. A reported formation energy still anchors the minimum if the corresponding gap is missing. Each comparable composition counts once. The spread is the largest minus the smallest fundamental PBE gap. The within-group test asks whether any two calculations sharing a valid space-group number meet the spread threshold. Repeated calculations need not correspond to distinct polymorphs, and a shared space-group number does not imply identical atomic coordinates. A separate count records families spanning the 0.1 eV cutoff, with the upper side including equality. Compare the linked subset to the full archive to see the effect of selecting compositions through cross-database links.
 
+At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of at least 0.5 eV (3.85%). That includes 3,035 where the spread occurs within one space group. For the subset linked to JARVIS, 956 of 2,465 meet the same threshold (38.78%). This comparison is sensitive to the original selection criteria. Requiring at least one gap of 0.1 eV or more changes the denominators to 73,923 and 2,429. The corresponding fractions are 24.23% and 39.36%. Neither fraction estimates experimental reproducibility.
+
 ### Overlay sampling study
+
+The original overlay panel reports errors on the open wafer, including its six withheld sectors. Apply a strategy from **Sampling plans across simulated wafers** to change the sparse design on that wafer. The uploaded displacements, the separate sector fits and the full-data fit stay unchanged. The study itself always uses simulated 300 mm wafers. The JSON export includes every summary and the observations, noiseless field, site selections and coefficients for one deliberately extreme replicate. It excludes uploaded measurements.
 
 Each of four scenarios shares 4,096 seeds across all three polynomial orders, both estimators, nine site budgets and three selection methods. That gives 2,654,208 fits. Each draws from 213 noisy candidate marks on an 18 mm grid. All plans begin with the same greedy information-based anchors, one for each term. D-optimal continues that rule. Space filling adds the point farthest from the selected set. Alternating starts with space filling after the anchors, then alternates with the information rule. All plans select by position alone. Score the predicted displacement against the noiseless underlying field at 208 different points shifted by 9 mm along both axes.
 
 All cases include a smooth cubic distortion, random shift, rotation and independent Gaussian noise of 0.28 nm per component. The local excursion adds a 2–4 nm Gaussian bump with a random direction and location. Edge noise scales the noise standard deviation by 1 + 3r⁴ for normalized radius r. In the mark error case, 3.5% of marks in expectation acquire an offset of (+6, −5) nm. RMS is the square root of the mean squared vector length. Percentiles use the nearest rank across wafers. The paired change reports the mean RMS difference from D-optimal plus or minus one Monte Carlo standard error. These results apply to the stated simulation assumptions. Validate with independent measured lots before choosing a sampling plan.
+
+For a robust cubic fit with 36 marks, space filling lowers mean RMS compared with D-optimal by 0.01215 nm (Monte Carlo standard error 0.00053 nm) under a localized excursion. With larger edge noise it raises mean RMS by 0.05561 nm (standard error 0.00158 nm). The comparison uses the same 4,096 seeds for each method. Both differences concern the simulated noiseless audit points.
 
 ### Finite-grid coating study
 
@@ -153,6 +160,14 @@ The C kernel only accelerates regeneration. The Python driver records completed 
 The continuous sensitivity study holds each selected nominal design fixed. For a 4,096-point scrambled Sobol sequence, sample angle in degrees uniformly from zero to the cap, and each thickness error uniformly within tolerance. Compare independent errors, identical signed errors and errors of opposite sign. All three share the same angular and upper-film samples. A zero tolerance makes the three results identical. Counts at the 13 selectable limits are unrounded comparisons. These simulated fractions depend on the chosen distributions. They are neither measured fabrication yields nor bounds on continuous extrema. The cached search and process stages can restart after any complete pair.
 
 The default 40° cap, ±3 nm tolerance and 400 nm thickness limit select 105.875 nm SiO₂ above 57.875 nm TiO₂ on silicon. The largest sampled band mean is 2.6569% at 40° with both films 3 nm thin. At the 2.5% example threshold, 3,926 of 4,096 continuous draws meet the target under independent errors, 3,771 with equal offsets and 4,006 with opposite offsets. This comparison shares the same set of incidence angles.
+
+#### Choosing between two film objectives
+
+Use **Load a ranking disagreement** to compare the lowest worst sampled mean with the highest minimum fraction meeting a reflectance limit. The second rule takes the smallest pass fraction across independent, equal and opposite thickness errors. Both rules rank the same 20 candidates per setting, each already optimized on the grid. This comparison does not search for a new thickness optimum under the second rule.
+
+The two rules select different film orders at 83 of 4,160 combinations of angle, tolerance, thickness cap and reflectance limit. After locking the choices, the confirmation run uses 32 new scrambled Sobol sequences of 4,096 points. It shares draws between paired choices and reuses identical calculations across limits, giving 18,874,368 additional simulated spectra. The minimum of the three pooled pass fractions improved in all 83 cases. On individual scrambles it improved in 32 of 32 runs for 81 cases and at least 25 runs for the other two. Settings share designs and draws, so these counts describe this grid and cannot be interpreted as independent trials.
+
+For 60°, ±1 nm, a 400 nm nominal cap and a 4% band-mean limit, MgF₂/TiO₂ at 136.125/60.375 nm gives a lower worst sampled mean (5.1392% versus 5.7193%). SiO₂/TiO₂ at 122.875/59.5 nm increases the minimum pass fraction from 65.90% to 89.80%, a gain of 23.90 percentage points. Neither design meets the limit at every sampled point. These estimates concern the stated optical and variation models. They do not measure fabrication yield.
 
 ### Daily inspection stability
 

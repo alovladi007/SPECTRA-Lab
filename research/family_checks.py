@@ -6,7 +6,7 @@ import math
 import sqlite3
 
 from research.family_catalog import FIELDS, TARGET, BASE
-from research.family_study import accumulate, empty, BINS, WINDOWS, SPREADS
+from research.family_study import accumulate, empty, BINS, WINDOWS, SPREADS, EPS
 from research.alexandria import digest
 from research.sources import ATLAS
 
@@ -38,7 +38,7 @@ def check_counts(summary):
             if len(box[k]) != len(SPREADS) or box[k] != sorted(box[k], reverse=True):
                 raise ValueError("Invalid gap threshold counts")
         for a, b in zip(box["spread"], box["withinGroup"], strict=True):
-            if not 0 <= b <= a <= box["compared"]:
+            if not 0 <= b <= a <= box["positive"]:
                 raise ValueError("Inconsistent space-group counts")
         counts = {}
         for key, value in box.items():
@@ -116,6 +116,13 @@ def check_families(dbfile=None):
     if dbfile:
         uri = dbfile.resolve().as_uri() + "?mode=ro&immutable=1"
         with closing(sqlite3.connect(uri, uri=True)) as db:
+            # The smallest spread is 0.1 eV. Confirm that rounding at the
+            # boundary cannot admit a spread without a gap of at least 0.1.
+            if db.execute(
+                "SELECT 1 FROM material WHERE gap < 0 OR (gap >= ? AND gap < 0.1) LIMIT 1",
+                (0.1 - EPS,),
+            ).fetchone():
+                raise ValueError("Cannot use the positive-gap denominator")
             for j, key in enumerate(keys):
                 fetched = db.execute(
                     """SELECT id,sg,gap,direct,hull,formation,shard,ordinal FROM material

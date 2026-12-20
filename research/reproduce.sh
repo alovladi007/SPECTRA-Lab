@@ -31,6 +31,8 @@ case "$stage" in
     python -m research.film_grid "$root/coating-grid" --subdivisions 8 --publish
     python -m research.film_process "$root/coating-grid" --power 12
     python -m research.film_process "$root/coating-grid" --power 12 --publish
+    python -m research.film_confirmation "$root/coating-repeats"
+    python -m research.film_confirmation "$root/coating-repeats" --publish
     ;;
   daily-inspection)
     python -m research.secom_stability research/secom "$root/refits"

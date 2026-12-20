@@ -4,15 +4,17 @@ import { Export, Range, Stat, Reference, save, mean, pct } from './common'
 import { spectra, Optics } from './optics'
 
 import { FilmSearch } from './FilmSearch'
-import type { FilmGrid, ProcessStudy } from './filmGrid'
+import type { Confirmation, FilmGrid, ProcessStudy } from './filmGrid'
 export function Film({
   data,
   grid,
   study,
+  confirmation,
 }: {
   data: Optics
   grid: FilmGrid
   study: ProcessStudy
+  confirmation: Confirmation
 }) {
   const [search, showSearch] = useState(false)
   const top = React.useRef<HTMLHeadingElement>(null)
@@ -278,6 +280,7 @@ export function Film({
       {search ? (
         <FilmSearch
           study={study}
+          confirmation={confirmation}
           data={data}
           grid={grid}
           apply={(i, nm, angle, tolerance) => {

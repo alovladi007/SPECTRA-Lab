@@ -196,6 +196,14 @@ def exercise(browser, url, user=None, tokens=None):
                 assert check.status == 200, (path, check.status)
         res = p.request.get(root + "/record/agm003195681", headers=auth)
         assert res.ok and len(res.json()["sha256"]) == 64
+        family_url = root + "/record/agm003195681/family"
+        assert p.request.get(family_url).status == 401
+        group = p.request.get(family_url, headers=auth)
+        assert group.ok and group.json()["composition"] == res.json()["composition"]
+        members = group.json()["rows"]
+        assert sum(row["id"] == "agm003195681" for row in members) == 1
+        assert all(row["composition"] == group.json()["composition"] for row in members)
+
         p.add_init_script(
             "localStorage.setItem('auth_tokens',"
             + json.dumps(json.dumps(tokens))
@@ -246,16 +254,48 @@ def exercise(browser, url, user=None, tokens=None):
     assert float(studio.get_by_role("slider", name="Top film").input_value()) == choice["nm"][0]
     assert float(studio.get_by_role("slider", name="Lower film").input_value()) == choice["nm"][1]
     assert studio.get_by_role("slider", name="Thickness tolerance").input_value() == "7"
+    studio.get_by_role("button", name="Load a ranking disagreement").click()
+    selected = json.loads(download("Export coating search"))
+    assert selected["order"] == "share" and selected["confirmation"]["gain"] > 0
+    assert selected["ranking"][0]["design"] == selected["confirmation"]["target"]["design"]
+    studio.get_by_label("Rank film pairs by").select_option("peak")
+    reference = json.loads(download("Export coating search"))
+    assert reference["selected"]["design"] == selected["confirmation"]["base"]["design"]
     go("Crystal screen", "Crystal screening")
     assert studio.get_by_text("537 matches", exact=True).count() == 1
     assert len(json.loads(download("Export page"))["rows"]) == 30
+    studio.get_by_text("Compare structures for ", exact=False).first.click()
+    family = json.loads(download("Export structure comparison"))
+    assert family["result"]["window"] == 50 and any(
+        member["id"] == family["reference"] for member in family["result"]["records"]
+    )
+    studio.get_by_label("Formation energy window").first.select_option("100")
+    assert json.loads(download("Export structure comparison"))["result"]["window"] == 100
+    coverage = json.loads(download("Export composition study"))
+    assert coverage["all"]["records"] == 5777914
+    assert coverage["linked"]["compositions"] == 4123 and coverage["energy"] == 100
+    assert coverage["linked"]["series"][4]["changed"] == 956
+    studio.get_by_label("Minimum gap spread").select_option("1")
+    studio.get_by_label("Elements in composition").select_option(label="2")
+    pair = json.loads(download("Export composition study"))
+    assert pair["all"]["elements"] == "2" and pair["linked"]["spread"] == 1
     studio.locator("select").first.select_option("1")
     studio.get_by_role("searchbox").fill("GaN")
     studio.get_by_role("button", name="Export page").wait_for()
     if tokens:
         studio.locator("select").first.select_option("2")
         studio.get_by_role("button", name="Search all 5,777,914").click()
-        assert len(json.loads(download("Export page"))["rows"]) == 30
+        full = json.loads(download("Export page"))
+        assert len(full["rows"]) == 30
+        studio.get_by_text("Compare structures for ", exact=False).first.click()
+        load = studio.get_by_role("button", name="Load alternatives from full index")
+        export = studio.get_by_role("button", name="Export structure comparison")
+        load.or_(export).first.wait_for()
+        if load.is_visible():
+            load.click()
+        compared = json.loads(download("Export structure comparison"))
+        assert compared["reference"] == full["rows"][0]["id"]
+        assert compared["composition"] == full["rows"][0]["composition"]
         studio.get_by_role("button", name="Next →").click()
         studio.get_by_text("Page 2", exact=True).wait_for()
     go("2D interfaces", "2D interface builder")
@@ -351,6 +391,7 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_text("Imported CSV", exact=False).wait_for()
     result = json.loads(download("Export analysis"))
     assert len(result["analysis"]["selection"]) == 36
+    assert result["analysis"]["strategy"] == "information"
     studio.get_by_label("Site selection").select_option("coverage")
     panel = json.loads(download("Export analysis"))
     assert panel["analysis"]["strategy"] == "coverage"
@@ -360,6 +401,17 @@ def exercise(browser, url, user=None, tokens=None):
         len(item["selection"]) == 36 and set(item["selection"]).isdisjoint(common["indices"])
         for item in common["scores"]
     )
+    studio.get_by_label("Study budget").select_option("28")
+    studio.get_by_label("Simulated field").select_option("2")
+    studio.get_by_role("button", name="Use Space filling").click()
+    changed = json.loads(download("Export analysis"))
+    assert changed["rows"] == result["rows"] and changed["source"] == "Imported CSV"
+    assert len(changed["analysis"]["selection"]) == 28
+    assert changed["analysis"]["strategy"] == "coverage"
+    simulated = json.loads(download("Export simulation study"))
+    assert simulated["active"] == "coverage" and simulated["scenario"] == "Edge noise"
+    assert simulated["budget"] == 28 and len(simulated["study"]["rows"]) == 648
+    assert len(simulated["comparison"]) == 3 and simulated["sample"]["rows"] != result["rows"]
     go("Transistors", "Transistor model verification")
     studio.get_by_role("combobox", name="Transistor", exact=True).select_option("4")
     sweep = json.loads(download("Export sweep"))

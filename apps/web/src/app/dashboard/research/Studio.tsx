@@ -35,13 +35,15 @@ import type { TitleRouter } from './titleRouter'
 import type { TopicResults } from './TopicBench'
 import { Literature } from './Literature'
 import type { Latent, Publications } from './searchTitles'
+import type { FamilyCatalog, FamilyStudy } from './families'
+import type { WaferStudy } from './waferStudy'
 import { Overlay } from './Overlay'
 import { Evidence, Card } from './Evidence'
 import type { Competition } from './Competition'
 import { Junction } from './Junction'
 import type { Junctions } from './diodeModel'
 import { Devices, DeviceLibrary } from './Devices'
-import type { FilmGrid, ProcessStudy } from './filmGrid'
+import type { Confirmation, FilmGrid, ProcessStudy } from './filmGrid'
 import { Film } from './Film'
 import { Audit, AuditData, Hulls } from './Audit'
 import type { Stability } from './dailyReview'
@@ -81,14 +83,18 @@ type Dataset = {
   relax: Relaxation[]
   modes: Modes
   optics: Optics
+  overlay_study: WaferStudy
   film_grid: FilmGrid
   film_process: ProcessStudy
+  film_confirmation: Confirmation
   secom: Study
   secom_feedback: Feedback
   secom_stability: Stability
   audit: AuditData
   hulls: Hulls
   population: Population
+  families: FamilyCatalog
+  family_study: FamilyStudy
   portable: Row[]
   links: LinkRow[]
   layers: Layer[]
@@ -107,12 +113,19 @@ const tabs = [
   {
     label: 'Film design',
     icon: Layers3,
-    need: ['optics', 'film_grid', 'film_process'],
+    need: ['optics', 'film_grid', 'film_process', 'film_confirmation'],
   },
   {
     label: 'Crystal screen',
     icon: Atom,
-    need: ['population', 'portable', 'links', 'geometry'],
+    need: [
+      'population',
+      'portable',
+      'links',
+      'geometry',
+      'families',
+      'family_study',
+    ],
   },
   { label: '2D interfaces', icon: Boxes, need: ['layers'] },
   {
@@ -155,7 +168,7 @@ const tabs = [
     icon: BookOpen,
     need: ['publications', 'latent', 'topics', 'title_router'],
   },
-  { label: 'Overlay', icon: Crosshair, need: [] },
+  { label: 'Overlay', icon: Crosshair, need: ['overlay_study'] },
   { label: 'Transistors', icon: Cpu, need: ['devices'] },
   { label: 'Diodes', icon: Activity, need: ['junction'] },
   { label: 'Evidence', icon: ClipboardCheck, need: ['evidence'] },
@@ -241,10 +254,13 @@ export function Studio({
               data={data.optics}
               grid={data.film_grid}
               study={data.film_process}
+              confirmation={data.film_confirmation}
             />
           )}
           {tab === 1 && (
             <Screen
+              catalog={data.families}
+              study={data.family_study}
               pop={data.population}
               links={data.links}
               portable={data.portable}
@@ -290,7 +306,7 @@ export function Studio({
             />
           )}
           {tab === 10 && <Junction data={data.junction} />}
-          {tab === 8 && <Overlay />}
+          {tab === 8 && <Overlay study={data.overlay_study} />}
           {tab === 7 && (
             <Literature
               data={data.publications}

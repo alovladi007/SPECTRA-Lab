@@ -9,6 +9,8 @@ import {
   csv,
   Vector,
 } from './wafer'
+import { OverlayStudy } from './OverlayStudy'
+import type { WaferStudy } from './waferStudy'
 import type { SitePlan } from './wafer'
 import { planNames, commonHoldout } from './planComparison'
 import { plans } from './waferStudy'
@@ -165,7 +167,7 @@ function MapView({
     </>
   )
 }
-export function Overlay() {
+export function Overlay({ study }: { study: WaferStudy }) {
   const [rows, setRows] = useState(() => benchmark()),
     [view, show] = useState(2),
     [selected, select] = useState(0)
@@ -430,6 +432,18 @@ export function Overlay() {
           </button>
         </section>
       </div>
+      <OverlayStudy
+        study={study}
+        order={order}
+        robust={robust}
+        active={strategy}
+        max={Math.min(120, rows.length - 5)}
+        apply={(k, n) => {
+          setStrategy(k)
+          plan(n)
+          show(3)
+        }}
+      />
       {m && (
         <section className="sp-panel">
           <h3>Equal-budget comparison</h3>

@@ -31,8 +31,13 @@ def test_all_research_endpoints_require_auth(client):
         "/atlas/optics",
         "/atlas/sky_guard",
         "/atlas/symmetry",
+        "/atlas/family_study",
+        "/atlas/families",
+        "/record/agm1/family",
+        "/atlas/overlay_study",
         "/atlas/film_grid",
         "/atlas/film_process",
+        "/atlas/film_confirmation",
         "/atlas/topics",
         "/atlas/title_router",
         "/atlas/secom_stability",
@@ -60,8 +65,13 @@ def test_data_catalog_and_missing_index(client):
     assert len(atlas("portable")) == atlas("population")["portable"]
     assert len(atlas("sky_guard")["records"]) == 452
     assert len(atlas("optics")["designs"]) == 20
+    assert atlas("families")["offsets"][-1] == 24796
+    assert sum(r["records"] for r in atlas("family_study")["all"]) == 5777914
+    simulation = atlas("overlay_study")
+    assert len(simulation["rows"]) == 648 and simulation["n"] == 4096
     grid = atlas("film_grid")
     assert atlas("film_process")["n"] == 4096
+    assert len(atlas("film_confirmation")["cases"]) == 83
     assert len(grid["designs"]) == 20 and all(len(v["rows"]) == 320 for v in grid["designs"])
     assert len(atlas("secom")["folds"]) == 4
     feedback = atlas("secom_feedback")
@@ -102,6 +112,21 @@ def test_screen_units_elements_pagination_and_validation(client, tmp_path, monke
     assert not data["more"] and data["rows"][0]["id"] == "b"
     assert client.get("/api/v1/research/record/b").json()["sha256"] == "abc"
     assert client.get("/api/v1/research/record/no").status_code == 404
+    with sqlite3.connect(path) as db:
+        db.executemany(
+            "INSERT INTO material VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            [
+                ("d", "Sn2S2", "S1Sn1", "S-Sn", 10, 0, 0, 0, -1.03, 0, 3),
+                ("e", "SnS", "S1Sn1", "S-Sn", 21, 1.6, 1.6, 0, None, 0, 4),
+                ("f", "SnS2", "S2Sn1", "S-Sn", 21, 1, 1, 0, -1.1, 0, 5),
+            ],
+        )
+    family = client.get("/api/v1/research/record/b/family").json()
+    assert family["composition"] == "S1Sn1"
+    assert [r["id"] for r in family["rows"]] == ["d", "b", "e"]
+    assert client.get("/api/v1/research/record/e/family").json() == family
+    assert client.get("/api/v1/research/record/no/family").status_code == 404
+    assert client.get("/api/v1/research/record/" + "X" * 41 + "/family").status_code == 422
 
 
 def test_amplitudes_bare_and_quarter_wave():

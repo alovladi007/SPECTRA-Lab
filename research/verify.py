@@ -181,15 +181,20 @@ def verify(dbfile=None):
         check_router(data("topics"), data("title_router"))
 
         check(decisions(data("topics")) == data("topics")["decisions"], "Title results")
+    from research.family_checks import check_families
     from research.feedback_checks import check_feedback
+    from research.film_confirmation import check_confirmation
+    from research.film_release import check_grid, check_process
+    from research.overlay_checks import check_overlay
     from research.secom_release import check_daily
 
+    check_families(dbfile)
+    check_overlay()
     check_feedback()
-    check_daily()
-    from research.film_release import check_grid, check_process
-
     check_grid()
     check_process()
+    check_confirmation()
+    check_daily()
     from research.symmetry_checks import check_symmetry
 
     check_symmetry()
