@@ -52,3 +52,7 @@ The [Studio verification](https://github.com/alovladi007/SPECTRA-Lab/actions/run
 
 
 The [evidence replay results](../research/evidence_replay.json) cover 5,777,914 individual and 8,666,868 paired questions generated from the indexed calculations. They contain fingerprints and control totals for all three splits. The two [evidence verification commands](../research/README.md#verify-the-questions-offline) stream these questions without writing millions of training examples to disk.
+
+## Study checkpoints
+
+The [study supplement](studies/README.md) saves 336 checkpoint files, two screening control reports and 27 earlier trial files in a [separate ZIP](studies/SPECTRA-Study-Checkpoints.zip). It is optional and independent of the 398 runtime parts. The supplement includes its own checksum list. [Verification instructions](studies/README.md#inspect-the-saved-work) cover the saved family, wafer and chronological inspection studies. See [the model replay notes](../research/README.md#trace-a-change-in-the-screening-list) for differences in neural predictions on different CPUs.
