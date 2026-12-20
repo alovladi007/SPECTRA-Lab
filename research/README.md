@@ -151,6 +151,18 @@ python -m research.checkpoints --family-study data-local/family-study \
 
 The checker compares the final composition cursor and count arrays, reconstructs the chronological UCI row order and all daily ranks for 213 fits, and compares the 24 simulation batches with all 648 frozen summaries. Missing or changed checkpoints cause a nonzero exit. For a partial wafer run it reports the matched count and missing batch names. These checks establish agreement with the release. To independently regenerate results, run the stages below in an isolated checkout with a new cache.
 
+### Resume the 4,096-seed wafer comparison
+
+From the repository root with Node.js 22.18 or later, run the following command. The two directories may be empty for a fresh run.
+
+```bash
+node research/tests/replay_wafer.mjs data-local/overlay data-local/overlay-seeds
+```
+
+The first directory holds original trial batches. The verifier compares each available batch with the release and regenerates only missing batches. It never writes the original trials or the atlas. For each missing combination of model order, robust fit and simulated field, it checkpoints paired RMS and peak errors for all 27 designs every 128 seeds in the second directory. Restart the same command to resume. Each block binds the study metadata, code hashes, fit settings, starting offset and values to a checksum. Use a new seed directory after changing the driver.
+
+The final comparison requires exact agreement on all 648 rows, including paired changes, Monte Carlo standard errors, win and tie counts, and worst seeds. The report separates rows checked from existing summaries from rows reconstructed from individual seeds. The Python checkpoint command above checks only original trial files. Run `node research/tests/test_wafer_resume.mjs` for fast cache integrity tests.
+
 ### Reproduction stages
 
 | Stage | Prerequisite | Work |
