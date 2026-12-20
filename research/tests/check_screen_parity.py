@@ -124,5 +124,6 @@ def check(client, root, database, verify_source):
             client, root + "/screen", query, ids, index, positions, verify_source
         )
     print(
-        f"Matched {len(index):,} projected records across {len(queries)} screens and {pages} authenticated pages"
+        f"Matched {len(index):,} projected records across {len(queries)} screens and "
+        f"{pages} authenticated pages"
     )

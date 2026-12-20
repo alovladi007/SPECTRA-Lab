@@ -296,6 +296,15 @@ The error table uses the measured vector minus the prediction at each reserved s
 
 Run `node research/tests/test_wafer_audit.mjs` for the independent polynomial, holdout isolation, CSV permutation, geometry and budget checks.
 
+To independently reconstruct every budget and plan from the reference wafer, run the following with NumPy installed. Export the audit with the same budget that you lock for later measurements. Omit the optional confirmation argument to check only the reference.
+
+```bash
+python -m research.replay_fixed_audit SPECTRA-fixed-wafer-audit.json --confirmation SPECTRA-wafer-confirmation.json
+python -m unittest research.tests.test_fixed_audit_replay
+```
+
+The checker regenerates the split using integer arithmetic. At each information step it recomputes the regularized information matrix and evaluates gains by Cholesky factorization. Gains within 1e-6 relative or 1e-7 absolute tolerance of the maximum allow for numerical ties. Coverage steps require the first farthest site in coordinate order. Each shorter design must be a prefix of the longest one. The checker recomputes every fit and reserved score and, if supplied, checks the confirmation against the reference measurements, split, model, selected budget and coefficients. Matching exports establish internal consistency. They cannot prove collection time or independence.
+
 ### Confirmation on later wafers
 
 In **Overlay**, run the fixed audit and select a budget. Under **Confirm a plan on later wafers**, choose a strategy and a positive RMS limit in nanometres before locking the plan. Export the required positions. The roles identify which marks will be used to fit the model and which marks must remain reserved for evaluation. Keep wafer diameter, origin, orientation and units consistent across files. The example wafer offers eight additional simulations with seeds 414–421.
