@@ -34,11 +34,15 @@ def in_memory_exporter():
     from opentelemetry import trace
     from opentelemetry.sdk.resources import SERVICE_NAME, Resource
     from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.sampling import ALWAYS_ON
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
     exporter = InMemorySpanExporter()
-    provider = TracerProvider(resource=Resource.create({SERVICE_NAME: "test-svc"}))
+    # A low deployment sampling rate makes a single test span nondeterministic.
+    provider = TracerProvider(
+        resource=Resource.create({SERVICE_NAME: "test-svc"}), sampler=ALWAYS_ON
+    )
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     # set_tracer_provider is single-shot; if a prior test in the same
     # process already set one, this is a no-op (warning logged), and the

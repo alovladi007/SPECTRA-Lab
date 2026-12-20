@@ -10,6 +10,35 @@ case "$stage" in
   index)
     python -m research.alexandria "$root/pbe" --download
     ;;
+  sky-guard)
+    python -m research.sky_guard
+    ;;
+  symmetry)
+    python -m research.blind "$root/symmetry" --index "$root/pbe/alexandria.sqlite"
+    python -m research.symmetry_rank "$root/symmetry"
+    python -m research.symmetry_release "$root/symmetry"
+    ;;
+  families)
+    python -m research.family_catalog "$root/pbe/alexandria.sqlite"
+    python -m research.family_study "$root/pbe/alexandria.sqlite" "$root/family-study"
+    ;;
+  overlay-study)
+    node --experimental-strip-types research/overlay_study.mjs "$root/overlay" 4096
+    node --experimental-strip-types research/overlay_study.mjs "$root/overlay" 4096 publish
+    ;;
+  coating-grid)
+    python -m research.film_grid "$root/coating-grid" --subdivisions 8
+    python -m research.film_grid "$root/coating-grid" --subdivisions 8 --publish
+    python -m research.film_process "$root/coating-grid" --power 12
+    python -m research.film_process "$root/coating-grid" --power 12 --publish
+    python -m research.film_confirmation "$root/coating-repeats"
+    python -m research.film_confirmation "$root/coating-repeats" --publish
+    ;;
+  daily-inspection)
+    python -m research.secom_stability research/secom "$root/refits"
+    python -m research.secom_release "$root/refits"
+    python -m research.secom_feedback "$root/feedback"
+    ;;
   catalog)
     python -m research.sources "$root"
     python -m research.audit "$root"
@@ -69,6 +98,9 @@ case "$stage" in
   contrast)
     python -m app.ml.rlhf.contrast "$root/pbe/alexandria.sqlite" "$root/contrast-index"
     python -m research.compare_units "$root/pbe/alexandria.sqlite" "$root/contrast-index" --split test --release
+    ;;
+  title-router)
+    python -m research.title_router
     ;;
   topics)
     python -m research.weights "$root/base-medium" 1.5B

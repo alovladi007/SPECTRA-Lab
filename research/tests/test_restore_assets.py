@@ -110,3 +110,37 @@ def test_compatible_release():
     for item in m["files"]:
         assert sum(part[1] for part in item["parts"])==item["size"]
         assert len({p[0] for p in item["parts"]})==len(item["parts"])
+
+
+def test_audit_streams_selected_parts_without_creating_output(tmp_path):
+    m = tiny(tmp_path)
+    before = set(tmp_path.rglob("*"))
+    fetch = assets.source(tmp_path, "unused", True)
+    model = m["files"][1]
+    assert assets.audit_parts(m, "model", fetch) == (1, 4, 256)
+    assert assets.audit_parts(m, "all", fetch) == (
+        2,
+        sum(len(r["parts"]) for r in m["files"]),
+        sum(r["size"] for r in m["files"]),
+    )
+    assert before == set(tmp_path.rglob("*"))
+    (tmp_path / model["parts"][0][0]).unlink()
+    assets.audit_parts(m, "database", fetch)
+    with pytest.raises(FileNotFoundError):
+        assets.audit_parts(m, "model", fetch)
+    with pytest.raises(ValueError, match="No files"):
+        assets.audit_parts(m, "studio", fetch)
+
+
+def test_audit_rejects_corruption_reordering_and_duplicates(tmp_path):
+    m = tiny(tmp_path)
+    fetch = assets.source(tmp_path, "unused", True)
+    model = m["files"][1]
+    with pytest.raises(ValueError, match="Bad part"):
+        assets.audit_parts(m, "model", lambda name, size: bytes(size))
+    model["parts"].reverse()
+    with pytest.raises(ValueError, match="Final checksum"):
+        assets.audit_parts(m, "model", fetch)
+    model["parts"][1] = model["parts"][0]
+    with pytest.raises(ValueError, match="Unexpected part"):
+        assets.audit_parts(m, "model", fetch)

@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react'
+import { FamilyDetails, FamilyPopulation } from './FamilyComparison'
+import type { FamilyCatalog, FamilyStudy } from './families'
 import { Export, fmt, Stat, Reference, save, Range } from './common'
 
 export interface Population {
@@ -46,6 +48,8 @@ export interface LinkRow extends Omit<RecordRow, 'system' | 'formation'> {
 }
 type Fetcher = (url: string, body?: unknown) => Promise<unknown>
 interface Props {
+  catalog: FamilyCatalog
+  study: FamilyStudy
   pop: Population
   portable: Row[]
   links: LinkRow[]
@@ -73,6 +77,8 @@ const methods = ['Paired calculations', 'On-hull index', 'Full PBE database']
 const credit =
   'Alexandria PBE 2025.07.02 · Cavignac et al., doi:10.1088/2515-7639/ae6620 · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · SPECTRA projection and screening. JARVIS-DFT doi:10.6084/m9.figshare.6815699.v11 where linked.'
 export function Screen({
+  catalog,
+  study,
   pop,
   portable,
   links,
@@ -80,6 +86,8 @@ export function Screen({
   fetcher,
   geometry,
 }: Props) {
+  const [energy, change] = useState(50)
+  const comparison = { study, energy, change, credit }
   const [grade, check] = useState('close')
   const [mode, setMode] = useState(0),
     [query, search] = useState(''),
@@ -410,6 +418,20 @@ export function Screen({
                   Inspect release sensitivity in the audit tab.
                 </p>
               )}
+              <FamilyDetails
+                key={active.id}
+                {...comparison}
+                active={active}
+                full={full}
+                fetcher={fetcher}
+                catalog={catalog}
+                filters={{
+                  gap_min: gapMin,
+                  gap_max: gapMax,
+                  max_hull: hull / 1000,
+                  direct_margin: direct / 1000,
+                }}
+              />
               <details>
                 <summary>Recover the selected geometry</summary>
                 <p>
@@ -501,6 +523,7 @@ export function Screen({
           )}
         </section>
       )}
+      <FamilyPopulation {...comparison} />
       <p className="sp-note">
         Adapted from{' '}
         <Reference href="https://doi.org/10.1088/2515-7639/ae6620">

@@ -188,6 +188,29 @@ def check_sky():
     transfer = json.loads((ATLAS / "sky_transfer.json").read_bytes())
     check(transfer["sky_sha256"] == digest(ATLAS / "sky.json"), "Cross-layout dataset mismatch")
     rows = transfer["records"]
+    guard = json.loads((ATLAS / "sky_guard.json").read_bytes())
+    check(
+        guard["base"] == digest(ATLAS / "sky_transfer.json")
+        and guard["script"] == digest(Path(__file__).with_name("sky_guard.py"))
+        and set(guard["records"]) == {r["specimen"] for r in rows}
+        and guard["draws"] == 2048,
+        "Changed replay protocol",
+    )
+    for row in rows:
+        votes, amplitude, cross, power, shift, change = guard["records"][row["specimen"]]
+        check(
+            0 <= votes <= guard["draws"]
+            and type(votes) is int
+            and power >= 0
+            and amplitude >= 0
+            and change > 0
+            and math.isclose(amplitude**2, power * change**2, rel_tol=1e-9, abs_tol=1e-12)
+            and math.isclose(cross - power, row["gain"], rel_tol=1e-9, abs_tol=1e-12)
+            and math.isclose(shift - power, row["roll"], rel_tol=1e-9, abs_tol=1e-12),
+            "Changed replay statistic",
+        )
+        if (row["calibration"] or 0) > 0 and row["gain"] <= -1:
+            check(votes == guard["draws"], "Recheck the unanimous miss claim")
     identities = {int(row["specimen"]) for row in rows}
     check(
         len(identities) == len(rows)

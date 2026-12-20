@@ -185,7 +185,14 @@ export function fit(
   }
 }
 // Greedy information gain. The selected positions never depend on the measured vectors.
-export function design(rows: Mark[], radius: number, order: Order, n: number) {
+export type SitePlan = 'information' | 'coverage' | 'alternating'
+export function design(
+  rows: Mark[],
+  radius: number,
+  order: Order,
+  n: number,
+  strategy: SitePlan = 'information',
+) {
   if (!Number.isInteger(n) || n < width(order) || n > rows.length)
     throw Error('Invalid selection budget.')
   const X = rows.map((r) => basis(r, radius, order))
@@ -194,8 +201,25 @@ export function design(rows: Mark[], radius: number, order: Order, n: number) {
   )
   const scores = X.map((v) => dot(v, v) * 1e7)
   const selected: number[] = []
+  const distances = rows.map(() => Infinity)
   for (let k = 0; k < n; k++) {
-    const j = scores.indexOf(Math.max(...scores))
+    // Share a full-rank information design before spending any slots on
+    // geometric coverage. Distances never use the measured displacements.
+    const extra = k - width(order)
+    const spread =
+      extra >= 0 &&
+      (strategy === 'coverage' ||
+        (strategy === 'alternating' && extra % 2 === 0))
+    const criterion = spread ? distances : scores
+    const j = criterion.indexOf(Math.max(...criterion))
+    if (strategy !== 'information') {
+      for (let i = 0; i < rows.length; i++)
+        distances[i] = Math.min(
+          distances[i],
+          (rows[i].x - rows[j].x) ** 2 + (rows[i].y - rows[j].y) ** 2,
+        )
+      distances[j] = -Infinity
+    }
     selected.push(j)
     const b = inv.map((r) => dot(r, X[j]))
     const den = 1 + dot(X[j], b)
@@ -219,6 +243,7 @@ export function assess(
   order: Order,
   robust: boolean,
   n: number,
+  strategy: SitePlan = 'information',
 ) {
   const cv: Vector[] = Array(rows.length)
   const groups = rows.map(sector)
@@ -240,7 +265,7 @@ export function assess(
     })
     regions.push({ sector: k, sites: test.length, ...describe(test) })
   }
-  const selection = design(rows, radius, order, n)
+  const selection = design(rows, radius, order, n, strategy)
   const chosen = new Set(selection)
   const panel = fit(
     selection.map((i) => rows[i]),
@@ -258,6 +283,7 @@ export function assess(
     radius,
     robust,
     budget: n,
+    strategy,
     ...full,
     raw: describe(rows),
     fitted: describe(full.residuals),

@@ -54,6 +54,14 @@ function dense(v: number[], w: number[][], bias: number[]) {
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x))
 const silu = (x: number) => x * sigmoid(x)
 export function predict(net: Ensemble, formula: string, sg: number) {
+  return forward(net, formula, sg)
+}
+function forward(
+  net: Ensemble,
+  formula: string,
+  sg: number,
+  hidden?: number[],
+) {
   const parsed = Array.from(
     formula.matchAll(/([A-Z][a-z]?)([1-9][0-9]{0,3})?/g),
   )
@@ -88,6 +96,7 @@ export function predict(net: Ensemble, formula: string, sg: number) {
     const x = [...mean, ...sum, ...w['sg.weight'][sg]]
     const a = dense(x, w['readout.0.weight'], w['readout.0.bias']).map(silu)
     const b = dense(a, w['readout.2.weight'], w['readout.2.bias']).map(silu)
+    hidden?.push(...b)
     return dense(b, w['readout.4.weight'], w['readout.4.bias']).map(sigmoid)
   })
   return [0, 1, 2].map((i) => {
@@ -135,4 +144,108 @@ export function compositionOnly(
     'sg.weight': [[], w['sg.weight'][0]],
   }))
   return predict({ ...net, models, space_group_rows: [0, 1] }, formula, 1)
+}
+
+export type SymmetryCase = [
+  formula: string,
+  alternatives: [
+    sg: number,
+    hits: number,
+    count: number,
+    base: number,
+    score: number,
+    votes: number,
+  ][],
+]
+type Sample = {
+  rows: number
+  formulas: number
+  multi: number
+  tied: number
+  ambiguous: number
+  informative: number
+  alternatives: number
+  systems: number
+  pairs: number
+}
+type ChoiceQuality = { conditional: number; overall: number; optimal: number }
+export interface Symmetry {
+  identity: {
+    network: string
+    input: string
+    draws: number
+    seed: number
+    script: string
+  }
+  archive: string
+  beta: number[]
+  heads: string
+  train: Sample
+  validation: Sample
+  penalty: number
+  tuning: [number, number][]
+  test: Sample & {
+    linear: ChoiceQuality
+    ensemble: ChoiceQuality
+    uniform: Omit<ChoiceQuality, 'optimal'>
+    wins: number
+    losses: number
+    disagree: number
+    delta: number
+    interval: number[]
+  }
+  cases: SymmetryCase[]
+}
+
+export function parseGroups(value: string) {
+  const pieces = value.trim().split(/[,\s]+/)
+  if (
+    pieces.length < 2 ||
+    pieces.length > 230 ||
+    pieces.some((x) => !/^\d{1,3}$/.test(x) || Number(x) < 1 || Number(x) > 230)
+  )
+    return null
+  const groups = pieces.map(Number)
+  if (new Set(groups).size !== groups.length) return null
+  return groups
+}
+
+export function symmetryRanker(net: Ensemble, m: Symmetry) {
+  const bytes = Uint8Array.from(atob(m.heads), (c) => c.charCodeAt(0))
+  const view = new DataView(bytes.buffer)
+  const width = m.beta.length
+  const n = m.identity.draws
+  if (width !== net.models.length * 64 + 3 || bytes.length !== 4 * n * width)
+    throw new Error('Invalid comparison coefficients')
+  const heads = Float64Array.from({ length: n * width }, (_, i) =>
+    view.getFloat32(i * 4, true),
+  )
+  return (formula: string, groups: number[]) => {
+    if (groups.length < 2 || new Set(groups).size !== groups.length) return null
+    const list = []
+    const winners = new Int32Array(n)
+    const high = new Float64Array(n).fill(-Infinity)
+    for (const sg of [...groups].sort((a, b) => a - b)) {
+      const features: number[] = []
+      const scores = forward(net, formula, sg, features)
+      if (!scores) return null
+      features.push(...scores.map((v) => v.mean))
+      const score = m.beta.reduce((s, w, k) => s + w * features[k], 0)
+      for (let i = 0; i < n; i++) {
+        let value = 0
+        for (let j = 0; j < width; j++)
+          value += heads[i * width + j] * features[j]
+        if (value > high[i]) {
+          high[i] = value
+          winners[i] = sg
+        }
+      }
+      list.push({ sg, score, baseline: scores[2].mean })
+    }
+    const votes = new Int32Array(231)
+    for (const k of winners) votes[k]++
+    return list
+      .sort((a, b) => b.score - a.score || a.sg - b.sg)
+      .map((r) => ({ ...r, votes: votes[r.sg] }))
+  }
 }

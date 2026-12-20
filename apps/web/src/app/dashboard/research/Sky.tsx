@@ -1,3 +1,5 @@
+import { SkyGuard } from './SkyGuard'
+import type { Guard } from './skySensitivity'
 import { LayoutTest, transferTrace } from './skyModel'
 import React, { useState, useMemo, useRef } from 'react'
 import { fmt, pct, Export, Reference, save } from './common'
@@ -474,11 +476,13 @@ function GeometryTest({
 
 export function SkyBench({
   study,
+  guard,
   data,
   offline,
   fetcher,
 }: {
   data: Sky
+  guard: Guard
   study: LayoutTest
   offline: boolean
   fetcher: (url: string) => Promise<unknown>
@@ -663,7 +667,10 @@ export function SkyBench({
           </label>
           <small>
             {offline
-              ? 'Five example pairs are embedded. The full service has all 518.'
+              ? data.examples.length +
+                ' example pairs are embedded. The full service has all ' +
+                data.pairs.length +
+                '.'
               : 'Select any indexed pair to load the original files.'}
           </small>
           <label>
@@ -779,6 +786,15 @@ export function SkyBench({
       <GeometryTest
         study={study}
         example={comparison}
+        select={(id) => {
+          restrict('')
+          void load(id)
+        }}
+      />
+      <SkyGuard
+        study={study}
+        guard={guard}
+        choices={choices}
         select={(id) => {
           restrict('')
           void load(id)

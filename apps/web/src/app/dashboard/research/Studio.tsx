@@ -1,6 +1,7 @@
 'use client'
 import type { Reports } from './Reported'
 import type { TransferData } from './Transfer'
+import type { Guard } from './skySensitivity'
 import { SkyBench } from './Sky'
 import type { Sky, LayoutTest } from './skyModel'
 import { Sem, SemAudit } from './Sem'
@@ -30,21 +31,28 @@ import type { Trajectory } from './Refinement'
 import { Hypotheses, Proposals, Relaxation, Modes } from './Hypotheses'
 import type { Boundary, Electrons } from './Validation'
 import { UnitReview, Contrast, Instructions } from './UnitReview'
+import type { TitleRouter } from './titleRouter'
+import type { TopicResults } from './TopicBench'
 import { Literature } from './Literature'
 import type { Latent, Publications } from './searchTitles'
+import type { FamilyCatalog, FamilyStudy } from './families'
+import type { WaferStudy } from './waferStudy'
 import { Overlay } from './Overlay'
 import { Evidence, Card } from './Evidence'
 import type { Competition } from './Competition'
 import { Junction } from './Junction'
 import type { Junctions } from './diodeModel'
 import { Devices, DeviceLibrary } from './Devices'
+import type { Confirmation, FilmGrid, ProcessStudy } from './filmGrid'
 import { Film } from './Film'
 import { Audit, AuditData, Hulls } from './Audit'
+import type { Stability } from './dailyReview'
+import type { Feedback } from './inspection'
 import { Yield, Study } from './Yield'
 import { Screen, LinkRow, Population, Row } from './Screen'
 import { Interface } from './Interface'
 import { Models, Strata } from './Models'
-import type { Ensemble, LM, Metrics, BlindNet } from './crystal'
+import type { Symmetry, Ensemble, LM, Metrics, BlindNet } from './crystal'
 import type { Layer } from './stack'
 import type { Optics } from './optics'
 import './studio.css'
@@ -52,6 +60,7 @@ import './studio.css'
 type Dataset = {
   sky: Sky
   sky_transfer: LayoutTest
+  sky_guard: Guard
   sem: SemAtlas
   sem_audit: SemAudit
   measured: Measurements
@@ -66,21 +75,32 @@ type Dataset = {
   contrast: Contrast
   publications: Publications
   latent: Latent
+  title_router: TitleRouter
+  topics: TopicResults
   boundary: Boundary
   electronic: Electrons
   proposals: Proposals
   relax: Relaxation[]
   modes: Modes
   optics: Optics
+  overlay_study: WaferStudy
+  film_grid: FilmGrid
+  film_process: ProcessStudy
+  film_confirmation: Confirmation
   secom: Study
+  secom_feedback: Feedback
+  secom_stability: Stability
   audit: AuditData
   hulls: Hulls
   population: Population
+  families: FamilyCatalog
+  family_study: FamilyStudy
   portable: Row[]
   links: LinkRow[]
   layers: Layer[]
   crystal: Metrics
   ensemble: Ensemble
+  symmetry: Symmetry
   transfer: TransferData
   blind: BlindNet
   reported: Reports
@@ -90,14 +110,29 @@ type Dataset = {
 }
 type Load = (url: string, body?: unknown) => Promise<unknown>
 const tabs = [
-  { label: 'Film design', icon: Layers3, need: ['optics'] },
+  {
+    label: 'Film design',
+    icon: Layers3,
+    need: ['optics', 'film_grid', 'film_process', 'film_confirmation'],
+  },
   {
     label: 'Crystal screen',
     icon: Atom,
-    need: ['population', 'portable', 'links', 'geometry'],
+    need: [
+      'population',
+      'portable',
+      'links',
+      'geometry',
+      'families',
+      'family_study',
+    ],
   },
   { label: '2D interfaces', icon: Boxes, need: ['layers'] },
-  { label: 'Yield review', icon: ChartNoAxesCombined, need: ['secom'] },
+  {
+    label: 'Yield review',
+    icon: ChartNoAxesCombined,
+    need: ['secom', 'secom_stability', 'secom_feedback'],
+  },
   { label: 'Hull audit', icon: ScanLine, need: ['audit', 'hulls'] },
   {
     label: 'Models',
@@ -105,6 +140,7 @@ const tabs = [
     need: [
       'crystal',
       'ensemble',
+      'symmetry',
       'transfer',
       'reported',
       'blind',
@@ -127,8 +163,12 @@ const tabs = [
       'competition',
     ],
   },
-  { label: 'Literature', icon: BookOpen, need: ['publications', 'latent'] },
-  { label: 'Overlay', icon: Crosshair, need: [] },
+  {
+    label: 'Literature',
+    icon: BookOpen,
+    need: ['publications', 'latent', 'topics', 'title_router'],
+  },
+  { label: 'Overlay', icon: Crosshair, need: ['overlay_study'] },
   { label: 'Transistors', icon: Cpu, need: ['devices'] },
   { label: 'Diodes', icon: Activity, need: ['junction'] },
   { label: 'Evidence', icon: ClipboardCheck, need: ['evidence'] },
@@ -138,7 +178,7 @@ const tabs = [
     need: ['powder', 'powder_validation', 'measured'],
   },
   { label: 'SEM metrology', icon: Microscope, need: ['sem', 'sem_audit'] },
-  { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer'] },
+  { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer', 'sky_guard'] },
 ] as const
 export function Studio({
   fetcher,
@@ -209,9 +249,18 @@ export function Studio({
       </nav>
       {ready ? (
         <div key={tab} className="sp-work">
-          {tab === 0 && <Film data={data.optics} />}
+          {tab === 0 && (
+            <Film
+              data={data.optics}
+              grid={data.film_grid}
+              study={data.film_process}
+              confirmation={data.film_confirmation}
+            />
+          )}
           {tab === 1 && (
             <Screen
+              catalog={data.families}
+              study={data.family_study}
               pop={data.population}
               links={data.links}
               portable={data.portable}
@@ -221,7 +270,13 @@ export function Studio({
             />
           )}
           {tab === 2 && <Interface data={data.layers} />}
-          {tab === 3 && <Yield data={data.secom} />}
+          {tab === 3 && (
+            <Yield
+              data={data.secom}
+              stability={data.secom_stability}
+              feedback={data.secom_feedback}
+            />
+          )}
           {tab === 4 && <Audit audit={data.audit} hulls={data.hulls} />}
           {tab === 9 && <Devices data={data.devices} />}
           {tab === 11 && (
@@ -236,6 +291,7 @@ export function Studio({
           {tab === 14 && (
             <SkyBench
               study={data.sky_transfer}
+              guard={data.sky_guard}
               data={data.sky}
               offline={offline}
               fetcher={fetcher}
@@ -250,9 +306,14 @@ export function Studio({
             />
           )}
           {tab === 10 && <Junction data={data.junction} />}
-          {tab === 8 && <Overlay />}
+          {tab === 8 && <Overlay study={data.overlay_study} />}
           {tab === 7 && (
-            <Literature data={data.publications} model={data.latent} />
+            <Literature
+              data={data.publications}
+              model={data.latent}
+              topics={data.topics}
+              router={data.title_router}
+            />
           )}
           {tab === 6 && (
             <Hypotheses
@@ -270,6 +331,7 @@ export function Studio({
               <Models
                 report={data.crystal}
                 net={data.ensemble}
+                symmetry={data.symmetry}
                 transfer={data.transfer}
                 blind={data.blind}
                 reported={data.reported}

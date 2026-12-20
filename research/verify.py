@@ -25,7 +25,7 @@ CHECKS = HOME / "release.json"
 def paths():
     return sorted(
         p
-        for folder in [ATLAS, HOME / "models", HOME / "gf180"]
+        for folder in [ATLAS, HOME / "models", HOME / "gf180", HOME / "secom"]
         for p in folder.rglob("*")
         if p.is_file() and not p.name.startswith(".") and "__pycache__" not in p.parts
     )
@@ -176,9 +176,28 @@ def verify(dbfile=None):
             "Example pair mismatch",
         )
     if (ATLAS / "topics.json").exists():
-        from research.topic_release import decisions
+        from research.topic_release import check_router, decisions
+
+        check_router(data("topics"), data("title_router"))
 
         check(decisions(data("topics")) == data("topics")["decisions"], "Title results")
+    from research.family_checks import check_families
+    from research.feedback_checks import check_feedback
+    from research.film_confirmation import check_confirmation
+    from research.film_release import check_grid, check_process
+    from research.overlay_checks import check_overlay
+    from research.secom_release import check_daily
+
+    check_families(dbfile)
+    check_overlay()
+    check_feedback()
+    check_grid()
+    check_process()
+    check_confirmation()
+    check_daily()
+    from research.symmetry_checks import check_symmetry
+
+    check_symmetry()
     check_sky()
     check_sem()
     check_patterns()

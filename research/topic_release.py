@@ -73,6 +73,49 @@ def decisions(report):
     return trace
 
 
+def check_router(report, model):
+    """Check portable weights, cohort identity and aggregate counters offline."""
+    from base64 import b64decode
+
+    fields, terms = model["fields"], model["terms"]
+    labels = {i: t for i, t, *_ in report["decisions"]}
+    n = len(labels)
+    stress = model["stress"]
+    if (
+        model["source_sha256"] != report["publication_sha256"]
+        or fields != report["fields"]
+        or len(set(terms)) != len(terms)
+        or len(model["idf"]) != len(terms)
+        or len(model["bias"]) != len(fields)
+        or len(b64decode(model["weights"], validate=True)) != len(terms) * len(fields)
+        or not 0 < model["temperature"] <= 3
+        or not 0 < model["scale"] < 1
+        or model["train"] != report["train"]
+        or model["validation"]["n"] != report["validation"]
+        or model["test"]["n"] != n
+        or len(stress["control"]) != 128
+        or not all(0 <= c <= n for c in stress["control"])
+        or len(stress["masked"]) != n
+    ):
+        raise ValueError("Invalid title classifier export")
+    hits = masked = 0
+    for row, alt in zip(model["decisions"], stress["masked"], strict=True):
+        i, t, p, score, known = row
+        if labels.pop(i, None) != t or not (
+            0 <= p < len(fields) and -1 <= alt < len(fields) and 0 <= score <= 1 and known >= 0
+        ):
+            raise ValueError("Invalid title decision")
+        hits += t == p
+        masked += t == alt
+    if (
+        labels
+        or hits != model["test"]["correct"]
+        or masked != stress["correct"]
+        or stress["empty"] != stress["masked"].count(-1)
+    ):
+        raise ValueError("Title decision totals differ")
+
+
 if __name__ == "__main__":
     p = ATLAS / "topics.json"
     report = json.loads(p.read_bytes())

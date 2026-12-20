@@ -45,7 +45,10 @@ ORG_ID = "test-org-cancel"
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    # This router fixture never creates pc_jobs, even when a developer
+    # has a database configured for the rest of the stack.
+    monkeypatch.setenv("PC_JOBSTORE_BACKEND", "memory")
     app = FastAPI()
     app.include_router(jobs_router)
     JobStore._jobs.clear()

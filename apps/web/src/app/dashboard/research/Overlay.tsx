@@ -9,6 +9,11 @@ import {
   csv,
   Vector,
 } from './wafer'
+import { OverlayStudy } from './OverlayStudy'
+import type { WaferStudy } from './waferStudy'
+import type { SitePlan } from './wafer'
+import { planNames, commonHoldout } from './planComparison'
+import { plans } from './waferStudy'
 import { Export, Range, save, Stat } from './common'
 const display = [
   'Observed',
@@ -162,7 +167,7 @@ function MapView({
     </>
   )
 }
-export function Overlay() {
+export function Overlay({ study }: { study: WaferStudy }) {
   const [rows, setRows] = useState(() => benchmark()),
     [view, show] = useState(2),
     [selected, select] = useState(0)
@@ -173,20 +178,33 @@ export function Overlay() {
     [budget, plan] = useState(36)
   const [source, label] = useState('Simulation · seed 413'),
     [error, report] = useState('')
-  const outcome = useMemo(() => {
-    try {
-      return { model: assess(rows, radius, order, robust, budget), error: '' }
-    } catch (e) {
-      return {
-        model: null,
-        error:
-          e instanceof Error
-            ? e.message
-            : 'Unable to fit the measurement grid.',
-      }
-    }
-  }, [rows, radius, order, robust, budget])
+  const [strategy, setStrategy] = useState<SitePlan>('information')
+  const outcomes = useMemo(
+    () =>
+      plans.map((method) => {
+        try {
+          return {
+            model: assess(rows, radius, order, robust, budget, method),
+            error: '',
+          }
+        } catch (e) {
+          return {
+            model: null,
+            error:
+              e instanceof Error
+                ? e.message
+                : 'Unable to fit the measurement grid.',
+          }
+        }
+      }),
+    [rows, radius, order, robust, budget],
+  )
+  const outcome = outcomes[plans.indexOf(strategy)]
   const m = outcome.model
+  const comparison = useMemo(() => {
+    const models = outcomes.flatMap(({ model }) => (model ? [model] : []))
+    return models.length === plans.length ? commonHoldout(models) : null
+  }, [outcomes])
   function replace(data: Mark[], r: number, origin: string) {
     setRadius(r)
     setRows(data)
@@ -219,6 +237,7 @@ export function Overlay() {
                     terms: terms.slice(0, m.coeff.x.length),
                     rows,
                     analysis: m,
+                    commonHoldout: comparison,
                     indices:
                       'Zero-based row indices. Sector labels start at −180 degrees. Research use only.',
                   },
@@ -306,6 +325,22 @@ export function Overlay() {
               <option value="ols">Ordinary least squares</option>
             </select>
           </label>
+          <label>
+            Site selection
+            <select
+              value={strategy}
+              onChange={(e) => {
+                setStrategy(e.target.value as SitePlan)
+                show(3)
+              }}
+            >
+              {plans.map((key) => (
+                <option key={key} value={key}>
+                  {planNames[key]}
+                </option>
+              ))}
+            </select>
+          </label>
           <Range
             label="Site budget"
             min={14}
@@ -329,9 +364,10 @@ export function Overlay() {
             />
           )}
           <p className="sp-note">
-            A greedy D-optimal design chooses sites by location alone. This
-            assumes a polynomial field and equal measurement precision. The
-            comparison uses a single wafer.
+            All plans start with the same anchors. D-optimal adds sites by
+            information gain. Space filling adds the most distant site.
+            Alternating switches between the two, starting with distance. Only
+            positions enter site selection.
           </p>
           <h3>Measurement file</h3>
           <button
@@ -396,8 +432,76 @@ export function Overlay() {
           </button>
         </section>
       </div>
+      <OverlayStudy
+        study={study}
+        order={order}
+        robust={robust}
+        active={strategy}
+        max={Math.min(120, rows.length - 5)}
+        apply={(k, n) => {
+          setStrategy(k)
+          plan(n)
+          show(3)
+        }}
+      />
       {m && (
         <section className="sp-panel">
+          <h3>Equal-budget comparison</h3>
+          {comparison?.indices.length ? (
+            <>
+              <p>
+                Each fit uses {budget} marks. Scores below use the same{' '}
+                {comparison.indices.length} marks left out of all three fits.
+                The unsampled RMS above uses every mark outside the selected
+                plan.
+              </p>
+              <div className="sp-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Sampling plan</th>
+                      <th>Shared RMS</th>
+                      <th>95th percentile</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparison.scores.map((score) => (
+                      <tr
+                        key={score.strategy}
+                        data-on={score.strategy === strategy}
+                      >
+                        <td>
+                          <button
+                            className="sp-link"
+                            onClick={() => {
+                              setStrategy(score.strategy)
+                              show(3)
+                            }}
+                          >
+                            {planNames[score.strategy]}
+                          </button>
+                        </td>
+                        <td>{nm(score.rms!)}</td>
+                        <td>{nm(score.p95!)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {comparison.indices.length < 10 && (
+                <p className="sp-warning">
+                  Fewer than ten shared marks. Reduce the budget to compare on
+                  more sites.
+                </p>
+              )}
+            </>
+          ) : (
+            <p role="status">
+              {comparison
+                ? 'No common holdout. Lower the site budget.'
+                : 'Some plans could not be fit. Check the geometry or lower the polynomial order.'}
+            </p>
+          )}
           <h3>Residual diagnostics</h3>
           <div className="sp-scroll">
             <table>

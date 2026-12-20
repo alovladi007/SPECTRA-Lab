@@ -33,3 +33,16 @@ The training indexes contain little-endian row offsets for the distributed SQLit
 ## Verification
 
 The [checkpoint upload](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50427972620) verified both upstream revisions. The first [full restore job](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50428740800) validated all 5,777,914 SQLite rows, the original model digests and the training partitions before a subsequent browser test timed out. The [final Studio build and Chromium run](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50430332257) passed all six recovery tests and all fifteen Studio areas, including the SEM downloads.
+
+## December 20 Studio update
+
+The [research source](https://github.com/alovladi007/SPECTRA-Lab/commit/dec2781a9a0df1363feb7d560b2aa2039e80af6d) includes the fixed-composition PBE comparisons, the simulated overlay study, coating sensitivity checks and the inspection and literature reviews. The portable Studio has 49 independently decoded data blocks. The authenticated dashboard can also query the entire restored SQLite index. See the [research guide](../research/README.md) for data coverage, simulation assumptions and reproduction commands.
+
+To keep an older standalone file while installing the new one, restore into a different output directory. The command refuses to overwrite a file with different contents.
+
+```bash
+python -m research.restore_assets studio --offline --output data-local/studio-2026-12-20
+python -m research.tests.check_preview data-local/studio-2026-12-20/SPECTRA-Studio.html
+```
+
+The preview check requires Python and Node.js. The HTML itself runs locally without a server. The database, training partitions, original base weights and their upstream notices are unchanged.

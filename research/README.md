@@ -6,6 +6,19 @@ Use the signed-in **Research studio** dashboard entry or open the standalone HTM
 
 The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) lives in this repository. From the code branch, run `python -m research.restore_assets` for all files, or select `database`, `model`, `small`, `indexes` or `studio`. On the complete archive branch, add `--offline` to restore from the checked-out parts. Use `python -m research.restore_assets --check` to verify a complete installation. The default output directory is `data-local`. The two base directories are `base-medium` and `base-small`. For the reproduction commands below you can use `root="$PWD/data-local"` and point the inference commands at the restored base directories.
 
+For a read-only check of the source archive, run `python -m research.restore_assets --audit --offline` from the complete checkout. This reads one part at a time and compares both individual parts and concatenated files with their pinned sizes and SHA-256 digests. No second copy or extraction is required. Omit `--offline` on the code branch to retrieve any missing parts from the pinned GitHub revision. A full audit can transfer about 4.6 GB. Use `model --audit` or another selection to limit the transfer. Use `--check` separately to check installed files, including the unpacked SQLite database.
+
+### Verify compatibility after restoring an archive
+
+The following commands use the standard library. The first reads the model configurations and first verified part of each weight file. It checks the complete declared tensor layout against the archived byte counts, including every query and value projection used by the three adapters. Omit `--offline` for a code-only checkout. It needs about 24 MB of source data. Run the full audit above to verify every weight byte. Use the separate inference checks in the model sections to test scores.
+
+The second rebuilds both training indexes in temporary directories from the restored SQLite database. It compares the generated manifests and train, validation and test offsets with all eight archived digests. It independently checks per-task labels and membership against the database. The original files remain read-only.
+
+```bash
+python -m research.tests.check_adapter_shapes --offline
+PYTHONPATH=.:services/analysis python -m research.tests.check_index_rebuild data-local/pbe/alexandria.sqlite
+```
+
 ## Try the research tools
 
 1. In **Crystal screen**, start with the close geometry filter. Select a match, inspect all three gap calculations and compare the two source hull fields with the reconstruction. Export the page with the screening bounds.
@@ -43,8 +56,9 @@ For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path bef
 | GET | `/atlas/{key}` | Fetch a named artifact from the allowlist |
 | POST | `/screen` | Bounded scalar query with optional exact element and space group |
 | GET | `/record/{id}` | Return the matching record with upstream file name and SHA-256 |
+| GET | `/record/{id}/family` | Return all calculations at the same reduced composition, ordered by formation energy and ID. Requires the full index. Groups above 4,096 records return HTTP 413. |
 
-Use eV for gaps and direct margin, eV/atom for maximum hull. The UI converts meV to eV. Up to 200 records per call and 10,000 offset are supported. A five-second SQLite execution budget bounds broad queries. Use a local analysis job for scans of the entire database. To retrieve a structure using the index in data-local, run the following command from the repository root.
+Use eV for gaps and direct margin, eV/atom for maximum hull. The UI converts meV to eV. The screening endpoint allows up to 200 records per call and an offset up to 10,000. A five-second SQLite execution budget bounds broad queries. Use a local analysis job for scans of the entire database. To retrieve a structure using the index in data-local, run the following command from the repository root.
 
 ```bash
 python -m research.extract data-local/pbe agm003195681 > POSCAR
@@ -60,12 +74,15 @@ Run these commands from the repository root. Standard Python 3.12 suffices for t
 python -m research.verify
 (cd apps/web && npm ci && npm run typecheck)
 for f in research/tests/test_*.mjs; do node --experimental-strip-types "$f"; done
+node --experimental-strip-types research/tests/check_film_process.mjs
 NGSPICE="$(command -v ngspice)" node --experimental-strip-types research/tests/test_junction.mjs
 python -m research.preview SPECTRA-Studio.html --esbuild "$(command -v esbuild)"
 export PYTHONPATH="$PWD:$PWD/services/analysis:$PWD/services/shared"
 python -m pytest -q -o addopts='' services/analysis/tests/unit research/tests
 python research/tests/smoke_studio.py SPECTRA-Studio.html --browser "$(command -v chromium)" --db data-local/pbe/alexandria.sqlite
 ```
+
+For the smaller portable build, append `--compact` to the preview command. This preserves the same data and controls. Python uses LZMA for each block and embeds the bundled MIT-licensed decoder only in this file. The default preview continues to use native gzip streams. Run `python -m research.tests.check_preview SPECTRA-Studio.html` to compare every block to the source release. Compact verification runs both Python and Node decoders. The production dashboard keeps using the authenticated service.
 
 Omit `--db` for the offline browser test alone. Omit `--browser` to use Playwright's installed Chromium. For a test with real PostgreSQL, LIMS, analysis and simulated process control, add `--stack` to the browser command. Install each service's dependencies and provide PostgreSQL tools or pgserver 0.1.4. Run as a non-root user. The reference browser environment paired Playwright 1.53 with Chromium 138. Add `--live-only` to skip the standalone test. The live test requires no existing production credentials. It checks anonymous and refresh-token rejection, reads an authenticated source record, exercises the portal and invokes pagination. Use `--record` on the verifier only when deliberately establishing a newly reviewed release. Rehashing modified files is not validation.
 
@@ -82,7 +99,13 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | Stage | Prerequisite | Work |
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
+| families | restored SQLite index | Compare gap ranges by formation energy, composition and space group |
+| overlay-study | Node.js 22.18+ | Compare three sampling plans on paired simulated fields and replay extreme cases |
+| coating-grid | released optics.json and a C99 compiler | Exhaustive tolerance search across all 20 material orders |
+| daily-inspection | research/secom/secom.zip | Resample historical days, refit, archive ranks and reconcile review queues |
 | catalog | index | Fetch JARVIS and SECOM, audit, solve hulls, build the 2D and yield sets, verify matched geometries |
+| sky-guard | bundled SKY130 pairs and original held-out study | Estimate agreement across other layouts and replay amplitude limits |
+| symmetry | restored SQLite index and ensemble | Train the relative symmetry ranker and resample chemical systems |
 | ensemble | catalog | Fit three networks, export to the browser, evaluate by chemical system, propose substitutions |
 | candidates | ensemble | Retrieve selected parents, relax two starts, compute Γ and eight-point phonon screens |
 | competition | candidates | Select competing phases by linear programming, retrieve and independently relax each phase |
@@ -93,6 +116,7 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | sky130 | Git and Node | Pair 1,036 IC-CAP files and validate the terminal reconstruction on every device |
 | sem | Python and Node | Verify original bitmaps and audit 48 combinations of threshold and pooling |
 | measured | ensemble and diffraction | Stream the opXRD archive, simulate structures and benchmark missing references |
+| title-router | frozen publications.json | Fit the full-title classifier and run fixed-length masking controls |
 | topics | titles | Fit and evaluate the title adapter using calendar splits |
 | devices | ngspice 44.2 | Run the signed GF180MCU comparison, including the duplicate baseline |
 | junction | Git | Check six source CSVs and independently fit the forward traces with SciPy |
@@ -105,11 +129,83 @@ The numerical jobs use deterministic seeds where applicable. Basis libraries, CP
 
 ## Model cards
 
+### Alternative structures at fixed composition
+
+Group the released Alexandria PBE calculations by their sorted integer element ratios reduced to lowest terms. Display formulas can differ at the same composition. For each group, subtract the lowest reported formation energy per atom from every reported value. This is a within-composition difference. The published energy above hull measures a different quantity involving competing compositions. No phase stability or thermal probability is inferred from the energy window.
+
+The families stage reads the SQLite file in immutable mode. It exports all calculations of compositions represented by the paired links, including alternatives outside the original gap and hull filters. A second pass streams the complete index in reduced composition order. Every 10,000 complete compositions it saves the cumulative counts and last key to an atomic checkpoint. A restart requires the same database, link file, program and thresholds. Run `bash research/reproduce.sh data-local families` after restoring the index.
+
+For each inclusive window from 0 to 200 meV/atom, count a composition as comparable if at least two calculations have both a gap and a formation energy in range. A reported formation energy still anchors the minimum if the corresponding gap is missing. Each comparable composition counts once. The spread is the largest minus the smallest fundamental PBE gap. The within-group test asks whether any two calculations sharing a valid space-group number meet the spread threshold. Repeated calculations need not correspond to distinct polymorphs, and a shared space-group number does not imply identical atomic coordinates. A separate count records families spanning the 0.1 eV cutoff, with the upper side including equality. Compare the linked subset to the full archive to see the effect of selecting compositions through cross-database links.
+
+At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of at least 0.5 eV (3.85%). That includes 3,035 where the spread occurs within one space group. For the subset linked to JARVIS, 956 of 2,465 meet the same threshold (38.78%). This comparison is sensitive to the original selection criteria. Requiring at least one gap of 0.1 eV or more changes the denominators to 73,923 and 2,429. The corresponding fractions are 24.23% and 39.36%. Neither fraction estimates experimental reproducibility.
+
+### Overlay sampling study
+
+The original overlay panel reports errors on the open wafer, including its six withheld sectors. Apply a strategy from **Sampling plans across simulated wafers** to change the sparse design on that wafer. The uploaded displacements, the separate sector fits and the full-data fit stay unchanged. The study itself always uses simulated 300 mm wafers. The JSON export includes every summary and the observations, noiseless field, site selections and coefficients for one deliberately extreme replicate. It excludes uploaded measurements.
+
+Each of four scenarios shares 4,096 seeds across all three polynomial orders, both estimators, nine site budgets and three selection methods. That gives 2,654,208 fits. Each draws from 213 noisy candidate marks on an 18 mm grid. All plans begin with the same greedy information-based anchors, one for each term. D-optimal continues that rule. Space filling adds the point farthest from the selected set. Alternating starts with space filling after the anchors, then alternates with the information rule. All plans select by position alone. Score the predicted displacement against the noiseless underlying field at 208 different points shifted by 9 mm along both axes.
+
+All cases include a smooth cubic distortion, random shift, rotation and independent Gaussian noise of 0.28 nm per component. The local excursion adds a 2–4 nm Gaussian bump with a random direction and location. Edge noise scales the noise standard deviation by 1 + 3r⁴ for normalized radius r. In the mark error case, 3.5% of marks in expectation acquire an offset of (+6, −5) nm. RMS is the square root of the mean squared vector length. Percentiles use the nearest rank across wafers. The paired change reports the mean RMS difference from D-optimal plus or minus one Monte Carlo standard error. These results apply to the stated simulation assumptions. Validate with independent measured lots before choosing a sampling plan.
+
+For a robust cubic fit with 36 marks, space filling lowers mean RMS compared with D-optimal by 0.01215 nm (Monte Carlo standard error 0.00053 nm) under a localized excursion. With larger edge noise it raises mean RMS by 0.05561 nm (standard error 0.00158 nm). The comparison uses the same 4,096 seeds for each method. Both differences concern the simulated noiseless audit points.
+
+### Finite-grid coating study
+
+Open **Film design → Tolerance search**. Select the highest incidence angle, independent deposition tolerances and a nominal stack thickness cap. Choose a row to inspect a worst sampled condition, replay it in the browser and load the nominal settings in the original spectrum panel. The spectrum panel retains its existing nine-point tolerance sampling. The search checks interior offsets as well.
+
+The search minimizes the largest mean unpolarized power reflectance on 121 equally weighted wavelengths from 400 through 1,000 nm. It covers 20 material orders, with each nominal film from 10 through 200 nm in 0.125 nm steps. Actual thicknesses can extend 9 nm either way. For each angle from 0° through 70° in 1° steps, compute the entire reflectance surface over actual thicknesses. Accumulate the maximum and its angle. Apply square maximum filters to that envelope at the requested tolerance, then minimize among nominal stacks under the selected limit. Break ties by upper and lower thickness in ascending order. Nominal thickness limits exclude the perturbations. The 6,400 records are finite-grid solutions. No continuum guarantee, process distribution or measured coating performance is implied.
+
+The C kernel only accelerates regeneration. The Python driver records completed pairs in the cache, validates sampled points against the existing analysis service and replays every reported worst case. The browser test repeats the latter check with a separate admittance calculation. Run the coating-grid stage on a machine with NumPy, SciPy and a C99 compiler. Set `--subdivisions 8` for both direct commands when invoking `research.film_grid` without the stage script.
+
+The continuous sensitivity study holds each selected nominal design fixed. For a 4,096-point scrambled Sobol sequence, sample angle in degrees uniformly from zero to the cap, and each thickness error uniformly within tolerance. Compare independent errors, identical signed errors and errors of opposite sign. All three share the same angular and upper-film samples. A zero tolerance makes the three results identical. Counts at the 13 selectable limits are unrounded comparisons. These simulated fractions depend on the chosen distributions. They are neither measured fabrication yields nor bounds on continuous extrema. The cached search and process stages can restart after any complete pair.
+
+The default 40° cap, ±3 nm tolerance and 400 nm thickness limit select 105.875 nm SiO₂ above 57.875 nm TiO₂ on silicon. The largest sampled band mean is 2.6569% at 40° with both films 3 nm thin. At the 2.5% example threshold, 3,926 of 4,096 continuous draws meet the target under independent errors, 3,771 with equal offsets and 4,006 with opposite offsets. This comparison shares the same set of incidence angles.
+
+#### Choosing between two film objectives
+
+Use **Load a ranking disagreement** to compare the lowest worst sampled mean with the highest minimum fraction meeting a reflectance limit. The second rule takes the smallest pass fraction across independent, equal and opposite thickness errors. Both rules rank the same 20 candidates per setting, each already optimized on the grid. This comparison does not search for a new thickness optimum under the second rule.
+
+The two rules select different film orders at 83 of 4,160 combinations of angle, tolerance, thickness cap and reflectance limit. After locking the choices, the confirmation run uses 32 new scrambled Sobol sequences of 4,096 points. It shares draws between paired choices and reuses identical calculations across limits, giving 18,874,368 additional simulated spectra. The minimum of the three pooled pass fractions improved in all 83 cases. On individual scrambles it improved in 32 of 32 runs for 81 cases and at least 25 runs for the other two. Settings share designs and draws, so these counts describe this grid and cannot be interpreted as independent trials.
+
+For 60°, ±1 nm, a 400 nm nominal cap and a 4% band-mean limit, MgF₂/TiO₂ at 136.125/60.375 nm gives a lower worst sampled mean (5.1392% versus 5.7193%). SiO₂/TiO₂ at 122.875/59.5 nm increases the minimum pass fraction from 65.90% to 89.80%, a gain of 23.90 percentage points. Neither design meets the limit at every sampled point. These estimates concern the stated optical and variation models. They do not measure fabrication yield.
+
+### Daily inspection stability
+
+The original window replay ranks all tests in a forward window. Daily inspection ranks only the rows for one calendar date, using the original window scores and ascending source line for ties. A capacity of *p* percent grants floor(*p* × rows so far / 100) minus slots used on earlier days in the window. Fractional carry resets at each of the four boundaries. Changing capacity can move a slot between dates. The conditional random comparison convolves hypergeometric distributions over those dates.
+
+For each of 512 draws per window, resample complete historical days with replacement, fit preprocessing and all three estimators again and rank the original future tests. Independent seeds identify the draw and window. The refit range uses lower empirical quantiles at 2.5% and 97.5% of captured failures. Repeat selection measures the expected fraction of the original queue selected again. Both statistics condition on these future observations and exclude uncertainty about process drift, simulator assumptions and production readiness. No lab or manufacturing system receives these queues.
+
+At 10% capacity the original logistic model found 12 of 46 failures. Across the 512 refits the median number of failures found was 8 with a central percentile range of 5–12. The mean fraction of original inspections selected again was 50.46%. A random inspector with the same daily capacities would find 4.76 failures on average under the conditional comparison.
+
+The daily-inspection stage resumes fingerprinted checkpoints. Use `python -m research.secom_release CACHE/refits` for the final release including the raw ranks, replay quantiles and source cross-checks. The standard-library verifier checks every rank permutation and reconciles it with the source dates and labels.
+
+### How reporting delays change yield review
+
+Open **Yield review → Daily inspection** below the original window study. Both panels use the same model and capacity controls. The initial seven-day lag can be changed by selecting a table cell. Inspect a date for training coverage, the selected source rows and any missed failures. Export the current daily queues, the zero-delay control, comparison counts and conditional random distribution together. The random reference convolves hypergeometric counts for independent daily draws without replacement, conditional on each day’s failure count and review slots.
+
+To regenerate the 54 schedules independently of the separate bootstrap study, run `python -m research.secom_feedback CACHE/feedback` followed by `node research/tests/test_inspection.mjs`. The feedback release uses the original SECOM archive, with no network access or GPU required.
+
+Use **Refit stability** to compare 512 resampled training histories against the original daily rankings. The date buttons expose selected rows, failures, the random control and per-row selection frequencies. The stability estimates use the original window refits and immediate historical labels. The separate reporting controls change the inspection replay only.
+
+Compare refits at the start of a forward window, the first observed test date of each ISO week or each observed day. For a delay of *D* calendar days, the fit excludes the anchor date and the preceding *D* days. Use all earlier labels or only the 14 or 28 calendar days immediately before the cutoff. Every model ranks the same daily cohort and receives exactly the same inspection capacity. The 54 schedules use 213 distinct training intervals across 51 future test dates. The release check recomputes the date boundaries and training counts, checks the daily membership and matches the zero-delay, all-history window rankings to the original study.
+
+At 10% capacity the four windows allocate 111 reviews over 1,117 tests with 46 failures. With all history and no extra lag, logistic regression found 12 failures with four window refits, 8 with eight weekly refits and 8 with 51 daily refits. With a seven-day lag those counts were 6, 9 and 9. This retrospective comparison uses the same dates repeatedly. A new evaluation period would be needed to estimate the performance of a policy chosen from the table.
+
 ### Composition ensemble
 
 Three independently initialized networks use stoichiometry-weighted and presence sums over learned elemental embeddings and a space group embedding. A shared nonlinear readout predicts three binary targets. These are a PBE gap of at least 0.5 eV, a reported hull at most 50 meV/atom, and both together. Two tiny negative hull values pass the training tolerance. The display retains the original values. A model score estimates a pattern in this particular computational archive. It cannot determine a polymorph or an experimental gap from a formula.
 
 The first eight hex digits of SHA-256 of the sorted, hyphen-delimited chemical system modulo ten assign fold 0 to test, 1 to validation and 2 through 9 to training. This keeps all stoichiometries and polymorphs of an element set together. Elements and related chemistries still cross folds. Seeds 17, 37 and 73 run five epochs. Weights ship as NumPy arrays and as browser JSON. The TypeScript inference implementation is compared to Python outputs on reference cases.
+
+### Same formula, different space groups
+
+Under **Models → Compare space groups**, supply alternative space-group numbers for a single composition. “Held-out cases” provides the 2,996 test formulas with different pass fractions. A group passes with the observed fraction of its indexed records meeting both thresholds. This representation omits coordinates. It cannot resolve different structures assigned to the same formula and group.
+
+The additional linear score uses the three frozen networks’ final hidden activations and three mean outputs. It compares alternatives within a formula. The training set contains 23,331 informative formulas and 138,335 unequal pairs. Each formula has equal mass, divided among its pairs in proportion to the absolute difference in pass fractions. Fit a penalty on the standardized coefficients using the validation partition. The 256 refits resample training chemical systems while keeping the feature extractor, feature scales and penalty fixed. Browser votes use the exported float32 refits. Exact ties select the lowest group number.
+
+On the reused test set, 66,836 of 69,832 formulas with multiple space groups have identical fractions across groups. Across all multi-group formulas the new and original choices respectively give 6.840% and 6.801% mean pass fractions. On the smaller, label-selected subset the means are 77.46% and 76.54%. The new choice has a higher fraction on 105 formulas and a lower fraction on 77. The paired difference on that subset is 0.92 percentage points with a 95% interval from 0.08 to 1.78 points, resampling 1,958 complete chemical systems 4,096 times. This interval conditions on the fitted models and evaluation subset. It excludes model-selection uncertainty. The comparison remains exploratory.
+
+The release archives the full training history and all coefficients under `research/models/symmetry/`. The browser parity test checks all 11,975 alternatives, including every refit vote. Regeneration uses the same hash-partitioned training array as the symmetry-free control.
 
 ### When space group is unknown
 
@@ -134,6 +230,14 @@ The full archive is in `services/analysis/app/research/atlas/sky130.zip`. It con
 The default profile removes two rows at each end. Each terminal is projected off a constant, a line and a quadratic independently. For N retained samples, the dominant bin maximizes squared Fourier magnitude over integers 1 through floor(N/2). Reported shares divide by the sum over these positive bins. They are descriptive and carry no sample-clock calibration. The null experiment permutes file IDs within exact strata while keeping gate and body channels paired. Its sampled permutations include fixed points. The separately reported other-file expectation excludes self-matches.
 
 For the prediction test, detrend each half independently. Divide each of the two auxiliary first-half residual vectors by its Euclidean norm. Solve ridge regression on the two resulting columns with a 0.05 diagonal penalty and translate coefficients back to the input units. Evaluate once on the remaining half, retaining its simultaneous auxiliary channels. For cross-bias transfer the two whole sweeps replace the two halves. Control fits take the next file in sorted stratum order with wraparound. The gain is one minus residual error energy divided by drain energy after detrending. This is conditional reconstruction. Sensitivity to shared signals is useful even if the correct physical explanation is unknown. No channel is automatically corrected.
+
+### Transfer failure review
+
+This exploratory replay preserves all 452 eligible SKY130 tests. It fits to the same archive used to design the checks. Withhold the complete target layout, resample the remaining layout medians with replacement 2,048 times, and count how often their coefficients reduce earlier zero-body drain residual energy. Votes are correlated. Some families have only two other layouts available.
+
+The original positive-gain screen retained 385 files, including four severe misses. Requiring unanimity retained 331 and missed the same four. Among those retained, limiting predicted amplitude to the previous drain norm reduced the severe count from four to three. The largest error ratio fell from 136.27 to 11.48. Cases 316, 474 and 486 illustrate why the limit can fail. The measured drain amplitude can collapse between sweeps or the prediction can reverse alignment. A cap is not an error guarantee.
+
+The replay uses second-sweep gate and body readings for the prediction, and zero-body drain data for the scale limit. Second-sweep drain data enter scoring and the original flat-signal exclusion only. If the frozen prediction is P and the observed drain residual is D, the fractional energy reduction at scale a is 2a(D·P)/(D·D) − a²(P·P)/(D·D). The same identity supplies the half-sweep shift control. No correction is applied to raw files. The unchanged pilot protocol remains the independent measurement path.
 
 ### SEM edge and curvature checks
 
@@ -163,6 +267,14 @@ Use 0.5B and a separate base directory for the smaller model. All weights and an
 
 The bounded-memory trainer groups equal sequence lengths and saves frozen hidden states using safetensors. Each restart verifies the cohort and prefix depth. Only the trainable suffix and two output rows are used for scoring. The supplied parity test compares a normal PEFT load with streamed inference on six prompts. Each adapter directory contains the configuration, adapter tensors, metrics and per-record test scores. The release includes 1,000 chemical-system bootstrap replicates summarized as percentile intervals. The matched character baseline uses 1–4 character TF-IDF features and logistic regression. The composition network has far more labeled training examples and a different test population.
 
+### Title classification and retrieval bias
+
+The Literature tab shares one reading list between search and the review of 720 archived Qwen adapter decisions. “Analyze full title” replays a paper with a second model running in the browser. Its 12 labels are Crossref retrieval categories. A paper may belong in several areas. Neither classifier reads the full article.
+
+All 2,880 training titles precede 2021. Vocabulary, document frequency, TF-IDF normalization and multinomial logistic regression use only those titles. We selected regularization and temperature by validation log loss on the 384 titles from 2021–22, scoring with the same signed 8-bit weights as the browser. The full-title classifier matches 688 of 720 retrieval labels from 2023–26 and includes 719 in its top three. The adapter and its original linear control share a shorter input capped at 22 Qwen tokens. Treat all results on this reused test set as descriptive.
+
+Removing every normalized word found in the 72 original search queries leaves 206 matches, counting two titles without usable features as misses. The mask is the union of all 147 query words across categories. A control retaining the same number of tokens in each title at random averages 580.67 matches across 128 draws. The intervention also removes real scientific vocabulary. It demonstrates dependence on the vocabulary, without isolating the cause. The browser test replays every masked and unmasked decision, checks scores and sums the term contributions against the difference between the two leading logits.
+
 ### Evidence routing
 
 The browser uses local keyword retrieval. A separate CLI optionally loads the original 1.5B instruction checkpoint and constrains it to one evidence ID or an abstention token. The classifier adapter is reserved for band gap prompts. The router verifies source hashes before serving evidence. Its cache is limited to the common catalog prefix. It cannot run a user-supplied tool or write to manufacturing services. It can select an irrelevant result, so read the displayed research question before relying on an answer.
@@ -186,7 +298,7 @@ Retain attribution and bundled notices when redistributing. The dataset licenses
 | Matbench | [Dunn et al.](https://doi.org/10.1038/s41524-020-00406-3), [Zhuo et al.](https://doi.org/10.1021/acs.jpclett.8b00124) | Derived transfer metrics only. Fetch the original separately |
 | Literature gap records | [Dong et al.](https://doi.org/10.1038/s41597-022-01294-6), [source](https://github.com/QingyangDong-qd220/BandgapDatabase1/tree/fc4046aea2d190253dcd32f1a38f469431bbac97) | Numeric aggregates and DOI examples only. No sentence text |
 | XBandgap | [Tawfik and Badawy, v1.0](https://doi.org/10.5281/zenodo.20777921), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | New diffraction calculations, compressed references, normalized source examples and synthetic validation |
-| SECOM | [McCann and Johnston, UCI](https://doi.org/10.24432/C54305), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Windowed test predictions, labels and summary counts |
+| SECOM | [McCann and Johnston, UCI](https://doi.org/10.24432/C54305), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Original archive, windowed test predictions, labels, refit ranks and summary counts |
 | Optical constants | [RefractiveIndex.INFO database](https://github.com/polyanskiy/refractiveindex.info-database/tree/e6d15e364f70de1cad8a96a20f75689f2fba8b21), CC0 | Interpolated Green, Malitson, Luke, Al-Kuhaili, Siefke and Dodge data on a common wavelength grid |
 | SKY130 | [Google LLC, SkyWater Technology Foundry and CoolCAD Electronics LLC](https://github.com/google/skywater-pdk-sky130-raw-data/tree/1f7214f2f81a0629303947a07e1ec00a28ae8a33), Apache 2.0 | Unaltered MDM files, authors and license in the ZIP. Derived spectra, comparison tables and predictions in the atlas |
 | SEM | [E. Le Boulbar, University of Bath, 2017](https://doi.org/10.15125/BATH-00363), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Original BMPs, line annotations and recomputed comparisons against the reported table |

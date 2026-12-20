@@ -28,16 +28,25 @@ router = APIRouter(
 
 Dataset = Literal[
     "optics",
+    "family_study",
+    "families",
+    "overlay_study",
+    "film_grid",
+    "film_process",
+    "film_confirmation",
     "audit",
     "hulls",
     "layers",
     "secom",
+    "secom_feedback",
+    "secom_stability",
     "population",
     "portable",
     "links",
     "crystal",
     "gap",
     "ensemble",
+    "symmetry",
     "transfer",
     "blind",
     "reported",
@@ -48,6 +57,7 @@ Dataset = Literal[
     "sem_audit",
     "sky",
     "sky_transfer",
+    "sky_guard",
     "strata",
     "geometry",
     "proposals",
@@ -58,6 +68,8 @@ Dataset = Literal[
     "trajectory",
     "publications",
     "latent",
+    "topics",
+    "title_router",
     "instructions",
     "contrast",
     "devices",
@@ -187,3 +199,21 @@ def record(material_id: str):
     if not matches:
         raise HTTPException(404, "Unknown Alexandria ID")
     return matches[0]
+
+
+@router.get("/record/{material_id}/family")
+def family(material_id: str):
+    """Retrieve every calculation of the same reduced composition, across space groups."""
+    if len(material_id) > 40:
+        raise HTTPException(422, "Invalid identifier")
+    rows = query(
+        """SELECT id,composition,sg,gap,direct,hull,formation,shard,ordinal
+           FROM material WHERE composition=(SELECT composition FROM material WHERE id=?)
+           ORDER BY formation IS NULL,formation,id LIMIT 4097""",
+        (material_id,),
+    )
+    if not rows:
+        raise HTTPException(404, "No composition for that Alexandria ID")
+    if len(rows) > 4096:
+        raise HTTPException(413, "Too many calculations for a complete comparison")
+    return {"composition": rows[0]["composition"], "rows": rows}
