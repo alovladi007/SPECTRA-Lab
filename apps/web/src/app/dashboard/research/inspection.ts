@@ -23,9 +23,16 @@ export interface Feedback {
 
 export function buildCalendar(data: Study) {
   const labels = new Map<number, number>()
-  for (const f of data.folds)
-    for (const [id, y] of f.ranked.linear) labels.set(id, y)
-  return { labels, folds: data.folds }
+  const membership = new Map<number, number>()
+  data.folds.forEach((fold, index) => {
+    for (const [id, y] of fold.ranked.linear) {
+      if (labels.has(id) || (y !== 0 && y !== 1))
+        throw Error('Invalid review cohort')
+      labels.set(id, y)
+      membership.set(id, index)
+    }
+  })
+  return { labels, membership, folds: data.folds, source: data.source[1] }
 }
 
 export function replay(
@@ -37,6 +44,9 @@ export function replay(
 ) {
   if (!Number.isInteger(capacity) || capacity < 0 || capacity > 100)
     throw Error('Invalid inspection capacity')
+  if (feedback.source !== calendar.source) throw Error('SECOM source mismatch')
+  const seen = new Set<number>()
+  let previous = ''
   const col = feedback.methods.indexOf(method)
   if (col < 0) throw Error('Unknown ranking method')
   let reviewed = 0,
@@ -51,13 +61,28 @@ export function replay(
     const window = calendar.folds.findIndex(
       (f) => date >= f.start && date <= f.end,
     )
-    if (window < 0 || anchor > date || last >= anchor)
+    const cutoff = Date.parse(anchor) - policy.delay * 86400000
+    if (
+      window < 0 ||
+      date <= previous ||
+      anchor > date ||
+      !Number.isFinite(cutoff) ||
+      !(Date.parse(last) < cutoff) ||
+      !(Date.parse(first) <= Date.parse(last)) ||
+      (policy.span && Date.parse(first) < cutoff - policy.span * 86400000)
+    )
       throw Error('Invalid training or review date')
     if (window !== lastWindow) {
       before = 0
       lastWindow = window
     }
     const ranked = orders[col]
+    previous = date
+    for (const id of ranked) {
+      if (seen.has(id) || calendar.membership.get(id) !== window)
+        throw Error('Invalid review cohort')
+      seen.add(id)
+    }
     const n = ranked.length
     const slots =
       Math.floor(((before + n) * capacity) / 100) -
@@ -85,6 +110,7 @@ export function replay(
       caught,
     }
   })
+  if (total !== calendar.labels.size) throw Error('Incomplete review cohort')
   return {
     cadence: policy.cadence,
     span: policy.span,
@@ -134,4 +160,74 @@ export function randomReview(
     return pmf.findIndex((p) => (sum += p) >= q)
   }
   return { expected, low: quantile(0.025), high: quantile(0.975), pmf }
+}
+
+// Leave one test window out of the tally only. The historical fits stay frozen.
+export function pairedWindows(
+  current: ReturnType<typeof replay>,
+  reference: ReturnType<typeof replay>,
+) {
+  if (
+    reference.delay !== 0 ||
+    current.method !== reference.method ||
+    current.capacity !== reference.capacity ||
+    current.cadence !== reference.cadence ||
+    current.span !== reference.span ||
+    current.days.length !== reference.days.length
+  )
+    throw Error('Incompatible zero-delay control')
+  const windows = new Map<
+    number,
+    {
+      window: number
+      start: string
+      end: string
+      reviews: number
+      failures: number
+      hits: number
+      zeroDelayHits: number
+      shared: number
+      gained: number[]
+      lost: number[]
+    }
+  >()
+  for (const [i, d] of current.days.entries()) {
+    const control = reference.days[i]
+    if (
+      d.date !== control.date ||
+      d.window !== control.window ||
+      d.slots !== control.slots ||
+      d.n !== control.n ||
+      d.failed.length !== control.failed.length ||
+      d.failed.some((id) => !control.failed.includes(id))
+    )
+      throw Error('Unpaired inspection dates')
+    const row = windows.get(d.window) ?? {
+      window: d.window,
+      start: d.date,
+      end: d.date,
+      reviews: 0,
+      failures: 0,
+      hits: 0,
+      zeroDelayHits: 0,
+      shared: 0,
+      gained: [] as number[],
+      lost: [] as number[],
+    }
+    row.end = d.date
+    row.reviews += d.slots
+    row.failures += d.failed.length
+    row.hits += d.caught.length
+    row.zeroDelayHits += control.caught.length
+    row.shared += d.queue.filter((id) => control.queue.includes(id)).length
+    row.gained.push(...d.caught.filter((id) => !control.caught.includes(id)))
+    row.lost.push(...control.caught.filter((id) => !d.caught.includes(id)))
+    windows.set(d.window, row)
+  }
+  return [...windows.values()].map((row) => ({
+    ...row,
+    delta: row.hits - row.zeroDelayHits,
+    deltaWithoutWindow:
+      current.hits - reference.hits - (row.hits - row.zeroDelayHits),
+  }))
 }

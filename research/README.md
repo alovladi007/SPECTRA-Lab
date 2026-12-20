@@ -218,6 +218,8 @@ Compare refits at the start of a forward window, the first observed test date of
 
 At 10% capacity the four windows allocate 111 reviews over 1,117 tests with 46 failures. With all history and no extra lag, logistic regression found 12 failures with four window refits, 8 with eight weekly refits and 8 with 51 daily refits. With a seven-day lag those counts were 6, 9 and 9. This retrospective comparison uses the same dates repeatedly. A new evaluation period would be needed to estimate the performance of a policy chosen from the table.
 
+The paired window table compares each delayed queue with zero delay at the same cadence, history, method and capacity. In the all-history logistic window replay at 10% capacity, the seven-day changes were 0, −2, −1 and −3 failures found. Omitting each window in turn from both totals gives −6, −4, −5 and −3. Every omission retains a deficit. The fits and their earlier labels stay fixed, so this checks sensitivity to the evaluation period only. Select a window to inspect its first date. The JSON includes the selected date, shared review counts and source IDs of failures gained or lost per window.
+
 ### Composition ensemble
 
 Three independently initialized networks use stoichiometry-weighted and presence sums over learned elemental embeddings and a space group embedding. A shared nonlinear readout predicts three binary targets. These are a PBE gap of at least 0.5 eV, a reported hull at most 50 meV/atom, and both together. Two tiny negative hull values pass the training tolerance. The display retains the original values. A model score estimates a pattern in this particular computational archive. It cannot determine a polymorph or an experimental gap from a formula.
