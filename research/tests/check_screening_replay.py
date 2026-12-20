@@ -3,6 +3,7 @@
 The default runs the original base, adapter and character n-gram control.
 Use --inputs-only with just the restored database, or --control-only for
 the character baseline without loading any neural weights.
+Use --report FILE to retain material ranks and selection changes even on drift.
 """
 
 from __future__ import annotations
@@ -12,7 +13,9 @@ import csv
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
+import platform
 import random
 import tempfile
 
@@ -128,6 +131,52 @@ def neural(root, size, report, groups):
         return base, tuned
 
 
+def ranked(scores):
+    # Python's stable sort preserves test order at ties, as in gap_lm.metrics.
+    return sorted(range(len(scores)), key=lambda i: -scores[i])
+
+
+def ranking_details(reference, key, values, budget):
+    """Track shortlist substitutions at every prefix in one pass over both orders."""
+    old = [float(row[key]) for row in reference]
+    n = len(old)
+    if not 1 <= budget <= n or len(values) != n:
+        raise ValueError("Invalid selection budget or score count")
+    labels = [int(row["target"]) for row in reference]
+    before, after = ranked(old), ranked(values)
+    old_rank, new_rank = [0] * n, [0] * n
+    original_hits = replay_hits = common = 0
+    curve = []
+    for k, (a, b) in enumerate(zip(before, after, strict=True), 1):
+        # An ID enters the intersection once, when its second rank becomes known.
+        old_rank[a] = k
+        common += int(new_rank[a] != 0)
+        new_rank[b] = k
+        common += int(old_rank[b] != 0)
+        original_hits += labels[a]
+        replay_hits += labels[b]
+        if k != common:
+            curve.append(
+                dict(budget=k, replacements=k - common, hit_change=replay_hits - original_hits)
+            )
+    records = []
+    for i, row in enumerate(reference):
+        was_in, now_in = old_rank[i] <= budget, new_rank[i] <= budget
+        records.append(
+            dict(
+                id=row["id"],
+                system=row["system"],
+                target=labels[i],
+                archived_score=old[i],
+                replay_score=float(values[i]),
+                archived_rank=old_rank[i],
+                replay_rank=new_rank[i],
+                selection="unchanged" if was_in == now_in else ("entered" if now_in else "left"),
+            )
+        )
+    return dict(changed_budgets=curve, records=records)
+
+
 def compare(reference, key, values):
     from sklearn.metrics import average_precision_score, roc_auc_score
 
@@ -138,11 +187,7 @@ def compare(reference, key, values):
         raise ValueError("Missing or nonfinite scores")
     budget = max(1, len(labels) // 10)
 
-    def top(scores):
-        # Keep the archived test order for ties, matching gap_lm.metrics.
-        return set(sorted(range(len(labels)), key=lambda i: -scores[i])[:budget])
-
-    before, after = top(old), top(values)
+    before, after = set(ranked(old)[:budget]), set(ranked(values)[:budget])
     return dict(
         predictor=key,
         cases=len(labels),
@@ -157,7 +202,25 @@ def compare(reference, key, values):
     )
 
 
-def run(root, size, inputs_only=False, control_only=False):
+def processor():
+    """Record the processor model when available, without the host name."""
+    try:
+        with Path("/proc/cpuinfo").open(errors="replace") as stream:
+            for line in stream:
+                field, _, value = line.partition(":")
+                if field.strip() == "model name" and value.strip():
+                    return value.strip()
+    except OSError:
+        pass
+    return platform.processor() or platform.machine()
+
+
+def run(root, size, inputs_only=False, control_only=False, output=None):
+    if output is not None:
+        if inputs_only:
+            raise ValueError("A report requires replayed scores")
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(output)
     report, groups, reference = inputs(root, size)
     print(
         json.dumps(
@@ -172,12 +235,51 @@ def run(root, size, inputs_only=False, control_only=False):
     predictions = {"ngram": control(groups[0], groups[-1])}
     if not control_only:
         predictions["base"], predictions["lora"] = neural(root, size, report, groups)
-    drift = []
+    drift, details = [], {}
     for key, values in predictions.items():
         result = compare(reference, key, values)
         print(json.dumps(result), flush=True)
+        if output is not None:
+            details[key] = dict(
+                summary=result,
+                **ranking_details(reference, key, values, result["budget"]),
+            )
         if result["outside_tolerance"] or result["selected_overlap"] != result["budget"]:
             drift.append(key)
+    if output is not None:
+        import sklearn
+
+        runtime = dict(
+            python=platform.python_version(),
+            machine=platform.machine(),
+            processor=processor(),
+            sklearn=sklearn.__version__,
+        )
+        if not control_only:
+            import torch
+
+            gpu = size == "0.5B" and torch.cuda.is_available()
+            runtime.update(
+                torch=str(torch.__version__),
+                cpu_capability=torch.backends.cpu.get_cpu_capability(),
+                onednn_max_cpu_isa=os.getenv("ONEDNN_MAX_CPU_ISA"),
+                threads=torch.get_num_threads(),
+                device=torch.cuda.get_device_name() if gpu else "cpu",
+            )
+        audit = dict(
+            version=1,
+            size=size,
+            test_sha256=report["test_sha256"],
+            weights_sha256=None if control_only else report["weights_sha256"],
+            adapter_sha256=None if control_only else report["adapter_sha256"],
+            tolerance=TOLERANCE,
+            runtime=runtime,
+            failed_predictors=drift,
+            predictors=details,
+        )
+        payload = json.dumps(audit, allow_nan=False)
+        with output.open("x", encoding="utf-8") as handle:
+            handle.write(payload + "\n")
     if drift:
         raise AssertionError(f"Screening replay differs for {drift}")
 
@@ -189,5 +291,8 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inputs-only", action="store_true")
     mode.add_argument("--control-only", action="store_true")
+    parser.add_argument("--report", type=Path, help="Write a new JSON file with per-record ranks")
     args = parser.parse_args()
-    run(args.root, args.size, args.inputs_only, args.control_only)
+    if args.inputs_only and args.report:
+        parser.error("--report requires replayed scores, remove --inputs-only")
+    run(args.root, args.size, args.inputs_only, args.control_only, args.report)
