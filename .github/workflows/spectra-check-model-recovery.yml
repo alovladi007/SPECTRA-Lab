@@ -1,4 +1,4 @@
-name: Verify SPECTRA model recovery and adapter inference
+name: Verify SPECTRA title adapter across loaders and batches
 on:
   push:
     branches: [artifacts/semiconductor-discovery]
@@ -34,7 +34,7 @@ jobs:
           from research.restore_assets import MANIFEST, ROOT, restore, source
           manifest = json.loads(MANIFEST.read_bytes())
           fetch = source(ROOT, os.environ["GITHUB_SHA"], True)
-          for group in ["small", "model"]:
+          for group in ["model"]:
               restore(manifest, ROOT / "data-local", group, fetch)
               restore(manifest, ROOT / "data-local", group, None, True)
           PY
@@ -47,11 +47,85 @@ jobs:
           echo "$RUNNER_TEMP/models/bin" >> "$GITHUB_PATH"
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.16.0+cpu
           python -m pip install --no-cache-dir numpy==2.3.5 scipy==1.17.0 scikit-learn==1.8.0 transformers==4.57.3 tokenizers==0.22.2 peft==0.18.0 accelerate==1.16.0 safetensors==0.8.0
-      - name: Compare streamed and direct small model inference
-        run: python -m research.tests.check_streaming data-local/base-small 0.5B
-      - name: Compare streamed and direct medium model inference
-        if: success() || failure()
-        run: python -m research.tests.check_streaming data-local/base-medium 1.5B
-      - name: Replay the title adapter against the released topic fixtures
-        if: success() || failure()
-        run: python -m research.topic_parity data-local/base-medium --backend compact
+      - name: Compare CPU loaders and replay every held-out score with its original neighbors
+        run: |
+          set -euo pipefail
+          grep -m 1 'model name' /proc/cpuinfo
+          python -u - <<'PY'
+          import csv, gc, json, platform
+          import numpy as np
+          import torch
+          from pathlib import Path
+          from research.classify_titles import check, compact, direct, stream
+          from research.topics import cohort, OUT, LETTERS, prompt
+          from research.cpu_qwen import Compact
+          from safetensors.torch import load_file
+          
+          torch.set_num_threads(2)
+          base = Path("data-local/base-medium")
+          fields, parts = cohort()
+          check(base)
+          with (OUT / "predictions.csv").open() as f:
+              records = list(csv.DictReader(f))
+          test = parts[2]
+          assert [r[0] for r in test] == [r["doi"] for r in records]
+          chosen = [next(i for i, x in enumerate(test) if x[2] == k) for k in range(len(fields))]
+          titles = [test[i][1] for i in chosen]
+          expected = np.array([[float(r["score_" + k]) for k in fields] for r in records])
+          def diff(tag, a, b):
+              err = abs(a-b)
+              print(tag, json.dumps(dict(n=len(a), max_score_delta=float(err.max()), mean_score_delta=float(err.mean()), changed_argmax=int(np.sum(a.argmax(1)!=b.argmax(1))), exact_rows=int((err.max(1)<=1e-5).sum()))), flush=True)
+              assert a.shape==b.shape and np.isfinite(a).all() and (a>=0).all() and (a<=1).all()
+              np.testing.assert_allclose(a.sum(1), 1, rtol=0, atol=1e-5)
+          print(torch.__version__, torch.backends.cpu.get_cpu_capability(), flush=True)
+          a = compact(base, titles)
+          diff("compact to archive", a, expected[chosen])
+          gc.collect()
+          b = direct(base, titles)
+          diff("direct to archive", b, expected[chosen])
+          diff("direct to compact", b, a)
+          gc.collect()
+          c = stream(base, titles)
+          diff("stream to direct", c, b)
+          gc.collect()
+          model = Compact(base, LETTERS)
+          model.load(load_file(OUT / "adapter_model.safetensors"))
+          rows = [(doi, prompt(model.tokenizer, title), label, year) for p in parts for doi, title, label, year in p]
+          n = len(rows)-len(test)
+          # Only process prefix batches contributing test rows, retaining original neighbors.
+          def retained():
+              from collections import defaultdict
+              by_len=defaultdict(list)
+              for i,r in enumerate(rows):
+                  by_len[len(model.tokenizer.encode(r[1]))].append(i)
+              keep=[]
+              for items in by_len.values():
+                  for start in range(0,len(items),12):
+                      batch = items[start:start+12]
+                      if batch[-1]>=n:
+                          keep+=batch
+              return sorted(keep)
+          keep=retained()
+          folder=Path("topic-eval")
+          folder.mkdir()
+          with torch.no_grad():
+              model.cache([rows[i] for i in keep],folder)
+              start = len(keep)-len(test)
+              assert keep[start:]==list(range(n,len(rows)))
+              def predict(chunk):
+                  scores={}
+                  for batch in model.batches(range(start,len(keep)),chunk):
+                      scores.update(zip(batch,model.logits(batch).softmax(-1).numpy()))
+                  return np.stack([scores[i] for i in range(start,len(keep))])
+              y = predict(6)
+              single=predict(1)
+              diff("original batches to archive",y,expected)
+              diff("single head to original batches",single,y)
+              diff("single vs original batches 12",a,y[chosen])
+              target=np.array([r[2] for r in test])
+              for label,z in [("replayed",y),("archived",expected)]:
+                  print(label,"correct", int((target==z.argmax(1)).sum()), "top3",int(np.sum((np.argsort(-z,axis=1,kind="stable")[:,:3]==target[:,None]).any(axis=1))),flush=True)
+          np.testing.assert_allclose(a,b,atol=1e-5,rtol=0)
+          np.testing.assert_allclose(c,b,atol=1e-5,rtol=0)
+          np.testing.assert_allclose(y,expected,atol=1e-5,rtol=0)
+          PY
