@@ -33,6 +33,17 @@ The standard `python -m research.verify` check compares the recovery manifest wi
 
 For a read-only check of the source archive, run `python -m research.restore_assets --audit --offline` from the complete checkout. This reads one part at a time and compares both individual parts and concatenated files with their pinned sizes and SHA-256 digests. No second copy or extraction is required. Omit `--offline` on the code branch to retrieve any missing parts from the pinned GitHub revision. A full audit can transfer about 4.6 GB. Use `model --audit` or another selection to limit the transfer. Use `--check` separately to check installed files, including the unpacked SQLite database.
 
+### Verify the reconstructed PBE rows
+
+```bash
+python -m research.pbe_projections data-local/pbe/alexandria.sqlite
+python -m research.verify --db data-local/pbe/alexandria.sqlite
+```
+
+The first command streams the SQLite rows in import order and recreates the exact 13-column CSV bytes used during assembly. It checks every shard and ordinal, compares the source table with the original import record, and verifies each CSV against the projection digest recorded in `research/alexandria.json`. All 58 digests matched in the restored snapshot, covering 5,777,914 rows and 620,423,061 CSV bytes. The command does not write CSV files. This verifies the scalar projection, including record locations. It does not reconstruct atomic geometries or the original compressed archives.
+
+The second command includes the same row check and also verifies the database file digest, SQLite integrity, the archived file inventory and the released research artifacts. Keep the database immutable while either check is running.
+
 ### Verify compatibility after restoring an archive
 
 The following commands use the standard library. The first reads the model configurations and first verified part of each weight file. It checks the complete declared tensor layout against the archived byte counts, including every query and value projection used by the three adapters. Omit `--offline` for a code-only checkout. It needs about 24 MB of source data. Run the full audit above to verify every weight byte. Use the separate inference checks in the model sections to test scores.
