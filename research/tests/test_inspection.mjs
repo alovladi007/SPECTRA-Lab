@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   buildCalendar,
+  pairedWindows,
   replay,
   randomReview,
 } from '../../apps/web/src/app/dashboard/research/inspection.ts'
@@ -51,6 +52,45 @@ for (const p of data.profiles)
             : { window: 6, week: 9, day: 9 })[p.cadence],
         )
       }
+      const control = data.profiles.find(
+        (q) => q.span === p.span && q.cadence === p.cadence && q.delay === 0,
+      )
+      const base = replay(calendar, data, control, method, cap)
+      const windows = pairedWindows(r, base)
+      assert.equal(windows.length, study.folds.length)
+      for (const w of windows) {
+        const fold = study.folds[w.window]
+        assert.equal(w.start, fold.start)
+        assert.equal(w.end, fold.end)
+        assert.equal(w.failures, fold.fail)
+        assert.equal(w.reviews, Math.floor((fold.n * cap) / 100))
+        assert.equal(w.delta, w.gained.length - w.lost.length)
+        const outside = (report) =>
+          report.days
+            .filter((d) => d.window !== w.window)
+            .reduce((sum, d) => sum + d.caught.length, 0)
+        assert.equal(w.deltaWithoutWindow, outside(r) - outside(base))
+        if (!p.delay || cap === 100 || !cap) {
+          assert.equal(w.shared, w.reviews)
+          assert.deepEqual([...w.gained, ...w.lost], [])
+        }
+      }
+      if (
+        p.cadence === 'window' &&
+        !p.span &&
+        p.delay === 7 &&
+        method === 'linear' &&
+        cap === 10
+      ) {
+        assert.deepEqual(
+          windows.map((w) => w.delta),
+          [0, -2, -1, -3],
+        )
+        assert.deepEqual(
+          windows.map((w) => w.deltaWithoutWindow),
+          [-6, -4, -5, -3],
+        )
+      }
       const random = randomReview(r.days)
       assert(Math.abs(random.pmf.reduce((s, v) => s + v, 0) - 1) < 1e-10)
       assert(
@@ -60,6 +100,37 @@ for (const p of data.profiles)
       )
     }
   }
+const profile = data.profiles[0]
+const inspect = (feedback, policy = profile) =>
+  replay(calendar, feedback, policy, 'linear', 10)
+assert.throws(() => inspect({ ...data, source: 'other' }), /source/)
+assert.throws(() => inspect(data, { ...profile, delay: 28 }), /date/)
+assert.throws(
+  () =>
+    inspect(data, {
+      ...profile,
+      rows: profile.rows.slice(1),
+      anchors: profile.anchors.slice(1),
+    }),
+  /Incomplete/,
+)
+const corrupt = structuredClone(data)
+const ids = corrupt.runs[profile.rows[0]][5][data.methods.indexOf('linear')]
+ids.push(ids[0])
+assert.throws(() => inspect(corrupt), /cohort/)
+const baseline = inspect(data)
+assert.throws(
+  () => pairedWindows(baseline, { ...baseline, delay: 1 }),
+  /control/,
+)
+assert.throws(
+  () =>
+    pairedWindows(baseline, {
+      ...baseline,
+      days: baseline.days.slice().reverse(),
+    }),
+  /dates/,
+)
 console.log(
-  'Verified all 54 reporting policies, 3 methods and 7 review budgets',
+  'Verified 1,134 paired inspection replays, window omissions and invalid input rejection',
 )

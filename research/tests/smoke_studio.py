@@ -332,7 +332,7 @@ def exercise(browser, url, user=None, tokens=None):
     initial = json.loads(download("Export page"))
     assert len(initial["rows"]) == 30
     group = initial["rows"][0]["sg"]
-    space_group = studio.get_by_label("Space group number", exact=True)
+    space_group = studio.get_by_role("combobox", name="Space group number", exact=True)
     space_group.select_option(str(group))
     subset = json.loads(download("Export page"))
     assert subset["filters"]["space_group"] == group and subset["rows"]
@@ -355,6 +355,15 @@ def exercise(browser, url, user=None, tokens=None):
     different = json.loads(download("Export composition study"))
     assert different["selectedComposition"] == coverage["examples"][1]["key"]
     assert different["selectedRecords"] != coverage["selectedRecords"]
+    same = studio.get_by_role("checkbox", name="Compare gaps within the same space group")
+    same.check()
+    grouped = json.loads(download("Export composition study"))
+    assert grouped["exampleScope"] == "within-space-group"
+    assert len(grouped["examples"]) == series["sameGroup"]
+    chosen = next(v for v in grouped["examples"] if v["key"] == grouped["selectedComposition"])
+    by_id = {r["id"]: r for r in grouped["selectedRecords"]}
+    assert by_id[chosen["lowId"]]["sg"] == by_id[chosen["highId"]]["sg"] == chosen["group"]
+    same.uncheck()
     studio.get_by_label("Minimum gap spread").select_option("1")
     studio.get_by_label("Elements in composition").select_option(label="2")
     pair = json.loads(download("Export composition study"))
@@ -388,13 +397,18 @@ def exercise(browser, url, user=None, tokens=None):
     daily = json.loads(download("Export daily inspection"))
     assert daily["current"]["reviewed"] == 111 and daily["current"]["hits"] == 6
     assert daily["zeroDelay"]["hits"] == 12
-    studio.get_by_label("Refit frequency").select_option("week")
-    studio.get_by_label("Inspection date").select_option("20")
+    assert sum(w["delta"] for w in daily["windows"]) == -6
+    last = daily["windows"][-1]
+    area = studio.get_by_role("region", name="Reporting lag by test window")
+    area.get_by_role("button").last.click()
+    assert json.loads(download("Export daily inspection"))["selectedDate"] == last["start"]
+    studio.get_by_role("combobox", name="Refit frequency", exact=True).select_option("week")
+    studio.get_by_role("combobox", name="Inspection date", exact=True).select_option("20")
     assert json.loads(download("Export daily inspection"))["current"]["hits"] == 9
     assert daily["overlap"] <= 111
     assert len(daily["gained"]) - len(daily["lost"]) == -6
-    studio.get_by_label("History before cutoff").select_option("14")
-    studio.get_by_label("Reporting lag").select_option("3")
+    studio.get_by_role("combobox", name="History before cutoff", exact=True).select_option("14")
+    studio.get_by_role("combobox", name="Reporting lag", exact=True).select_option("3")
     replay = json.loads(download("Export daily inspection"))
     assert replay["current"]["span"] == 14 and replay["current"]["delay"] == 3
     assert replay["current"]["reviewed"] == 111
@@ -461,6 +475,14 @@ def exercise(browser, url, user=None, tokens=None):
     assert studio.get_by_role("combobox", name="Research area").input_value() == "Power devices"
     assert studio.get_by_role("button", name="Export reading list (1)").count() == 1
     go("Overlay", "Wafer overlay")
+    studio.get_by_label("Comparison metric").select_option("p95")
+    studio.get_by_label("Error target (nm)").fill("0.5")
+    target = json.loads(download("Export simulation study"))["budgetScreen"]
+    assert [r["first"] for r in target["results"]] == [60, 48, 60]
+    studio.get_by_role("button", name="Space filling sustained budget, 48 marks").click()
+    assert studio.get_by_label("Study budget").input_value() == "48"
+    studio.get_by_label("Require all simulated fields").check()
+    assert json.loads(download("Export simulation study"))["budgetScreen"]["fields"] == [0, 1, 2, 3]
     example = download("Download simulated CSV")
 
     def upload(data):
@@ -485,7 +507,7 @@ def exercise(browser, url, user=None, tokens=None):
         for item in common["scores"]
     )
     studio.get_by_label("Study budget").select_option("28")
-    studio.get_by_label("Simulated field").select_option("2")
+    studio.get_by_role("combobox", name="Simulated field", exact=True).select_option("2")
     studio.get_by_role("button", name="Use Space filling").click()
     changed = json.loads(download("Export analysis"))
     assert changed["rows"] == result["rows"] and changed["source"] == "Imported CSV"

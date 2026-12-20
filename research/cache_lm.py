@@ -26,7 +26,8 @@ from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 from transformers.models.qwen2.modeling_qwen2 import Qwen2RotaryEmbedding
 
 from research.alexandria import digest
-from research.gap_lm import SEED, dataset, metrics
+from research.gap_lm import metrics
+from research.screening_data import SEED, split_and_digest
 from research.weights import MODELS, verify
 
 
@@ -184,7 +185,7 @@ def run(args):
     torch.set_num_threads(args.threads)
     random.seed(SEED)
     torch.manual_seed(SEED)
-    train, valid, test = dataset(args.data, 8192, 2048)
+    (train, valid, test), data_sha = split_and_digest(args.data, 8192, 2048)
     # Match the first run's unseen systems exactly. Take equal numbers of
     # positives and negatives from the same randomized training cohort.
     train = [r for label in (0, 1) for r in [v for v in train if v[2] == label][: args.n // 2]]
@@ -220,7 +221,7 @@ def run(args):
         test_systems=len(sets[2]),
         parameters=model.total,
         trainable=model.trainable,
-        data_sha256=digest(args.data / "00000.csv"),
+        data_sha256=data_sha,
         validation=[],
         cached_layers=model.start,
     )

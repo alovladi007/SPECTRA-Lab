@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react'
-import { buildCalendar, replay, randomReview } from './inspection'
+import {
+  buildCalendar,
+  replay,
+  randomReview,
+  pairedWindows,
+} from './inspection'
+import { StudyTable } from './StudyViewport'
 import type { Feedback, Method, Cadence } from './inspection'
 import type { Study } from './Yield'
 import { Export, save, Stat, fmt, pct } from './common'
@@ -37,15 +43,11 @@ export function Inspection({
     (r) => r.delay === delay && r.cadence === cadence,
   )!
   const reference = results.find((r) => r.cadence === cadence && r.delay === 0)!
-  const baseline = new Set(reference.days.flatMap((d) => d.queue))
-  const reviewed = new Set(current.days.flatMap((d) => d.queue))
-  const gained = current.days
-    .flatMap((d) => d.caught)
-    .filter((id) => !baseline.has(id))
-  const lost = reference.days
-    .flatMap((d) => d.caught)
-    .filter((id) => !reviewed.has(id))
-  const overlap = [...reviewed].filter((id) => baseline.has(id)).length
+  const windows = pairedWindows(current, reference)
+  const gained = windows.flatMap((w) => w.gained)
+  const lost = windows.flatMap((w) => w.lost)
+  const overlap = windows.reduce((sum, w) => sum + w.shared, 0)
+  const signed = (x: number) => (x > 0 ? '+' + x : String(x))
   const random = useMemo(() => randomReview(current.days), [current])
   const day = current.days[date]
   const delays = results
@@ -85,6 +87,10 @@ export function Inspection({
                     'Floor of cumulative capacity within each window, less prior slots.',
                   current,
                   zeroDelay: reference,
+                  selectedDate: day.date,
+                  windows,
+                  comparison:
+                    'Delta is delayed minus zero-delay failures found. deltaWithoutWindow omits that window from both tallies without retraining.',
                   overlap,
                   gained,
                   lost,
@@ -120,7 +126,7 @@ export function Inspection({
             />
           </div>
           <h4>Failures found at equal capacity</h4>
-          <div className="sp-scroll">
+          <StudyTable name="Reporting lag by refit frequency">
             <table>
               <thead>
                 <tr>
@@ -166,7 +172,7 @@ export function Inspection({
                 ))}
               </tbody>
             </table>
-          </div>
+          </StudyTable>
           <p>
             With a {delay}-day lag, {timing[cadence].toLowerCase()} refits found{' '}
             {current.hits} failures. With immediately available prior days, they
@@ -261,8 +267,59 @@ export function Inspection({
         </section>
       </div>
       <section className="sp-panel">
+        <h4>Does one window drive the difference?</h4>
+        <p>
+          At {delay} days of lag, the change in failures found across all
+          windows is {signed(current.hits - reference.hits)} versus zero delay.
+          Select a window to inspect its first test date.
+        </p>
+        <StudyTable name="Reporting lag by test window">
+          <table>
+            <thead>
+              <tr>
+                <th>Test window</th>
+                <th>Reviews</th>
+                <th>Failures</th>
+                <th>At {delay} days</th>
+                <th>Zero delay</th>
+                <th>Change</th>
+                <th>Change without window</th>
+              </tr>
+            </thead>
+            <tbody>
+              {windows.map((w) => (
+                <tr key={w.window} data-on={day.window === w.window}>
+                  <td>
+                    <button
+                      className="sp-link"
+                      aria-pressed={day.window === w.window}
+                      onClick={() =>
+                        choose(
+                          current.days.findIndex((d) => d.date === w.start),
+                        )
+                      }
+                    >
+                      {w.start} – {w.end}
+                    </button>
+                  </td>
+                  <td>{w.reviews}</td>
+                  <td>{w.failures}</td>
+                  <td>{w.hits}</td>
+                  <td>{w.zeroDelayHits}</td>
+                  <td>{signed(w.delta)}</td>
+                  <td>{signed(w.deltaWithoutWindow)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </StudyTable>
+        <p className="sp-note">
+          The last column removes each window from both totals. Training
+          histories and review slots stay fixed. The remaining windows can share
+          training data, so these differences are descriptive.
+        </p>
         <h4>Daily review history</h4>
-        <div className="sp-scroll">
+        <StudyTable name="Daily reporting history">
           <table>
             <thead>
               <tr>
@@ -291,7 +348,7 @@ export function Inspection({
               ))}
             </tbody>
           </table>
-        </div>
+        </StudyTable>
         <p className="sp-note">
           The model and capacity controls above apply to both replays. Weekly
           refits use the first observed test date of each ISO week. These{' '}

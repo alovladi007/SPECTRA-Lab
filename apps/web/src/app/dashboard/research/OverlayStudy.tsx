@@ -12,7 +12,7 @@ import {
   radius,
 } from './waferStudy'
 
-import { planNames } from './planComparison'
+import { planNames, targetBudgets } from './planComparison'
 export function OverlayStudy({
   study,
   order,
@@ -31,6 +31,25 @@ export function OverlayStudy({
   const [scenario, choose] = useState(1),
     [budget, amount] = useState(36),
     [metric, setMetric] = useState<'rms' | 'p95' | 'peak95'>('rms')
+  const [limit, setLimit] = useState('0.5')
+  const [allFields, setAllFields] = useState(false)
+  const target = Number(limit)
+  const fields = allFields ? scenarios.map((_, i) => i) : [scenario]
+  const screening =
+    Number.isFinite(target) && target > 0
+      ? plans.map((plan) =>
+          targetBudgets(
+            study.rows.filter(
+              (r) =>
+                r.plan === plan && r.order === order && r.robust === robust,
+            ),
+            metric,
+            target,
+            fields,
+            budgets,
+          ),
+        )
+      : null
   const results = study.rows.filter(
     (v) => v.order === order && v.robust === robust && v.scenario === scenario,
   )
@@ -77,6 +96,16 @@ export function OverlayStudy({
           robust,
           metric,
           active,
+          budgetScreen: screening
+            ? {
+                targetNm: target,
+                metric,
+                scenarios: scenarios,
+                fields,
+                rule: 'Maximum of the selected scenario summaries at each tested budget. Sustained requires this budget and every larger tested budget to meet the inclusive target. No interpolation.',
+                results: screening,
+              }
+            : null,
           seed: selected.worstSeed,
           note: 'Largest RMS replicate for the active design at these settings. All three plans use the same observations. Indices start at zero.',
           sample,
@@ -285,6 +314,98 @@ export function OverlayStudy({
         The paired RMS change is relative to D-optimal, with one Monte Carlo
         standard error.
       </p>
+      <h3>How many marks meet an error target?</h3>
+      <div className="sp-fields">
+        <label>
+          Error target (nm)
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={limit}
+            onChange={(e) => setLimit(e.target.value)}
+            aria-invalid={!screening}
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={allFields}
+            onChange={(e) => setAllFields(e.target.checked)}
+          />
+          Require all simulated fields to meet the target
+        </label>
+      </div>
+      {screening ? (
+        <>
+          <p>
+            {labels[metric]} ·{' '}
+            {allFields
+              ? 'largest value across four scenarios'
+              : scenarios[scenario]}
+            . The first qualifying budget can be followed by a worse result. The
+            sustained budget meets the target at that mark count and every
+            larger tested count.
+          </p>
+          <StudyTable name="Wafer error targets">
+            <table>
+              <thead>
+                <tr>
+                  <th>Plan</th>
+                  <th>First (marks)</th>
+                  <th>Sustained (marks)</th>
+                  <th>At {budget} marks (nm)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {screening.map((r) => {
+                  const point = r.series.find((v) => v.budget === budget)!
+                  return (
+                    <tr key={r.plan} data-on={r.plan === active}>
+                      <td>{planNames[r.plan]}</td>
+                      {[r.first, r.sustained].map((n, j) => (
+                        <td key={j}>
+                          {n === null ? (
+                            'None'
+                          ) : (
+                            <button
+                              className="sp-link"
+                              aria-label={
+                                planNames[r.plan] +
+                                (j ? ' sustained' : ' first') +
+                                ' budget, ' +
+                                n +
+                                ' marks'
+                              }
+                              onClick={() => amount(n)}
+                            >
+                              {n}
+                            </button>
+                          )}
+                        </td>
+                      ))}
+                      <td>
+                        {point.error.toFixed(5)} ·{' '}
+                        {point.meets ? 'Meets' : 'Exceeds'}
+                        {allFields
+                          ? ' · ' + scenarios[point.limitingScenario]
+                          : ''}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </StudyTable>
+          <p className="sp-note">
+            Select a mark count to change the simulation budget only. The test
+            uses unrounded values at the nine sampled budgets. No interpolation
+            or production guarantee is implied.
+          </p>
+        </>
+      ) : (
+        <p role="alert">Enter a positive error target in nm.</p>
+      )}
       <h3>Replay the largest RMS for {planNames[active]}</h3>
       <p>
         Seed {selected.worstSeed} gave this plan its largest audit RMS at the

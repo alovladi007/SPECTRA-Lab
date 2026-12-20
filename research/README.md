@@ -6,7 +6,43 @@ Use the signed-in **Research studio** dashboard entry or open the standalone HTM
 
 The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) lives in this repository. From the code branch, run `python -m research.restore_assets` for all files, or select `database`, `model`, `small`, `indexes` or `studio`. On the complete archive branch, add `--offline` to restore from the checked-out parts. Use `python -m research.restore_assets --check` to verify a complete installation. The default output directory is `data-local`. The two base directories are `base-medium` and `base-small`. For the reproduction commands below you can use `root="$PWD/data-local"` and point the inference commands at the restored base directories.
 
+### Estimate space and check interrupted transfers
+
+```bash
+python -m research.restore_assets --plan
+python -m research.restore_assets model --plan --output data-local
+```
+
+The first command covers the whole archive. The second covers the 1.5B model. Both read local output files and verify SHA-256 values without creating directories, downloading data or contacting GitHub. They can take time when the output already includes large models.
+
+A fresh full restore currently requires about 5.53 GB beyond the checkout, including the compressed database and the extracted SQLite index. Leave additional space for filesystem overhead. The JSON field `additional_bytes` counts file contents still needed after crediting verified files and the usable prefix of each partial transfer. `source_bytes` counts parts to read from a local checkout, Git objects or HTTPS. It can exceed the actual network transfer. The free space and shortfall fields refer to the filesystem containing the output directory or its closest existing parent.
+
+| File state | What the next restore will do |
+| --- | --- |
+| verified | Reuse the file after checking its size and digest |
+| assemble | Read the corresponding source parts |
+| resume | Reuse consecutive verified parts and replace any incomplete or invalid tail |
+| extract | Recover this database member from the verified archive |
+| blocked | Stop at a conflicting destination. Choose a different `--output` to preserve both versions. |
+
+A blocked plan lists the conflicts, leaves the totals for remaining work unset, and exits with code 1. Otherwise the plan is informational, including when space is short. Run the restore with the same selection and output directory, omitting `--plan`, once space is available. A valid extracted database can be reused without a second compressed copy.
+
+### Verify the archived parts
+
+The standard `python -m research.verify` check compares the recovery manifest with the required checkpoint files, training partitions, database members and standalone Studio. It checks source shard provenance, weight digests, part order and declared lengths without downloading anything. This tests the inventory. Run the audit below to check the actual bytes.
+
 For a read-only check of the source archive, run `python -m research.restore_assets --audit --offline` from the complete checkout. This reads one part at a time and compares both individual parts and concatenated files with their pinned sizes and SHA-256 digests. No second copy or extraction is required. Omit `--offline` on the code branch to retrieve any missing parts from the pinned GitHub revision. A full audit can transfer about 4.6 GB. Use `model --audit` or another selection to limit the transfer. Use `--check` separately to check installed files, including the unpacked SQLite database.
+
+### Verify the reconstructed PBE rows
+
+```bash
+python -m research.pbe_projections data-local/pbe/alexandria.sqlite
+python -m research.verify --db data-local/pbe/alexandria.sqlite
+```
+
+The first command streams the SQLite rows in import order and recreates the exact 13-column CSV bytes used during assembly. It checks every shard and ordinal, compares the source table with the original import record, and verifies each CSV against the projection digest recorded in `research/alexandria.json`. All 58 digests matched in the restored snapshot, covering 5,777,914 rows and 620,423,061 CSV bytes. The command does not write CSV files. This verifies the scalar projection, including record locations. It does not reconstruct atomic geometries or the original compressed archives.
+
+The second command includes the same row check and also verifies the database file digest, SQLite integrity, the archived file inventory and the released research artifacts. Keep the database immutable while either check is running.
 
 ### Verify compatibility after restoring an archive
 
@@ -96,6 +132,19 @@ bash research/reproduce.sh /absolute/path/to/cache index
 
 Use the same directory with the next stage name. Reproduction writes generated results into the checkout. Preserve the released manifest and compare outputs in a separate worktree.
 
+### Check existing study checkpoints
+
+Run any subset of these checks from the repository root. They use the Python standard library and leave both the atlas and the cache unchanged.
+
+```bash
+python -m research.checkpoints --family-study data-local/family-study \
+  --feedback data-local/feedback --overlay data-local/overlay
+```
+
+The checker compares the final composition cursor and count arrays, reconstructs the chronological UCI row order and all daily ranks for 213 fits, and compares the 24 simulation batches with all 648 frozen summaries. Missing or changed checkpoints cause a nonzero exit. For a partial wafer run it reports the matched count and missing batch names. These checks establish agreement with the release. To independently regenerate results, run the stages below in an isolated checkout with a new cache.
+
+### Reproduction stages
+
 | Stage | Prerequisite | Work |
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
@@ -139,9 +188,13 @@ For each inclusive window from 0 to 200 meV/atom, count a composition as compara
 
 Use the space-group selector to restrict search results to a single group (1–230). In the portable on-hull collection, exported screen bounds always specify zero hull distance. The population study stays independent of those search filters. Choose an element count, spread threshold and energy window to rank qualifying linked compositions. The study export includes the ranked list and every calculation for the selected example, including any outside the window, with source shard and row numbers.
 
+Choose **Compare gaps within the same space group** to rank each linked composition by its largest spread within a single group. The minimum formation energy still comes from the whole composition. Tied spreads within 10⁻¹² eV favor the smaller group number. The table identifies the low and high endpoints. The export includes both Alexandria IDs and the winning group for each ranked composition. At 50 meV/atom and a 0.5 eV threshold, 107 of the 956 qualifying linked compositions meet the threshold within a single group.
+
 At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of at least 0.5 eV (3.85%). That includes 3,035 where the spread occurs within one space group. For the subset linked to JARVIS, 956 of 2,465 meet the same threshold (38.78%). This comparison is sensitive to the original selection criteria. Requiring at least one gap of 0.1 eV or more changes the denominators to 73,923 and 2,429. The corresponding fractions are 24.23% and 39.36%. Neither fraction estimates experimental reproducibility.
 
 ### Overlay sampling study
+
+Use **How many marks meet an error target?** to compare the nine simulated budgets. Choose the metric above the plot, then set an inclusive limit in nm. The first crossing can be temporary. For example, with quadratic vector Huber fits and local excursions, space filling first reaches a mean RMS of at most 0.84 nm at 48 marks but exceeds it at 120. No tested budget sustains that target through all larger counts. Requiring every simulated field takes the maximum of the four scenario summaries at each budget, without pooling their distributions. Select a count to inspect the simulation. Only the separate **Use** buttons change sampling on the current wafer. The JSON records the target, metric, scenario indices, limiting field and results at each budget. A missing crossing is null.
 
 The original overlay panel reports errors on the open wafer, including its six withheld sectors. Apply a strategy from **Sampling plans across simulated wafers** to change the sparse design on that wafer. The uploaded displacements, the separate sector fits and the full-data fit stay unchanged. The study itself always uses simulated 300 mm wafers. The JSON export includes every summary and the observations, noiseless field, site selections and coefficients for one deliberately extreme replicate. It excludes uploaded measurements.
 
@@ -195,11 +248,32 @@ Compare refits at the start of a forward window, the first observed test date of
 
 At 10% capacity the four windows allocate 111 reviews over 1,117 tests with 46 failures. With all history and no extra lag, logistic regression found 12 failures with four window refits, 8 with eight weekly refits and 8 with 51 daily refits. With a seven-day lag those counts were 6, 9 and 9. This retrospective comparison uses the same dates repeatedly. A new evaluation period would be needed to estimate the performance of a policy chosen from the table.
 
+The paired window table compares each delayed queue with zero delay at the same cadence, history, method and capacity. In the all-history logistic window replay at 10% capacity, the seven-day changes were 0, −2, −1 and −3 failures found. Omitting each window in turn from both totals gives −6, −4, −5 and −3. Every omission retains a deficit. The fits and their earlier labels stay fixed, so this checks sensitivity to the evaluation period only. Select a window to inspect its first date. The JSON includes the selected date, shared review counts and source IDs of failures gained or lost per window.
+
 ### Composition ensemble
 
 Three independently initialized networks use stoichiometry-weighted and presence sums over learned elemental embeddings and a space group embedding. A shared nonlinear readout predicts three binary targets. These are a PBE gap of at least 0.5 eV, a reported hull at most 50 meV/atom, and both together. Two tiny negative hull values pass the training tolerance. The display retains the original values. A model score estimates a pattern in this particular computational archive. It cannot determine a polymorph or an experimental gap from a formula.
 
 The first eight hex digits of SHA-256 of the sorted, hyphen-delimited chemical system modulo ten assign fold 0 to test, 1 to validation and 2 through 9 to training. This keeps all stoichiometries and polymorphs of an element set together. Elements and related chemistries still cross folds. Seeds 17, 37 and 73 run five epochs. Weights ship as NumPy arrays and as browser JSON. The TypeScript inference implementation is compared to Python outputs on reference cases.
+
+#### Recover the composition inputs and replay both ensembles
+
+In the research environment with Node.js 22.18 or later, run the following from the repository root. The replay uses the restored read-only database and a temporary directory. Allow 400 MB of temporary disk space.
+
+```bash
+python -m research.tests.check_crystal_replay data-local/pbe/alexandria.sqlite
+```
+
+The checker reconstructs the 28-column training array in import order and verifies its SHA-256 against the symmetry study. It sends only reduced formulas and space groups to the Studio predictors. It separately evaluates all six archived NumPy checkpoints in PyTorch, using a constant group for the composition-only model. The comparison covers every test row. Task order is gap, hull, then both. Score differences or changes in the published aggregate metrics above 0.00001 fail the check. The diagnostic also counts changes at a score threshold of 0.5.
+
+Studio declines to predict for elements or space groups missing from training. The checker requires exactly those abstentions. Two of the 582,319 test rows use space group 222, absent from the training fold. The composition-only control uses no measured space group. The original PyTorch metrics include all test rows, including both of these cases.
+
+To retain the input for later work, use a directory with the restored database and no import CSVs. The first command below writes `training.npy` without fitting or replacing model weights. A partial set of import CSVs is an error. A complete set takes precedence over the database.
+
+```bash
+python -m research.composition data-local/pbe --prepare-only
+python -m research.tests.check_crystal_replay data-local/pbe --prepared
+```
 
 ### Same formula, different space groups
 
@@ -259,6 +333,8 @@ Within each missing-reference benchmark, group by the concatenated element symbo
 
 ### Qwen2.5 screening adapters
 
+Both trainers accept the original `00000.csv` in the data directory or a restored `alexandria.sqlite` if the CSV is absent. The fallback reads only the first 100,000 records, checks their source locations and reproduces the original CSV digest before sampling. A numeric zero gap is retained. A missing gap is excluded. No replacement CSV is written. The same deterministic split from the CSV and SQLite paths gives 8,192 initial training rows, 2,048 validation rows and 2,048 test rows. The medium trainer selects its usual 4,096 training and 1,024 validation examples from those pools. Both evaluate the same 2,048 materials.
+
 The two LoRA adapters target the query and value projections in the last six or four blocks. Rank 8 and scale parameter 16 are used. The training question asks whether a particular formula and space group has a calculated PBE gap of at least 0.5 eV. The model score is the logit for the token “ yes” minus that for “ no”. It is uncalibrated. The language models are restricted to this task. Both base checkpoints and tokenizers are stored on the artifacts branch and checked against exact revisions and SHA-256 hashes. Use `python -m research.restore_assets model` or `python -m research.restore_assets small` to recover them. The commands below also work with a separate cache populated from the pinned upstream release.
 
 ```bash
@@ -270,6 +346,20 @@ PYTHONPATH=. python research/tests/check_streaming.py cache/base-medium 1.5B
 Use 0.5B and a separate base directory for the smaller model. All weights and analysis stay local after the initial download. The reference training prompts come from the first 100,000-row Alexandria projection only. Sampling is balanced for training. Validation and testing retain natural class imbalance. The 0.5B run uses 8,192 training rows and two epochs. The larger run uses 4,096 rows and one epoch. Both are evaluated on the same 2,048 rows from 1,823 unseen chemical systems. This is not a controlled size-scaling experiment. Pretraining overlap is unknown.
 
 The bounded-memory trainer groups equal sequence lengths and saves frozen hidden states using safetensors. Each restart verifies the cohort and prefix depth. Only the trainable suffix and two output rows are used for scoring. The supplied parity test compares a normal PEFT load with streamed inference on six prompts. Each adapter directory contains the configuration, adapter tensors, metrics and per-record test scores. The release includes 1,000 chemical-system bootstrap replicates summarized as percentile intervals. The matched character baseline uses 1–4 character TF-IDF features and logistic regression. The composition network has far more labeled training examples and a different test population.
+
+#### Replay both screening experiments
+
+```bash
+for size in 0.5B 1.5B; do
+  python -m research.tests.check_screening_replay data-local "$size" --inputs-only
+  python -m research.tests.check_screening_replay data-local "$size" --control-only
+  HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m research.tests.check_screening_replay data-local "$size"
+done
+```
+
+The first command needs only standard Python and the restored database. It compares fingerprints of the original sampled rows, checks disjoint chemical systems across splits and verifies each archived test ID, label and system. The second also fits the character n-gram control on the matching training subset. The final command includes both checks and reruns the base and LoRA model on all 2,048 test cases. It needs the corresponding restored weights and the research Python dependencies. Use a CPU environment to compare against the recorded runs. No adapter parameters are fitted or replaced.
+
+The replay prints average precision, ROC AUC, score drift and the overlap of the top 204 IDs. It preserves the original ordering for ties. An absolute score difference above 0.00001 or a changed top-204 selection causes a nonzero exit. A matching replay measures reproducibility of calculated-gap screening on this cohort. It does not establish experimental accuracy.
 
 ### Title classification and retrieval bias
 

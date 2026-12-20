@@ -9,6 +9,7 @@ Use Python 3.11 or newer with SQLite and LZMA support. Allow about 16 GB of free
 ```bash
 git clone --depth 1 --single-branch --branch artifacts/semiconductor-discovery https://github.com/alovladi007/SPECTRA-Lab.git
 cd SPECTRA-Lab
+python -m research.restore_assets --plan
 python -m research.restore_assets --offline
 python -m research.restore_assets --check
 python -m research.verify --db data-local/pbe/alexandria.sqlite
@@ -36,7 +37,7 @@ The [checkpoint upload](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/
 
 ## December 20 Studio update
 
-The [research source](https://github.com/alovladi007/SPECTRA-Lab/commit/77929c9484bccf5a7cd06deb51616f497cc55ba0) includes space-group filtering, ranked fixed-composition PBE comparisons, the simulated overlay study and its worst-case replay, coating sensitivity checks and the inspection and literature reviews. The portable Studio has 49 independently decoded data blocks. Changing tabs releases previously decoded data. Use the column arrows on narrow displays or focus a wide table and use the keyboard. The authenticated dashboard can also query the entire restored SQLite index. See the [research guide](../research/README.md) for data coverage, simulation assumptions and reproduction commands.
+The [research source](https://github.com/alovladi007/SPECTRA-Lab/commit/ca1222f39477e1dedb70054acafba281c5c01ad2) includes space-group filtering, ranked fixed-composition PBE comparisons, the simulated overlay study and its worst-case replay, coating sensitivity checks and the inspection and literature reviews. The portable Studio has 49 independently decoded data blocks. Changing tabs releases previously decoded data. Use the column arrows on narrow displays or focus a wide table and use the keyboard. The authenticated dashboard can also query the entire restored SQLite index. See the [research guide](../research/README.md) for data coverage, simulation assumptions and reproduction commands.
 
 To keep an older standalone file while installing the new one, restore into a different output directory. The command refuses to overwrite a file with different contents.
 
@@ -46,3 +47,5 @@ python -m research.tests.check_preview data-local/studio-2026-12-20/SPECTRA-Stud
 ```
 
 The preview check requires Python and Node.js. The HTML itself runs locally without a server. The database, training partitions, original base weights and their upstream notices are unchanged.
+
+The [Studio verification](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50601981902/job/156138833082) exercised all 15 areas in both the standalone and signed-in versions. The standalone SHA-256 was `905b1eb99826d241b4db02c7dd355bed326ebb5d6ddadb19947110a1ff59f314`. The [research guide](../research/README.md) describes the full row checks, held-out screening cohorts and CPU replay commands. The original 58 scalar CSV projections and the composition training array can be reconstructed from the SQLite file.

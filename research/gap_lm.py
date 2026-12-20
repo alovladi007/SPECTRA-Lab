@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import random
 import time
@@ -23,36 +22,15 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from research.alexandria import digest
+from research.screening_data import (
+    SEED,
+    dataset as dataset,
+    fold as fold,
+    prompt as prompt,
+    split_and_digest,
+)
 
 REVISION = "7ae557604adf67be50417f59c2c2f167def9a775"
-SEED = 731
-
-
-def fold(system):
-    return int(hashlib.sha256(system.encode()).hexdigest()[:8], 16) % 10
-
-
-def prompt(formula, sg):
-    return f"{formula} space group {sg}. PBE gap >= 0.5 eV? Answer yes or no:"
-
-
-def dataset(root, n, holdout):
-    pools = [[], [], [], []]
-    with (root / "00000.csv").open() as f:
-        for row in csv.reader(f):
-            if not row[6]:
-                continue
-            group = fold(row[3])
-            x = (row[0], prompt(row[1], row[4]), int(float(row[6]) >= 0.5), row[3])
-            bucket = 0 if group == 0 else 1 if group == 1 else 2 + x[2]
-            pools[bucket].append(x)
-    rng = random.Random(SEED)
-    test, valid, negative, positive = pools
-    train = rng.sample(negative, n // 2) + rng.sample(positive, n // 2)
-    rng.shuffle(train)
-    return train, rng.sample(valid, holdout), rng.sample(test, holdout)
-
-
 def metrics(y, p):
     y = np.array(y)
     p = np.array(p)
@@ -118,7 +96,7 @@ def train(args):
     random.seed(SEED)
     torch.manual_seed(SEED)
     torch.set_num_threads(args.threads)
-    train, valid, test = dataset(args.data, args.n, args.holdout)
+    (train, valid, test), data_sha = split_and_digest(args.data, args.n, args.holdout)
     sets = [{row[3] for row in split} for split in (train, valid, test)]
     assert not (sets[0] & sets[1] or sets[1] & sets[2] or sets[0] & sets[2])
     model = Probe(args.base, layers=args.layers)
@@ -134,7 +112,7 @@ def train(args):
         test_systems=len(sets[2]),
         parameters=model.total,
         trainable=model.trainable,
-        data_sha256=digest(args.data / "00000.csv"),
+        data_sha256=data_sha,
         validation=[],
     )
     print(report, flush=True)

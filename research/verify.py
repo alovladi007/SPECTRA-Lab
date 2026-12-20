@@ -15,6 +15,8 @@ from pathlib import Path
 
 from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
+from research.asset_checks import check_release
+from research.pbe_projections import verify as verify_projections
 from research.experimental_checks import check_sem, check_patterns, check_sky
 
 HOME = Path(__file__).resolve().parent
@@ -41,25 +43,14 @@ def integrity(dbfile):
         sqlite3.connect(dbfile.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
     ) as db:
         check(db.execute("pragma integrity_check").fetchone() == ("ok",), "Invalid SQLite index")
-        source = db.execute("SELECT shard,file,sha256,rows FROM source ORDER BY shard").fetchall()
-        expected = json.loads(MANIFEST.read_text())
-        check(
-            source == [(i, r["file"], r["sha256"], r["rows"]) for i, r in enumerate(expected)],
-            "Source manifest mismatch",
-        )
-        total = sum(r["rows"] for r in expected)
-        check(
-            db.execute("SELECT count(*) FROM material").fetchone()[0] == total, "Row count mismatch"
-        )
-        for mid, shard, ordinal in db.execute(
-            "SELECT id,shard,ordinal FROM material WHERE rowid%100003=1"
-        ):
-            check(0 <= ordinal < expected[shard]["rows"], mid)
-        print("Full index verified", total)
+    result = verify_projections(dbfile)
+    print("Full index verified", result["rows"], "rows across", len(result["shards"]), "shards")
+
 
 
 def verify(dbfile=None):
     manifest = json.loads(CHECKS.read_text())
+    check_release(manifest["database_sha256"])
     expected = manifest["artifacts"]
     check(set(expected) == {str(f.relative_to(BASE)) for f in paths()}, "Artifact set differs")
     for file, sha in expected.items():

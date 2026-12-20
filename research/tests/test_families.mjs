@@ -166,3 +166,56 @@ assert.deepEqual(spreadExamples(incomplete, 25, 0.5, -1), [])
 assert.deepEqual(spreadExamples(incomplete, 50, 0.5, -1), [
   { key: 'X1', count: 2, low: 1, high: 2, spread: 1 },
 ])
+
+// Independently enumerate pairs. The reference energy is global to the
+// composition, including calculations that do not have a usable gap.
+const byKey = new Map(catalog.keys.map((k, i) => [k, all[i]]))
+for (const bin of [-1, ...study.bins.keys()]) {
+  for (const threshold of study.spreads) {
+    for (const row of population(study, 'linked', bin, threshold).series) {
+      const ranked = spreadExamples(catalog, row.window, threshold, bin, true)
+      assert.equal(ranked.length, row.sameGroup)
+      assert.equal(new Set(ranked.map((v) => v.key)).size, row.sameGroup)
+      for (const r of ranked) {
+        const members = byKey.get(r.key)
+        const usable = members.filter(
+          (m) =>
+            m.gap != null &&
+            m.formation != null &&
+            1000 * (m.formation - members[0].formation) <= row.window + 1e-9,
+        )
+        const chosen = usable.filter((m) => m.sg === r.group)
+        assert.equal(chosen.length, r.count)
+        assert.equal(chosen.find((m) => m.id === r.lowId).gap, r.low)
+        assert.equal(chosen.find((m) => m.id === r.highId).gap, r.high)
+        for (const a of usable)
+          for (const b of usable)
+            if (a.sg === b.sg) assert(a.gap - b.gap <= r.spread + 1e-12)
+      }
+    }
+  }
+}
+const tie = {
+  keys: ['Z1'],
+  offsets: [0, 7],
+  columns: {
+    formation: [-2, -1.99, -1.98, -1.97, -1.96, -1.95, -1.94],
+    gap: [null, 0, 1, 2, 3, 6, 10],
+    sg: [7, 12, 12, 4, 4, 0, 0],
+    id: [1, 2, 3, 4, 5, 6, 7],
+  },
+}
+assert.deepEqual(spreadExamples(tie, 15, 0.5, -1, true), [])
+assert.deepEqual(spreadExamples(tie, 60, 0.5, -1, true), [
+  {
+    key: 'Z1',
+    low: 2,
+    high: 3,
+    spread: 1,
+    count: 2,
+    group: 4,
+    lowId: 'agm000000004',
+    highId: 'agm000000005',
+  },
+])
+console.log('Reconciled 270 within-group rankings and their endpoint IDs.')

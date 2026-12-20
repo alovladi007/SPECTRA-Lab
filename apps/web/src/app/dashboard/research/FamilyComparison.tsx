@@ -102,7 +102,7 @@ export function FamilyDetails(
           },
           filters,
           predicate:
-            'PBE gap, nonnegative published hull and direct gap margin only. Match is null for incomplete rows.',
+            'PBE gap, nonnegative published hull, direct gap margin and optional space group. Match is null for incomplete rows.',
           result,
         },
         null,
@@ -343,10 +343,11 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
   const [bin, select] = useState(-1),
     [threshold, setThreshold] = useState(0.5)
   const [focus, pick] = useState('')
+  const [sameGroup, restrictGroup] = useState(false)
   const { catalog } = props
   const ranked = useMemo(
-    () => spreadExamples(catalog, energy, threshold, bin),
-    [catalog, energy, threshold, bin],
+    () => spreadExamples(catalog, energy, threshold, bin, sameGroup),
+    [catalog, energy, threshold, bin, sameGroup],
   )
   const example = ranked.find((v) => v.key === focus) ?? ranked[0]
   const members = example ? alternatives(catalog, example.key) : []
@@ -365,6 +366,10 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
           description: note,
           energy,
           examples: ranked,
+          exampleScope: sameGroup ? 'within-space-group' : 'all-space-groups',
+          exampleRule: sameGroup
+            ? 'Largest gap range within a single space group per composition. Ties favor the smaller group number. Energy is relative to the entire composition. Count includes usable rows in the winning group.'
+            : 'Largest gap range across all usable rows for each composition.',
           selectedComposition: example?.key ?? null,
           selectedRecords: members,
           catalogScript: catalog.script,
@@ -374,6 +379,7 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
           script: study.script,
           links: study.links,
           units: {
+            energy: 'meV/atom',
             spread: 'eV',
             low: 'eV',
             high: 'eV',
@@ -501,6 +507,21 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
         </table>
       </StudyTable>
       <h3>Linked examples by gap spread</h3>
+      <label>
+        <input
+          type="checkbox"
+          checked={sameGroup}
+          onChange={(e) => restrictGroup(e.target.checked)}
+        />
+        Compare gaps within the same space group
+      </label>
+      {sameGroup && (
+        <p>
+          Each composition contributes its largest spread within one space
+          group. The energy window still starts at the minimum across all
+          groups. A shared group number does not establish identical structures.
+        </p>
+      )}
       {example ? (
         <>
           <p>
@@ -519,8 +540,9 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
             </select>
           </label>
           <p>
-            {example.count} of {members.length} calculations for {example.key}{' '}
-            have reported gaps in the energy window. Their gaps range from{' '}
+            {example.key} has {members.length} calculations. {example.count}{' '}
+            have gaps in the energy window
+            {sameGroup ? ' in SG ' + example.group : ''}. Their gaps range from{' '}
             {example.low.toFixed(4)} to {example.high.toFixed(4)} eV.
           </p>
           <StudyTable name="Ranked composition records">
@@ -545,7 +567,14 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
                   const inside = delta !== null && delta <= energy + 1e-9
                   return (
                     <tr key={r.id} data-on={inside}>
-                      <td>{r.id}</td>
+                      <td>
+                        {r.id}
+                        {r.id === example.lowId
+                          ? ' · Low gap'
+                          : r.id === example.highId
+                            ? ' · High gap'
+                            : ''}
+                      </td>
                       <td>{inside ? 'Yes' : 'No'}</td>
                       <td>{number(delta, 3)}</td>
                       <td>{r.sg}</td>
