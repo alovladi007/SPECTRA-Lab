@@ -96,6 +96,8 @@ For a browser check, install Playwright for Python and the web dependencies. App
 
 To include the Next.js GET and POST handlers in the loopback test, append `--proxy` alongside the two browser options. With the locked web dependencies installed, Node constructs NextRequest objects and forwards browser calls through the repository API route to the authenticated research router. This checks request bodies, authorization and downloads independently of the full dashboard shell.
 
+For a separate run comparing shared downloads, append `--compare-preview SPECTRA.html` to the browser command with a trusted local preview built from the same checkout. This option runs the full shared workflow in place of the focused browser studies. It verifies all atlas blocks, opens the file and the loopback dashboard in separate browser sessions, then compares action labels, filenames, sizes and SHA-256 digests in order. Full-index pages, the mounted family export and a service-only SKY130 example are checked separately. The harness uses temporary local viewer credentials. Only the loopback origin receives those credentials.
+
 For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path before starting the analysis service. Keep the file immutable while the service runs. The manifest pins the exact distributed file. SQLite builds with different library versions can produce bytewise different databases. Check rebuilt indexes against source hashes, row counts and reference queries in a separate checkout. Stop services before replacing an index.
 
 | Method | Research path | Purpose |

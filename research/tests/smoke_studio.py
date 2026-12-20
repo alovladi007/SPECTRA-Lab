@@ -5,6 +5,7 @@ a temporary SQLite or PostgreSQL login database and local JWT credentials.
 """
 
 import argparse
+from hashlib import sha256
 import json
 import os
 import secrets
@@ -24,6 +25,9 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps/web"
+if not __package__:
+    # Support the documented direct invocation as well as python -m.
+    sys.path.insert(0, str(ROOT))
 
 
 def port():
@@ -253,11 +257,22 @@ def check_screening(studio, download):
     studio.get_by_role("button", name="GaN", exact=True).click()
 
 
-def exercise(browser, url, user=None, tokens=None):
+def exercise(browser, url, user=None, tokens=None, *, capture=None):
     errors = []
     failures = []
     p = browser.new_page(viewport={"width": 1360, "height": 940}, accept_downloads=True)
-    p.set_default_timeout(90000 if tokens else 15000)
+    p.set_default_timeout(90000 if tokens or capture is not None else 15000)
+    if capture is not None:
+        # The comparison only uses a verified local preview and our loopback app.
+        prefix = url.split("/dashboard/")[0] + "/" if tokens else None
+        p.route(
+            "**/*",
+            lambda route: (
+                route.continue_()
+                if route.request.url == url or (prefix and route.request.url.startswith(prefix))
+                else route.abort()
+            ),
+        )
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.on("crash", lambda _: print("Browser page crashed", flush=True))
     p.on(
@@ -301,11 +316,12 @@ def exercise(browser, url, user=None, tokens=None):
         assert all(row["composition"] == group.json()["composition"] for row in members)
 
         p.add_init_script(
-            "localStorage.setItem('auth_tokens',"
+            "if (location.origin === " + json.dumps(url.split("/dashboard/")[0]) + ") {"
+            + "localStorage.setItem('auth_tokens',"
             + json.dumps(json.dumps(tokens))
             + ");localStorage.setItem('auth_user',"
             + json.dumps(json.dumps(user))
-            + ")"
+            + ")}"
         )
     p.goto(url, wait_until="domcontentloaded")
     if tokens:
@@ -318,16 +334,27 @@ def exercise(browser, url, user=None, tokens=None):
     studio = p.locator(".sp-studio")
 
     def go(tab, title):
+        if capture is not None and tokens and tab in ("2D interfaces", "Overlay", "SKY130"):
+            # Independent studies do not share input state. Unload the earlier
+            # atlas data before the next group, and exercise session restore.
+            p.reload(wait_until="domcontentloaded")
+            studio.wait_for()
         studio.get_by_role("button", name=tab, exact=True).click()
         studio.get_by_role("heading", name=title, exact=True).wait_for()
         print("OK", tab, flush=True)
 
-    def download(label):
+    def download(label, *, shared=True):
         # Give Chromium time to finish the preceding download and React time to repaint.
         p.wait_for_timeout(500)
-        with p.expect_download(timeout=30000) as download:
-            studio.get_by_role("button", name=label, exact=True).click(timeout=30000)
-        return download.value.path().read_text()
+        timeout = 90000 if capture is not None else 30000
+        with p.expect_download(timeout=timeout) as download:
+            studio.get_by_role("button", name=label, exact=True).click(timeout=timeout)
+        raw = download.value.path().read_bytes()
+        if capture is not None and shared:
+            capture.append(
+                (label, download.value.suggested_filename, len(raw), sha256(raw).hexdigest())
+            )
+        return raw.decode("utf-8")
 
     go("Film design", "Silicon antireflection coatings")
     before = studio.locator(".sp-stat b").first.inner_text()
@@ -359,9 +386,20 @@ def exercise(browser, url, user=None, tokens=None):
     assert reference["selected"]["design"] == selected["confirmation"]["base"]["design"]
     go("Crystal screen", "Crystal screening")
     assert studio.get_by_text("537 matches", exact=True).count() == 1
+
+    def compare_table(screen, *, mounted=False):
+        from research.replay_screen import check_table
+
+        csv_text = download("Page CSV" if mounted else "All matches CSV", shared=not mounted)
+        with tempfile.TemporaryDirectory() as temp:
+            data_path = Path(temp) / "screen.csv"
+            data_path.write_bytes(csv_text.encode("utf-8"))
+            check_table(screen, data_path)
+
     initial = json.loads(download("Export page"))
     assert len(initial["rows"]) == 30
     cohort = json.loads(download("Export all matches"))
+    compare_table(cohort)
     assert cohort["scope"] == "cohort" and cohort["page"] is None
     assert len(cohort["rows"]) == cohort["audit"]["matches"] == 537
     assert cohort["rows"][:30] == initial["rows"] and initial["more"]
@@ -370,6 +408,7 @@ def exercise(browser, url, user=None, tokens=None):
     details.click()
     studio.get_by_role("button", name="Compare one-step changes").click()
     study = json.loads(download("Export sensitivity"))
+    saved_study = dict(study)
     assert study.pop("sensitivity")["always"] == dict(calculations=494, compositions=484)
     assert study == cohort
     assert json.loads(download("Export page")) == initial
@@ -381,7 +420,27 @@ def exercise(browser, url, user=None, tokens=None):
     subset = json.loads(download("Export page"))
     assert subset["filters"]["space_group"] == group and subset["rows"]
     assert all(row["sg"] == group for row in subset["rows"])
-    space_group.select_option("0")
+    reopen = studio.get_by_text("Reopen and verify a saved screen", exact=True)
+    reopen.click()
+
+    def open_screen(saved, status):
+        studio.get_by_label("Open saved screen", exact=True).set_input_files(
+            {
+                "name": "screen.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(saved).encode(),
+            }
+        )
+        studio.get_by_text(status, exact=False).wait_for()
+
+    open_screen(saved_study, "cutoff comparison verified")
+    assert space_group.input_value() == "0"
+    details.click()
+    assert json.loads(download("Export sensitivity")) == saved_study
+    details.click()
+    open_screen(dict(initial, rows=initial["rows"][::-1]), "Current screen retained.")
+    assert json.loads(download("Export page")) == initial
+    reopen.click()
     studio.get_by_text("Compare structures for ", exact=False).first.click()
     family = json.loads(download("Export structure comparison"))
     assert family["result"]["window"] == 50 and any(
@@ -430,13 +489,21 @@ def exercise(browser, url, user=None, tokens=None):
     assert portable["audit"]["matches"] == 22435
     studio.get_by_role("searchbox").fill("missing-record-xyz")
     empty = json.loads(download("Export all matches"))
+    compare_table(empty)
     assert empty["rows"] == [] and empty["audit"]["compositions"] == 0
+    reopen.click()
+    open_screen(portable, "Verified 30 saved records in On-hull index")
+    assert json.loads(download("Export page")) == portable
+    open_screen(empty, "Verified 0 saved records in On-hull index")
+    assert studio.get_by_role("searchbox").input_value() == "missing-record-xyz"
+    reopen.click()
     studio.get_by_role("searchbox").fill("GaN")
     studio.get_by_role("button", name="Export page").wait_for()
     if tokens:
         studio.locator("select").first.select_option("2")
         studio.get_by_role("button", name="Search all 5,777,914").click()
-        full = json.loads(download("Export page"))
+        full = json.loads(download("Export page", shared=False))
+        compare_table(full, mounted=True)
         assert len(full["rows"]) == 30
         assert "manifest" not in full and "audit" not in full
         assert full["scope"] == "page" and full["limit"] == 30 and full["offset"] == 0
@@ -452,14 +519,21 @@ def exercise(browser, url, user=None, tokens=None):
         load.or_(export).first.wait_for()
         if load.is_visible():
             load.click()
-        compared = json.loads(download("Export structure comparison"))
+        compared = json.loads(download("Export structure comparison", shared=False))
         assert compared["reference"] == full["rows"][0]["id"]
         assert compared["collection"] == "Mounted Alexandria index"
-        selected = next(r for r in compared["result"]["records"] if r["id"] == compared["reference"])
+        selected = next(
+            r for r in compared["result"]["records"] if r["id"] == compared["reference"]
+        )
         assert selected["sha256"] == full["rows"][0]["sha256"]
         assert compared["composition"] == full["rows"][0]["composition"]
         studio.get_by_role("button", name="Next →").click()
         studio.get_by_text("Page 2", exact=True).wait_for()
+        next_page = json.loads(download("Export page", shared=False))
+        studio.locator("select").first.select_option("0")
+        reopen.click()
+        open_screen(next_page, "Verified 30 saved records in Full PBE database · page 2")
+        assert json.loads(download("Export page", shared=False)) == next_page
     go("2D interfaces", "2D interface builder")
     assert "Direct" in download("Export POSCAR")
     go("Yield review", "Yield review simulator")
@@ -621,11 +695,20 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_label("Plan to confirm").select_option("coverage")
     studio.get_by_label("Refit RMS limit (nm)").fill("2.75")
     studio.get_by_role("button", name="Lock 60 fit marks").click()
-    from hashlib import sha256
-
     saved_plan = download("Export locked plan")
     fingerprint = sha256(saved_plan.encode()).hexdigest()
     assert json.loads(saved_plan)["rows"] == result["rows"]
+    geometry = studio.get_by_text("How much does each fit mark affect precision?", exact=True)
+    geometry.click()
+    predictions = json.loads(download("Export plan geometry"))
+    assert predictions["planSha256"] == fingerprint
+    assert len(predictions["sites"]) == 42 and len(predictions["omissions"]) == 60
+    assert predictions["full"]["peak"] >= predictions["full"]["pooled"] > 0
+    assert (
+        studio.get_by_role("region", name="Single fit mark omissions").locator("tbody tr").count()
+        == 5
+    )
+    geometry.click()
     marks = download("Export required marks").splitlines()
     assert marks[0] == "x_mm,y_mm,role" and len(marks) == 1 + 60 + len(other_audit["audit"])
     later = studio.get_by_label("Later wafer CSVs")
@@ -653,8 +736,26 @@ def exercise(browser, url, user=None, tokens=None):
     first, second = check["results"]
     assert abs(first["transfer"]["biasX"] - second["transfer"]["biasX"] - 5) < 1e-9
     assert abs(first["refit"]["rms"] - second["refit"]["rms"]) < 1e-9
+    profile = check["siteResiduals"]
+    assert profile["wafers"] == 2 and profile["marks"] == len(other_audit["audit"])
+    assert abs(profile["transfer"]["variationRms"] - 2.5) < 1e-9
+    assert profile["refit"]["variationRms"] < 1e-9
+    review = studio.get_by_text("Compare residuals at the same marks across wafers", exact=True)
+    review.click()
+    table = studio.get_by_role("region", name="Largest reserved-site errors")
+    assert table.locator("tbody tr").count() == 10
+    studio.get_by_label("Residual model").select_option("transfer")
+    studio.get_by_label("Rank reserved marks by").select_option("variationRms")
+    assert table.locator("tbody tr td:nth-child(5)").all_inner_texts() == ["2.5000"] * 10
+    studio.get_by_label("Residual model").select_option("refit")
+    assert table.locator("tbody tr td:nth-child(5)").all_inner_texts() == ["0.0000"] * 10
+    review.click()
     studio.get_by_role("button", name="Inspect wafer 2", exact=True).click()
     studio.get_by_role("heading", name="Wafer 2 · reserved marks").wait_for()
+    later.set_input_files([shifted_csv(3), shifted_csv(3)])
+    studio.get_by_text("Previous confirmation retained.", exact=False).wait_for()
+    studio.get_by_role("heading", name="Wafer 2 · reserved marks").wait_for()
+    assert json.loads(download("Export confirmation")) == check
     studio.get_by_role("button", name="Inspect audit at 36 marks").click()
     assert not studio.get_by_role("button", name="Export confirmation").count()
     assert not later.count()
@@ -761,6 +862,21 @@ def exercise(browser, url, user=None, tokens=None):
         "0",
         "7",
     ]
+    calibration = studio.get_by_text(
+        "Does the calibration change the linewidth ordering?", exact=True
+    )
+    calibration.click()
+    widths = studio.get_by_role("region", name="Linewidth by calibration", exact=True)
+    first_row = widths.locator("tbody tr").first.locator("td")
+    first_row.first.wait_for()
+    assert first_row.all_text_contents()[:4] == ["50", "240", "227.82", "241.74"]
+    studio.get_by_role("slider", name="Calibration comparison threshold").press("Home")
+    assert first_row.all_text_contents()[2:4] == ["245.29", "260.14"]
+    comparison = json.loads(download("Export calibration comparison"))
+    assert len(comparison["frames"]) == 4
+    assert all(len(f["rows"]) == 31 for f in comparison["frames"])
+    assert all(r["narrower"] == r["settings"] == 62 for r in comparison["adjacent"])
+    calibration.click()
     assert json.loads(download("Export SEM analysis")) == result
     studio.get_by_label("Bath exposure").select_option("0")
     studio.get_by_role("button", name="Hide edges").click()
@@ -809,6 +925,15 @@ def exercise(browser, url, user=None, tokens=None):
         select.select_option("517")
         studio.get_by_role("heading", name="Measurement pair").wait_for()
         studio.get_by_role("heading", name="pfet_", exact=False).first.wait_for()
+        if capture is not None:
+            from playwright.sync_api import expect
+
+            expect(select).to_have_value("517", timeout=30000)
+            # Verify the service-only example before comparing the same embedded
+            # measurement and re-import sequence as in the portable run.
+            remote = json.loads(download("Export terminal analysis", shared=False))
+            assert "pfet_" in remote["source"]["path"]
+            select.select_option("172")
     else:
         assert select.locator("option").count() == 7
         select.select_option("172")

@@ -13,9 +13,24 @@ import tempfile
 import uuid
 
 
-def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohort=False, sky=False):
+def check(
+    database,
+    browser=None,
+    esbuild=None,
+    proxy=False,
+    parity=False,
+    cohort=False,
+    sky=False,
+    preview=None,
+):
     if not database.is_file():
         raise FileNotFoundError(database)
+    if preview:
+        from research.tests.compare_exports import portable_exports
+
+        # Finish the offline pass before creating any viewer credentials or
+        # keeping the service and optional Next.js proxy in memory.
+        portable = portable_exports(browser, preview)
     with tempfile.TemporaryDirectory() as work:
         os.environ.update(
             DATABASE_URL="sqlite:///" + work + "/viewer.sqlite",
@@ -66,7 +81,16 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohor
             if browser:
                 from research.tests.mounted_browser import exercise
 
-                exercise(router, tokens["access_token"], work, browser, esbuild, proxy=proxy)
+                comparison = (portable, viewer, tokens) if preview else None
+                exercise(
+                    router,
+                    tokens["access_token"],
+                    work,
+                    browser,
+                    esbuild,
+                    proxy=proxy,
+                    comparison=comparison,
+                )
 
             with TestClient(app) as client:
                 refresh = {"Authorization": "Bearer " + tokens["refresh_token"]}
@@ -148,9 +172,25 @@ if __name__ == "__main__":
     parser.add_argument(
         "--sky", action="store_true", help="Verify every authenticated SKY130 pair and drain sweep"
     )
+    parser.add_argument(
+        "--compare-preview",
+        type=Path,
+        help="Compare all shared downloads with a local Studio build",
+    )
     args = parser.parse_args()
+    if args.compare_preview and not (args.browser and args.compare_preview.is_file()):
+        parser.error("--compare-preview requires a local HTML file, --browser and --esbuild")
     if args.proxy and not args.browser:
         parser.error("--proxy requires --browser and --esbuild")
     if bool(args.browser) != bool(args.esbuild):
         parser.error("Supply --browser and --esbuild together")
-    check(args.database, args.browser, args.esbuild, args.proxy, args.parity, args.cohort, args.sky)
+    check(
+        args.database,
+        args.browser,
+        args.esbuild,
+        args.proxy,
+        args.parity,
+        args.cohort,
+        args.sky,
+        args.compare_preview,
+    )

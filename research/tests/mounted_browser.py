@@ -62,7 +62,7 @@ def next_handlers(origin, work, esbuild):
                 proxy.kill()
 
 
-def exercise(router, token, work, executable, esbuild, proxy=False):
+def exercise(router, token, work, executable, esbuild, proxy=False, comparison=None):
     app = FastAPI()
     app.include_router(router)
     bundle = Path(work) / "research.js"
@@ -87,6 +87,23 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
     )
     errors = []
     requests = set()
+    expected_denials = []
+    if comparison:
+        refresh = "Bearer " + comparison[2]["refresh_token"]
+        expected_denials = [
+            ("/api/v1/research/status", None),
+            ("/api/v1/research/status", refresh),
+            ("/api/v1/research/record/agm003195681/family", None),
+        ]
+
+    def run(origin):
+        if comparison:
+            from research.tests.compare_exports import compare_exports
+
+            compare_exports(origin, executable, *comparison)
+            assert not expected_denials, "Missing unauthenticated preflight check"
+        else:
+            browse(origin, executable, token, errors)
 
     @app.get("/dashboard/research")
     def dashboard():
@@ -107,6 +124,14 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
         if path.startswith("/api/v1/research/"):
             requests.add(path)
             if request.headers.get("authorization") != "Bearer " + token:
+                probe = (path, request.headers.get("authorization"))
+                if (
+                    request.method == "GET"
+                    and response.status_code == 401
+                    and probe in expected_denials
+                ):
+                    expected_denials.remove(probe)
+                    return response
                 errors.append("Missing viewer authorization on " + path)
             if response.status_code != 200:
                 errors.append((path, response.status_code))
@@ -126,10 +151,10 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
                 time.sleep(0.01)
             if proxy:
                 with next_handlers(origin, work, esbuild) as forwarded:
-                    browse(forwarded, executable, token, errors)
+                    run(forwarded)
                 print("Verified requests through Next.js GET and POST handlers")
             else:
-                browse(origin, executable, token, errors)
+                run(origin)
         finally:
             server.should_exit = True
             thread.join(timeout=10)
@@ -147,7 +172,10 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
     }
     assert {root + path for path in expected} <= requests
     assert any(path.endswith("/family") for path in requests)
-    print(f"Mounted browser verified five studies via {len(requests)} API paths")
+    if comparison:
+        print(f"Compared Studio downloads via {len(requests)} authenticated API paths")
+    else:
+        print(f"Mounted browser verified five studies via {len(requests)} API paths")
 
 
 def browse(origin, executable, token, errors):
@@ -166,6 +194,7 @@ def browse(origin, executable, token, errors):
         )
         try:
             page = browser.new_page(accept_downloads=True)
+            page.set_default_timeout(90000)
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.route(
                 "**/*",
