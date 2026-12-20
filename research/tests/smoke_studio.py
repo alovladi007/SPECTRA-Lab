@@ -169,6 +169,7 @@ def check_study_tables(page, studio):
             ["Composition statistics", "Structure calculations", "Ranked composition records"],
         ),
         ("Overlay", ["Simulated wafer results", "Largest error replay"]),
+        ("Models", ["Screening records"]),
         ("Yield review", ["Inspection methods", "Daily inspection queue"]),
     ]:
         studio.get_by_role("button", name=tab, exact=True).click()
@@ -200,7 +201,7 @@ def check_study_tables(page, studio):
             left.press("Space")
             expect(left).to_be_disabled()
             assert area.evaluate("box => box.scrollLeft") <= 1
-        if tab in ("Crystal screen", "Overlay"):
+        if tab in ("Crystal screen", "Overlay", "Models"):
             svg = studio.locator("svg.sp-study-plot").first
             expect(svg).to_be_visible()
             expect(svg).to_have_attribute("role", "img")
@@ -221,6 +222,35 @@ def check_study_tables(page, studio):
     expect(
         studio.get_by_role("button", name="Next columns in Daily inspection queue")
     ).to_have_count(0)
+
+
+def check_screening(studio, download):
+    """Change both rankings and carry a parenthesized source formula to the ensemble."""
+    def export():
+        return json.loads(download("Export screening comparison"))
+
+    result = export()
+    assert result["budget"] == 204 and len(result["list"]) == 2048
+    assert result["first"]["hits"] == 94 and result["second"]["hits"] == 106
+    assert result["first"]["group"] == 8 and result["overlap"] == 141
+    assert len(result["view"]["matchingIds"]) == 126
+    studio.get_by_role("button", name="Next records", exact=True).click()
+    studio.get_by_role("combobox", name="Ranking A", exact=True).select_option("3")
+    studio.get_by_role("combobox", name="Ranking B", exact=True).select_option("4")
+    studio.get_by_role("button", name="Swap rankings", exact=True).click()
+    medium = export()
+    assert medium["first"]["hits"] == 102 and medium["second"]["hits"] == 87
+    studio.get_by_role("slider", name="Screening budget").press("End")
+    all_rows = export()
+    assert all_rows["overlap"] == 2048 and all_rows["sharedHits"] == 156
+    assert all_rows["view"]["matchingIds"] == []
+    row = next(r for r in result["list"] if "(" in r["formula"])
+    studio.get_by_role("combobox", name="Show records", exact=True).select_option("All")
+    studio.get_by_role("searchbox", name="Find a material").fill(row["id"])
+    studio.get_by_role("button", name="Load screening record " + row["id"]).click()
+    assert studio.get_by_label("Formula", exact=True).input_value() == row["composition"]
+    assert studio.get_by_label("Space group", exact=True).input_value() == str(row["sg"])
+    studio.get_by_role("button", name="GaN", exact=True).click()
 
 
 def exercise(browser, url, user=None, tokens=None):
@@ -427,6 +457,7 @@ def exercise(browser, url, user=None, tokens=None):
     go("Models", "Composition models")
     studio.get_by_role("heading", name="Reported gaps · GaN").wait_for()
     assert "3.400 eV" in studio.inner_text()
+    check_screening(studio, download)
     go("Held-out cases", "Compare space groups")
     studio.get_by_role("combobox", name="Comparison outcome").select_option("mixed")
     sampled = json.loads(download("Export symmetry ranking"))

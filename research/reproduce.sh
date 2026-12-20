@@ -136,6 +136,10 @@ case "$stage" in
     python -m research.weights "$root/base-medium" 1.5B
     python -m research.cache_lm "$root/pbe" "$root/base-medium" "$root/fitted-medium"
     python -m research.publish_models "$root/fitted-small" "$root/fitted-medium"
+    python -m research.screening_cohort "$root/pbe/alexandria.sqlite" --publish
+    ;;
+  screening)
+    python -m research.screening_cohort "$root/pbe/alexandria.sqlite" --publish
     ;;
   devices)
     python -m research.foundry "$root/gf180"

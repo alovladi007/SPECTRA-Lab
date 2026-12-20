@@ -1,4 +1,6 @@
 import { SymmetryReview } from './SymmetryReview'
+import { ScreeningReview } from './ScreeningReview'
+import type { ScreeningData } from './screening'
 import type { Symmetry } from './crystal'
 import { Reported, Reports } from './Reported'
 import { Transfer, TransferData } from './Transfer'
@@ -23,6 +25,7 @@ export function Models({
   reported,
   report,
   lms,
+  screening,
   strata,
 }: {
   net: Ensemble
@@ -32,11 +35,13 @@ export function Models({
   reported: Reports
   report: Metrics
   lms: LM[]
+  screening: ScreeningData
   strata: Strata
 }) {
   const [formula, setFormula] = useState('GaN'),
     [sg, change] = useState('186')
   const scores = predict(net, formula, Number(sg))
+  const candidate = React.useRef<HTMLInputElement>(null)
   const controls = strata.controls
   const metric = (label: string, v: Metric) => (
     <tr key={label}>
@@ -120,6 +125,7 @@ export function Models({
           <label>
             Formula
             <input
+              ref={candidate}
               value={formula}
               onChange={(e) => setFormula(e.target.value)}
               maxLength={60}
@@ -220,6 +226,15 @@ export function Models({
       </section>
       <Transfer blind={blind} formula={formula} net={net} report={transfer} />
       <Reported reports={reported} formula={formula} />
+      <ScreeningReview
+        data={screening}
+        load={(key, group) => {
+          setFormula(key)
+          change(String(group))
+          candidate.current?.focus()
+          candidate.current?.scrollIntoView({ block: 'center' })
+        }}
+      />
       {lms.map((lm) => (
         <section key={lm.base} className="sp-panel">
           <h3>{lm.base} · gap ranking</h3>

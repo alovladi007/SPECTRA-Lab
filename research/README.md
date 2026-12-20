@@ -162,6 +162,7 @@ The checker compares the final composition cursor and count arrays, reconstructs
 | instructions | index | Build and audit a question for each calculation |
 | contrast | index | Prepare paired unit questions and independently grade the full test partition |
 | languages | index | Verify public base checkpoints, train both adapters and export paired comparisons |
+| screening | restored SQLite index and both archived test CSVs | Recreate the matched shortlists for the Models panel |
 | sky130 | Git and Node | Pair 1,036 IC-CAP files and validate the terminal reconstruction on every device |
 | sem | Python and Node | Verify original bitmaps and audit 48 combinations of threshold and pooling |
 | measured | ensemble and diffraction | Stream the opXRD archive, simulate structures and benchmark missing references |
@@ -346,6 +347,23 @@ PYTHONPATH=. python research/tests/check_streaming.py cache/base-medium 1.5B
 Use 0.5B and a separate base directory for the smaller model. All weights and analysis stay local after the initial download. The reference training prompts come from the first 100,000-row Alexandria projection only. Sampling is balanced for training. Validation and testing retain natural class imbalance. The 0.5B run uses 8,192 training rows and two epochs. The larger run uses 4,096 rows and one epoch. Both are evaluated on the same 2,048 rows from 1,823 unseen chemical systems. This is not a controlled size-scaling experiment. Pretraining overlap is unknown.
 
 The bounded-memory trainer groups equal sequence lengths and saves frozen hidden states using safetensors. Each restart verifies the cohort and prefix depth. Only the trainable suffix and two output rows are used for scoring. The supplied parity test compares a normal PEFT load with streamed inference on six prompts. Each adapter directory contains the configuration, adapter tensors, metrics and per-record test scores. The release includes 1,000 chemical-system bootstrap replicates summarized as percentile intervals. The matched character baseline uses 1–4 character TF-IDF features and logistic regression. The composition network has far more labeled training examples and a different test population.
+
+#### Compare screening lists at a fixed budget
+
+In **Models → Compare screening lists**, compare any two of the six archived predictors on the same 2,048 calculations. There are 156 calculated gaps of at least 0.5 eV. Raise or lower the number of records to review. The curves show cumulative hits and the dotted reference gives the expected count for a uniformly random selection. The table can show disagreements, shared records or misses. Its filters never re-rank the cohort.
+
+The default budget is 204, the integer part of 10% of the cohort. The smaller adapter and its character model share 141 records, including 82 hits. The adapter alone adds 12 hits and the character model alone adds 24. The larger adapter and its control also share 141 records, with 74 common hits and 13 versus 28 additional hits. Both comparisons favor the character control at this budget. The two training schedules differed, so comparisons between sizes cannot isolate model scale.
+
+Scores descend within each model. Use original test CSV order for ties. The small adapter allocates one remaining slot among eight records at the cutoff of 2.5. Three of those records qualify. Selecting uniformly there would yield 94.375 hits on average, with 94 or 95 possible. The displayed count is 94. These limits describe tie order only and do not quantify sampling or model uncertainty.
+
+Use **Export screening comparison** for both rankings, model scores in the named column order, source IDs and positions, first-shard and prediction file digests, selection flags, matching IDs and cutoff statistics. Select a formula to load the verified reduced integer counts and space group into the three-network candidate panel. This preserves parenthesized source formulas in the table while avoiding manual conversion.
+
+```bash
+python -m research.screening_cohort data-local/pbe/alexandria.sqlite
+node --experimental-strip-types research/tests/test_screening.mjs
+```
+
+The first command compares the release with the SQLite projection and the original score files. The second checks all 12,288 budget and ranking combinations, including independent positive-first and negative-first resolutions of tied scores, and verifies all 2,048 candidate inputs. The browser uses the frozen scores. Running the neural models on different CPUs can change individual ranks.
 
 #### Replay both screening experiments
 

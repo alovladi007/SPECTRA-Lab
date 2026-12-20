@@ -53,6 +53,7 @@ import { Yield, Study } from './Yield'
 import { Screen, LinkRow, Population, Row } from './Screen'
 import { Interface } from './Interface'
 import { Models, Strata } from './Models'
+import type { ScreeningData } from './screening'
 import type { Symmetry, Ensemble, LM, Metrics, BlindNet } from './crystal'
 import type { Layer } from './stack'
 import type { Optics } from './optics'
@@ -107,6 +108,7 @@ type Dataset = {
   reported: Reports
   strata: Strata
   gap: LM[]
+  screening: ScreeningData
   geometry: Record<string, { geometry: string; volume_ratio: number }>
 }
 const tabs = [
@@ -146,6 +148,7 @@ const tabs = [
       'blind',
       'strata',
       'gap',
+      'screening',
       'instructions',
       'contrast',
     ],
@@ -333,6 +336,7 @@ export function Studio({
                 blind={data.blind}
                 reported={data.reported}
                 lms={data.gap}
+                screening={data.screening}
                 strata={data.strata}
               />
               <UnitReview source={data.instructions} data={data.contrast} />
