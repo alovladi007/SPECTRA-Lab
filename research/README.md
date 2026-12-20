@@ -275,6 +275,18 @@ All 2,880 training titles precede 2021. Vocabulary, document frequency, TF-IDF n
 
 Removing every normalized word found in the 72 original search queries leaves 206 matches, counting two titles without usable features as misses. The mask is the union of all 147 query words across categories. A control retaining the same number of tokens in each title at random averages 580.67 matches across 128 draws. The intervention also removes real scientific vocabulary. It demonstrates dependence on the vocabulary, without isolating the cause. The browser test replays every masked and unmasked decision, checks scores and sums the term contributions against the difference between the two leading logits.
 
+#### Replay the archived title scores
+
+Run the following after restoring the medium checkpoint and installing the separate research dependencies. Only temporary frozen states are written. No training or download from a model host is necessary.
+
+```bash
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m research.tests.check_topic_replay data-local/base-medium
+```
+
+The check uses the first held-out DOI in each retrieval category for the three-loader comparison. It then evaluates all 720 test titles with their original prefix batches of 12 and scoring batches of six, retaining original neighbors of the same token length. It repeats the last four layers one title at a time. It reports score drift, changed first choices and top-three set differences separately. The command fails on a changed first choice or an absolute difference above 0.00001.
+
+In the [first CPU run](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50596940128), both screening adapters matched their standard loaders. The compact title classifier agreed with all 12 archived first choices but differed by up to 0.03714 in probability. The [independent replay](https://github.com/alovladi007/SPECTRA-Lab/actions/runs/50598069013) on an AMD EPYC 9V74 with PyTorch 2.16.0+cpu reproduced every probability on the 12-title loader comparison and all 8,640 compact test scores. It matched 609 of 720 retrieval labels and placed 693 in its top three. The score discrepancy in the earlier run remains unexplained. Keep the original per-DOI file as the evaluation record and retain runtime information with fresh results.
+
 ### Evidence routing
 
 The browser uses local keyword retrieval. A separate CLI optionally loads the original 1.5B instruction checkpoint and constrains it to one evidence ID or an abstention token. The classifier adapter is reserved for band gap prompts. The router verifies source hashes before serving evidence. Its cache is limited to the common catalog prefix. It cannot run a user-supplied tool or write to manufacturing services. It can select an irrelevant result, so read the displayed research question before relying on an answer.
