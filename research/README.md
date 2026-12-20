@@ -229,6 +229,10 @@ In **Crystal screen**, open **How the filters affected this collection**. The co
 
 **Export all matches** includes every result in the selected bundled collection, even beyond the current page. It also supports empty selections. **Export page** includes up to 30 rows and records a zero-based page number, offset and a flag for additional results. The mounted index retains its existing authenticated page limits. The full database menu does not expose a bulk export. Each mounted row carries its source archive and checksum.
 
+**Reopen and verify a saved screen** accepts a Studio page, complete cohort or sensitivity JSON up to 24 MiB. For the paired and on-hull collections, Studio reruns the filters on the embedded records. It checks the manifest identifier, units, first-exclusion counts, ordered results and any saved one-step sensitivity analysis before applying the settings. Empty cohorts reopen too. A complete export opens on the first page. A page export returns to its original position.
+
+For a full-index page, open the file in a signed-in session with the index mounted. Studio sends the validated scalar filters, limit and offset to the existing screen endpoint. It compares the returned records, including archive names and hashes, before replacing the current view. A changed file or an unavailable release leaves the current selection intact. Run `node research/tests/test_screen_archive.mjs` for regression checks. Use the Python verifier below to check the pinned database file itself.
+
 The default close-geometry comparison starts with 4,646 pairs. After geometry, three-gap bounds, both hull checks and the direct gap margin, 537 calculations remain across 527 reduced compositions. The on-hull screen starts with 58,546 PBE calculations and retains 22,435 across 22,425 compositions at the default bounds. Run `node research/tests/test_crystal_selection.mjs` to reproduce selection checks.
 
 To check a page or full portable cohort independently, run the corresponding command from the repository root.

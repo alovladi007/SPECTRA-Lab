@@ -6,6 +6,13 @@ import {
   split,
   spread,
 } from './crystalSelection'
+import {
+  credit,
+  methods,
+  pageSize,
+  reopenScreen,
+  screenArchive,
+} from './screenArchive'
 import { ScreenSensitivity } from './ScreenSensitivity'
 import { StudyTable } from './StudyViewport'
 import { FamilyDetails, FamilyPopulation } from './FamilyComparison'
@@ -68,10 +75,6 @@ interface Props {
   fetcher: Fetcher
   geometry: Record<string, { geometry: string; volume_ratio: number }>
 }
-const pageSize = 30
-const methods = ['Paired calculations', 'On-hull index', 'Full PBE database']
-const credit =
-  'Alexandria PBE 2025.07.02 · Cavignac et al., doi:10.1088/2515-7639/ae6620 · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · SPECTRA projection and screening. JARVIS-DFT doi:10.6084/m9.figshare.6815699.v11 where linked.'
 export function Screen({
   catalog,
   study,
@@ -100,6 +103,7 @@ export function Screen({
     )
   const [error, show] = useState(''),
     [working, busy] = useState(false)
+  const [opened, notice] = useState('')
   const q = query.trim().toLowerCase(),
     el = element.trim()
   const filters = useMemo(
@@ -115,6 +119,7 @@ export function Screen({
   )
   const [sensitivity, compare] = useState<Sensitivity | null>(null)
   const reset = () => {
+    notice('')
     compare(null)
     select(0)
     page(0)
@@ -144,42 +149,81 @@ export function Screen({
   const active = rows[pick]
   function exportScreen(complete: boolean, analysis?: Sensitivity) {
     if (complete && !local) return
-    const items = complete ? results : rows
+    const result = local ?? remote
+    if (!result) return
     save(
       analysis
         ? 'SPECTRA-screen-sensitivity.json'
         : complete
           ? 'SPECTRA-screen-cohort.json'
           : 'SPECTRA-screen.json',
-      JSON.stringify({
-        credit,
-        source: methods[mode],
-        manifest: mode === 2 ? undefined : pop.manifest_sha256,
-        provenance:
-          mode === 2
-            ? 'Each file and SHA-256 comes from the mounted source table. Shard and ordinal start at zero.'
-            : 'Bundled Alexandria manifest SHA-256. Shard and ordinal start at zero.',
-        filters,
-        geometryFilter: mode === 0 ? grade : null,
-        query: mode === 2 ? '' : q,
-        units: { gap: 'eV', hull: 'eV/atom', direct_margin: 'eV' },
-        scope: complete ? 'cohort' : 'page',
-        page: complete ? null : pg,
-        offset: complete ? 0 : pg * pageSize,
-        limit: complete ? null : pageSize,
-        more: complete
-          ? false
-          : mode === 2
-            ? remote?.more
-            : (pg + 1) * pageSize < results.length,
-        audit: local?.audit,
-        sensitivity: analysis,
-        rows: items.map((r) => (mode === 0 ? { ...r, ...geometry[r.id] } : r)),
-      }),
+      JSON.stringify(
+        screenArchive(
+          { mode, grade, query: q, filters, page: pg, complete },
+          { manifest: pop.manifest_sha256, geometry },
+          result,
+          analysis,
+        ),
+      ),
       'application/json',
     )
   }
+  async function openFile(file: File) {
+    busy(true)
+    show('')
+    notice('')
+    try {
+      if (file.size > 24 * 1024 * 1024)
+        throw Error('Choose a screen JSON up to 24 MiB.')
+      const data = JSON.parse(await file.text())
+      const saved = await reopenScreen(
+        data,
+        {
+          manifest: pop.manifest_sha256,
+          links,
+          geometry,
+          portable,
+          mounted: full ? fetcher : undefined,
+        },
+        { split, screenCollection, screenSensitivity },
+      )
+      const f = saved.filters
+      setMode(saved.mode)
+      check(saved.grade)
+      search(saved.query)
+      setGroup(f.space_group ?? 0)
+      setEl(f.element ?? '')
+      lo(f.gap_min)
+      hi(f.gap_max)
+      adjust(saved.mode === 1 ? 50 : Math.round(f.max_hull * 1000))
+      setDirect(Math.round(f.direct_margin * 1000))
+      page(saved.page)
+      select(0)
+      setRemote(saved.remote)
+      compare(saved.sensitivity)
+      notice(
+        'Verified ' +
+          fmt(saved.count) +
+          ' saved records in ' +
+          methods[saved.mode] +
+          (saved.complete ? ' · all matches' : ' · page ' + (saved.page + 1)) +
+          (saved.sensitivity ? ' · cutoff comparison verified' : '') +
+          '.',
+      )
+    } catch (e) {
+      const reason =
+        e instanceof SyntaxError
+          ? 'Invalid screen JSON.'
+          : e instanceof Error
+            ? e.message
+            : 'Could not reopen this screen.'
+      show(reason + ' Current screen retained.')
+    } finally {
+      busy(false)
+    }
+  }
   async function run(next: number) {
+    notice('')
     busy(true)
     show('')
     setRemote(null)
@@ -229,6 +273,33 @@ export function Screen({
           <h3>Search space</h3>
           <small>{full ? 'Full index mounted' : 'Portable data only'}</small>
         </div>
+        <details>
+          <summary>Reopen and verify a saved screen</summary>
+          <p>
+            Choose a page, complete screen or cutoff comparison exported from
+            Studio. The recorded settings replace this screen only if the
+            results match.
+          </p>
+          <p className="sp-note">
+            Bundled collections are checked locally. A full-index page requires
+            signed-in access and sends just the filters and page bounds to the
+            mounted index. The JSON file stays in this tab.
+          </p>
+          <label>
+            Open saved screen
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={working}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void openFile(file)
+              }}
+            />
+          </label>
+        </details>
+        {opened && <p role="status">{opened}</p>}
         <fieldset disabled={working}>
           <div className="sp-fields">
             <label>
@@ -253,6 +324,7 @@ export function Screen({
                 Formula or ID
                 <input
                   type="search"
+                  maxLength={4096}
                   value={query}
                   onChange={(e) => {
                     search(e.target.value)
@@ -599,7 +671,9 @@ export function Screen({
                   disabled={!pg || working}
                   className="sp-link"
                   onClick={() =>
-                    mode === 2 ? run(pg - 1) : (page(pg - 1), select(0))
+                    mode === 2
+                      ? run(pg - 1)
+                      : (notice(''), page(pg - 1), select(0))
                   }
                 >
                   ← Previous
@@ -609,7 +683,9 @@ export function Screen({
                   disabled={disabled || working}
                   className="sp-link"
                   onClick={() =>
-                    mode === 2 ? run(pg + 1) : (page(pg + 1), select(0))
+                    mode === 2
+                      ? run(pg + 1)
+                      : (notice(''), page(pg + 1), select(0))
                   }
                 >
                   Next →
