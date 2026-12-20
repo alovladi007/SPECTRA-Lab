@@ -63,7 +63,7 @@ export function Inspection({
     <>
       <div className="sp-heading">
         <div>
-          <h2>Daily inspection</h2>
+          <h3>Daily inspection</h3>
           <p>
             {methods[method]} · {capacity}% capacity · {current.days.length}{' '}
             test dates · UCI SECOM
@@ -119,7 +119,7 @@ export function Inspection({
               }
             />
           </div>
-          <h3>Failures found at equal capacity</h3>
+          <h4>Failures found at equal capacity</h4>
           <div className="sp-scroll">
             <table>
               <thead>
@@ -198,7 +198,7 @@ export function Inspection({
           </p>
         </section>
         <section className="sp-panel sp-tools">
-          <h3>Training schedule</h3>
+          <h4>Training schedule</h4>
           <label>
             History before cutoff
             <select value={span} onChange={(e) => setSpan(+e.target.value)}>
@@ -261,7 +261,7 @@ export function Inspection({
         </section>
       </div>
       <section className="sp-panel">
-        <h3>Daily review history</h3>
+        <h4>Daily review history</h4>
         <div className="sp-scroll">
           <table>
             <thead>
