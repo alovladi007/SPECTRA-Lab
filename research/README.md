@@ -188,6 +188,8 @@ For each inclusive window from 0 to 200 meV/atom, count a composition as compara
 
 Use the space-group selector to restrict search results to a single group (1–230). In the portable on-hull collection, exported screen bounds always specify zero hull distance. The population study stays independent of those search filters. Choose an element count, spread threshold and energy window to rank qualifying linked compositions. The study export includes the ranked list and every calculation for the selected example, including any outside the window, with source shard and row numbers.
 
+Choose **Compare gaps within the same space group** to rank each linked composition by its largest spread within a single group. The minimum formation energy still comes from the whole composition. Tied spreads within 10⁻¹² eV favor the smaller group number. The table identifies the low and high endpoints. The export includes both Alexandria IDs and the winning group for each ranked composition. At 50 meV/atom and a 0.5 eV threshold, 107 of the 956 qualifying linked compositions meet the threshold within a single group.
+
 At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of at least 0.5 eV (3.85%). That includes 3,035 where the spread occurs within one space group. For the subset linked to JARVIS, 956 of 2,465 meet the same threshold (38.78%). This comparison is sensitive to the original selection criteria. Requiring at least one gap of 0.1 eV or more changes the denominators to 73,923 and 2,429. The corresponding fractions are 24.23% and 39.36%. Neither fraction estimates experimental reproducibility.
 
 ### Overlay sampling study

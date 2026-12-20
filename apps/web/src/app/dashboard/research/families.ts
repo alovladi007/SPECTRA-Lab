@@ -166,8 +166,12 @@ export function spreadExamples(
   limit: number,
   threshold: number,
   bin: number,
+  sameGroup = false,
 ) {
   const result: {
+    group?: number
+    lowId?: string
+    highId?: string
     key: string
     low: number
     high: number
@@ -181,20 +185,45 @@ export function spreadExamples(
     const start = data.offsets[j]
     const base = c.formation[start]
     if (base == null) continue
-    let low = Infinity,
-      high = -Infinity,
-      count = 0
+    // Apply a single composition-wide energy cutoff, even when the
+    // lowest-energy calculation belongs to a different space group.
+    const groups = new Map<number, { lo: number; hi: number; count: number }>()
     for (let i = start; i < data.offsets[j + 1]; i++) {
       const energy = c.formation[i],
         gap = c.gap[i]
       if (energy == null || 1000 * (energy - base) > limit + 1e-9) break
       if (gap == null) continue
-      low = Math.min(low, gap)
-      high = Math.max(high, gap)
-      count++
+      const group = sameGroup ? c.sg[i] : 0
+      if (sameGroup && !(Number.isInteger(group) && group >= 1 && group <= 230))
+        continue
+      const stats = groups.get(group) ?? { lo: i, hi: i, count: 0 }
+      if (gap < c.gap[stats.lo]!) stats.lo = i
+      if (gap > c.gap[stats.hi]!) stats.hi = i
+      stats.count++
+      groups.set(group, stats)
     }
-    if (count >= 2 && high - low + 1e-12 >= threshold)
-      result.push({ key, low, high, spread: high - low, count })
+    let best: (typeof result)[number] | undefined
+    for (const [group, { lo, hi, count }] of groups) {
+      const low = c.gap[lo]!,
+        high = c.gap[hi]!,
+        spread = high - low
+      if (count < 2 || spread + 1e-12 < threshold) continue
+      // Resolve tied spreads by smaller SG number, then retain the first
+      // endpoint in formation-energy and source-ID order.
+      if (
+        best &&
+        (spread < best.spread - 1e-12 ||
+          (Math.abs(spread - best.spread) <= 1e-12 && group >= best.group!))
+      )
+        continue
+      best = { key, low, high, spread, count }
+      if (sameGroup) {
+        best.group = group
+        best.lowId = 'agm' + String(c.id[lo]).padStart(9, '0')
+        best.highId = 'agm' + String(c.id[hi]).padStart(9, '0')
+      }
+    }
+    if (best) result.push(best)
   }
   return result.sort((a, b) => b.spread - a.spread)
 }

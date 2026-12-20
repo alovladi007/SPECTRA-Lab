@@ -355,6 +355,15 @@ def exercise(browser, url, user=None, tokens=None):
     different = json.loads(download("Export composition study"))
     assert different["selectedComposition"] == coverage["examples"][1]["key"]
     assert different["selectedRecords"] != coverage["selectedRecords"]
+    same = studio.get_by_role("checkbox", name="Compare gaps within the same space group")
+    same.check()
+    grouped = json.loads(download("Export composition study"))
+    assert grouped["exampleScope"] == "within-space-group"
+    assert len(grouped["examples"]) == series["sameGroup"]
+    chosen = next(v for v in grouped["examples"] if v["key"] == grouped["selectedComposition"])
+    by_id = {r["id"]: r for r in grouped["selectedRecords"]}
+    assert by_id[chosen["lowId"]]["sg"] == by_id[chosen["highId"]]["sg"] == chosen["group"]
+    same.uncheck()
     studio.get_by_label("Minimum gap spread").select_option("1")
     studio.get_by_label("Elements in composition").select_option(label="2")
     pair = json.loads(download("Export composition study"))
