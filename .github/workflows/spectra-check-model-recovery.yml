@@ -1,0 +1,57 @@
+name: Verify SPECTRA model recovery and adapter inference
+on:
+  push:
+    branches: [artifacts/semiconductor-discovery]
+    paths: ['.github/workflows/spectra-check-model-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.repository == 'alovladi007/SPECTRA-Lab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: Retrieve only the pinned commit and materialize the research source
+        run: |
+          set -euo pipefail
+          git init --quiet
+          git fetch --quiet --depth=1 --no-tags https://github.com/alovladi007/SPECTRA-Lab.git "$GITHUB_SHA"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- research services/analysis/app/research
+          df -h .
+      - name: Verify both archived bases directly from Git objects
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from research.restore_assets import MANIFEST, ROOT, restore, source
+          manifest = json.loads(MANIFEST.read_bytes())
+          fetch = source(ROOT, os.environ["GITHUB_SHA"], True)
+          for group in ["small", "model"]:
+              restore(manifest, ROOT / "data-local", group, fetch)
+              restore(manifest, ROOT / "data-local", group, None, True)
+          PY
+          df -h .
+      - name: Install the CPU versions for the archived adapters
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/models"
+          source "$RUNNER_TEMP/models/bin/activate"
+          echo "$RUNNER_TEMP/models/bin" >> "$GITHUB_PATH"
+          python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.16.0+cpu
+          python -m pip install --no-cache-dir numpy==2.3.5 scipy==1.17.0 scikit-learn==1.8.0 transformers==4.57.3 tokenizers==0.22.2 peft==0.18.0 accelerate==1.16.0 safetensors==0.8.0
+      - name: Compare streamed and direct small model inference
+        run: python -m research.tests.check_streaming data-local/base-small 0.5B
+      - name: Compare streamed and direct medium model inference
+        if: success() || failure()
+        run: python -m research.tests.check_streaming data-local/base-medium 1.5B
+      - name: Replay the title adapter against the released topic fixtures
+        if: success() || failure()
+        run: python -m research.topic_parity data-local/base-medium --backend compact
