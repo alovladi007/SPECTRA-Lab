@@ -57,6 +57,46 @@ function summary(residuals: { dx: number; dy: number }[]) {
   }
 }
 
+function evaluateAudit(
+  rows: Mark[],
+  radius: number,
+  audit: Site[],
+  coeff: { x: number[]; y: number[] },
+) {
+  const residuals = audit.map(({ index, sector }) => {
+    const r = rows[index],
+      u = r.x / radius,
+      v = r.y / radius
+    const terms = [
+      1,
+      u,
+      v,
+      u * u,
+      u * v,
+      v * v,
+      u ** 3,
+      u * u * v,
+      u * v * v,
+      v ** 3,
+    ]
+    const value = (c: number[]) =>
+      c.reduce((sum, x, j) => sum + x * terms[j], 0)
+    const dx = r.dx - value(coeff.x),
+      dy = r.dy - value(coeff.y)
+    if (!Number.isFinite(dx) || !Number.isFinite(dy))
+      throw Error('Non-finite audit residual.')
+    return { index, sector, dx, dy }
+  })
+  return {
+    residuals,
+    ...summary(residuals),
+    sectors: Array.from({ length: 6 }, (_, sector) => ({
+      sector,
+      ...summary(residuals.filter((r) => r.sector === sector)),
+    })),
+  }
+}
+
 export function fixedAudit(
   rows: Mark[],
   radius: number,
@@ -109,43 +149,130 @@ export function fixedAudit(
         order,
         robust,
       )
-      const residuals = audit.map(({ index, sector }) => {
-        const r = rows[index],
-          u = r.x / radius,
-          v = r.y / radius
-        const terms = [
-          1,
-          u,
-          v,
-          u * u,
-          u * v,
-          v * v,
-          u ** 3,
-          u * u * v,
-          u * v * v,
-          v ** 3,
-        ]
-        const value = (c: number[]) =>
-          c.reduce((sum, x, j) => sum + x * terms[j], 0)
-        const dx = r.dx - value(coeff.x),
-          dy = r.dy - value(coeff.y)
-        if (!Number.isFinite(dx) || !Number.isFinite(dy))
-          throw Error('Non-finite audit residual.')
-        return { index, sector, dx, dy }
-      })
       return {
         strategy,
         budget,
         selection,
         coeff,
-        residuals,
-        ...summary(residuals),
-        sectors: Array.from({ length: 6 }, (_, sector) => ({
-          sector,
-          ...summary(residuals.filter((r) => r.sector === sector)),
-        })),
+        ...evaluateAudit(rows, radius, audit, coeff),
       }
     })
   })
   return { seed, radius, order, robust, audit, candidates, sizes, results }
+}
+
+// Only the reference measurements can determine the protocol. Each later
+// wafer is aligned by exact physical coordinates before any fit is attempted.
+export function lockAudit(
+  rows: Mark[],
+  audit: ReturnType<typeof fixedAudit>,
+  strategy: SitePlan,
+  budget: number,
+  limit: number,
+) {
+  if (!Number.isFinite(limit) || limit <= 0)
+    throw Error('Enter a positive RMS limit in nm.')
+  const chosen = audit.results.find(
+    (r) => r.strategy === strategy && r.budget === budget,
+  )
+  if (!chosen) throw Error('Choose a feasible audit budget and plan.')
+  const training = chosen.selection.map((index) => ({ ...rows[index] }))
+  const reserved = audit.audit.map(({ index, sector }) => ({
+    ...rows[index],
+    sector,
+  }))
+  return {
+    version: 1,
+    radius: audit.radius,
+    order: audit.order,
+    robust: audit.robust,
+    seed: audit.seed,
+    strategy,
+    budget,
+    limit,
+    training,
+    reserved,
+    frozen: { x: [...chosen.coeff.x], y: [...chosen.coeff.y] },
+  }
+}
+
+type Protocol = ReturnType<typeof lockAudit>
+const position = (r: Mark) => r.x + ',' + r.y
+const sameVectors = (a: Mark[], b: Mark[]) =>
+  a.length === b.length &&
+  a.every((r, i) => r.dx === b[i].dx && r.dy === b[i].dy)
+
+export function confirmWafers(
+  protocol: Protocol,
+  wafers: Mark[][],
+  engine: Pick<Engine, 'fit'>,
+) {
+  if (!wafers.length || wafers.length > 32)
+    throw Error('Choose between 1 and 32 later wafers.')
+  const { radius, order, robust, training, reserved, frozen, limit } = protocol
+  const required = [...training, ...reserved]
+  const audit = reserved.map(({ sector }, index) => ({
+    index: index + training.length,
+    sector,
+  }))
+  const aligned: Mark[][] = [required]
+  const results = wafers.map((wafer, i) => {
+    const fail = (message: string): never => {
+      throw Error('Wafer ' + (i + 1) + ' · ' + message)
+    }
+    if (
+      wafer.length > 1500 ||
+      wafer.some(
+        (r) =>
+          ![r.x, r.y, r.dx, r.dy].every(Number.isFinite) ||
+          Math.hypot(r.x, r.y) > radius + 1e-6 ||
+          Math.max(Math.abs(r.dx), Math.abs(r.dy)) > 1e5,
+      )
+    )
+      fail('Check coordinates, diameter and vector units.')
+    const lookup = new Map(wafer.map((r) => [position(r), r]))
+    if (lookup.size !== wafer.length) fail('Repeated measurement position.')
+    const rows = required.map((r) => {
+      const match = lookup.get(position(r))
+      if (!match)
+        return fail('Missing required position (' + r.x + ', ' + r.y + ') mm.')
+      return { ...match }
+    })
+    const duplicate = aligned.findIndex((previous) =>
+      sameVectors(previous, rows),
+    )
+    if (duplicate !== -1)
+      fail(
+        'Identical measurements at all required sites to ' +
+          (duplicate ? 'wafer ' + duplicate : 'the reference wafer') +
+          '.',
+      )
+    aligned.push(rows)
+    const { coeff } = engine.fit(
+      rows.slice(0, training.length),
+      radius,
+      order,
+      robust,
+    )
+    const transfer = evaluateAudit(rows, radius, audit, frozen)
+    const refit = evaluateAudit(rows, radius, audit, coeff)
+    return {
+      wafer: i + 1,
+      rows,
+      ignored: wafer.length - rows.length,
+      coeff,
+      transfer,
+      refit,
+      change: refit.rms - transfer.rms,
+      meets: refit.rms <= limit,
+    }
+  })
+  const worst = results.reduce((a, b) => (a.refit.rms >= b.refit.rms ? a : b))
+  return {
+    protocol,
+    results,
+    withinLimit: results.filter((r) => r.meets).length,
+    worstWafer: worst.wafer,
+    meanChange: results.reduce((sum, r) => sum + r.change, 0) / results.length,
+  }
 }
