@@ -13,6 +13,8 @@ import {
   serializePlan,
   type fixedAudit,
 } from './waferAudit'
+import { WaferSiteReview } from './WaferSiteReview'
+import { siteResiduals } from './waferResiduals'
 import { checksum } from './fileDigest'
 import { planNames } from './planComparison'
 import { plans } from './waferStudy'
@@ -67,6 +69,7 @@ export function WaferConfirmation({
     }
   }, [planText])
   const request = useRef(0)
+  const profile = useMemo(() => batch && siteResiduals(batch), [batch])
   const focus = batch?.results[selected - 1]
   function reset() {
     request.current++
@@ -140,6 +143,7 @@ export function WaferConfirmation({
                     method:
                       'Exact x,y alignment. Each wafer lists training marks followed by reserved marks. Residual indices start at zero in these aligned rows. Residual = observed minus predicted. Change = refit RMS minus frozen RMS. Limit applies to refit RMS inclusive. Equal weight per wafer. Nearest-rank percentiles.',
                     ...batch,
+                    siteResiduals: profile,
                   },
                   null,
                   2,
@@ -331,6 +335,7 @@ export function WaferConfirmation({
               </tbody>
             </table>
           </StudyTable>
+          {profile && <WaferSiteReview profile={profile} />}
           <h4>Wafer {selected} · reserved marks</h4>
           <p>
             {focus.refit.n} scored · {focus.ignored} ignored · mean residual (

@@ -83,6 +83,35 @@ def coefficients(c):
     return dict(x=c[:, 0].tolist(), y=c[:, 1].tolist())
 
 
+def site_summary(residuals, coords, sectors, offset):
+    """Separate each mark's mean vector from the remaining wafer-to-wafer scatter."""
+    values = np.stack(residuals)
+    mean = values.mean(axis=0)
+    centered = values - mean
+    magnitudes = np.linalg.norm(mean, axis=1)
+    total = np.sqrt(np.mean(np.sum(values**2, axis=2), axis=0))
+    variation = np.sqrt(np.mean(np.sum(centered**2, axis=2), axis=0))
+    return dict(
+        totalRms=float(np.sqrt(np.mean(total**2))),
+        meanVectorRms=float(np.sqrt(np.mean(magnitudes**2))),
+        variationRms=float(np.sqrt(np.mean(variation**2))),
+        sites=[
+            dict(
+                index=offset + i,
+                sector=int(sectors[i]),
+                x=float(x),
+                y=float(y),
+                meanX=float(mean[i, 0]),
+                meanY=float(mean[i, 1]),
+                meanMagnitude=float(magnitudes[i]),
+                totalRms=float(total[i]),
+                variationRms=float(variation[i]),
+            )
+            for i, (x, y) in enumerate(coords)
+        ],
+    )
+
+
 def replay(data):
     p = data["protocol"]
     compare("protocol version", p["version"], 1)
@@ -108,6 +137,7 @@ def replay(data):
     frozen = fit(x[:n], ref[:n], p["robust"])
     compare("reference coefficients", p["frozen"], coefficients(frozen))
     check(1 <= len(data["results"]) <= 32, "Invalid batch size")
+    errors = dict(transfer=[], refit=[])
     prior = [ref]
     scores = []
     changes = []
@@ -128,6 +158,7 @@ def replay(data):
         refit = fit(x[:n], obs[:n], p["robust"])
         compare(label + " coefficients", result["coeff"], coefficients(refit))
         for key, c in (("transfer", frozen), ("refit", refit)):
+            errors[key].append(obs[n:] - x[n:] @ c)
             audit = evaluate(x[n:], obs[n:], c, sectors, n)
             compare(label + " " + key, result[key], audit)
         # Thresholds and ties use the verified browser scores so numerical roundoff
@@ -141,6 +172,14 @@ def replay(data):
     compare("meeting limit", data["withinLimit"], sum(z <= p["limit"] for z in scores))
     compare("worst wafer", data["worstWafer"], scores.index(max(scores)) + 1)
     compare("mean change", data["meanChange"], float(np.mean(changes)))
+    # Older confirmations predate the optional site table.
+    if "siteResiduals" in data:
+        profile = None
+        if len(scores) >= 2:
+            profile = dict(version=1, wafers=len(scores), marks=len(sectors))
+            for key, rows in errors.items():
+                profile[key] = site_summary(rows, xy[n:], sectors, n)
+        compare("siteResiduals", data["siteResiduals"], profile)
     return len(scores), len(sectors)
 
 
