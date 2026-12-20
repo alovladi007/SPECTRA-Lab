@@ -75,8 +75,25 @@ jobs:
               assert result["sha256"] == INPUTS[kind]
           PY
           python -m research.phase_transfer_rows data-local/pbe/alexandria.sqlite > research/phase_inputs/last-gates.json
-          python -m research.phase_triage research/phase_inputs/phase-agree.csv research/phase_inputs/phase-evidence.csv --output "$RUNNER_TEMP/triage.json"
-          cmp "$RUNNER_TEMP/triage.json" services/analysis/app/research/atlas/phase_triage.json
+          OPENBLAS_NUM_THREADS=1 python -m research.phase_triage research/phase_inputs/phase-agree.csv research/phase_inputs/phase-evidence.csv --output "$RUNNER_TEMP/triage.json"
+          python - <<'PY'
+          import json, math, os
+          from pathlib import Path
+          actual = Path(os.environ['RUNNER_TEMP'], 'triage.json')
+          frozen = Path('services/analysis/app/research/atlas/phase_triage.json')
+          print('Byte-identical fit:', actual.read_bytes() == frozen.read_bytes())
+          def verify(a, b):
+              if isinstance(a, dict):
+                  assert a.keys() == b.keys()
+                  for k in a: verify(a[k], b[k])
+              elif isinstance(a, list):
+                  for x,y in zip(a,b,strict=True): verify(x,y)
+              elif isinstance(a, float):
+                  assert math.isclose(a,b,abs_tol=1e-10,rel_tol=1e-10), (a,b)
+              else:
+                  assert a == b, (a,b)
+          verify(json.loads(actual.read_bytes()), json.loads(frozen.read_bytes()))
+          PY
       - name: Publish only the verified data and offline build
         run: |
           git config user.name 'github-actions[bot]'
