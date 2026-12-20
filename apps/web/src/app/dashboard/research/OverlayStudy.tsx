@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { StudyTable, useStudyWidth } from './StudyViewport'
 import { Export, fmt, pct, save } from './common'
 import { type SitePlan, type Order, design, fit } from './wafer'
 import {
@@ -37,8 +38,9 @@ export function OverlayStudy({
     .filter((v) => v.budget === budget)
     .sort((a, b) => a[metric] - b[metric])
   const selected = rows.find((r) => r.plan === active)!
+  const { ref, width } = useStudyWidth(650)
   const maxError = Math.max(...results.map((r) => r[metric]))
-  const x = (n: number) => 52 + (550 * (n - 14)) / 106,
+  const x = (n: number) => 52 + ((width - 87) * (n - 14)) / 106,
     y = (v: number) => 225 - (192 * v) / maxError
   const modes = ['Affine', 'Quadratic', 'Cubic']
   const colors = ['#006d65', '#a24b12', '#5159a3']
@@ -143,13 +145,25 @@ export function OverlayStudy({
       <div className="sp-legend">
         {plans.map((p, i) => (
           <b key={p} style={{ color: colors[i] }}>
+            <svg width="21" height="10" aria-hidden="true">
+              <line
+                x1="0"
+                y1="5"
+                x2="18"
+                y2="5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeDasharray={['', '7 3', '2 2'][i]}
+              />
+            </svg>
             {planNames[p]}
           </b>
         ))}
       </div>
       <svg
-        viewBox="0 0 650 276"
-        className="sp-chart"
+        ref={ref}
+        viewBox={`0 0 ${width} 276`}
+        className="sp-chart sp-study-plot"
         role="img"
         aria-label={
           labels[metric] + ' in nanometres by site budget and sampling plan'
@@ -159,7 +173,7 @@ export function OverlayStudy({
           <g key={v}>
             <line
               x1="52"
-              x2="608"
+              x2={width - 29}
               y1={y(v * maxError)}
               y2={y(v * maxError)}
               stroke="#dbe6ea"
@@ -169,12 +183,21 @@ export function OverlayStudy({
             </text>
           </g>
         ))}
-        {budgets.map((n) => (
-          <text key={n} x={x(n)} y="245" textAnchor="middle" fontSize="11">
-            {n}
-          </text>
-        ))}
-        <text x="326" y="266" textAnchor="middle" fontSize="12">
+        {budgets
+          .filter(
+            (n) =>
+              width >= 510 ||
+              (width >= 330
+                ? [14, 28, 48, 80, 100, 120]
+                : [14, 36, 80, 120]
+              ).includes(n),
+          )
+          .map((n) => (
+            <text key={n} x={x(n)} y="245" textAnchor="middle" fontSize="11">
+              {n}
+            </text>
+          ))}
+        <text x={width / 2 + 8} y="266" textAnchor="middle" fontSize="12">
           Sampled marks
         </text>
         <text x="52" y="20" fontSize="12">
@@ -217,7 +240,7 @@ export function OverlayStudy({
           )
         })}
       </svg>
-      <div className="sp-scroll">
+      <StudyTable name="Simulated wafer results">
         <table>
           <thead>
             <tr>
@@ -254,7 +277,7 @@ export function OverlayStudy({
             ))}
           </tbody>
         </table>
-      </div>
+      </StudyTable>
       <p>
         {budget > max
           ? 'Choose a smaller budget to apply a plan to the current grid.'
@@ -274,7 +297,7 @@ export function OverlayStudy({
           relying on the results.
         </p>
       )}
-      <div className="sp-scroll">
+      <StudyTable name="Largest error replay">
         <table>
           <thead>
             <tr>
@@ -293,7 +316,7 @@ export function OverlayStudy({
             ))}
           </tbody>
         </table>
-      </div>
+      </StudyTable>
       <details>
         <summary>How are the wafers generated and scored?</summary>
         <p>

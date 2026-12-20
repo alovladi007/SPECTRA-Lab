@@ -1,3 +1,4 @@
+import { StudyTable } from './StudyViewport'
 import React, { useMemo, useState } from 'react'
 import {
   dailyReview,
@@ -138,7 +139,7 @@ export function DailyInspection({
             />
           </div>
           <h3>Compare ranking methods</h3>
-          <div className="sp-scroll">
+          <StudyTable name="Inspection methods">
             <table>
               <thead>
                 <tr>
@@ -176,7 +177,7 @@ export function DailyInspection({
                 ))}
               </tbody>
             </table>
-          </div>
+          </StudyTable>
           <p>
             Rank within each date after its tests are available. Carry
             fractional inspection slots to the next day in the same window. The
@@ -330,7 +331,7 @@ export function DailyInspection({
           this capacity. The original model score is uncalibrated. Neither
           column measures failure probability.
         </p>
-        <div className="sp-scroll">
+        <StudyTable name="Daily inspection queue">
           <table>
             <thead>
               <tr>
@@ -360,7 +361,7 @@ export function DailyInspection({
               ))}
             </tbody>
           </table>
-        </div>
+        </StudyTable>
         {!rows.length && <p>No tests match this filter on the selected day.</p>}
         <p className="sp-note">
           Derived from McCann and Johnston,{' '}

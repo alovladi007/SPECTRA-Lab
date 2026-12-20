@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { StudyTable, useStudyWidth } from './StudyViewport'
 import { Export, fmt, pct, save, Stat } from './common'
 import {
   alternatives,
@@ -52,6 +53,7 @@ export function FamilyDetails(
     [error, report] = useState('')
   const [expanded, expand] = useState(false),
     [only, restrict] = useState(false)
+  const { ref, width } = useStudyWidth(630)
   const [focus, pick] = useState(active.id)
   const rows = remote ?? alternatives(catalog, active.composition)
   async function load() {
@@ -73,7 +75,7 @@ export function FamilyDetails(
   const detail = result.records.find((r) => r.id === focus) ?? selected
   const points = result.records.filter((r) => r.inside && r.gap !== null)
   const top = Math.max(0.1, ...points.map((r) => r.gap!)) * 1.08
-  const x = (n: number) => 49 + (n / Math.max(energy, 1)) * 550,
+  const x = (n: number) => 49 + (n / Math.max(energy, 1)) * (width - 80),
     y = (v: number) => 207 - (175 * v) / top
   function download() {
     save(
@@ -180,8 +182,9 @@ export function FamilyDetails(
               <div>
                 {points.length > 0 ? (
                   <svg
-                    className="sp-chart"
-                    viewBox="0 0 630 263"
+                    ref={ref}
+                    className="sp-chart sp-study-plot"
+                    viewBox={`0 0 ${width} 263`}
                     role="img"
                     aria-label="PBE gap against relative formation energy for calculations within the chosen energy window"
                   >
@@ -189,7 +192,7 @@ export function FamilyDetails(
                       <g key={z}>
                         <line
                           x1={49}
-                          x2={599}
+                          x2={width - 31}
                           y1={y(top * z)}
                           y2={y(top * z)}
                           stroke="#dbe5ea"
@@ -207,7 +210,7 @@ export function FamilyDetails(
                     <text x="49" y="17">
                       PBE gap (eV)
                     </text>
-                    <text x="324" y="251" textAnchor="middle">
+                    <text x={width / 2 + 9} y="251" textAnchor="middle">
                       Above minimum (meV/atom)
                     </text>
                     {points.map((r) => (
@@ -282,7 +285,7 @@ export function FamilyDetails(
               />{' '}
               Show only rows inside the energy window
             </label>
-            <div className="sp-scroll">
+            <StudyTable name="Structure calculations">
               <table>
                 <thead>
                   <tr>
@@ -328,7 +331,7 @@ export function FamilyDetails(
                     ))}
                 </tbody>
               </table>
-            </div>
+            </StudyTable>
           </>
         ))}
     </details>
@@ -463,7 +466,7 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
         subset was selected using properties that include gap size. This filter
         accounts for only one difference between the groups.
       </p>
-      <div className="sp-scroll">
+      <StudyTable name="Composition statistics">
         <table>
           <thead>
             <tr>
@@ -496,7 +499,7 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </StudyTable>
       <h3>Linked examples by gap spread</h3>
       {example ? (
         <>
@@ -520,7 +523,7 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
             have reported gaps in the energy window. Their gaps range from{' '}
             {example.low.toFixed(4)} to {example.high.toFixed(4)} eV.
           </p>
-          <div className="sp-scroll">
+          <StudyTable name="Ranked composition records">
             <table>
               <thead>
                 <tr>
@@ -556,7 +559,7 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
                 })}
               </tbody>
             </table>
-          </div>
+          </StudyTable>
         </>
       ) : (
         <p>

@@ -1,3 +1,4 @@
+import { StudyTable } from './StudyViewport'
 import React, { useState } from 'react'
 import { Export, Stat, fmt, mean, pct, save } from './common'
 import {
@@ -274,7 +275,7 @@ export function FilmSearch({
             </select>
           </label>
         </div>
-        <div className="sp-scroll">
+        <StudyTable name="Deposition sensitivity">
           <table>
             <thead>
               <tr>
@@ -304,7 +305,7 @@ export function FilmSearch({
               ))}
             </tbody>
           </table>
-        </div>
+        </StudyTable>
         <p>
           Each error is uniform between −{tol} and +{tol} nm. The angle is
           sampled uniformly from 0° through {cap}°. These scenarios hold the
@@ -372,7 +373,7 @@ export function FilmSearch({
               {fmt(confirmation.n)} points. Each share pools all sequences
               within a scenario and then takes the smallest of the three shares.
             </p>
-            <div className="sp-scroll">
+            <StudyTable name="Coating confirmation">
               <table>
                 <thead>
                   <tr>
@@ -410,7 +411,7 @@ export function FilmSearch({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </StudyTable>
             <p>
               The share-based choice changed the fresh minimum by{' '}
               {comparison.gain > 0 ? '+' : ''}
@@ -432,7 +433,7 @@ export function FilmSearch({
               : 'highest minimum share meeting the limit'}
             . Select a pair to inspect it above.
           </p>
-          <div className="sp-scroll">
+          <StudyTable name="Ranked film designs">
             <table>
               <thead>
                 <tr>
@@ -463,7 +464,7 @@ export function FilmSearch({
                 ))}
               </tbody>
             </table>
-          </div>
+          </StudyTable>
         </section>
         <aside className="sp-panel">
           <h3>Cost of tolerance</h3>

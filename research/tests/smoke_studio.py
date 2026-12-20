@@ -157,6 +157,72 @@ def live(db, stack=False):
                 yield url + "/dashboard/research", user, tokens
 
 
+def check_study_tables(page, studio):
+    """Check both scrolling directions and text legibility after a resize."""
+    from playwright.sync_api import expect
+
+    page.set_viewport_size({"width": 320, "height": 790})
+    for tab, tables in [
+        ("Film design", ["Deposition sensitivity", "Coating confirmation", "Ranked film designs"]),
+        (
+            "Crystal screen",
+            ["Composition statistics", "Structure calculations", "Ranked composition records"],
+        ),
+        ("Overlay", ["Simulated wafer results", "Largest error replay"]),
+        ("Yield review", ["Inspection methods", "Daily inspection queue"]),
+    ]:
+        studio.get_by_role("button", name=tab, exact=True).click()
+        if tab == "Film design":
+            studio.get_by_role("button", name="Tolerance search", exact=True).click()
+            studio.get_by_role("button", name="Load a ranking disagreement").click()
+        elif tab == "Crystal screen":
+            studio.get_by_text("Compare structures for ", exact=False).first.click()
+            box = studio.get_by_role("checkbox", name="Show only rows inside the energy window")
+            expect(box).to_be_visible()
+            size = box.bounding_box()
+            assert size and 16 <= size["width"] <= 26
+            box.check()
+            box.uncheck()
+        elif tab == "Yield review":
+            studio.get_by_role("button", name="Refit stability", exact=True).click()
+        for name in tables:
+            area = studio.get_by_role("region", name=name, exact=True)
+            right = studio.get_by_role("button", name="Next columns in " + name, exact=True)
+            left = studio.get_by_role("button", name="Previous columns in " + name, exact=True)
+            expect(area).to_be_visible()
+            expect(right).to_be_enabled()
+            expect(left).to_be_disabled()
+            expect(right).to_have_attribute("aria-controls", area.get_attribute("id"))
+            expect(area).to_have_attribute("tabindex", "0")
+            right.press("Enter")
+            expect(left).to_be_enabled()
+            assert area.evaluate("box => box.scrollLeft") > 0
+            left.press("Space")
+            expect(left).to_be_disabled()
+            assert area.evaluate("box => box.scrollLeft") <= 1
+        if tab in ("Crystal screen", "Overlay"):
+            svg = studio.locator("svg.sp-study-plot").first
+            expect(svg).to_be_visible()
+            expect(svg).to_have_attribute("role", "img")
+            fits = svg.evaluate(
+                """svg => {
+                    const bounds = svg.getBoundingClientRect()
+                    const labels = Array.from(svg.querySelectorAll('text'), e => e.getBoundingClientRect())
+                    return labels.length > 5 && labels.every((b, i) =>
+                        b.height >= 10 && b.left >= bounds.left - 1 && b.right <= bounds.right + 1 &&
+                        !labels.slice(0, i).some(a => a.left < b.right && b.left < a.right &&
+                            a.top < b.bottom && b.top < a.bottom))
+                }"""
+            )
+            assert fits, tab
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        print("OK narrow tables", tab, flush=True)
+    page.set_viewport_size({"width": 1360, "height": 940})
+    expect(
+        studio.get_by_role("button", name="Next columns in Daily inspection queue")
+    ).to_have_count(0)
+
+
 def exercise(browser, url, user=None, tokens=None):
     errors = []
     failures = []
@@ -544,6 +610,7 @@ def exercise(browser, url, user=None, tokens=None):
             buttons.nth(i).click()
             studio.locator("h2").wait_for()
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), i
+        check_study_tables(p, studio)
     assert not failures, failures
     assert not errors, errors
     p.close()
