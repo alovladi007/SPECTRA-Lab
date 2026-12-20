@@ -22,6 +22,11 @@ case "$stage" in
     python -m research.family_catalog "$root/pbe/alexandria.sqlite"
     python -m research.family_study "$root/pbe/alexandria.sqlite" "$root/family-study"
     ;;
+  family-sensitivity)
+    python -m research.family_sensitivity "$root/pbe/alexandria.sqlite" |
+      cmp - research/family_sensitivity.csv
+    node --experimental-strip-types research/tests/test_family_sensitivity.mjs
+    ;;
   overlay-study)
     node --experimental-strip-types research/overlay_study.mjs "$root/overlay" 4096
     node --experimental-strip-types research/overlay_study.mjs "$root/overlay" 4096 publish

@@ -188,6 +188,7 @@ The final comparison requires exact agreement on all 648 rows, including paired 
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
 | families | restored SQLite index | Compare gap ranges by formation energy, composition and space group |
+| family-sensitivity | restored SQLite index and Node.js 22.18+ | Recompute and compare all 180 sampling-intensity results with the CSV and Studio |
 | overlay-study | Node.js 22.18+ | Compare three sampling plans on paired simulated fields and replay extreme cases |
 | coating-grid | released optics.json and a C99 compiler | Exhaustive tolerance search across all 20 material orders |
 | daily-inspection | research/secom/secom.zip | Resample historical days, refit, archive ranks and reconcile review queues |
@@ -235,6 +236,35 @@ At 50 meV/atom, 17,911 of 465,022 comparable compositions have a gap spread of a
 **Linked versus unlinked compositions** subtracts linked counts from the full release before comparing cohorts. Both standardized shares use the pooled distribution of eligible compositions across element-count groups with coverage on both sides. Empty groups carry no weight. When there is no common support the difference is unavailable. The export retains the exact counts, weights, exclusions and rates as fractions. The within-group option changes the numerator to compositions meeting the spread threshold within at least one space group.
 
 At 50 meV/atom and a 0.5 eV spread, 956 of 2,465 linked and 16,955 of 462,557 unlinked compositions qualify. Standardizing for element count gives 34.64% versus 3.66%, a difference of 30.97 percentage points before rounding. Requiring a gap of at least 0.1 eV in each eligible composition changes this difference to 5.21 points. This sensitivity reflects the selection of the comparison population. Other differences in composition, screening criteria and calculation coverage remain. Run `node research/tests/test_disjoint.mjs` to reconcile all 1,080 settings.
+
+### Does the number of calculations explain the gap-spread difference?
+
+A composition with more eligible calculations has more opportunities to show a large gap spread. The [sampling-intensity report](family_sensitivity.csv) compares the linked and unlinked cohorts across all nine formation-energy windows, five spread thresholds, two eligibility rules and two space-group settings in Crystal screen.
+
+For each composition, count every calculation with a reported gap and formation energy inside the window. Repeated structures count toward this number. For the within-group outcome, use the same eligibility count and require both endpoints to share a valid space group. Each composition still contributes one vote.
+
+Read the three difference columns from left to right. All differences are linked minus unlinked, in percentage points.
+
+1. `element_only_pp` reproduces the Studio comparison using the element bins 1, 2, 3, 4 and 5+.
+2. `retained_element_only_pp` repeats that calculation after excluding combinations of element bin and exact calculation count without enough compositions in both cohorts.
+3. `matched_difference_pp` uses those same retained compositions and weights each joint stratum by its share of the pooled retained population. A blank indicates no common support.
+
+At 50 meV/atom and a 0.5 eV spread, requiring at least one gap ≥0.1 eV gives the following results. The 60 shared strata retain 2,411 of 2,429 linked and 70,899 of 71,494 unlinked compositions.
+
+| Outcome | Element bins | Retained, element bins | Retained, both factors |
+| --- | ---: | ---: | ---: |
+| Any space groups | +5.21 | +5.44 | +1.45 |
+| Within one space group | −1.97 | −1.77 | −2.88 |
+
+The fully matched any-group rates are 25.44% and 23.99%. Sparse strata can have large weights. Requiring 20 compositions per cohort per stratum reduces the difference to +0.20 points and retains 2,202 linked and 61,178 unlinked compositions. This sensitivity cannot establish causation, eliminate chemistry differences or identify distinct polymorphs.
+
+Run the first command to verify the frozen report without writing to the atlas. The second exports all stratum sizes and event counts for the 20-composition sensitivity check. It refuses to replace an existing output file. The independent SQLite scan checks the release digest, uses temporary disk space for sorting and reconciles the counts with the frozen study before reporting.
+
+```bash
+bash research/reproduce.sh data-local family-sensitivity
+python -m research.family_sensitivity data-local/pbe/alexandria.sqlite \
+  --window 50 --spread 0.5 --minimum 20 --strata --output matched-strata.csv
+```
 
 ### Fixed audit on a measured wafer
 
