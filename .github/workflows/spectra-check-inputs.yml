@@ -1,0 +1,20 @@
+name: Verify separate benchmark inputs and frozen phase exports
+on:
+  push:
+    branches: [artifacts/phase-replay]
+    paths: ['.github/workflows/spectra-check-inputs.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check archived records and recover the two external benchmarks
+        run: |
+          (cd research/phase_inputs && sha256sum -c SHA256SUMS)
+          python3 -m research.restore_benchmarks "$RUNNER_TEMP/benchmarks"
+          python3 -m research.restore_benchmarks "$RUNNER_TEMP/benchmarks" --offline
