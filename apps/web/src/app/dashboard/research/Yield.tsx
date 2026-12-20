@@ -229,6 +229,7 @@ export function Yield({
             study={data}
             feedback={feedback}
             capacity={budget}
+            setCapacity={allocate}
             method={model}
           />
         </>

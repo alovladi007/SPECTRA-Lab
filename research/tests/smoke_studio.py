@@ -428,6 +428,18 @@ def exercise(browser, url, user=None, tokens=None):
     assert daily["current"]["reviewed"] == 111 and daily["current"]["hits"] == 6
     assert daily["zeroDelay"]["hits"] == 12
     assert sum(w["delta"] for w in daily["windows"]) == -6
+    sweep = daily["capacitySweep"]["steps"]
+    assert len(sweep) == 100 and [s["capacity"] for s in sweep if s["delta"] < 0] == [
+        13, 23, 32, 74, 86
+    ]
+    studio.get_by_role("combobox", name="Explore a decline", exact=True).select_option("13")
+    studio.get_by_role("button", name="827 · 2008-09-13", exact=True).click()
+    shifted = json.loads(download("Export daily inspection"))
+    assert shifted["selectedDate"] == "2008-09-13" and shifted["current"]["reviewed"] == 143
+    assert shifted["current"]["capacity"] == 13 and shifted["current"]["hits"] == 6
+    studio.get_by_role("region", name="Inspection capacity sensitivity").get_by_role(
+        "button", name="10%", exact=True
+    ).click()
     last = daily["windows"][-1]
     area = studio.get_by_role("region", name="Reporting lag by test window")
     area.get_by_role("button").last.click()
