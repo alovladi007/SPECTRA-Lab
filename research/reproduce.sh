@@ -18,6 +18,14 @@ case "$stage" in
     python -m research.symmetry_rank "$root/symmetry"
     python -m research.symmetry_release "$root/symmetry"
     ;;
+  families)
+    python -m research.family_catalog "$root/pbe/alexandria.sqlite"
+    python -m research.family_study "$root/pbe/alexandria.sqlite" "$root/family-study"
+    ;;
+  overlay-study)
+    node --experimental-strip-types research/overlay_study.mjs "$root/overlay" 4096
+    node --experimental-strip-types research/overlay_study.mjs "$root/overlay" 4096 publish
+    ;;
   coating-grid)
     python -m research.film_grid "$root/coating-grid" --subdivisions 8
     python -m research.film_grid "$root/coating-grid" --subdivisions 8 --publish
@@ -27,12 +35,7 @@ case "$stage" in
   daily-inspection)
     python -m research.secom_stability research/secom "$root/refits"
     python -m research.secom_release "$root/refits"
-    ;;
-  coating-grid)
-    python -m research.film_grid "$root/coating-grid" --subdivisions 8
-    python -m research.film_grid "$root/coating-grid" --subdivisions 8 --publish
-    python -m research.film_process "$root/coating-grid" --power 12
-    python -m research.film_process "$root/coating-grid" --power 12 --publish
+    python -m research.secom_feedback "$root/feedback"
     ;;
   catalog)
     python -m research.sources "$root"

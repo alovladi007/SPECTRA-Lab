@@ -87,12 +87,14 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | Stage | Prerequisite | Work |
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
+| families | restored SQLite index | Compare gap ranges by formation energy, composition and space group |
+| overlay-study | Node.js 22.18+ | Compare three sampling plans on paired simulated fields and replay extreme cases |
 | coating-grid | released optics.json and a C99 compiler | Exhaustive tolerance search across all 20 material orders |
+| daily-inspection | research/secom/secom.zip | Resample historical days, refit, archive ranks and reconcile review queues |
 | catalog | index | Fetch JARVIS and SECOM, audit, solve hulls, build the 2D and yield sets, verify matched geometries |
 | sky-guard | bundled SKY130 pairs and original held-out study | Estimate agreement across other layouts and replay amplitude limits |
 | symmetry | restored SQLite index and ensemble | Train the relative symmetry ranker and resample chemical systems |
-| ensemble | coating-grid | released optics.json and a C99 compiler | Exhaustive tolerance search across all 20 material orders |
-| catalog | Fit three networks, export to the browser, evaluate by chemical system, propose substitutions |
+| ensemble | catalog | Fit three networks, export to the browser, evaluate by chemical system, propose substitutions |
 | candidates | ensemble | Retrieve selected parents, relax two starts, compute Γ and eight-point phonon screens |
 | competition | candidates | Select competing phases by linear programming, retrieve and independently relax each phase |
 | dft | competition and GPAW | Calculate electronic structure and ionic trajectory |
@@ -115,6 +117,20 @@ The numerical jobs use deterministic seeds where applicable. Basis libraries, CP
 
 ## Model cards
 
+### Alternative structures at fixed composition
+
+Group the released Alexandria PBE calculations by their sorted integer element ratios reduced to lowest terms. Display formulas can differ at the same composition. For each group, subtract the lowest reported formation energy per atom from every reported value. This is a within-composition difference. The published energy above hull measures a different quantity involving competing compositions. No phase stability or thermal probability is inferred from the energy window.
+
+The families stage reads the SQLite file in immutable mode. It exports all calculations of compositions represented by the paired links, including alternatives outside the original gap and hull filters. A second pass streams the complete index in reduced composition order. Every 10,000 complete compositions it saves the cumulative counts and last key to an atomic checkpoint. A restart requires the same database, link file, program and thresholds. Run `bash research/reproduce.sh data-local families` after restoring the index.
+
+For each inclusive window from 0 to 200 meV/atom, count a composition as comparable if at least two calculations have both a gap and a formation energy in range. A reported formation energy still anchors the minimum if the corresponding gap is missing. Each comparable composition counts once. The spread is the largest minus the smallest fundamental PBE gap. The within-group test asks whether any two calculations sharing a valid space-group number meet the spread threshold. Repeated calculations need not correspond to distinct polymorphs, and a shared space-group number does not imply identical atomic coordinates. A separate count records families spanning the 0.1 eV cutoff, with the upper side including equality. Compare the linked subset to the full archive to see the effect of selecting compositions through cross-database links.
+
+### Overlay sampling study
+
+Each of four scenarios shares 4,096 seeds across all three polynomial orders, both estimators, nine site budgets and three selection methods. That gives 2,654,208 fits. Each draws from 213 noisy candidate marks on an 18 mm grid. All plans begin with the same greedy information-based anchors, one for each term. D-optimal continues that rule. Space filling adds the point farthest from the selected set. Alternating starts with space filling after the anchors, then alternates with the information rule. All plans select by position alone. Score the predicted displacement against the noiseless underlying field at 208 different points shifted by 9 mm along both axes.
+
+All cases include a smooth cubic distortion, random shift, rotation and independent Gaussian noise of 0.28 nm per component. The local excursion adds a 2–4 nm Gaussian bump with a random direction and location. Edge noise scales the noise standard deviation by 1 + 3r⁴ for normalized radius r. In the mark error case, 3.5% of marks in expectation acquire an offset of (+6, −5) nm. RMS is the square root of the mean squared vector length. Percentiles use the nearest rank across wafers. The paired change reports the mean RMS difference from D-optimal plus or minus one Monte Carlo standard error. These results apply to the stated simulation assumptions. Validate with independent measured lots before choosing a sampling plan.
+
 ### Finite-grid coating study
 
 Open **Film design → Tolerance search**. Select the highest incidence angle, independent deposition tolerances and a nominal stack thickness cap. Choose a row to inspect a worst sampled condition, replay it in the browser and load the nominal settings in the original spectrum panel. The spectrum panel retains its existing nine-point tolerance sampling. The search checks interior offsets as well.
@@ -126,6 +142,20 @@ The C kernel only accelerates regeneration. The Python driver records completed 
 The continuous sensitivity study holds each selected nominal design fixed. For a 4,096-point scrambled Sobol sequence, sample angle in degrees uniformly from zero to the cap, and each thickness error uniformly within tolerance. Compare independent errors, identical signed errors and errors of opposite sign. All three share the same angular and upper-film samples. A zero tolerance makes the three results identical. Counts at the 13 selectable limits are unrounded comparisons. These simulated fractions depend on the chosen distributions. They are neither measured fabrication yields nor bounds on continuous extrema. The cached search and process stages can restart after any complete pair.
 
 The default 40° cap, ±3 nm tolerance and 400 nm thickness limit select 105.875 nm SiO₂ above 57.875 nm TiO₂ on silicon. The largest sampled band mean is 2.6569% at 40° with both films 3 nm thin. At the 2.5% example threshold, 3,926 of 4,096 continuous draws meet the target under independent errors, 3,771 with equal offsets and 4,006 with opposite offsets. This comparison shares the same set of incidence angles.
+
+### Daily inspection stability
+
+The original window replay ranks all tests in a forward window. Daily inspection ranks only the rows for one calendar date, using the original window scores and ascending source line for ties. A capacity of *p* percent grants floor(*p* × rows so far / 100) minus slots used on earlier days in the window. Fractional carry resets at each of the four boundaries. Changing capacity can move a slot between dates. The conditional random comparison convolves hypergeometric distributions over those dates.
+
+For each of 512 draws per window, resample complete historical days with replacement, fit preprocessing and all three estimators again and rank the original future tests. Independent seeds identify the draw and window. The refit range uses lower empirical quantiles at 2.5% and 97.5% of captured failures. Repeat selection measures the expected fraction of the original queue selected again. Both statistics condition on these future observations and exclude uncertainty about process drift, simulator assumptions and production readiness. No lab or manufacturing system receives these queues.
+
+The daily-inspection stage resumes fingerprinted checkpoints. Use `python -m research.secom_release CACHE/refits` for the final release including the raw ranks, replay quantiles and source cross-checks. The standard-library verifier checks every rank permutation and reconciles it with the source dates and labels.
+
+### How reporting delays change yield review
+
+Compare refits at the start of a forward window, the first observed test date of each ISO week or each observed day. For a delay of *D* calendar days, the fit excludes the anchor date and the preceding *D* days. Use all earlier labels or only the 14 or 28 calendar days immediately before the cutoff. Every model ranks the same daily cohort and receives exactly the same inspection capacity. The 54 schedules use 213 distinct training intervals across 51 future test dates. The release check recomputes the date boundaries and training counts, checks the daily membership and matches the zero-delay, all-history window rankings to the original study.
+
+At 10% capacity the four windows allocate 111 reviews over 1,117 tests with 46 failures. With all history and no extra lag, logistic regression found 12 failures with four window refits, 8 with eight weekly refits and 8 with 51 daily refits. With a seven-day lag those counts were 6, 9 and 9. This retrospective comparison uses the same dates repeatedly. A new evaluation period would be needed to estimate the performance of a policy chosen from the table.
 
 ### Composition ensemble
 
@@ -234,7 +264,7 @@ Retain attribution and bundled notices when redistributing. The dataset licenses
 | Matbench | [Dunn et al.](https://doi.org/10.1038/s41524-020-00406-3), [Zhuo et al.](https://doi.org/10.1021/acs.jpclett.8b00124) | Derived transfer metrics only. Fetch the original separately |
 | Literature gap records | [Dong et al.](https://doi.org/10.1038/s41597-022-01294-6), [source](https://github.com/QingyangDong-qd220/BandgapDatabase1/tree/fc4046aea2d190253dcd32f1a38f469431bbac97) | Numeric aggregates and DOI examples only. No sentence text |
 | XBandgap | [Tawfik and Badawy, v1.0](https://doi.org/10.5281/zenodo.20777921), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | New diffraction calculations, compressed references, normalized source examples and synthetic validation |
-| SECOM | [McCann and Johnston, UCI](https://doi.org/10.24432/C54305), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Windowed test predictions, labels and summary counts |
+| SECOM | [McCann and Johnston, UCI](https://doi.org/10.24432/C54305), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Original archive, windowed test predictions, labels, refit ranks and summary counts |
 | Optical constants | [RefractiveIndex.INFO database](https://github.com/polyanskiy/refractiveindex.info-database/tree/e6d15e364f70de1cad8a96a20f75689f2fba8b21), CC0 | Interpolated Green, Malitson, Luke, Al-Kuhaili, Siefke and Dodge data on a common wavelength grid |
 | SKY130 | [Google LLC, SkyWater Technology Foundry and CoolCAD Electronics LLC](https://github.com/google/skywater-pdk-sky130-raw-data/tree/1f7214f2f81a0629303947a07e1ec00a28ae8a33), Apache 2.0 | Unaltered MDM files, authors and license in the ZIP. Derived spectra, comparison tables and predictions in the atlas |
 | SEM | [E. Le Boulbar, University of Bath, 2017](https://doi.org/10.15125/BATH-00363), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Original BMPs, line annotations and recomputed comparisons against the reported table |
