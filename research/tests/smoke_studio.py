@@ -326,7 +326,7 @@ def exercise(browser, url, user=None, tokens=None):
         # Give Chromium time to finish the preceding download and React time to repaint.
         p.wait_for_timeout(500)
         with p.expect_download(timeout=30000) as download:
-            studio.get_by_role("button", name=label, exact=True).click()
+            studio.get_by_role("button", name=label, exact=True).click(timeout=30000)
         return download.value.path().read_text()
 
     go("Film design", "Silicon antireflection coatings")
@@ -568,8 +568,8 @@ def exercise(browser, url, user=None, tokens=None):
     assert json.loads(download("Export simulation study"))["budgetScreen"]["fields"] == [0, 1, 2, 3]
     example = download("Download simulated CSV")
 
-    def upload(data):
-        studio.get_by_label("Open CSV", exact=True).set_input_files(
+    def upload(data, label="Open CSV"):
+        studio.get_by_label(label, exact=True).set_input_files(
             {"name": "map.csv", "mimeType": "text/csv", "buffer": data.encode()}
         )
 
@@ -671,18 +671,18 @@ def exercise(browser, url, user=None, tokens=None):
     assert ".model SPECTRA_D D(" in download("Export SPICE model")
     assert json.loads(download("Export fit"))["fit"]["n"] == 81
     studio.get_by_label("Bench trace").select_option("sb560_forward")
-    upload(download("Export readings"))
+    upload(download("Export readings"), "Import forward CSV")
     studio.get_by_text("49 of 120 finite points", exact=False).wait_for()
     go("Diffraction", "Powder diffraction")
     fit = json.loads(download("Export diffraction fit"))
     assert (
         set(fit["selected"].split(" + ")) == {"AlN", "GaN"} and abs(fit["offsetDeg"] - 0.15) < 1e-7
     )
-    upload(download("Export scan CSV"))
+    upload(download("Export scan CSV"), "Import 2θ scan")
     studio.get_by_text("Imported scan", exact=False).first.wait_for()
     assert json.loads(download("Export diffraction fit"))["source"] == "Local scan"
     lines = download("Export scan CSV").splitlines()
-    upload("\n".join([lines[0], *lines[161:1352]]))
+    upload("\n".join([lines[0], *lines[161:1352]]), "Import 2θ scan")
     studio.get_by_text("13.00–72.50°", exact=False).first.wait_for()
     cropped = json.loads(download("Export diffraction fit"))
     assert len(cropped["input"]) == 1191 and cropped["axis"]["min"] == 13
