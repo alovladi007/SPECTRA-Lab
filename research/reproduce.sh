@@ -28,6 +28,12 @@ case "$stage" in
     python -m research.secom_stability research/secom "$root/refits"
     python -m research.secom_release "$root/refits"
     ;;
+  coating-grid)
+    python -m research.film_grid "$root/coating-grid" --subdivisions 8
+    python -m research.film_grid "$root/coating-grid" --subdivisions 8 --publish
+    python -m research.film_process "$root/coating-grid" --power 12
+    python -m research.film_process "$root/coating-grid" --power 12 --publish
+    ;;
   catalog)
     python -m research.sources "$root"
     python -m research.audit "$root"

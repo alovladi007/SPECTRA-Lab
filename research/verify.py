@@ -181,6 +181,10 @@ def verify(dbfile=None):
         check_router(data("topics"), data("title_router"))
 
         check(decisions(data("topics")) == data("topics")["decisions"], "Title results")
+    from research.film_release import check_grid, check_process
+
+    check_grid()
+    check_process()
     from research.symmetry_checks import check_symmetry
 
     check_symmetry()

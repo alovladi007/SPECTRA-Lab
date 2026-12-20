@@ -30,6 +30,8 @@ def test_all_research_endpoints_require_auth(client):
         "/atlas/optics",
         "/atlas/sky_guard",
         "/atlas/symmetry",
+        "/atlas/film_grid",
+        "/atlas/film_process",
         "/atlas/topics",
         "/atlas/title_router",
         "/sky130/0",
@@ -56,6 +58,9 @@ def test_data_catalog_and_missing_index(client):
     assert len(atlas("portable")) == atlas("population")["portable"]
     assert len(atlas("sky_guard")["records"]) == 452
     assert len(atlas("optics")["designs"]) == 20
+    grid = atlas("film_grid")
+    assert atlas("film_process")["n"] == 4096
+    assert len(grid["designs"]) == 20 and all(len(v["rows"]) == 320 for v in grid["designs"])
     assert len(atlas("secom")["folds"]) == 4
     assert len(atlas("ensemble")["models"]) == 3
     ranking = atlas("symmetry")

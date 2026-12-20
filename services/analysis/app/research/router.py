@@ -28,6 +28,8 @@ router = APIRouter(
 
 Dataset = Literal[
     "optics",
+    "film_grid",
+    "film_process",
     "audit",
     "hulls",
     "layers",

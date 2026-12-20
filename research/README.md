@@ -62,6 +62,7 @@ Run these commands from the repository root. Standard Python 3.12 suffices for t
 python -m research.verify
 (cd apps/web && npm ci && npm run typecheck)
 for f in research/tests/test_*.mjs; do node --experimental-strip-types "$f"; done
+node --experimental-strip-types research/tests/check_film_process.mjs
 NGSPICE="$(command -v ngspice)" node --experimental-strip-types research/tests/test_junction.mjs
 python -m research.preview SPECTRA-Studio.html --esbuild "$(command -v esbuild)"
 export PYTHONPATH="$PWD:$PWD/services/analysis:$PWD/services/shared"
@@ -86,10 +87,12 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | Stage | Prerequisite | Work |
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
+| coating-grid | released optics.json and a C99 compiler | Exhaustive tolerance search across all 20 material orders |
 | catalog | index | Fetch JARVIS and SECOM, audit, solve hulls, build the 2D and yield sets, verify matched geometries |
 | sky-guard | bundled SKY130 pairs and original held-out study | Estimate agreement across other layouts and replay amplitude limits |
 | symmetry | restored SQLite index and ensemble | Train the relative symmetry ranker and resample chemical systems |
-| ensemble | catalog | Fit three networks, export to the browser, evaluate by chemical system, propose substitutions |
+| ensemble | coating-grid | released optics.json and a C99 compiler | Exhaustive tolerance search across all 20 material orders |
+| catalog | Fit three networks, export to the browser, evaluate by chemical system, propose substitutions |
 | candidates | ensemble | Retrieve selected parents, relax two starts, compute Γ and eight-point phonon screens |
 | competition | candidates | Select competing phases by linear programming, retrieve and independently relax each phase |
 | dft | competition and GPAW | Calculate electronic structure and ionic trajectory |
@@ -111,6 +114,18 @@ Use the same directory with the next stage name. Reproduction writes generated r
 The numerical jobs use deterministic seeds where applicable. Basis libraries, CPU instructions, threading, software versions and changing metadata can affect results. Do not feed a changed source into a released model without review.
 
 ## Model cards
+
+### Finite-grid coating study
+
+Open **Film design → Tolerance search**. Select the highest incidence angle, independent deposition tolerances and a nominal stack thickness cap. Choose a row to inspect a worst sampled condition, replay it in the browser and load the nominal settings in the original spectrum panel. The spectrum panel retains its existing nine-point tolerance sampling. The search checks interior offsets as well.
+
+The search minimizes the largest mean unpolarized power reflectance on 121 equally weighted wavelengths from 400 through 1,000 nm. It covers 20 material orders, with each nominal film from 10 through 200 nm in 0.125 nm steps. Actual thicknesses can extend 9 nm either way. For each angle from 0° through 70° in 1° steps, compute the entire reflectance surface over actual thicknesses. Accumulate the maximum and its angle. Apply square maximum filters to that envelope at the requested tolerance, then minimize among nominal stacks under the selected limit. Break ties by upper and lower thickness in ascending order. Nominal thickness limits exclude the perturbations. The 6,400 records are finite-grid solutions. No continuum guarantee, process distribution or measured coating performance is implied.
+
+The C kernel only accelerates regeneration. The Python driver records completed pairs in the cache, validates sampled points against the existing analysis service and replays every reported worst case. The browser test repeats the latter check with a separate admittance calculation. Run the coating-grid stage on a machine with NumPy, SciPy and a C99 compiler. Set `--subdivisions 8` for both direct commands when invoking `research.film_grid` without the stage script.
+
+The continuous sensitivity study holds each selected nominal design fixed. For a 4,096-point scrambled Sobol sequence, sample angle in degrees uniformly from zero to the cap, and each thickness error uniformly within tolerance. Compare independent errors, identical signed errors and errors of opposite sign. All three share the same angular and upper-film samples. A zero tolerance makes the three results identical. Counts at the 13 selectable limits are unrounded comparisons. These simulated fractions depend on the chosen distributions. They are neither measured fabrication yields nor bounds on continuous extrema. The cached search and process stages can restart after any complete pair.
+
+The default 40° cap, ±3 nm tolerance and 400 nm thickness limit select 105.875 nm SiO₂ above 57.875 nm TiO₂ on silicon. The largest sampled band mean is 2.6569% at 40° with both films 3 nm thin. At the 2.5% example threshold, 3,926 of 4,096 continuous draws meet the target under independent errors, 3,771 with equal offsets and 4,006 with opposite offsets. This comparison shares the same set of incidence angles.
 
 ### Composition ensemble
 

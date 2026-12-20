@@ -231,6 +231,21 @@ def exercise(browser, url, user=None, tokens=None):
     assert len(download("Export spectrum")) > 200
     studio.get_by_role("button", name="Reset").click()
     assert studio.locator(".sp-stat b").first.inner_text() == before
+    go("Tolerance search", "Coating tolerance search")
+    studio.get_by_role("combobox", name="Angle range").select_option("60")
+    studio.get_by_role("combobox", name="Nominal stack limit").select_option("150")
+    studio.get_by_role("combobox", name="Deposition tolerance").select_option("7")
+    studio.get_by_role("combobox", name="Band mean limit").select_option("5")
+    grid = json.loads(download("Export coating search"))
+    assert grid["processSensitivity"]["threshold"] == 0.10
+    assert len(grid["processSensitivity"]["scenarios"]) == 3
+    choice = grid["selected"]
+    assert len(grid["ranking"]) == 20 and sum(choice["nm"]) <= 150
+    assert abs(grid["replay"] - choice["worst"]) < 1e-9
+    studio.get_by_role("button", name="Load nominal films").click()
+    assert float(studio.get_by_role("slider", name="Top film").input_value()) == choice["nm"][0]
+    assert float(studio.get_by_role("slider", name="Lower film").input_value()) == choice["nm"][1]
+    assert studio.get_by_role("slider", name="Thickness tolerance").input_value() == "7"
     go("Crystal screen", "Crystal screening")
     assert studio.get_by_text("537 matches", exact=True).count() == 1
     assert len(json.loads(download("Export page"))["rows"]) == 30

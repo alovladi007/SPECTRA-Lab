@@ -3,7 +3,19 @@ import { RefreshCw } from 'lucide-react'
 import { Export, Range, Stat, Reference, save, mean, pct } from './common'
 import { spectra, Optics } from './optics'
 
-export function Film({ data }: { data: Optics }) {
+import { FilmSearch } from './FilmSearch'
+import type { FilmGrid, ProcessStudy } from './filmGrid'
+export function Film({
+  data,
+  grid,
+  study,
+}: {
+  data: Optics
+  grid: FilmGrid
+  study: ProcessStudy
+}) {
+  const [search, showSearch] = useState(false)
+  const top = React.useRef<HTMLHeadingElement>(null)
   const [design, select] = useState(0),
     [angle, setAngle] = useState(0),
     [tol, setTol] = useState(3)
@@ -53,7 +65,9 @@ export function Film({ data }: { data: Optics }) {
     <>
       <div className="sp-heading">
         <div>
-          <h2>Silicon antireflection coatings</h2>
+          <h2 ref={top} tabIndex={-1}>
+            Silicon antireflection coatings
+          </h2>
           <p>Compare two-film designs in air from 400 to 1,000 nm.</p>
         </div>
         <Export action={csv} label="Export spectrum" />
@@ -223,7 +237,7 @@ export function Film({ data }: { data: Optics }) {
             change={(v) => setD([v, d[1]])}
             min={10}
             max={200}
-            step={0.01}
+            step={0.005}
             unit="nm"
           />
           <Range
@@ -232,7 +246,7 @@ export function Film({ data }: { data: Optics }) {
             change={(v) => setD([d[0], v])}
             min={10}
             max={200}
-            step={0.01}
+            step={0.005}
             unit="nm"
           />
           <Range
@@ -253,61 +267,85 @@ export function Film({ data }: { data: Optics }) {
           />
         </section>
       </div>
-      <section className="sp-panel">
-        <h3>Optimized starting points</h3>
-        <p>
-          Click any pair to load the modeled thicknesses. Rankings use the
-          largest band mean over 0°, 20° and 40° at nine ±3 nm thickness
-          combinations. Controls above affect only the live spectrum.
-        </p>
-        <div className="sp-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Top / lower</th>
-                <th>Thicknesses (nm)</th>
-                <th>Normal</th>
-                <th>Worst mean</th>
-                <th>2° angle check</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.designs.map((v, i) => (
-                <tr key={i} data-on={i === design}>
-                  <td>
-                    <button className="sp-link" onClick={() => choose(i)}>
-                      {v.films.join(' / ')}
-                    </button>
-                  </td>
-                  <td>{v.nm.join(' / ')}</td>
-                  <td>{pct(v.normal)}</td>
-                  <td>{pct(v.worst)}</td>
-                  <td>{pct(v.dense)}</td>
+      <div className="sp-segment" role="group" aria-label="Coating studies">
+        <button aria-pressed={!search} onClick={() => showSearch(false)}>
+          Starting points
+        </button>
+        <button aria-pressed={search} onClick={() => showSearch(true)}>
+          Tolerance search
+        </button>
+      </div>
+      {search ? (
+        <FilmSearch
+          study={study}
+          data={data}
+          grid={grid}
+          apply={(i, nm, angle, tolerance) => {
+            select(i)
+            setD(nm)
+            setAngle(angle)
+            setTol(tolerance)
+            top.current?.focus({ preventScroll: true })
+            top.current?.scrollIntoView({ block: 'center' })
+          }}
+        />
+      ) : (
+        <section className="sp-panel">
+          <h3>Optimized starting points</h3>
+          <p>
+            Click any pair to load the modeled thicknesses. Rankings use the
+            largest band mean over 0°, 20° and 40° at nine ±3 nm thickness
+            combinations. Controls above affect only the live spectrum.
+          </p>
+          <div className="sp-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Top / lower</th>
+                  <th>Thicknesses (nm)</th>
+                  <th>Normal</th>
+                  <th>Worst mean</th>
+                  <th>2° angle check</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="sp-note">
-          Optical constants from RefractiveIndex.INFO (CC0).{' '}
-          {['Si', ...pair.films].map((k) => (
-            <React.Fragment key={k}>
-              <Reference
-                href={
-                  'https://github.com/polyanskiy/refractiveindex.info-database/blob/' +
-                  data.revision +
-                  '/' +
-                  data.sources[k].path
-                }
-              >
-                {k}
-              </Reference>{' '}
-            </React.Fragment>
-          ))}{' '}
-          Measure deposited film constants before fabrication. MgF₂ uses the
-          ordinary ray as a scalar approximation.
-        </p>
-      </section>
+              </thead>
+              <tbody>
+                {data.designs.map((v, i) => (
+                  <tr key={i} data-on={i === design}>
+                    <td>
+                      <button className="sp-link" onClick={() => choose(i)}>
+                        {v.films.join(' / ')}
+                      </button>
+                    </td>
+                    <td>{v.nm.join(' / ')}</td>
+                    <td>{pct(v.normal)}</td>
+                    <td>{pct(v.worst)}</td>
+                    <td>{pct(v.dense)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="sp-note">
+            Optical constants from RefractiveIndex.INFO (CC0).{' '}
+            {['Si', ...pair.films].map((k) => (
+              <React.Fragment key={k}>
+                <Reference
+                  href={
+                    'https://github.com/polyanskiy/refractiveindex.info-database/blob/' +
+                    data.revision +
+                    '/' +
+                    data.sources[k].path
+                  }
+                >
+                  {k}
+                </Reference>{' '}
+              </React.Fragment>
+            ))}{' '}
+            Measure deposited film constants before fabrication. MgF₂ uses the
+            ordinary ray as a scalar approximation.
+          </p>
+        </section>
+      )}
     </>
   )
 }

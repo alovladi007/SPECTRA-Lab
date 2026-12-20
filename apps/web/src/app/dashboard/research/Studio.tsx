@@ -41,6 +41,7 @@ import type { Competition } from './Competition'
 import { Junction } from './Junction'
 import type { Junctions } from './diodeModel'
 import { Devices, DeviceLibrary } from './Devices'
+import type { FilmGrid, ProcessStudy } from './filmGrid'
 import { Film } from './Film'
 import { Audit, AuditData, Hulls } from './Audit'
 import { Yield, Study } from './Yield'
@@ -78,6 +79,8 @@ type Dataset = {
   relax: Relaxation[]
   modes: Modes
   optics: Optics
+  film_grid: FilmGrid
+  film_process: ProcessStudy
   secom: Study
   audit: AuditData
   hulls: Hulls
@@ -97,7 +100,11 @@ type Dataset = {
 }
 type Load = (url: string, body?: unknown) => Promise<unknown>
 const tabs = [
-  { label: 'Film design', icon: Layers3, need: ['optics'] },
+  {
+    label: 'Film design',
+    icon: Layers3,
+    need: ['optics', 'film_grid', 'film_process'],
+  },
   {
     label: 'Crystal screen',
     icon: Atom,
@@ -221,7 +228,13 @@ export function Studio({
       </nav>
       {ready ? (
         <div key={tab} className="sp-work">
-          {tab === 0 && <Film data={data.optics} />}
+          {tab === 0 && (
+            <Film
+              data={data.optics}
+              grid={data.film_grid}
+              study={data.film_process}
+            />
+          )}
           {tab === 1 && (
             <Screen
               pop={data.population}

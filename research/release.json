@@ -35,6 +35,8 @@
     "services/analysis/app/research/atlas/electronic.json": "4732bdef6b8d93ad46fe768cd5bf523374e39cb243ab08f7c15f44d62969ca64",
     "services/analysis/app/research/atlas/ensemble.json": "ef718a6500f8f46e93971c3253196283a8aa39706b39bab483965d3356325c15",
     "services/analysis/app/research/atlas/evidence.json": "0b7b10d1d2781679b0e23b9556de4bc90d2a86cf35dbe1eb9e6ab246fa24d776",
+    "services/analysis/app/research/atlas/film_grid.json": "a27775ead2711b8a918edc17312abfe83308a439795414a8d5b57a813cd68f4a",
+    "services/analysis/app/research/atlas/film_process.json": "6d9d36ff4eafc55a3b6c5693551b65c00f35683ebd14842ab6df4ee8afc9dd42",
     "services/analysis/app/research/atlas/gap.json": "ff17550d59c9a1004c1ba8e56b8f267dc8da9a3844fb73a23b12bb3343b0a632",
     "services/analysis/app/research/atlas/geometry.json": "c782053d7e5d0d49261f932b3ef924d24f3c1b499384e385832e278a095e7c5c",
     "services/analysis/app/research/atlas/hulls.json": "7c425302d5fcbe3abcf22cdd7c5da6c372e5b8e47c4ff9b736fc58da1f26e2c0",
