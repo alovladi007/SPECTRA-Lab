@@ -296,6 +296,8 @@ The error table uses the measured vector minus the prediction at each reserved s
 
 Run `node research/tests/test_wafer_audit.mjs` for the independent polynomial, holdout isolation, CSV permutation, geometry and budget checks.
 
+Open **Compare all five audit splits** for the selected mark count. The table reports the mean, range and number of splits attaining the lowest error for each plan. Changing the metric updates all five columns. Each tied minimum counts for every tied plan. The splits reuse one wafer. Overlap counts indicate the number of shared reserved marks, and the mean weights each split equally. The JSON download contains all measured rows, the five sets of audit indices, a symmetric overlap matrix, all 15 fits and their residuals. Opening the comparison leaves the locked plan unchanged. Run `node research/tests/test_wafer_splits.mjs` for numerical and permutation checks.
+
 To independently reconstruct every budget and plan from the reference wafer, run the following with NumPy installed. Export the audit with the same budget that you lock for later measurements. Omit the optional confirmation argument to check only the reference.
 
 ```bash

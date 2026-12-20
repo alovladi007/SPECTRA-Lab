@@ -582,6 +582,17 @@ def exercise(browser, url, user=None, tokens=None):
     other_audit = json.loads(download("Export fixed audit"))
     assert other_audit["audit"] != audit["audit"] and other_audit["selectedBudget"] == 60
     assert other_audit["metric"] == "p95" and other_audit["seed"] == 317
+    comparison = studio.get_by_text("Compare all five audit splits", exact=True)
+    comparison.click()
+    splits = json.loads(download("Export split comparison"))
+    assert splits["rows"] == audit["rows"] and splits["budget"] == 60
+    assert splits["unique"] == 138 and splits["metric"] == "p95"
+    assert (splits["leastShared"], splits["mostShared"]) == (6, 11)
+    assert len(splits["splits"]) == 5
+    assert splits["splits"][3]["results"] == [
+        r for r in other_audit["results"] if r["budget"] == 60
+    ]
+    comparison.click()
     studio.get_by_label("Plan to confirm").select_option("coverage")
     studio.get_by_label("Refit RMS limit (nm)").fill("2.75")
     studio.get_by_role("button", name="Lock 60 fit marks").click()
@@ -595,7 +606,11 @@ def exercise(browser, url, user=None, tokens=None):
         for line in reversed(lines[1:]):
             x, y, dx, dy = line.split(",")
             out.append(f"{x},{y},{float(dx) + shift},{dy}")
-        return {"name": f"wafer-{shift}.csv", "mimeType": "text/csv", "buffer": "\n".join(out).encode()}
+        return {
+            "name": f"wafer-{shift}.csv",
+            "mimeType": "text/csv",
+            "buffer": "\n".join(out).encode(),
+        }
 
     later.set_input_files([shifted_csv(0)])
     studio.get_by_text("Identical measurements", exact=False).wait_for()

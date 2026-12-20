@@ -276,3 +276,54 @@ export function confirmWafers(
     meanChange: results.reduce((sum, r) => sum + r.change, 0) / results.length,
   }
 }
+
+// The five Studio splits reuse the same measurement vectors. Count actual
+// site intersections and retain each design separately for reproduction.
+export const auditSeeds = [413, 701391, 2026, 317, 8197]
+export type AuditMetric = 'rms' | 'p95' | 'peak'
+
+export function compareSplits(
+  rows: Mark[],
+  radius: number,
+  order: Order,
+  robust: boolean,
+  budget: number,
+  plans: SitePlan[],
+  engine: Engine,
+) {
+  const splits = auditSeeds.map((seed) =>
+    fixedAudit(rows, radius, order, robust, seed, plans, [budget], engine),
+  )
+  const sets = splits.map((s) => new Set(s.audit.map((r) => r.index)))
+  const unique = new Set(sets.flatMap((s) => [...s])).size
+  const overlap = sets.map((s) =>
+    sets.map((t) => [...s].filter((i) => t.has(i)).length),
+  )
+  return { splits, unique, overlap, budget }
+}
+
+export function summarizeSplits(
+  comparison: ReturnType<typeof compareSplits>,
+  metric: AuditMetric,
+) {
+  const { splits, overlap } = comparison
+  const intersections = overlap.flatMap((row, i) => row.slice(0, i))
+  const best = splits.map((s) => Math.min(...s.results.map((r) => r[metric])))
+  const summary = splits[0].results.map(({ strategy }, i) => {
+    const errors = splits.map((s) => s.results[i][metric])
+    return {
+      strategy,
+      errors,
+      mean: errors.reduce((sum, n) => sum + n, 0) / errors.length,
+      min: Math.min(...errors),
+      max: Math.max(...errors),
+      wins: errors.filter((n, j) => n === best[j]).length,
+    }
+  })
+  return {
+    metric,
+    summary,
+    leastShared: Math.min(...intersections),
+    mostShared: Math.max(...intersections),
+  }
+}

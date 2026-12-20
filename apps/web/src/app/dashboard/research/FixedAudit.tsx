@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
-import { fixedAudit } from './waferAudit'
+import { fixedAudit, auditSeeds } from './waferAudit'
+import { SplitComparison } from './SplitComparison'
 import { design, fit, terms, type Mark, type Order } from './wafer'
 import { plans, budgets } from './waferStudy'
 import { planNames } from './planComparison'
@@ -105,7 +106,7 @@ export function FixedAudit({
               <label>
                 Audit split
                 <select value={seed} onChange={(e) => setSeed(+e.target.value)}>
-                  {[413, 701391, 2026, 317, 8197].map((v, i) => (
+                  {auditSeeds.map((v, i) => (
                     <option key={v} value={v}>
                       {i + 1} · seed {v}
                     </option>
@@ -205,6 +206,18 @@ export function FixedAudit({
               results requires confirmation on later wafers. The audit export
               includes this wafer’s measurements and every fit.
             </p>
+            {current && (
+              <SplitComparison
+                rows={rows}
+                radius={radius}
+                order={order}
+                robust={robust}
+                budget={current}
+                metric={metric}
+                label={labels[metric]}
+                source={source}
+              />
+            )}
           </>
         )}
       </section>
