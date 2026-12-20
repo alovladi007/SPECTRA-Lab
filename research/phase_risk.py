@@ -1,6 +1,7 @@
 """Audit sensitivity of semiconductor screens to nearby same-composition calculations."""
 
 import argparse
+from bisect import bisect_left
 from collections import Counter
 from contextlib import closing
 from itertools import groupby
@@ -79,10 +80,14 @@ def initial():
 
 
 def build(db, *, emit=None, progress=None):
-    # The existing family index keeps a single composition in memory at a time.
-    query = f"SELECT {COLUMNS} FROM material INDEXED BY family ORDER BY composition"
+    # Read the projection sequentially. SQLite spills the sort to a temporary
+    # file instead of forcing millions of random page reads on a remote disk.
+    query = f"SELECT {COLUMNS} FROM material NOT INDEXED ORDER BY composition"
     cells = [[[initial() for _ in WINDOWS] for _ in range(5)] for _ in SCREENS]
     totals = Counter()
+    # Families with no possible hit under any rule share one trajectory.
+    # Accumulate the window in which each observation first becomes visible.
+    rejects = [[0] * (len(WINDOWS) + 1) for _ in range(5)]
     for key, group in groupby(db.execute(query), key=lambda r: r[0]):
         rows = sorted(group, key=lambda r: (r[3] is None, r[3], r[1]))
         totals["rows"] += len(rows)
@@ -92,6 +97,13 @@ def build(db, *, emit=None, progress=None):
         b = min(5, sum(c.isupper() for c in key)) - 1
         if b < 0 or any(not isfinite(x) for r in rows for x in r[3:7] if x is not None):
             raise ValueError("Malformed input at " + key)
+        if all(None not in r[3:7] and (r[4] < 0.5 or r[6] < 0 or r[6] > 0.05) for r in rows):
+            rejects[b][-1] += 1
+            for r in rows:
+                i = bisect_left(WINDOWS, (r[3] - rows[0][3]) * 1000 - 1e-9)
+                if i < len(WINDOWS):
+                    rejects[b][i] += 1
+            continue
         for s, rule in enumerate(SCREENS):
             prior = None
             for w, (state, n, hits, sg) in enumerate(trajectory(rows, rule)):
@@ -114,6 +126,15 @@ def build(db, *, emit=None, progress=None):
                         del best[3:]
                 if emit and state in (1, 2, 3):
                     emit(s, w, key, STATES[state], n, hits, sg, rows)
+    for screen in cells:
+        for group, excluded in zip(screen, rejects, strict=True):
+            n = 0
+            for i, cell in enumerate(group):
+                n += excluded[i]
+                cell["rows"] += n
+                cell["counts"][0] += excluded[-1]
+                if i:
+                    cell["transitions"][0] += excluded[-1]
     keys = set()
     for screen in cells:
         for group in screen:
@@ -148,7 +169,8 @@ def run(path, output, check=False):
     if digest(path) != DATABASE:
         raise ValueError("Expected the pinned, unmodified PBE index")
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
-        db.execute("PRAGMA cache_size=-49152")
+        db.execute("PRAGMA temp_store=FILE")
+        db.execute("PRAGMA cache_size=-8192")
         data = build(db, progress=lambda v: print(v, flush=True))
     if data["totals"] != dict(rows=5777914, compositions=3258894):
         raise ValueError("Missing release data")
