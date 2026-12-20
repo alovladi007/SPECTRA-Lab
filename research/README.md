@@ -132,6 +132,8 @@ python -m pytest -q -o addopts='' services/analysis/tests/unit research/tests
 python research/tests/smoke_studio.py SPECTRA-Studio.html --browser "$(command -v chromium)" --db data-local/pbe/alexandria.sqlite
 ```
 
+Add `--replay-reports` to the smoke test to independently recompute 35 numerical downloads with NumPy and Pillow. After closing the browser, the test checks the captured bytes for paired and on-hull pages, cohorts, companion tables and cutoff studies. It also verifies the wafer audit, split comparisons, geometry and confirmations against the actual downloaded plans. It checks the SEM sweep, calibration and local-image report against the original bitmaps. Temporary local copies are removed after replay. The mounted-only pages are covered by the separate full-index tests.
+
 The preview check below uses `--release` to verify the set of atlas inputs and each source SHA-256 in `research/release.json` before comparing decoded data. The browser download comparison enables this check automatically. For an intentionally modified local dataset, run `check_preview` without that flag to compare the build with the local files. These checks cover the data only. Use a trusted Studio build when running the browser tests.
 
 For the smaller portable build, append `--compact` to the preview command. This preserves the same data and controls. Python uses LZMA for each block and embeds the bundled MIT-licensed decoder only in this file. The default preview continues to use native gzip streams. Run `python -m research.tests.check_preview SPECTRA-Studio.html` to compare every block to the source release. Compact verification runs both Python and Node decoders. The production dashboard keeps using the authenticated service.

@@ -257,7 +257,7 @@ def check_screening(studio, download):
     studio.get_by_role("button", name="GaN", exact=True).click()
 
 
-def exercise(browser, url, user=None, tokens=None, *, capture=None):
+def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None):
     errors = []
     failures = []
     p = browser.new_page(viewport={"width": 1360, "height": 940}, accept_downloads=True)
@@ -350,6 +350,8 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None):
         with p.expect_download(timeout=timeout) as download:
             studio.get_by_role("button", name=label, exact=True).click(timeout=timeout)
         raw = download.value.path().read_bytes()
+        if reports is not None and shared:
+            reports.append((download.value.suggested_filename, raw))
         if capture is not None and shared:
             capture.append(
                 (label, download.value.suggested_filename, len(raw), sha256(raw).hexdigest())
@@ -990,19 +992,30 @@ def main():
     )
     parser.add_argument("--browser", type=Path)
     parser.add_argument("--live-only", action="store_true")
+    parser.add_argument(
+        "--replay-reports",
+        action="store_true",
+        help="Recompute crystal, wafer and SEM downloads with NumPy and Pillow",
+    )
     args = parser.parse_args()
     if (args.stack or args.live_only) and not args.db:
         parser.error("--db is required for a live session")
 
     def browser_run(*params):
+        reports = [] if args.replay_reports else None
         with sync_playwright() as tool:
             browser = tool.chromium.launch(
                 executable_path=str(args.browser.resolve()) if args.browser else None
             )
             try:
-                exercise(browser, *params)
+                capture = [] if reports is not None and len(params) == 1 else None
+                exercise(browser, *params, capture=capture, reports=reports)
             finally:
                 browser.close()
+        if reports is not None:
+            from research.tests.replay_downloads import replay
+
+            replay(reports)
 
     if not args.live_only:
         browser_run(args.file.resolve().as_uri())
