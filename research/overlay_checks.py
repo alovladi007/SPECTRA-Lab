@@ -12,6 +12,8 @@ from research.sources import ATLAS
 def check_overlay():
     base = Path(__file__).resolve().parents[1]
     src = base / "apps/web/src/app/dashboard/research"
+    # The published experiment predates later Studio changes to wafer.ts.
+    producer = base / "research/tests/wafer_release/wafer.ts"
     data = json.loads((ATLAS / "overlay_study.json").read_bytes())
     n = data["n"]
     first = data["firstSeed"]
@@ -20,7 +22,7 @@ def check_overlay():
         or first != 701391
         or data["sites"] != 213
         or data["audit"] != 208
-        or data["engine"] != digest(src / "wafer.ts")
+        or data["engine"] != digest(producer)
         or data["generator"] != digest(src / "waferStudy.ts")
         or data["analysis"] != digest(base / "research/overlay_study.mjs")
     ):
