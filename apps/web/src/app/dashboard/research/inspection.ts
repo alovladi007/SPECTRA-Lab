@@ -105,6 +105,7 @@ export function replay(
       trainFails,
       n,
       slots,
+      ...hitRange(n, failed.length, slots),
       queue,
       failed,
       caught,
@@ -232,6 +233,16 @@ export function pairedWindows(
   }))
 }
 
+// Extremes over all rankings of this day's observed rows, with slots fixed.
+// Each bound is attainable by ordering the labels, without assuming any model
+// could know those labels at inspection time.
+function hitRange(n: number, failures: number, slots: number) {
+  return {
+    minimumHits: Math.max(0, slots - (n - failures)),
+    maximumHits: Math.min(slots, failures),
+  }
+}
+
 // At a higher percentage the cumulative allowance cannot shrink, but a daily
 // increment can. Hold rankings fixed and track exactly which reviews move.
 export function capacitySteps(full: ReturnType<typeof replay>) {
@@ -244,13 +255,20 @@ export function capacitySteps(full: ReturnType<typeof replay>) {
       hits = 0,
       expected = 0,
       added = 0,
-      removed = 0
+      removed = 0,
+      minimumHits = 0,
+      maximumHits = 0,
+      windowMaximum = 0,
+      windowSlots = 0,
+      windowFailures = 0
     const gained: { date: string; id: number }[] = [],
       lost: { date: string; id: number }[] = []
     let window = -1,
       before = 0
     full.days.forEach((day, i) => {
       if (window !== day.window) {
+        windowMaximum += Math.min(windowSlots, windowFailures)
+        windowSlots = windowFailures = 0
         before = 0
         window = day.window
       }
@@ -259,6 +277,11 @@ export function capacitySteps(full: ReturnType<typeof replay>) {
         Math.floor((before * capacity) / 100)
       before += day.n
       reviewed += slots
+      const range = hitRange(day.n, day.failed.length, slots)
+      minimumHits += range.minimumHits
+      maximumHits += range.maximumHits
+      windowSlots += slots
+      windowFailures += day.failed.length
       expected += (slots * day.failed.length) / day.n
       added += Math.max(0, slots - previous[i])
       removed += Math.max(0, previous[i] - slots)
@@ -272,10 +295,17 @@ export function capacitySteps(full: ReturnType<typeof replay>) {
       }
       previous[i] = slots
     })
+    windowMaximum += Math.min(windowSlots, windowFailures)
     return {
       capacity,
       reviewed,
       hits,
+      minimumHits,
+      maximumHits,
+      windowMaximum,
+      missedAtWindowLimit: full.failures - windowMaximum,
+      missedFromDailyLimits: windowMaximum - maximumHits,
+      missedWithinDailyQueues: maximumHits - hits,
       expected,
       added,
       removed,

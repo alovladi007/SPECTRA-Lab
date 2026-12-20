@@ -157,7 +157,12 @@ def browse(origin, executable, token, errors):
             assert cohorts["unlinked"]["n"] == 462557
             click("Yield review")
             first = export("Export daily inspection")
-            assert len(first["capacitySweep"]["steps"]) == 100
+            sweep = first["capacitySweep"]["steps"]
+            assert len(sweep) == 100
+            selected = sweep[first["current"]["capacity"] - 1]
+            assert selected["maximumHits"] == 38 and selected["windowMaximum"] == 46
+            assert selected["missedFromDailyLimits"] == 8
+            assert selected["missedWithinDailyQueues"] == 32
             click("Overlay")
             click("Run fixed audit")
             audit = export("Export fixed audit")
