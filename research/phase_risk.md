@@ -31,7 +31,7 @@ Using a restored database, run the following commands from the repository root. 
 db=data-local/pbe/alexandria.sqlite
 python -m research.pbe_projections "$db"
 python -m research.phase_risk "$db" --check
-python -m unittest research.tests.test_phase_risk research.tests.test_phase_sql
+python -m unittest research.tests.test_phase_risk research.tests.test_phase_sql research.tests.test_phase_exports
 node research/tests/test_phase_risk.mjs
 ```
 
@@ -84,7 +84,7 @@ node research/tests/test_phase_model.mjs
 python -m research.replay_phase_triage SPECTRA-conflict-review.json
 ```
 
-The browser test recomputes all 1,957 test probabilities with a tolerance of 1e-11, checks membership, witness outcomes, calibration groups, Brier scores and review budgets. The offline replay separately verifies the exported lists, overlaps, selected rank and log-odds terms. The study transfers neither an instrument command nor any user data.
+The cross-language test replays 432 population exports and four review budgets. It rejects edits to source rows, transitions, ranks, probabilities and competing calculations. The TypeScript test recomputes all 1,957 test probabilities with a tolerance of 1e-11, checks membership, witness outcomes, calibration groups, Brier scores and review budgets. The offline replay separately verifies the exported lists, overlaps, selected rank and log-odds terms. The study transfers neither an instrument command nor any user data.
 
 ```bash
 python -m research.preview studio.html --esbuild apps/web/node_modules/.bin/esbuild
