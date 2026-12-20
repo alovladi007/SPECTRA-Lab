@@ -560,6 +560,14 @@ Open **Does trimming change the conclusion?** in the four-frame test. Compare ea
 
 At 50 mJ/cm² all 12 classifications change when trimming 40 pixels from each end. At 70 mJ/cm² seven improvements disappear at 128 pixels. The counts describe 12 analyses of one image at each dose. They provide no estimate of between-image repeatability. The 50 mJ/cm² exposure is also the only vertical frame. Keep crop selection independent of the outcome when evaluating new images. Run `node research/tests/test_sem_sensitivity.mjs` to verify the counts and incomplete-case handling.
 
+#### Compare linewidth scales
+
+In the four-frame study, open **Does the calibration change the linewidth ordering?** to inspect bright lines from the original Bath bitmaps. Slide from 35% to 65% in steps of one percentage point. The scale-bar measurement uses the spacing of the outermost scale ticks. The second estimate assumes a 400 nm pitch and recomputes the pixel scale from the median observed period at each threshold. Change is the second estimate minus the first.
+
+The higher-dose image has narrower lines in all 62 paired settings at each step. Allowing each image its own threshold and scale gives 3,844 comparisons per pair. The smallest differences are 9.83 nm at 50 to 60 mJ/cm², 11.09 nm at 60 to 70 and 12.06 nm at 70 to 80. These are extrema on the tested grid. One frame per dose and the change in orientation prevent attribution to dose alone. The reported widths come from the archived curve. Agreement with a reported width cannot validate either calibration independently.
+
+**Export calibration comparison** saves every setting, the source identifiers and the range summaries. Run `python -m research.replay_sem_calibration SPECTRA-SEM-calibration.json` to check the source bitmaps, repeat all 248 width estimates and compare every independent pair in NumPy. Run `python -m unittest research.tests.test_sem_calibration` for the cross-language regression.
+
 #### Independent SEM replay
 
 Run from the repository root with NumPy. The first command verifies the checked-in sensitivity sweep. The other two commands check the corresponding JSON files from the SEM metrology panel.

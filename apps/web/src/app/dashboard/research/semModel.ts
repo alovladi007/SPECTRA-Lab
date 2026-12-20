@@ -48,6 +48,11 @@ function crossings(a: number[], t: number) {
   }
   return e
 }
+function checkThreshold(threshold: number) {
+  if (!Number.isFinite(threshold) || threshold < 0.2 || threshold > 0.8)
+    throw Error('Choose an intensity threshold from 20% to 80%.')
+}
+
 export function measure(
   scan: Scan,
   threshold = 0.5,
@@ -55,8 +60,7 @@ export function measure(
   margin = 10,
   bright = true,
 ) {
-  if (!Number.isFinite(threshold) || threshold < 0.2 || threshold > 0.8)
-    throw Error('Choose an intensity threshold from 20% to 80%.')
+  checkThreshold(threshold)
   if (
     !Number.isInteger(margin) ||
     margin < 0 ||
@@ -84,6 +88,30 @@ export function measure(
   const vertical = spread(b.map(avg)) > spread(a.map(avg))
   const field = vertical ? a : b,
     profile = (vertical ? b : a).map(avg)
+  const { level, lines, pitch, widths, low, high } = profileEdges(
+    profile,
+    threshold,
+  )
+  return {
+    vertical,
+    profile,
+    field,
+    level,
+    lines,
+    pitch,
+    width: avg(widths),
+    widths,
+    low,
+    high,
+    margin,
+    threshold,
+  }
+}
+
+// A threshold sweep uses the same orientation and spatial average at every
+// step. Reuse this profile instead of decoding and transposing the image again.
+export function profileEdges(profile: number[], threshold: number) {
+  checkThreshold(threshold)
   const low = quantile(profile, 0.05),
     high = quantile(profile, 0.95)
   if (high - low < 8)
@@ -106,20 +134,7 @@ export function measure(
     periods.some((v) => Math.abs(v - pitch) > pitch * 0.25)
   )
     throw Error('Irregular pattern. Try a different threshold or crop.')
-  return {
-    vertical,
-    profile,
-    field,
-    level,
-    lines,
-    pitch,
-    width: avg(widths),
-    widths,
-    low,
-    high,
-    margin,
-    threshold,
-  }
+  return { level, lines, pitch, widths, low, high }
 }
 
 function detrend(t: number[], x: number[]) {
