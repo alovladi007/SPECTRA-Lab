@@ -1,0 +1,52 @@
+name: Recover matching historical Crossref response files
+on:
+  push:
+    branches: [artifacts/polymorph-sources]
+    paths: ['.github/workflows/spectra-metadata.yml']
+permissions:
+  contents: write
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all original files and test reassembly
+        run: |
+          python3 originals/restore.py
+          python3 originals/restore.py --group jarvis --output "$RUNNER_TEMP/recovered"
+          python3 originals/restore.py --group jarvis --output "$RUNNER_TEMP/recovered"
+      - name: Match the archived lookup digests without replacing the title index
+        run: |
+          python3 -u - <<'PY'
+          from pathlib import Path
+          import hashlib, json, time, urllib.request, urllib.parse
+          folder = Path("crossref-cache")
+          folder.mkdir(exist_ok=True)
+          queries = json.loads(Path("research/crossref.json").read_bytes())
+          for i, record in enumerate(queries):
+              url = record["url"]
+              assert url.startswith("https://api.crossref.org/works?")
+              assert urllib.parse.urlparse(url).netloc == "api.crossref.org"
+              dest = folder / f"{i:02d}.json"
+              try:
+                  time.sleep(1.5)
+                  request = urllib.request.Request(url, headers={"User-Agent":"SPECTRA-research/1.0 (https://github.com/alovladi007/SPECTRA-Lab)"})
+                  with urllib.request.urlopen(request,timeout=20) as response:
+                      data = response.read(8000000)
+                  if hashlib.sha256(data).hexdigest() == record["sha256"]:
+                      dest.write_bytes(data)
+                      print(i,"matched")
+                  else:
+                      print(i,"changed")
+              except OSError as e:
+                  print(i,type(e).__name__)
+          print(len(list(folder.glob("*.json"))),"of",len(queries),"exact matches")
+          PY
+          if compgen -G 'crossref-cache/*.json' >/dev/null; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -f crossref-cache/*.json
+            git commit -m 'Recover byte-identical bibliographic response files'
+            git push origin HEAD:refs/heads/artifacts/polymorph-sources
+          fi
