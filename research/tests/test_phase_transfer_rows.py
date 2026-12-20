@@ -8,7 +8,7 @@ import unittest
 from itertools import groupby
 from pathlib import Path
 
-from research.phase_transfer_rows import HEADER, audit, eligible, publish, weights
+from research.phase_transfer_rows import HEADER, audit, eligible, failure_modes, publish, weights
 from research.replay_phase_transfer import UNITS, reference, replay
 
 
@@ -79,6 +79,24 @@ class Evidence(unittest.TestCase):
             self.assertEqual(eligible(family, 50), [])
         self.assertEqual(weights([a, b, c], 1), [0.25, 0.25, 0.5])
         self.assertAlmostEqual(weights([a, b], 2)[1], 1 / (1 + math.exp(2.5)))
+
+    def test_modes(self):
+        anchor = dict(gap=1, direct=1, formation=0, hull=0, hit=1)
+        electronic = dict(anchor, direct=1.1, formation=0.01, hit=0)
+        hull = dict(anchor, hull=0.0501, formation=0.051, hit=0)
+        families = {
+            "a": [anchor, electronic],
+            "b": [anchor, hull],
+            "c": [anchor, electronic, hull],
+            "d": [anchor, dict(anchor, formation=0.02)],
+        }
+        self.assertEqual(
+            failure_modes(list(families), families),
+            dict(passAll=1, electronicOnly=1, hullOnly=1, both=1, rowsBeyond50=2, beyondFailHull=2),
+        )
+        hull["hit"] = 1
+        with self.assertRaisesRegex(ValueError, "decomposition"):
+            failure_modes(["b"], families)
 
     def test_invalid_input(self):
         for packet in (None, [], {}, {"selection": []}):

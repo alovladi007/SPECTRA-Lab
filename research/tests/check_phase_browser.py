@@ -98,6 +98,7 @@ def exercise(page, url):
         page.get_by_text("263 of 905", exact=True).wait_for()
         page.get_by_label("Test cohort").select_option("new")
         assert page.get_by_label("Cohort window").input_value() == "100"
+        page.get_by_text("111 fail only that limit", exact=False).wait_for()
         page.get_by_label("Calculation weights").select_option("2")
     with page.expect_download() as pending:
         button("Export cohort study").click()
@@ -207,7 +208,13 @@ if __name__ == "__main__":
 
         with tempfile.TemporaryDirectory() as work:
             output = Path(work) / "cohort.csv"
-            summary = audit(args.database, cohort, output)["csv"]
+            result = audit(args.database, cohort, output)
+            summary = result["csv"]
+            counts = next(
+                r for r in result["failureModes"] if r["window"] == 100 and r["cohort"] == "new"
+            )
+            assert counts["beyondFailHull"] == counts["rowsBeyond50"] == 301
+            assert counts["hullOnly"] == 111 and counts["both"] == 154
             verify_csv(output, cohort, summary)
             assert summary["rows"] == 566
             print("Verified 566 source calculations behind the 265 downloaded compositions")

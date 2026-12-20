@@ -149,6 +149,27 @@ def close(x, y, field):
     check(math.isclose(x, y, abs_tol=1e-11, rel_tol=0), f"Reconstructed {field} differs")
 
 
+def failure_modes(keys, families):
+    """Count families, allowing the two failure modes on different calculations."""
+    counts = dict(passAll=0, electronicOnly=0, hullOnly=0, both=0)
+    beyond = outside = 0
+    for key in keys:
+        rows = families[key]
+        electronic = hull = False
+        for r in rows:
+            bad_gap = not (0.5 <= r["gap"] <= 3 and 0 <= r["direct"] - r["gap"] <= 0.0500000001)
+            bad_hull = not 0 <= r["hull"] <= 0.05
+            check(bool(r["hit"]) == (not bad_gap and not bad_hull), "Screen decomposition")
+            electronic |= bad_gap
+            hull |= bad_hull
+            if (r["formation"] - rows[0]["formation"]) * 1000 > 50 + 1e-9:
+                beyond += 1
+                outside += int(bad_hull)
+        name = ("passAll", "electronicOnly", "hullOnly", "both")[int(electronic) + 2 * int(hull)]
+        counts[name] += 1
+    return dict(**counts, rowsBeyond50=beyond, beyondFailHull=outside)
+
+
 def verify_group(group, keys, families, scores):
     check(
         group["roster"] == hashlib.sha256("\n".join(keys).encode()).hexdigest(), "Roster mismatch"
@@ -265,6 +286,7 @@ def audit(path, packet=None, output=None):
     shared = set.intersection(*(set(r) for r in test.values()))
     selected = None
     groups = 0
+    modes = []
     for c in study["cells"]:
         w = c["window"]
         families = test[w]
@@ -281,11 +303,15 @@ def audit(path, packet=None, output=None):
                 continue
             keys = sorted(roster)
             verify_group(c[cohort], keys, families, scores)
+            counts = failure_modes(keys, families)
+            check(len(keys) - counts["passAll"] == c[cohort]["model"]["positive"], "Mode totals")
+            modes.append(dict(window=w, cohort=cohort, **counts))
             groups += 1
             if settings and (w, cohort) == (settings["window"], settings["cohort"]):
                 selected = evidence(keys, families, scores, settings, study)
     result = dict(
         eligible=count,
+        failureModes=modes,
         groups=groups,
         mixtures=groups * len(study["methods"]),
         testRows=sum(map(len, test[50].values())),

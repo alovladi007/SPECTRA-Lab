@@ -142,3 +142,44 @@ weight at scale 10 is only 0.195%. Every alternative in this subgroup
 lies beyond 50, so even its largest possible relative exponential weight
 is below 0.00674. Conflict incidence and mixture weight answer different
 questions. This subgroup has no negative cases for a discrimination test.
+
+### What causes a conflict?
+
+This post hoc diagnostic separates failure of the near-direct electronic
+criteria (gap or directness) from failure of the reported hull criterion.
+Count a composition once. In the **Both** column, different calculations
+may trigger each failure. The three middle counts sum to conflicts. The
+last column uses calculations as its denominator.
+
+| meV/atom | All pass | Electronic only | Hull only | Both | Hull failures among rows beyond 50 |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 642 | 260 | 1 | 2 | — |
+| 10 | 804 | 396 | 10 | 8 | — |
+| 25 | 977 | 625 | 35 | 46 | — |
+| 50 | 1,013 | 726 | 89 | 129 | — |
+| 75 | 933 | 615 | 203 | 376 | 529 / 531 |
+| 100 | 903 | 574 | 240 | 505 | 884 / 886 |
+| 150 | 866 | 531 | 283 | 647 | 1,318 / 1,320 |
+| 200 | 856 | 504 | 300 | 730 | 1,626 / 1,628 |
+
+At 100, all 301 alternatives from the 265 newly eligible families fail
+the hull limit. Of these families, 111 pass both electronic criteria
+throughout and 154 also have at least one electronic failure. The rising
+conflict rate therefore partly reflects retaining a 50 meV/atom hull
+limit while widening the formation window. Treat the transfer and
+[calibration](phase_calibration.md) results as predictions of this combined
+screen. They do not establish transfer to an electronic-only outcome.
+
+The two exceptions in the last column illustrate why the screen reads
+the reported hull separately. Relative to `agm003231701` in Cu2Ge1S4Sr1,
+`agm004773390` and `agm002237432` lie 60.5937 and 60.7536 meV/atom higher
+in formation energy, yet their reported hull distances are 44.651445 and
+44.811282 meV/atom. Both fail directness. The archive alone does not
+explain this difference.
+
+Run `python -m research.phase_transfer_rows "$db"` for the `failureModes`
+records for all 20 cohorts. The independent check
+`python -m research.tests.check_phase_calibration "$db"` groups the
+exported calculations in SQLite and verifies all eight all-eligible rows
+of this table. These diagnostics leave the target, model and controls
+unchanged.

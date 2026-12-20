@@ -136,6 +136,27 @@ export function PhaseTransfer({ data }: { data: PhaseTransferData }) {
           primary comparisons use all eligible compositions at 25 and 100
           meV/atom. Other comparisons are exploratory.
         </p>
+        {cell.window > 50 && (
+          <p className="sp-note">
+            The hull limit stays at 50 meV/atom as the formation window widens.
+            A conflict can come entirely from that limit even if every
+            calculation passes both gap criteria.
+            {cell.window === 100 && cohort === 'new' && (
+              <>
+                {' '}
+                All 265 families here fail the hull limit. Of these, 111 fail
+                only that limit and 154 also have an electronic failure.
+              </>
+            )}
+            {cell.window === 100 && cohort === 'all' && (
+              <>
+                {' '}
+                At this window, 240 families fail only the hull limit, 574 fail
+                only the gap criteria and 505 fail both.
+              </>
+            )}
+          </p>
+        )}
         <StudyTable name="Eligible prediction errors">
           <table>
             <thead>

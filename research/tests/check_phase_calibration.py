@@ -3,6 +3,8 @@
 import csv
 import json
 import math
+import sqlite3
+from contextlib import closing
 import tempfile
 from pathlib import Path
 
@@ -17,6 +19,41 @@ from research.tests.test_phase_transfer_rows import verify_csv
 
 def close(actual, expected):
     check(np.allclose(actual, expected, rtol=0, atol=1e-11), f"{actual} differs from {expected}")
+
+
+def verify_modes(path, counts):
+    """Regroup the exported evidence in SQLite without the study screen or family code."""
+    with (
+        closing(sqlite3.connect(":memory:")) as db,
+        path.open(encoding="utf-8", newline="") as stream,
+    ):
+        db.execute("CREATE TABLE evidence(k TEXT,g REAL,d REAL,h REAL,e REAL)")
+        db.executemany(
+            "INSERT INTO evidence VALUES(?,?,?,?,?)",
+            (
+                (
+                    r["composition"],
+                    r["gap_eV"],
+                    r["direct_eV"],
+                    r["hull_eV_atom"],
+                    r["relative_meV_atom"],
+                )
+                for r in csv.DictReader(stream)
+            ),
+        )
+        row = db.execute("""
+            WITH families AS (
+                SELECT k, MAX(g < 0.5 OR g > 3 OR d < g OR d-g > 0.0500000001) AS electronic,
+                       MAX(h < 0 OR h > 0.05) AS hull, SUM(e > 50.000000001) AS beyond,
+                       SUM(e > 50.000000001 AND (h < 0 OR h > 0.05)) AS excluded
+                FROM evidence GROUP BY k
+            )
+            SELECT SUM(NOT electronic AND NOT hull), SUM(electronic AND NOT hull),
+                   SUM(hull AND NOT electronic), SUM(hull AND electronic),
+                   SUM(beyond), SUM(excluded) FROM families
+            """).fetchone()
+        fields = ("passAll", "electronicOnly", "hullOnly", "both", "rowsBeyond50", "beyondFailHull")
+        check(row == tuple(counts[k] for k in fields), "Failure modes differ")
 
 
 def verify(path, cell):
@@ -79,6 +116,12 @@ def run(database):
             path = Path(work) / "evidence.csv"
             result = audit(database, packet, path)
             verify_csv(path, packet, result["csv"])
+            modes = next(
+                g
+                for g in result["failureModes"]
+                if g["window"] == c["window"] and g["cohort"] == "all"
+            )
+            verify_modes(path, modes)
             verify(path, c)
             print(
                 c["window"],
