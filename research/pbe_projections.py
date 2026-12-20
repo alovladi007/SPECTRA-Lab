@@ -16,6 +16,10 @@ import sqlite3
 from research.alexandria import MANIFEST
 
 
+ROWS = """SELECT id,formula,composition,system,sg,sites,gap,direct,hull,formation,volume,
+                 shard,ordinal FROM material NOT INDEXED ORDER BY rowid"""
+
+
 class ByteCount:
     def __init__(self):
         self.sha = sha256()
@@ -28,7 +32,7 @@ class ByteCount:
         return len(row)
 
 
-def check_rows(rows, sources, *, progress=None):
+def check_rows(rows, sources, *, progress=None, visit=None):
     rows = iter(rows)
     records = 0
     projections = []
@@ -45,6 +49,8 @@ def check_rows(rows, sources, *, progress=None):
                     f"Unexpected position for {row[0]} at shard {shard}, position {ordinal}"
                 )
             csv_out.writerow(row)
+            if visit is not None:
+                visit(row)
             records += 1
         actual = sink.sha.hexdigest()
         if actual != source["projection"]:
@@ -67,6 +73,19 @@ def check_rows(rows, sources, *, progress=None):
     return dict(rows=records, bytes=sum(row["bytes"] for row in projections), shards=projections)
 
 
+def first_shard(path, visit):
+    """Feed the original first-shard records to a consumer and verify their CSV digest."""
+    source = json.loads(MANIFEST.read_bytes())[0]
+    uri = path.resolve().as_uri() + "?mode=ro&immutable=1"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        metadata = db.execute("SELECT file,sha256,rows FROM source WHERE shard=0").fetchone()
+        if metadata != (source["file"], source["sha256"], source["rows"]):
+            raise ValueError("Unexpected first shard")
+        rows = db.execute(ROWS + " LIMIT ?", (source["rows"],))
+        result = check_rows(rows, [source], visit=visit)
+        return result["shards"][0]["sha256"]
+
+
 def verify(path, progress=None):
     sources = json.loads(MANIFEST.read_bytes())
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
@@ -76,10 +95,7 @@ def verify(path, progress=None):
             != expected
         ):
             raise ValueError("Source table differs from the import record")
-        rows = db.execute(
-            """SELECT id,formula,composition,system,sg,sites,gap,direct,hull,formation,volume,
-                      shard,ordinal FROM material NOT INDEXED ORDER BY rowid"""
-        )
+        rows = db.execute(ROWS)
         return check_rows(rows, sources, progress=progress)
 
 

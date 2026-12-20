@@ -314,6 +314,8 @@ Within each missing-reference benchmark, group by the concatenated element symbo
 
 ### Qwen2.5 screening adapters
 
+Both trainers accept the original `00000.csv` in the data directory or a restored `alexandria.sqlite` if the CSV is absent. The fallback reads only the first 100,000 records, checks their source locations and reproduces the original CSV digest before sampling. A numeric zero gap is retained. A missing gap is excluded. No replacement CSV is written. The same deterministic split from the CSV and SQLite paths gives 8,192 initial training rows, 2,048 validation rows and 2,048 test rows. The medium trainer selects its usual 4,096 training and 1,024 validation examples from those pools. Both evaluate the same 2,048 materials.
+
 The two LoRA adapters target the query and value projections in the last six or four blocks. Rank 8 and scale parameter 16 are used. The training question asks whether a particular formula and space group has a calculated PBE gap of at least 0.5 eV. The model score is the logit for the token “ yes” minus that for “ no”. It is uncalibrated. The language models are restricted to this task. Both base checkpoints and tokenizers are stored on the artifacts branch and checked against exact revisions and SHA-256 hashes. Use `python -m research.restore_assets model` or `python -m research.restore_assets small` to recover them. The commands below also work with a separate cache populated from the pinned upstream release.
 
 ```bash
