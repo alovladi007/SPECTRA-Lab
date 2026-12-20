@@ -277,6 +277,21 @@ def exercise(browser, url, user=None, tokens=None):
     go("Literature", "Research literature")
     studio.get_by_role("button", name="+ Save paper").first.click()
     assert len(json.loads(download("Export reading list (1)"))["records"]) == 1
+    go("Review predictions", "Title routing · 12 research areas")
+    studio.get_by_label("Review decisions").select_option("wrong")
+    cases = json.loads(download("Export title decisions"))
+    assert len(cases["rows"]) == 111 and cases["filters"]["status"] == "wrong"
+    studio.get_by_role("button", name="Analyze full title").first.click()
+    assert studio.get_by_label("Paper title").input_value() == cases["rows"][0]["title"]
+    studio.get_by_label("Paper title").fill("SiC MOSFET")
+    studio.get_by_role("button", name="Hide search vocabulary").click()
+    studio.get_by_text("No matching features.", exact=False).wait_for()
+    studio.get_by_role("button", name="Full title", exact=True).click()
+    title = json.loads(download("Export title analysis"))
+    assert title["result"]["ranked"][0]["field"] == "Power devices"
+    studio.locator(".sp-budget").first.click()
+    assert studio.get_by_role("combobox", name="Research area").input_value() == "Power devices"
+    assert studio.get_by_role("button", name="Export reading list (1)").count() == 1
     go("Overlay", "Wafer overlay")
     example = download("Download simulated CSV")
 

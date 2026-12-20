@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Export, fmt, pct, Reference, save } from './common'
-import type { Publications } from './searchTitles'
+import type { Publications, Work } from './searchTitles'
 type Quality = {
   n: number
   accuracy: number
@@ -10,6 +10,10 @@ type Quality = {
   confusion: number[][]
 }
 export interface TopicResults {
+  publication_sha256: string
+  revision: string
+  weights_sha256: string
+  hashes: Record<string, string>
   fields: string[]
   train: number
   validation: number
@@ -26,9 +30,15 @@ export interface TopicResults {
 export function TopicBench({
   report,
   catalog,
+  inspect,
+  shelf,
+  toggle,
 }: {
   report: TopicResults
   catalog: Publications
+  inspect: (paper: Work) => void
+  shelf: Work[]
+  toggle: (paper: Work) => void
 }) {
   const [area, filter] = useState(-1),
     [status, decide] = useState('all'),
@@ -52,6 +62,11 @@ export function TopicBench({
       'SPECTRA-title-decisions.json',
       JSON.stringify(
         {
+          filters: { area: fields[area] ?? 'all', status },
+          publicationSha256: report.publication_sha256,
+          baseRevision: report.revision,
+          weightsSha256: report.weights_sha256,
+          adapterFiles: report.hashes,
           source:
             'Crossref query category. Three largest restricted scores rounded to six decimals.',
           rows: rows.map(([i, t, c, order, scores]) => ({
@@ -119,8 +134,8 @@ export function TopicBench({
       </p>
       <p className="sp-note">
         The labels come from retrieval queries. Multiple categories can
-        plausibly apply. These are stored test decisions. The literature search
-        above runs separately and does not send queries to a model.
+        plausibly apply. These are stored test decisions. Use “Analyze full
+        title” to compare a separate local classifier.
       </p>
       <details>
         <summary>Training split and confusion matrix</summary>
@@ -248,6 +263,22 @@ export function TopicBench({
                 .map((j, k) => fields[j] + ' ' + pct(scores[k], 1))
                 .join(' · ')}
             </small>
+            <div className="sp-row">
+              <button
+                className="sp-link"
+                onClick={() => inspect(catalog.records[i])}
+              >
+                Analyze full title
+              </button>
+              <button
+                className="sp-link"
+                onClick={() => toggle(catalog.records[i])}
+              >
+                {shelf.some((row) => row[0] === doi)
+                  ? 'Remove from list'
+                  : '+ Save paper'}
+              </button>
+            </div>
           </article>
         )
       })}

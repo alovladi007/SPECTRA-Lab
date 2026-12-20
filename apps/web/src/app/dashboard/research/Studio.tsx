@@ -30,6 +30,8 @@ import type { Trajectory } from './Refinement'
 import { Hypotheses, Proposals, Relaxation, Modes } from './Hypotheses'
 import type { Boundary, Electrons } from './Validation'
 import { UnitReview, Contrast, Instructions } from './UnitReview'
+import type { TitleRouter } from './titleRouter'
+import type { TopicResults } from './TopicBench'
 import { Literature } from './Literature'
 import type { Latent, Publications } from './searchTitles'
 import { Overlay } from './Overlay'
@@ -66,6 +68,8 @@ type Dataset = {
   contrast: Contrast
   publications: Publications
   latent: Latent
+  title_router: TitleRouter
+  topics: TopicResults
   boundary: Boundary
   electronic: Electrons
   proposals: Proposals
@@ -127,7 +131,11 @@ const tabs = [
       'competition',
     ],
   },
-  { label: 'Literature', icon: BookOpen, need: ['publications', 'latent'] },
+  {
+    label: 'Literature',
+    icon: BookOpen,
+    need: ['publications', 'latent', 'topics', 'title_router'],
+  },
   { label: 'Overlay', icon: Crosshair, need: [] },
   { label: 'Transistors', icon: Cpu, need: ['devices'] },
   { label: 'Diodes', icon: Activity, need: ['junction'] },
@@ -252,7 +260,12 @@ export function Studio({
           {tab === 10 && <Junction data={data.junction} />}
           {tab === 8 && <Overlay />}
           {tab === 7 && (
-            <Literature data={data.publications} model={data.latent} />
+            <Literature
+              data={data.publications}
+              model={data.latent}
+              topics={data.topics}
+              router={data.title_router}
+            />
           )}
           {tab === 6 && (
             <Hypotheses

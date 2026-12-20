@@ -70,6 +70,9 @@ case "$stage" in
     python -m app.ml.rlhf.contrast "$root/pbe/alexandria.sqlite" "$root/contrast-index"
     python -m research.compare_units "$root/pbe/alexandria.sqlite" "$root/contrast-index" --split test --release
     ;;
+  title-router)
+    python -m research.title_router
+    ;;
   topics)
     python -m research.weights "$root/base-medium" 1.5B
     python -m research.topics "$root/base-medium" "$root/fitted-topics" --compact

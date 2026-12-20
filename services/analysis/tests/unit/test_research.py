@@ -25,7 +25,14 @@ def client(monkeypatch):
 
 
 def test_all_research_endpoints_require_auth(client):
-    for path in ("/status", "/atlas/optics", "/sky130/0", "/record/agm1"):
+    for path in (
+        "/status",
+        "/atlas/optics",
+        "/atlas/topics",
+        "/atlas/title_router",
+        "/sky130/0",
+        "/record/agm1",
+    ):
         assert client.get("/api/v1/research" + path).status_code in (401, 403)
     assert client.post("/api/v1/research/screen", json={}).status_code in (401, 403)
 
@@ -41,6 +48,9 @@ def test_data_catalog_and_missing_index(client):
         assert r.status_code == 200
         return r.json()
 
+    report, model = atlas("topics"), atlas("title_router")
+    assert report["publication_sha256"] == model["source_sha256"]
+    assert len(report["decisions"]) == len(model["decisions"]) == 720
     assert len(atlas("portable")) == atlas("population")["portable"]
     assert len(atlas("optics")["designs"]) == 20
     assert len(atlas("secom")["folds"]) == 4

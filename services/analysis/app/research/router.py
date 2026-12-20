@@ -58,6 +58,8 @@ Dataset = Literal[
     "trajectory",
     "publications",
     "latent",
+    "topics",
+    "title_router",
     "instructions",
     "contrast",
     "devices",

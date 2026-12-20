@@ -58,6 +58,7 @@
     "services/analysis/app/research/atlas/sky130.zip": "fe7319e3716adc2b20679384f24d3d64e7b75fae4ae006fefc9d7d388c81d26e",
     "services/analysis/app/research/atlas/sky_transfer.json": "0769f97cb4f8f106345bf22dc8241a1d4f0d144fd90dabe0defd55c975ca7e29",
     "services/analysis/app/research/atlas/strata.json": "b0d08dc81186537f0e26f168442d9fd197e2363004e68e537eaf4d66efb0cb31",
+    "services/analysis/app/research/atlas/title_router.json": "4f47057168096637ec3ec94b1809432377461331abcc29103ee8edf4e9b7f2e3",
     "services/analysis/app/research/atlas/topics.json": "b113151ac8b9b7a70bd4984e0ee7f34fa47204a78bc7b68f25e3f5ce09555988",
     "services/analysis/app/research/atlas/trajectory.json": "3bcbd01221aa2d433866851d7dca8b6917a1ab95978279e061a2514d444120f1",
     "services/analysis/app/research/atlas/transfer.json": "06d6f372d8fb16e4762f96e89307a2a708ce577d1844190e78a82e32daeb24e3"

@@ -93,6 +93,7 @@ Use the same directory with the next stage name. Reproduction writes generated r
 | sky130 | Git and Node | Pair 1,036 IC-CAP files and validate the terminal reconstruction on every device |
 | sem | Python and Node | Verify original bitmaps and audit 48 combinations of threshold and pooling |
 | measured | ensemble and diffraction | Stream the opXRD archive, simulate structures and benchmark missing references |
+| title-router | frozen publications.json | Fit the full-title classifier and run fixed-length masking controls |
 | topics | titles | Fit and evaluate the title adapter using calendar splits |
 | devices | ngspice 44.2 | Run the signed GF180MCU comparison, including the duplicate baseline |
 | junction | Git | Check six source CSVs and independently fit the forward traces with SciPy |
@@ -162,6 +163,14 @@ PYTHONPATH=. python research/tests/check_streaming.py cache/base-medium 1.5B
 Use 0.5B and a separate base directory for the smaller model. All weights and analysis stay local after the initial download. The reference training prompts come from the first 100,000-row Alexandria projection only. Sampling is balanced for training. Validation and testing retain natural class imbalance. The 0.5B run uses 8,192 training rows and two epochs. The larger run uses 4,096 rows and one epoch. Both are evaluated on the same 2,048 rows from 1,823 unseen chemical systems. This is not a controlled size-scaling experiment. Pretraining overlap is unknown.
 
 The bounded-memory trainer groups equal sequence lengths and saves frozen hidden states using safetensors. Each restart verifies the cohort and prefix depth. Only the trainable suffix and two output rows are used for scoring. The supplied parity test compares a normal PEFT load with streamed inference on six prompts. Each adapter directory contains the configuration, adapter tensors, metrics and per-record test scores. The release includes 1,000 chemical-system bootstrap replicates summarized as percentile intervals. The matched character baseline uses 1–4 character TF-IDF features and logistic regression. The composition network has far more labeled training examples and a different test population.
+
+### Title classification and retrieval bias
+
+The Literature tab shares one reading list between search and the review of 720 archived Qwen adapter decisions. “Analyze full title” replays a paper with a second model running in the browser. Its 12 labels are Crossref retrieval categories. A paper may belong in several areas. Neither classifier reads the full article.
+
+All 2,880 training titles precede 2021. Vocabulary, document frequency, TF-IDF normalization and multinomial logistic regression use only those titles. We selected regularization and temperature by validation log loss on the 384 titles from 2021–22, scoring with the same signed 8-bit weights as the browser. The full-title classifier matches 688 of 720 retrieval labels from 2023–26 and includes 719 in its top three. The adapter and its original linear control share a shorter input capped at 22 Qwen tokens. Treat all results on this reused test set as descriptive.
+
+Removing every normalized word found in the 72 original search queries leaves 206 matches, counting two titles without usable features as misses. The mask is the union of all 147 query words across categories. A control retaining the same number of tokens in each title at random averages 580.67 matches across 128 draws. The intervention also removes real scientific vocabulary. It demonstrates dependence on the vocabulary, without isolating the cause. The browser test replays every masked and unmasked decision, checks scores and sums the term contributions against the difference between the two leading logits.
 
 ### Evidence routing
 

@@ -176,7 +176,9 @@ def verify(dbfile=None):
             "Example pair mismatch",
         )
     if (ATLAS / "topics.json").exists():
-        from research.topic_release import decisions
+        from research.topic_release import check_router, decisions
+
+        check_router(data("topics"), data("title_router"))
 
         check(decisions(data("topics")) == data("topics")["decisions"], "Title results")
     check_sky()
