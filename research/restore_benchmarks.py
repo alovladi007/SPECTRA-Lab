@@ -44,14 +44,17 @@ def verify(path, name, expected):
 def restore(root, offline=False):
     if not offline:
         root.mkdir(exist_ok=True, parents=True)
-    for name, (url, expected) in SOURCES.items():
+    for name, (url, expected) in sorted(SOURCES.items()):
         target = root / name
         if offline or target.exists() or target.is_symlink():
             verify(target, name, expected)
             continue
         with tempfile.TemporaryDirectory(dir=root) as scratch:
             temp = Path(scratch) / "download"
-            with urllib.request.urlopen(url, timeout=180) as source, temp.open("xb") as out:
+            request = urllib.request.Request(
+                url, headers={"User-Agent": "SPECTRA-Lab/1.0 (+https://github.com/alovladi007/SPECTRA-Lab)"}
+            )
+            with urllib.request.urlopen(request, timeout=180) as source, temp.open("xb") as out:
                 shutil.copyfileobj(source, out)
             verify(temp, name, expected)
             target.hardlink_to(temp)

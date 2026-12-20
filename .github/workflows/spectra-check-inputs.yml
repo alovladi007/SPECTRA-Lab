@@ -16,5 +16,5 @@ jobs:
       - name: Check archived records and recover the two external benchmarks
         run: |
           (cd research/phase_inputs && sha256sum -c SHA256SUMS)
-          python3 -m research.restore_benchmarks "$RUNNER_TEMP/benchmarks"
-          python3 -m research.restore_benchmarks "$RUNNER_TEMP/benchmarks" --offline
+          python3 -u -m research.restore_benchmarks "$RUNNER_TEMP/benchmarks"
+          python3 -u -m research.restore_benchmarks "$RUNNER_TEMP/benchmarks" --offline
