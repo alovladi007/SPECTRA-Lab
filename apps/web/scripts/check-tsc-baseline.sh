@@ -25,15 +25,28 @@ if [[ ! -f "$BASELINE_FILE" ]]; then
   echo "::error::$BASELINE_FILE not found"
   exit 2
 fi
-baseline=$(tr -dc '0-9' < "$BASELINE_FILE")
+baseline=$(cat "$BASELINE_FILE")
+if [[ ! "$baseline" =~ ^(0|[1-9][0-9]*)$ ]]; then
+  echo "::error::Invalid TypeScript error baseline."
+  exit 2
+fi
 
 # Force a full (non-incremental) check so the count can't be poisoned by a stale
 # cache on a developer machine.
 rm -f tsconfig.tsbuildinfo
 
 echo "Running tsc --noEmit (baseline: ${baseline}) ..."
-out=$(npx --no-install tsc --noEmit 2>&1)
+out=$(npx --no-install tsc --noEmit --pretty false 2>&1)
+status=$?
 count=$(printf '%s\n' "$out" | grep -cE 'error TS' || true)
+
+# TypeScript returns 1 or 2 for completed runs with compiler diagnostics.
+# An unavailable compiler, an OOM kill, or a crash can also leave partial output.
+if (( status > 2 || (status != 0 && count == 0) || (status == 0 && count != 0) )); then
+  echo "::error::TypeScript check did not finish reliably (exit $status, $count diagnostics)."
+  printf '%s\n' "$out" | tail -n 20
+  exit 2
+fi
 
 echo "tsc error count: ${count} (baseline: ${baseline})"
 
