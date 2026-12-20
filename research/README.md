@@ -162,6 +162,7 @@ The checker compares the final composition cursor and count arrays, reconstructs
 | instructions | index | Build and audit a question for each calculation |
 | contrast | index | Prepare paired unit questions and independently grade the full test partition |
 | languages | index | Verify public base checkpoints, train both adapters and export paired comparisons |
+| screening | restored SQLite index and both archived test CSVs | Recreate the matched shortlists for the Models panel |
 | sky130 | Git and Node | Pair 1,036 IC-CAP files and validate the terminal reconstruction on every device |
 | sem | Python and Node | Verify original bitmaps and audit 48 combinations of threshold and pooling |
 | measured | ensemble and diffraction | Stream the opXRD archive, simulate structures and benchmark missing references |
@@ -347,6 +348,23 @@ Use 0.5B and a separate base directory for the smaller model. All weights and an
 
 The bounded-memory trainer groups equal sequence lengths and saves frozen hidden states using safetensors. Each restart verifies the cohort and prefix depth. Only the trainable suffix and two output rows are used for scoring. The supplied parity test compares a normal PEFT load with streamed inference on six prompts. Each adapter directory contains the configuration, adapter tensors, metrics and per-record test scores. The release includes 1,000 chemical-system bootstrap replicates summarized as percentile intervals. The matched character baseline uses 1–4 character TF-IDF features and logistic regression. The composition network has far more labeled training examples and a different test population.
 
+#### Compare screening lists at a fixed budget
+
+In **Models → Compare screening lists**, compare any two of the six archived predictors on the same 2,048 calculations. There are 156 calculated gaps of at least 0.5 eV. Raise or lower the number of records to review. The curves show cumulative hits and the dotted reference gives the expected count for a uniformly random selection. The table can show disagreements, shared records or misses. Its filters never re-rank the cohort.
+
+The default budget is 204, the integer part of 10% of the cohort. The smaller adapter and its character model share 141 records, including 82 hits. The adapter alone adds 12 hits and the character model alone adds 24. The larger adapter and its control also share 141 records, with 74 common hits and 13 versus 28 additional hits. Both comparisons favor the character control at this budget. The two training schedules differed, so comparisons between sizes cannot isolate model scale.
+
+Scores descend within each model. Use original test CSV order for ties. The small adapter allocates one remaining slot among eight records at the cutoff of 2.5. Three of those records qualify. Selecting uniformly there would yield 94.375 hits on average, with 94 or 95 possible. The displayed count is 94. These limits describe tie order only and do not quantify sampling or model uncertainty.
+
+Use **Export screening comparison** for both rankings, model scores in the named column order, source IDs and positions, first-shard and prediction file digests, selection flags, matching IDs and cutoff statistics. Select a formula to load the verified reduced integer counts and space group into the three-network candidate panel. This preserves parenthesized source formulas in the table while avoiding manual conversion.
+
+```bash
+python -m research.screening_cohort data-local/pbe/alexandria.sqlite
+node --experimental-strip-types research/tests/test_screening.mjs
+```
+
+The first command compares the release with the SQLite projection and the original score files. The second checks all 12,288 budget and ranking combinations, including independent positive-first and negative-first resolutions of tied scores, and verifies all 2,048 candidate inputs. The browser uses the frozen scores. Running the neural models on different CPUs can change individual ranks.
+
 #### Replay both screening experiments
 
 ```bash
@@ -442,6 +460,21 @@ Each invocation creates a fresh output. Script, parser, manifest and policy chan
 Record each terminal assignment in the IC-CAP header. For an eligible output file, the zero-gate sweep must exist at exactly two body settings including zero, with identical drain samples and nonconstant auxiliary channels. Within a matched stratum, fit a zero-body regression for each training file. Median the two coefficients separately within a layout, then take coordinate-wise medians over other layouts. Require at least two training layouts. Withhold all records of the test geometry from model formation. The target at the nonzero body setting is the drain residual given simultaneous body and gate residuals. A circular displacement of both inputs by half a trace supplies the alignment control. Score first, then examine strata. Version 1.1 also checks the held-out device at zero body bias with frozen coefficients. A strictly positive gain passes. Record the fraction with an error ratio of at least two at the other bias separately for passed and flagged cases. Compute a circular dot product of the prediction and measured residual over all offsets. Count an unshifted maximum only if it exceeds every alternative by more than 1e-10 times the product of the Euclidean norms. These diagnostics are secondary. The exploratory cluster interval resamples layout groups with replacement 2,000 times without refitting and is omitted below ten layouts. It cannot account for undocumented shared lots or stations.
 
 ## Evidence-reading data and grading
+
+### Verify the questions offline
+
+After restoring the database and indexes, run the following from the repository root. The two programs stream the actual training, validation and test questions through their dataset readers. They need only the Python standard library. For a shorter run, add `--split test` to either command. Use a separate process for model inference.
+
+```bash
+python -m research.tests.check_individual_replay data-local/pbe/alexandria.sqlite data-local/atlas-index
+python -m research.tests.check_contrast_replay data-local/pbe/alexandria.sqlite data-local/contrast-index
+```
+
+Each check verifies the database and the partition files, reconstructs each question, reads the printed values as decimals and grades an independently calculated answer. The individual check reads the hull threshold from the question. The paired check swaps records, converts units and handles withheld values. It also compares the entire test result and prompt order with the archived control. No model weights or API calls are needed.
+
+Each split emits a SHA-256 digest over its ordered UTF-8 prompts, separated and terminated by zero bytes. For paired prompts the order within each trio follows the evaluation export. Retain the digests when comparing experiments. A successful replay validates the generated inputs and grading. It does not measure a trained model's ability to answer.
+
+### Evaluate a model
 
 The single-record benchmark exposes label frequency bias. A test model can copy a record ID while ignoring the properties entirely. Use the paired benchmark for checking reversals and missing evidence. Both are derived from the same 5,777,914 calculations. They do not supply independent experimental evidence.
 

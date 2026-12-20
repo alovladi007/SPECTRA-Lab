@@ -17,6 +17,7 @@ from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
 from research.asset_checks import check_release
 from research.pbe_projections import verify as verify_projections
+from research.screening_cohort import check as check_screening
 from research.experimental_checks import check_sem, check_patterns, check_sky
 
 HOME = Path(__file__).resolve().parent
@@ -304,6 +305,7 @@ def verify(dbfile=None):
                 "Stale evidence",
             )
     check(len(data("gap")) == 2, "Missing language adapter")
+    check_screening(data("screening"), dbfile)
     paired = None
     for r in data("gap"):
         folder = HOME / "models" / r["base"].split("-")[1]

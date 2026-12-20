@@ -40,6 +40,7 @@ def test_all_research_endpoints_require_auth(client):
         "/atlas/film_confirmation",
         "/atlas/topics",
         "/atlas/title_router",
+        "/atlas/screening",
         "/atlas/secom_stability",
         "/sky130/0",
         "/record/agm1",
@@ -80,6 +81,11 @@ def test_data_catalog_and_missing_index(client):
     assert sensitivity["draws"] == 512
     assert sum(map(len, sensitivity["windows"])) == 51
     assert len(atlas("ensemble")["models"]) == 3
+    screening = atlas("screening")
+    assert len(screening["rows"]) == 2048
+    assert len({r["system"] for r in screening["rows"]}) == 1823
+    assert all(len(r["scores"]) == 6 for r in screening["rows"])
+    assert sum(r["target"] for r in screening["rows"]) == 156
     ranking = atlas("symmetry")
     assert len(ranking["cases"]) == ranking["test"]["informative"]
     assert ranking["identity"]["draws"] == 256

@@ -45,6 +45,7 @@ Dataset = Literal[
     "links",
     "crystal",
     "gap",
+    "screening",
     "ensemble",
     "symmetry",
     "transfer",
