@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef } from 'react'
 import {
   assess,
   benchmark,
@@ -179,6 +179,8 @@ export function Overlay({ study }: { study: WaferStudy }) {
     [budget, plan] = useState(36)
   const [source, label] = useState('Simulation · seed 413'),
     [error, report] = useState('')
+  const [revision, advance] = useState(0)
+  const reading = useRef(0)
   const [strategy, setStrategy] = useState<SitePlan>('information')
   const outcomes = useMemo(
     () =>
@@ -207,6 +209,8 @@ export function Overlay({ study }: { study: WaferStudy }) {
     return models.length === plans.length ? commonHoldout(models) : null
   }, [outcomes])
   function replace(data: Mark[], r: number, origin: string) {
+    reading.current++
+    advance((v) => v + 1)
     setRadius(r)
     setRows(data)
     label(origin)
@@ -398,12 +402,15 @@ export function Overlay({ study }: { study: WaferStudy }) {
                 const file = e.target.files?.[0]
                 e.target.value = ''
                 if (!file) return
+                const token = ++reading.current
                 try {
                   if (file.size > 300000)
                     throw Error('Limit the file to 300 kB.')
                   const values = parseCSV(await file.text(), inputRadius)
+                  if (token !== reading.current) return
                   replace(values, inputRadius, 'Imported CSV')
                 } catch (err) {
+                  if (token !== reading.current) return
                   report(
                     (err instanceof Error ? err.message : 'Invalid file.') +
                       ' Current data retained.',
@@ -434,6 +441,7 @@ export function Overlay({ study }: { study: WaferStudy }) {
         </section>
       </div>
       <FixedAudit
+        key={revision}
         rows={rows}
         radius={radius}
         order={order}

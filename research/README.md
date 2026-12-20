@@ -276,6 +276,18 @@ The error table uses the measured vector minus the prediction at each reserved s
 
 Run `node research/tests/test_wafer_audit.mjs` for the independent polynomial, holdout isolation, CSV permutation, geometry and budget checks.
 
+### Confirmation on later wafers
+
+In **Overlay**, run the fixed audit and select a budget. Under **Confirm a plan on later wafers**, choose a strategy and a positive RMS limit in nanometres before locking the plan. Export the required positions. The roles identify which marks will be used to fit the model and which marks must remain reserved for evaluation. Keep wafer diameter, origin, orientation and units consistent across files. The example wafer offers eight additional simulations with seeds 414–421.
+
+Select 1–32 later CSV files with the same four columns as the reference (`x_mm,y_mm,dx_nm,dy_nm`), 24–1,500 unique marks per file and up to 300 kB each. The browser matches numeric positions exactly, in any row order. Include all required positions. Extra marks do not affect the results. Missing or repeated positions and exact repeats of the complete required measurement vectors invalidate the batch. These checks cannot establish that files are independent wafers.
+
+The frozen score applies the reference coefficients to the later wafer. The refit score estimates new coefficients on that wafer’s locked training sites. Both use the same reserved marks and include measurement noise. A negative change means the refit reduced RMS. The inclusive limit applies to each refit RMS. Each wafer has equal weight in the mean change. Select a wafer number to inspect all six sectors. Treat results as exploratory if you change a plan after looking at the later wafers.
+
+The JSON export includes the fitted coefficients, settings, required measurements and signed residuals. File names and unused measurements are excluded. Changing the reference, model, split or selected budget clears the batch. Export before switching tabs. The standalone archive in the asset manifest is a frozen release. Rebuild from this branch to use the new controls.
+
+Run `node research/tests/test_wafer_confirmation.mjs` to check known translations, reserved-site perturbations, row permutations, duplicate rejection, 200 and 300 mm wafers and the batch limit.
+
 ### Overlay sampling study
 
 Use **How many marks meet an error target?** to compare the nine simulated budgets. Choose the metric above the plot, then set an inclusive limit in nm. The first crossing can be temporary. For example, with quadratic vector Huber fits and local excursions, space filling first reaches a mean RMS of at most 0.84 nm at 48 marks but exceeds it at 120. No tested budget sustains that target through all larger counts. Requiring every simulated field takes the maximum of the four scenario summaries at each budget, without pooling their distributions. Select a count to inspect the simulation. Only the separate **Use** buttons change sampling on the current wafer. The JSON records the target, metric, scenario indices, limiting field and results at each budget. A missing crossing is null.

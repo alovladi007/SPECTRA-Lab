@@ -545,7 +545,7 @@ def exercise(browser, url, user=None, tokens=None):
     example = download("Download simulated CSV")
 
     def upload(data):
-        studio.locator("input[type=file]").set_input_files(
+        studio.get_by_label("Open CSV", exact=True).set_input_files(
             {"name": "map.csv", "mimeType": "text/csv", "buffer": data.encode()}
         )
 
@@ -571,6 +571,36 @@ def exercise(browser, url, user=None, tokens=None):
     other_audit = json.loads(download("Export fixed audit"))
     assert other_audit["audit"] != audit["audit"] and other_audit["selectedBudget"] == 60
     assert other_audit["metric"] == "p95" and other_audit["seed"] == 317
+    studio.get_by_label("Plan to confirm").select_option("coverage")
+    studio.get_by_label("Refit RMS limit (nm)").fill("2.75")
+    studio.get_by_role("button", name="Lock 60 fit marks").click()
+    marks = download("Export required marks").splitlines()
+    assert marks[0] == "x_mm,y_mm,role" and len(marks) == 1 + 60 + len(other_audit["audit"])
+    later = studio.get_by_label("Later wafer CSVs")
+
+    def shifted_csv(shift):
+        lines = example.splitlines()
+        out = [lines[0]]
+        for line in reversed(lines[1:]):
+            x, y, dx, dy = line.split(",")
+            out.append(f"{x},{y},{float(dx) + shift},{dy}")
+        return {"name": f"wafer-{shift}.csv", "mimeType": "text/csv", "buffer": "\n".join(out).encode()}
+
+    later.set_input_files([shifted_csv(0)])
+    studio.get_by_text("Identical measurements", exact=False).wait_for()
+    later.set_input_files([shifted_csv(3), shifted_csv(-2)])
+    check = json.loads(download("Export confirmation"))
+    assert check["protocol"]["budget"] == 60 and check["protocol"]["seed"] == 317
+    assert check["protocol"]["limit"] == 2.75 and check["protocol"]["strategy"] == "coverage"
+    assert len(check["results"]) == 2
+    first, second = check["results"]
+    assert abs(first["transfer"]["biasX"] - second["transfer"]["biasX"] - 5) < 1e-9
+    assert abs(first["refit"]["rms"] - second["refit"]["rms"]) < 1e-9
+    studio.get_by_role("button", name="Inspect wafer 2", exact=True).click()
+    studio.get_by_role("heading", name="Wafer 2 · reserved marks").wait_for()
+    studio.get_by_role("button", name="Inspect audit at 36 marks").click()
+    assert not studio.get_by_role("button", name="Export confirmation").count()
+    assert not later.count()
     assert json.loads(download("Export analysis"))["analysis"] == result["analysis"]
     studio.get_by_label("Site selection").select_option("coverage")
     panel = json.loads(download("Export analysis"))
