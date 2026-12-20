@@ -12,12 +12,16 @@ SHA = "9a0c38b78cb15ccb21240a25de7302b4e2bea0044836d727c95ac0783ac195ab"
 UNITS = "meV/atom. Estimates give mean, lower and upper 95% cluster bootstrap limits."
 
 
-def replay(packet):
+def reference():
     if digest(SOURCE) != SHA:
         raise ValueError("Unexpected reference study")
-    data = json.loads(SOURCE.read_bytes())
-    selection = packet["selection"]
-    if set(selection) != {"window", "cohort", "method"}:
+    return json.loads(SOURCE.read_bytes())
+
+
+def replay(packet):
+    data = reference()
+    selection = packet.get("selection") if isinstance(packet, dict) else None
+    if not isinstance(selection, dict) or set(selection) != {"window", "cohort", "method"}:
         raise ValueError("Invalid controls")
     w, cohort, method = (selection[k] for k in ("window", "cohort", "method"))
     if type(w) is not int or cohort not in ("all", "common", "new"):
@@ -62,4 +66,19 @@ def replay(packet):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path)
-    print(json.dumps(replay(json.loads(parser.parse_args().export.read_bytes()))))
+    parser.add_argument(
+        "--database", type=Path, help="Recompute all transfer point estimates from SQLite"
+    )
+    parser.add_argument(
+        "--csv", type=Path, help="Expand the chosen cohort to one row per PBE calculation"
+    )
+    args = parser.parse_args()
+    if args.csv and not args.database:
+        parser.error("--csv needs --database")
+    packet = json.loads(args.export.read_bytes())
+    result = replay(packet)
+    if args.database:
+        from research.phase_transfer_rows import audit
+
+        result["audit"] = audit(args.database, packet, args.csv)
+    print(json.dumps(result))

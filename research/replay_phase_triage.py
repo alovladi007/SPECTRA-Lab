@@ -10,7 +10,7 @@ from research.replay_numeric import check, compare
 from research.sources import ATLAS
 
 
-def infer(row, data):
+def calculate(row, data):
     counts = [int(n) for n in re.findall(r"\d+", row["key"])]
     formation, gap, direct, hull = row["anchor"]
     system = next(i for i, end in enumerate([2, 15, 74, 142, 167, 194, 230]) if row["sg"] <= end)
@@ -33,8 +33,13 @@ def infer(row, data):
     intercept = data["weights"][0]
     logit = intercept + math.fsum(t["logOdds"] for t in terms)
     score = 1 / (1 + math.exp(-max(-50, min(50, logit))))
-    check(abs(score - row["score"]) < 1e-11, "Released score mismatch")
     return dict(terms=terms, intercept=intercept, logit=logit, score=score)
+
+
+def infer(row, data):
+    prediction = calculate(row, data)
+    check(abs(prediction["score"] - row["score"]) < 1e-11, "Released score mismatch")
+    return prediction
 
 
 def replay(packet):

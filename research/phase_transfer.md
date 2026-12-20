@@ -104,3 +104,41 @@ Cavignac et al., [doi:10.1088/2515-7639/ae6620](https://doi.org/10.1088/2515-763
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). SPECTRA
 grouped scalar predictions, applied screens, evaluated predictions and
 computed the sensitivity summaries.
+
+### Trace a selected cohort to calculations
+
+Download **Export cohort study**. These checks need the pinned PBE database
+and Python 3.10+ with SQLite 3.35+ but neither NumPy nor the training CSVs.
+
+```sh
+python -m research.phase_transfer_rows "$db"
+python -m research.replay_phase_transfer SPECTRA-phase-transfer.json --database "$db" --csv cohort.csv
+python -m unittest research.tests.test_phase_transfer_rows
+```
+
+The first command audits every cohort. The second checks the JSON selection
+and runs the same audit before publishing a new CSV. It refuses to overwrite
+existing files. A separate scan reconstructs the training counts, both
+controls, 20 test rosters and all 100 mean failure weights. It checks the
+three predictors' means, Brier scores and log losses, the paired mean gains
+and all 5,504 held-out source rows at 50. Use the original NumPy rebuild
+above for bootstrap limits.
+
+Each CSV row retains its PBE ID, zero-based source shard and ordinal, screen
+decision, energy, gaps, hull, source credit and fitted-model and database
+digests. Sum failure contributions within each composition and then average
+over compositions. To summarize conflicts, predictions or paired Brier
+gain, filter to `anchor=1` first. Otherwise families with more calculations
+would have more influence. Positive gain favors the anchor model.
+
+| Window | Cohort | Weights | Calculations | CSV SHA-256 |
+|---:|---|---|---:|---|
+| 25 | all | Equal rows | 4,435 | `6d74ebb9d7808f9e68644d2a6b9a4ffe6b5d56aec8acd817f997b8e0c7d83e74` |
+| 100 | all | Equal space groups | 6,655 | `e31097f4e8651799215de524ff70b8e9ceb143b69188cbc7c6d006ed199c7c2f` |
+| 100 | new | Exponential, 10 meV/atom | 566 | `89379dd27fc2040f0d729c00f50725f3416bcc43be1523e9d01555a88dccd4f6` |
+
+At 100 all 265 newly eligible families have a conflict. Their mean failure
+weight at scale 10 is only 0.195%. Every alternative in this subgroup
+lies beyond 50, so even its largest possible relative exponential weight
+is below 0.00674. Conflict incidence and mixture weight answer different
+questions. This subgroup has no negative cases for a discrimination test.
