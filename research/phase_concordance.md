@@ -49,3 +49,68 @@ Sources include Alexandria PBE 2025.07.02, Cavignac et al.,
 [38521619](https://ndownloader.figshare.com/files/38521619) and
 [64391379](https://ndownloader.figshare.com/files/64391379).
 SPECTRA linked calculations, checked structures and computed gap contrasts.
+
+## Results for the pinned crosswalk
+
+Open **Phase sensitivity → Gap ordering**. The initial view uses the
+primary comparison. Every row in this table requires a PBE separation of
+at least 0.10 eV. Scores give half credit for ties.
+
+| Geometry | Window (meV/atom) | Compositions | Element sets | optB88-vdW | mBJ |
+|---|---:|---:|---:|---:|---:|
+| Close | All | 251 | 242 | 97.01% | 92.83% |
+| Close | 50 | 122 | 120 | 96.72% | 86.89% |
+| Close | 100 | 186 | 181 | 95.97% | 89.25% |
+| Close | 200 | 222 | 216 | 96.62% | 90.09% |
+| Close or loose | All | 288 | 278 | 96.01% | 91.67% |
+| All | All | 322 | 307 | 93.94% | 89.13% |
+
+Of 4,123 linked compositions, 3,729 have a single link. Only 394 have
+multiple linked space groups before applying geometry or gap requirements.
+The primary comparison contains 243 optB88-vdW agreements, seven reversals
+and one tie. The score interval is 94.74–98.82%. No random orientation draw
+reached the observed score, giving a corrected tail probability of 0.0002.
+This control assumes independent sign symmetry across element sets under
+the null. It does not model errors in the original electronic calculations.
+
+mBJ preserves 233 orders and reverses 18 with no ties. Its score interval
+is 89.49–95.92%. The paired difference is −4.18 percentage points
+(−7.55 to −0.99). Mean absolute errors on the signed change are 0.129 eV
+for optB88-vdW and 0.281 eV for mBJ. Neither comparison determines which
+method is more accurate against measurement.
+
+For example, choose **Cl1K1**. PBE rises by 0.2465 eV from space group
+221 to 225, while optB88-vdW falls by 0.022 eV and mBJ falls by 0.107 eV.
+The space-group 221 endpoint is 77.66 meV/atom above the family minimum,
+so this comparison drops out of the 50 meV/atom window. Compare Alexandria
+agm003157250 and agm003269520 with JARVIS JVASP-8586 and JVASP-1145.
+
+## Reproduction
+
+From the repository root run the following commands. The optional database
+pass checks the pinned digest and all 24,796 Alexandria rows across the
+4,123 represented families. The source crosswalk and geometry labels are
+pinned derivatives. Rebuilding those requires the original inputs listed in
+[the research guide](README.md) and the existing catalog and geometry scripts.
+
+```sh
+python -m research.phase_concordance --database "$db"
+node research/tests/test_phase_concordance.mjs
+python -m unittest research.tests.test_phase_concordance
+python -m research.phase_concordance SPECTRA-gap-order.json
+```
+
+**Export gap comparison** includes every selected pair, the current
+composition, geometry grades, source locations, both energies, family
+minimum, controls and derived statistics. Zero in the window setting
+means unrestricted. The browser selects endpoints in one pass. Python
+independently enumerates all ordered pairs and compares every export field
+with absolute numerical tolerance 1e-11. It checks three source SHA-256
+digests and rejects edited results. A valid change of focus within the
+cohort is allowed. The test uses Node 22.18 or later for native TypeScript
+and covers all 36 settings.
+
+Resampling uses the upper 32 bits of the product of each unsigned generator
+word and the element-set count as a zero-based row index. Each bootstrap
+draw contains as many sets as there are distinct sets. For the randomization
+control a high bit of one retains the observed sign. A zero reverses it.

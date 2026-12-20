@@ -1,4 +1,5 @@
 'use client'
+import { PhaseConcordance } from './PhaseConcordance'
 import { PhaseTransfer, type PhaseTransferData } from './PhaseTransfer'
 import { PhaseWitness } from './PhaseWitness'
 import { PhaseTriage } from './PhaseTriage'
@@ -333,6 +334,7 @@ export function Studio({
                   'Conflict prediction',
                   'Eligible cohorts',
                   'Window transfer',
+                  'Gap ordering',
                 ].map((name) => (
                   <button
                     key={name}
@@ -343,7 +345,9 @@ export function Studio({
                   </button>
                 ))}
               </div>
-              {phaseView === 'Eligible cohorts' ? (
+              {phaseView === 'Gap ordering' ? (
+                <PhaseConcordance fetcher={fetcher} />
+              ) : phaseView === 'Eligible cohorts' ? (
                 <PhaseTransfer data={data.phase_transfer} />
               ) : phaseView === 'Window transfer' ? (
                 <PhaseWitness

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from research.phase_concordance import replay as verify_order
 from research.replay_phase_transfer import replay as verify_transfer
 from research.replay_phase_risk import replay
 from research.replay_phase_triage import replay as verify_ranking
@@ -100,10 +101,34 @@ def exercise(page, url):
     selected = verify_transfer(json.loads(pending.value.path().read_bytes()))
     assert selected["cohort"] == "new" and selected["window"] == 100
     assert selected["method"] == 2 and selected["n"] == 265
+    button("Gap ordering").click()
+    page.get_by_role("heading", name="Gap ordering", exact=True).wait_for()
+    chart = page.get_by_role("img", name="Signed optB88-vdW contrast", exact=False)
+    assert chart.count() == 1
+    for width in (375, 1280):
+        page.set_viewport_size({"width": width, "height": 820})
+        page.wait_for_function("document.documentElement.scrollWidth<=window.innerWidth")
+        page.get_by_label("Linked composition").select_option("Cl1K1")
+        page.get_by_text("JVASP-8586", exact=True).wait_for()
+        page.get_by_text("-0.0220", exact=True).wait_for()
+        page.get_by_label("Geometry agreement").select_option("all")
+        page.get_by_label("Minimum PBE separation").select_option("0.5")
+        page.get_by_label("Formation window").select_option("50")
+        page.get_by_label("Linked composition").select_option("F2Hg1")
+        page.get_by_text("JVASP-1591", exact=True).wait_for()
+        with page.expect_download() as pending:
+            button("Export gap comparison").click()
+        order = json.loads(pending.value.path().read_bytes())
+        assert order["selected"] == "F2Hg1" and verify_order(order)["n"] == 53
+        button("Restore primary settings").click()
+        page.get_by_text("97.01%", exact=True).wait_for()
+    with page.expect_download() as pending:
+        button("Export gap comparison").click()
+    assert verify_order(json.loads(pending.value.path().read_bytes()))["opt"]["same"] == 243
     button("Population study").click()
     button("Export phase study").wait_for()
     assert not errors, errors
-    print("Verified phase screen, mobile layout, transitions and six downloads")
+    print("Verified phase screen, mobile layout, transitions and nine downloads")
 
 
 if __name__ == "__main__":

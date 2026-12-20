@@ -99,3 +99,10 @@ Use [Eligible cohorts](phase_transfer.md) for eight windows from 5 through
 keeps the original test roster for a separate comparison of narrower
 windows. Both views include mixture sensitivity, uncertainty and replayable
 downloads. Neither changes the fitted model.
+
+### Compare gap changes across computational sources
+
+[Gap ordering](phase_concordance.md) compares PBE gap changes with two
+JARVIS calculations on linked structures. Filter by geometry, separation
+and formation window, inspect reversals and replay the full paired export.
+The comparison concerns fundamental gaps only.
