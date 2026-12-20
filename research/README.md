@@ -157,6 +157,10 @@ Use the same directory with the next stage name. Reproduction writes generated r
 
 ### Check existing study checkpoints
 
+The [study ZIP](https://github.com/alovladi007/SPECTRA-Lab/raw/0aec15255eff8c3125b8c4ce77a7affc2a19aa0e/artifacts/studies/SPECTRA-Study-Checkpoints.zip) contains 336 original checkpoint files, two control reports and 27 earlier trials in a separate directory. It is an optional supplement to the main restore. See the [file guide and extraction instructions](https://github.com/alovladi007/SPECTRA-Lab/blob/0aec15255eff8c3125b8c4ce77a7affc2a19aa0e/artifacts/studies/README.md).
+
+Run `python -m research.tests.check_study_archive` to verify the ZIP without installing it. The command uses the local archive first, otherwise it reads about 2.58 MB from the pinned Git revision. Add `--offline` to prohibit downloads. Use `--source PATH` to select another archive checkout. It checks the outer digest and all 366 internal checksums, compares the symmetry fit and both control rankings with the source files, then verifies the three studies below in a temporary directory. It does not train models or rerun the optical simulations.
+
 Run any subset of these checks from the repository root. They use the Python standard library and leave both the atlas and the cache unchanged.
 
 ```bash
