@@ -510,6 +510,22 @@ The verifier reads the embedded grayscale bitmaps, checks each original byte dig
 
 The replay covers the four bundled Bath exposures, both contrast directions and both calibration settings. Local image exports omit the raw pixels, so the verifier rejects them. The reference widths come from the archived dose table in the atlas. The comparison checks numerical reproducibility on the same pixels. It cannot independently establish calibration accuracy, material properties or the physical cause of an observed pattern.
 
+#### Full threshold and polarity study
+
+The [40-row grid](sem_grid.csv) covers all 4,960 combinations of the four images, two contrast directions, 31 integer percentage thresholds (35–65%), four pooling lengths and five trims. It is a separate reproducibility experiment. The Studio’s original 48-row sweep and source release remain unchanged. Run from the repository root with Node.js 22.18+ and NumPy.
+
+```bash
+set -e
+out=$(mktemp -d)
+node research/sem_grid.mjs > "$out/settings.ndjson"
+python -m research.check_sem_grid "$out/settings.ndjson"
+python -m unittest research.tests.test_sem_grid
+```
+
+The first command calls the native Studio code on the source images. The second independently recalculates each value from the bitmaps and compares the regenerated summary with the CSV. Add `--output "$out/summary.csv"` to write a fresh summary. Each row aggregates 31 thresholds × 4 pool lengths. A positive value means the withheld-line error was lower after applying a curvature prediction trained on other lines. Gained and lost counts compare against zero trim for the same image, contrast direction, threshold and pooling length. Median change is a paired difference in percentage points. Width ranges use either the printed scale or a nominal 400 nm pitch. Trimming and pooling only affect tracking, so the ranges repeat across crops.
+
+On the vertical 50 mJ/cm² frame, 0 of 124 full-field bright-line settings improve. Trimming 40 pixels from both ends gives 124 of 124. On the horizontal 70 mJ/cm² frame, trimming 128 pixels leaves 39 of 124 bright-line and 14 of 124 dark-space settings with improvement. Bright lines and dark spaces can differ in count because incomplete features are excluded. All 4,960 cases have complete tracking. The grid measures sensitivity to analysis choices. Each image still represents just one exposure.
+
 ### Measured diffraction
 
 The streaming importer verifies archive MD5 and SHA-256 before publication. It requires explicit non-simulated status, one labeled phase, a fully occupied supported basis, 1.539–1.543 Å primary wavelength, increasing samples spaced by at most 0.101° and a usable window of at least 30° within 5–90°. It linearly resamples only inside measured support and deduplicates by the window and 16-bit normalized intensities. Counts for all exclusions are in `measured.json`. Most rejected records lack exactly one labeled phase. This is a narrow metadata-defined subset.
