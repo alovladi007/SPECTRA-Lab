@@ -256,6 +256,25 @@ Three independently initialized networks use stoichiometry-weighted and presence
 
 The first eight hex digits of SHA-256 of the sorted, hyphen-delimited chemical system modulo ten assign fold 0 to test, 1 to validation and 2 through 9 to training. This keeps all stoichiometries and polymorphs of an element set together. Elements and related chemistries still cross folds. Seeds 17, 37 and 73 run five epochs. Weights ship as NumPy arrays and as browser JSON. The TypeScript inference implementation is compared to Python outputs on reference cases.
 
+#### Recover the composition inputs and replay both ensembles
+
+In the research environment with Node.js 22.18 or later, run the following from the repository root. The replay uses the restored read-only database and a temporary directory. Allow 400 MB of temporary disk space.
+
+```bash
+python -m research.tests.check_crystal_replay data-local/pbe/alexandria.sqlite
+```
+
+The checker reconstructs the 28-column training array in import order and verifies its SHA-256 against the symmetry study. It sends only reduced formulas and space groups to the Studio predictors. It separately evaluates all six archived NumPy checkpoints in PyTorch, using a constant group for the composition-only model. The comparison covers every test row. Task order is gap, hull, then both. Score differences or changes in the published aggregate metrics above 0.00001 fail the check. The diagnostic also counts changes at a score threshold of 0.5.
+
+Studio declines to predict for elements or space groups missing from training. The checker requires exactly those abstentions. Two of the 582,319 test rows use space group 222, absent from the training fold. The composition-only control uses no measured space group. The original PyTorch metrics include all test rows, including both of these cases.
+
+To retain the input for later work, use a directory with the restored database and no import CSVs. The first command below writes `training.npy` without fitting or replacing model weights. A partial set of import CSVs is an error. A complete set takes precedence over the database.
+
+```bash
+python -m research.composition data-local/pbe --prepare-only
+python -m research.tests.check_crystal_replay data-local/pbe --prepared
+```
+
 ### Same formula, different space groups
 
 Under **Models → Compare space groups**, supply alternative space-group numbers for a single composition. “Held-out cases” provides the 2,996 test formulas with different pass fractions. A group passes with the observed fraction of its indexed records meeting both thresholds. This representation omits coordinates. It cannot resolve different structures assigned to the same formula and group.

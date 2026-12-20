@@ -7,11 +7,23 @@ import sqlite3
 import hashlib
 from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
 from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
+
+
+def restore_array(dbfile, root):
+    """Publish the original input array only after checking the archived fingerprint."""
+    expected = json.loads((ATLAS / "symmetry.json").read_bytes())["identity"]["input"]
+    with TemporaryDirectory(dir=root) as directory:
+        scratch = Path(directory)
+        make(dbfile, scratch)
+        if (scratch / "input.sha256").read_text().strip() != expected:
+            raise ValueError("Reconstructed training array differs from the release")
+        (scratch / "training.npy").replace(root / "training.npy")
 
 
 def make(dbfile, root):

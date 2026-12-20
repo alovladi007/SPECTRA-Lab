@@ -42,6 +42,17 @@ def partition(system):
 
 def make_arrays(root):
     files = json.loads(MANIFEST.read_text())
+    database = root / "alexandria.sqlite"
+    # Mixing sources can hide damaged or interrupted CSV imports. Use the
+    # existing symmetry loader only for a database-only installation.
+    if not any((root / f"{i:05}.csv").exists() for i in range(len(files))):
+        if not database.is_file():
+            raise FileNotFoundError(
+                f"Expected the projected CSV files or alexandria.sqlite in {root}"
+            )
+        from research.blind import restore_array
+
+        return restore_array(database, root)
     n = sum(m["rows"] for m in files)
     # Z, stoichiometry, space group, split, and two target flags.
     data = np.zeros((n, 2 * WIDTH + 4), dtype=np.int16)
@@ -173,9 +184,14 @@ def train(root, seeds, epochs, *, blind=False, output=ATLAS):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("root", type=Path)
-    p.add_argument("--cached", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--cached", action="store_true")
+    mode.add_argument(
+        "--prepare-only", action="store_true", help="Build training.npy without fitting"
+    )
     p.add_argument("--epochs", type=int, default=5)
     args = p.parse_args()
     if not args.cached:
         make_arrays(args.root)
-    train(args.root, [17, 37, 73], args.epochs)
+    if not args.prepare_only:
+        train(args.root, [17, 37, 73], args.epochs)
