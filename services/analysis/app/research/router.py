@@ -29,6 +29,7 @@ router = APIRouter(
 
 Dataset = Literal[
     "phase_risk",
+    "phase_triage",
     "optics",
     "family_study",
     "families",

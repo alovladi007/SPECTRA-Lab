@@ -55,6 +55,10 @@ python -m research.tests.check_adapter_shapes --offline
 PYTHONPATH=.:services/analysis python -m research.tests.check_index_rebuild data-local/pbe/alexandria.sqlite
 ```
 
+## Phase sensitivity and conflict prediction
+
+Open **Phase sensitivity** to compare near-minimum PBE calculations across all 3,258,894 reduced compositions, inspect transitions as the energy window changes and export traceable evidence. **Conflict prediction** evaluates a fixed model on 1,957 held-out compositions with a passing minimum and nearby alternatives. The [study guide](phase_risk.md) includes the cohort definitions, SQL export, training method, test results and independent replay commands.
+
 ## Try the research tools
 
 1. In **Crystal screen**, start with the close geometry filter. Select a match, inspect all three gap calculations and compare the two source hull fields with the reconstruction. Export the page with the screening bounds.

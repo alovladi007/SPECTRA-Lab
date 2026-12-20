@@ -1,12 +1,12 @@
 """Verify every exported phase-study field. Optionally expand the selected outcome using SQLite."""
 
 import argparse
-from contextlib import closing
 import csv
-from decimal import Decimal
 import json
-from pathlib import Path
 import sqlite3
+from contextlib import closing
+from decimal import Decimal
+from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from research.alexandria import digest

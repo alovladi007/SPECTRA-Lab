@@ -45,3 +45,49 @@ python -m research.replay_phase_risk SPECTRA-phase-risk.json --database "$db" --
 The CSV uses one row per calculation. The last three fields are the pass indicator, number of rows inside the composition window and number passing. Shards and positions start at zero. The selected example does not limit CSV coverage. The default mixed selection gives 50,394 rows for 14,874 compositions. SHA-256 is `b52fa6730cfe9b270ffe1e2991c40bed8cf09935fe1a831d50dc4e468936c3e4`.
 
 Source credit goes to the Alexandria Materials Database, PBE 2025.07.02, Cavignac et al., [doi:10.1088/2515-7639/ae6620](https://doi.org/10.1088/2515-7639/ae6620), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). SPECTRA reduced compositions, grouped calculations, computed screen outcomes and selected examples.
+
+## Can an initial pass flag a likely disagreement?
+
+Open **Conflict prediction**. This view uses the default near-direct rule with a fixed 50 meV/atom formation window. Changing the population controls does not retrain this model.
+
+Begin with 24,865 multi-row compositions having at least one pass. Exclude 5,654 whose lowest-energy calculation failed and two tied minima. This leaves 19,209 unique passing minima with at least one nearby calculation. The outcome is whether any such alternative fails. The fitted model cannot estimate whether alternatives exist. It estimates disagreement conditional on the archived alternatives being present.
+
+The reduced composition, minimum-energy row and its crystal system supply all predictors. The alternative's ID, energy and outcome, row count and number of passes are reserved for explanation and scoring. Gap features are in eV, hull and formation in eV/atom. Cubic is the reference category. The witness shown in the table is the lowest-energy failure, or the next observation if all pass. Equal energies are ordered by source ID.
+
+| Partition | Element sets | Compositions | Conflicts |
+|---|---:|---:|---:|
+| Fit | 11,978 | 15,354 | 7,387 |
+| Validation | 1,459 | 1,898 | 889 |
+| Test | 1,525 | 1,957 | 944 |
+
+Hash the sorted hyphen-separated element set with SHA-256. The first 32 bits as an unsigned big-endian integer modulo ten assign test to 0, validation to 1 and training to the rest. Related chemistries can still cross splits. Train-only means and standard deviations standardize 14 predictors. Logistic regression minimizes summed log loss with an L2 penalty excluding the intercept. Validation Brier score selects 0.1 among 0.1, 1, 10 and 100. The first two validation scores differ by less than 0.000001.
+
+| Held-out method | Brier | Log loss |
+|---|---:|---:|
+| Training prevalence | 0.2497 | 0.6925 |
+| Space-group frequency with 20 training-prevalence pseudo-observations | 0.2371 | 0.6667 |
+| Logistic regression | 0.2215 | 0.6328 |
+
+The Brier improvement over the space-group method was 0.0156. Its paired 95% percentile interval across 2,000 bootstrap samples of test element sets was 0.0082–0.0231. Resampling holds training and model selection fixed. It does not cover uncertainty in the underlying calculations.
+
+At 196 reviews the model selected 159 conflicts (81.1% precision, 16.8% recall) compared with 140 using space-group frequency and 94.5 in expectation from uniform random selection. Only 22 compositions were shared by the two ranked lists. Any ordering of ties at the space-group boundary would select 136–142 conflicts. This retrospective comparison has no experimental labels. Changing the budget after seeing test outcomes is exploratory.
+
+### Rebuild the model and inspect a study export
+
+With the default population settings, export both **Mixed outcomes** and **All pass (2+)** under separate names. The second expansion yields 24,304 rows across 9,991 compositions. The trainer requires the exact SHA-256 digest of each expansion. Preserve the linked JSON files for credit and settings.
+
+```bash
+python -m research.replay_phase_risk mixed.json --database "$db" --csv mixed.csv
+python -m research.replay_phase_risk agree.json --database "$db" --csv agree.csv
+OPENBLAS_NUM_THREADS=1 python -m research.phase_triage agree.csv mixed.csv --output /tmp/triage.json
+node research/tests/test_phase_model.mjs
+python -m research.replay_phase_triage SPECTRA-conflict-review.json
+```
+
+The browser test recomputes all 1,957 test probabilities with a tolerance of 1e-11, checks membership, witness outcomes, calibration groups, Brier scores and review budgets. The offline replay separately verifies the exported lists, overlaps, selected rank and log-odds terms. The study transfers neither an instrument command nor any user data.
+
+```bash
+python -m research.preview studio.html --esbuild apps/web/node_modules/.bin/esbuild
+python -m research.tests.check_preview studio.html
+python -m research.tests.check_phase_browser /path/to/chromium studio.html
+```

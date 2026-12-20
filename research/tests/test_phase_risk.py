@@ -1,10 +1,10 @@
 """Small exact counterexamples for the full-index decision audit."""
 
-from contextlib import closing
 import sqlite3
 import unittest
+from contextlib import closing
 
-from research.phase_risk import build, trajectory, decision, SCREENS, WINDOWS
+from research.phase_risk import SCREENS, WINDOWS, build, decision, trajectory
 
 
 def row(i, energy=0, gap=1, direct=1, hull=0, sg=1, key="Ga1N1"):
@@ -66,7 +66,7 @@ class PhaseRisk(unittest.TestCase):
         for groups in result["cells"]:
             for group in groups:
                 self.assertEqual(len(group), len(WINDOWS))
-                for a, b in zip(group, group[1:]):
+                for a, b in zip(group, group[1:], strict=False):
                     for i in range(5):
                         self.assertEqual(sum(b["transitions"][i * 5 : i * 5 + 5]), a["counts"][i])
                         self.assertEqual(sum(b["transitions"][i::5]), b["counts"][i])

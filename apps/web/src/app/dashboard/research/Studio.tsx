@@ -1,4 +1,6 @@
 'use client'
+import { PhaseTriage } from './PhaseTriage'
+import type { Triage } from './phaseModel'
 import { PhaseRisk } from './PhaseRisk'
 import type { RiskAtlas } from './phaseRiskModel'
 import type { Reports } from './Reported'
@@ -64,6 +66,7 @@ import './studio.css'
 
 type Dataset = {
   phase_risk: RiskAtlas
+  phase_triage: Triage
   sky: Sky
   sky_transfer: LayoutTest
   sky_guard: Guard
@@ -186,16 +189,27 @@ const tabs = [
   },
   { label: 'SEM metrology', icon: Microscope, need: ['sem', 'sem_audit'] },
   { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer', 'sky_guard'] },
-  { label: 'Phase sensitivity', icon: GitCompare, need: ['phase_risk'] },
+  {
+    label: 'Phase sensitivity',
+    icon: GitCompare,
+    need: ['phase_risk', 'phase_triage'],
+  },
 ] as const
 export function Studio({
   fetcher,
   offline = false,
+  initialArea,
 }: {
   fetcher: Load
   offline?: boolean
+  initialArea?: (typeof tabs)[number]['label']
 }) {
-  const [tab, setTab] = useState(0),
+  const [tab, setTab] = useState(() =>
+      Math.max(
+        0,
+        tabs.findIndex((area) => area.label === initialArea),
+      ),
+    ),
     [full, setFull] = useState(false)
   const [mountError, setMountError] = useState(false)
   const [cache, update] = useState<Partial<Dataset>>({}),
@@ -232,6 +246,7 @@ export function Studio({
       })
     return () => controller.abort()
   }, [tab, attempt, fetcher])
+  const [prediction, predict] = useState(false)
   const ready = tabs[tab].need.every((k) => cache[k])
   const data = cache as Dataset
   return (
@@ -302,7 +317,29 @@ export function Studio({
               }}
             />
           )}
-          {tab === 15 && <PhaseRisk data={data.phase_risk} />}
+          {tab === 15 && (
+            <>
+              <div className="sp-segment" role="group" aria-label="Phase study">
+                <button
+                  aria-pressed={!prediction}
+                  onClick={() => predict(false)}
+                >
+                  Population study
+                </button>
+                <button aria-pressed={prediction} onClick={() => predict(true)}>
+                  Conflict prediction
+                </button>
+              </div>
+              {prediction ? (
+                <PhaseTriage
+                  data={data.phase_triage}
+                  credit={data.phase_risk.credit}
+                />
+              ) : (
+                <PhaseRisk data={data.phase_risk} />
+              )}
+            </>
+          )}
           {tab === 14 && (
             <SkyBench
               study={data.sky_transfer}

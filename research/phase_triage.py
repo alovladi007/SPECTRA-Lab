@@ -1,14 +1,14 @@
 """Fit and evaluate a conditional conflict model from two verified SQL expansions."""
 
 import argparse
-from collections import Counter
 import csv
 import hashlib
-from itertools import groupby
 import json
 import math
-from pathlib import Path
 import re
+from collections import Counter
+from itertools import groupby
+from pathlib import Path
 
 import numpy as np
 

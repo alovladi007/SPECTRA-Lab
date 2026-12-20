@@ -76,6 +76,7 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohor
                         "/sky130/0",
                         "/atlas/portable",
                         "/atlas/phase_risk",
+                        "/atlas/phase_triage",
                         "/atlas/families",
                         "/record/agm003195681/family",
                     ):
@@ -99,6 +100,7 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohor
                     compare_screens(client, root, database, verify_source)
                 for key in (
                     "phase_risk",
+                    "phase_triage",
                     "family_study",
                     "overlay_study",
                     "secom_feedback",

@@ -1,11 +1,11 @@
 """Independent SQL checks, including missing energy and direct-gap values."""
 
-from contextlib import closing
 import sqlite3
 import unittest
+from contextlib import closing
 
+from research.phase_risk import SCREENS, WINDOWS, build
 from research.replay_phase_risk import QUERY
-from research.phase_risk import build, WINDOWS, SCREENS
 
 
 class PhaseSQL(unittest.TestCase):

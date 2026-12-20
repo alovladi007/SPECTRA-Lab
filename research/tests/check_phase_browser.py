@@ -1,12 +1,13 @@
 """Exercise the bundled UI and replay its downloads at desktop and phone widths."""
 
+import json
 from argparse import ArgumentParser
 from pathlib import Path
-import json
 
 from playwright.sync_api import sync_playwright
 
 from research.replay_phase_risk import replay
+from research.replay_phase_triage import replay as verify_ranking
 
 
 def exercise(page, url):
@@ -14,7 +15,10 @@ def exercise(page, url):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(url)
-    button = lambda label: page.get_by_role("button", name=label, exact=True)
+
+    def button(label):
+        return page.get_by_role("button", name=label, exact=True)
+
     button("Phase sensitivity").click()
     page.get_by_role("heading", name="Phase sensitivity", exact=True).wait_for()
 
@@ -43,8 +47,24 @@ def exercise(page, url):
     changed = download()
     assert changed["window"] == 100 and changed["settings"]["kind"] == "agree"
     assert all(r["result"] == "Pass" for r in changed["example"] if r["inside"])
+    button("Conflict prediction").click()
+    page.get_by_role("heading", name="Conflict prediction", exact=True).wait_for()
+    page.wait_for_function("document.documentElement.scrollWidth<=window.innerWidth")
+    page.get_by_label("Compositions to review").press("Home")
+    with page.expect_download() as pending:
+        button("Export conflict review").click()
+    packet = json.loads(pending.value.path().read_bytes())
+    assert verify_ranking(packet)["capacity"] == 1
+    assert packet["result"]["capacity"] == 1 and packet["rank"] == 1
+    assert abs(packet["selected"]["score"] - packet["calculation"]["score"]) < 1e-10
+    page.get_by_label("Compositions to review").press("End")
+    page.get_by_label("Rank in model selection").press("End")
+    page.locator(".sp-work summary").click()
+    page.get_by_role("region", name="Log odds contributions", exact=True).wait_for()
+    button("Population study").click()
+    button("Export phase study").wait_for()
     assert not errors, errors
-    print("Verified phase screen, mobile layout, transitions and three downloads")
+    print("Verified phase screen, mobile layout, transitions and four downloads")
 
 
 if __name__ == "__main__":

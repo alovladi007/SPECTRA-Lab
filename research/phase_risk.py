@@ -1,16 +1,16 @@
 """Audit sensitivity of semiconductor screens to nearby same-composition calculations."""
 
 import argparse
+import json
+import sqlite3
 from bisect import bisect_left
 from collections import Counter
 from contextlib import closing
 from itertools import groupby
-import json
 from math import isfinite
 from pathlib import Path
-import sqlite3
 
-from research.alexandria import digest, MANIFEST
+from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
 
 DATABASE = "9f5162b5b425baccf3685c5f4b9fe907509a5bd7df60ab3d89cccf289bc55f2c"

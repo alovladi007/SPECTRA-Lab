@@ -140,6 +140,8 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
         "/status",
         "/screen",
         "/atlas/family_study",
+        "/atlas/phase_risk",
+        "/atlas/phase_triage",
         "/atlas/secom_feedback",
         "/atlas/overlay_study",
         "/atlas/screening",
@@ -147,7 +149,7 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
     }
     assert {root + path for path in expected} <= requests
     assert any(path.endswith("/family") for path in requests)
-    print(f"Mounted browser verified five studies via {len(requests)} API paths")
+    print(f"Mounted browser verified six studies via {len(requests)} API paths")
 
 
 def browse(origin, executable, token, errors):
@@ -180,6 +182,10 @@ def browse(origin, executable, token, errors):
                 f"if (location.origin === {json.dumps(origin)}) "
                 f"localStorage.setItem('auth_tokens', {storage})"
             )
+            from research.tests.check_phase_browser import exercise as check_phase
+
+            check_phase(page, origin + "/dashboard/research")
+            page.set_viewport_size({"width": 1280, "height": 820})
             page.goto(origin + "/dashboard/research", wait_until="domcontentloaded")
             studio = page.locator(".sp-studio")
 
