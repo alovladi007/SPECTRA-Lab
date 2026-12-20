@@ -4,6 +4,7 @@ import { Export, fmt, pct, save, Stat } from './common'
 import {
   alternatives,
   comparePhases,
+  compareCohorts,
   fromIndex,
   population,
   spreadExamples,
@@ -344,6 +345,17 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
     [threshold, setThreshold] = useState(0.5)
   const [focus, pick] = useState('')
   const [sameGroup, restrictGroup] = useState(false)
+  const [positiveOnly, requirePositive] = useState(false)
+  const cohorts = compareCohorts(
+    study,
+    energy,
+    threshold,
+    bin,
+    positiveOnly,
+    sameGroup,
+  )
+  const percent = (value: number | null) =>
+    value === null ? '—' : pct(value, 2)
   const { catalog } = props
   const ranked = useMemo(
     () => spreadExamples(catalog, energy, threshold, bin, sameGroup),
@@ -365,6 +377,10 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
           credit,
           description: note,
           energy,
+          cohortComparison: {
+            rule: 'Unlinked = full minus linked. Standardized rates use pooled eligible composition weights only in element-count bins represented on both sides. Difference is linked minus unlinked, as a fraction.',
+            ...cohorts,
+          },
           examples: ranked,
           exampleScope: sameGroup ? 'within-space-group' : 'all-space-groups',
           exampleRule: sameGroup
@@ -506,7 +522,21 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
           </tbody>
         </table>
       </StudyTable>
-      <h3>Linked examples by gap spread</h3>
+      <h3>Linked versus unlinked compositions</h3>
+      <p>
+        The full index includes the linked subset. Here each composition belongs
+        to one side only. Compare the share meeting the {threshold} eV threshold
+        at {energy} meV/atom after giving both sides the same mix of element
+        counts.
+      </p>
+      <label>
+        <input
+          type="checkbox"
+          checked={positiveOnly}
+          onChange={(e) => requirePositive(e.target.checked)}
+        />
+        Require at least one gap ≥ 0.1 eV in both cohorts
+      </label>
       <label>
         <input
           type="checkbox"
@@ -515,6 +545,60 @@ export function FamilyPopulation(props: Settings & { catalog: FamilyCatalog }) {
         />
         Compare gaps within the same space group
       </label>
+      <StudyTable name="Disjoint composition cohorts">
+        <table>
+          <thead>
+            <tr>
+              <th>Elements</th>
+              <th>Linked</th>
+              <th>Unlinked</th>
+              <th>Pooled weight</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cohorts.strata.map((g) => (
+              <tr key={g.elements}>
+                <td>{g.elements}</td>
+                {[g.linked, g.unlinked].map((v, j) => (
+                  <td key={j}>
+                    {fmt(v.changed)} / {fmt(v.n)} · {percent(v.rate)}
+                  </td>
+                ))}
+                <td>{g.pooled ? percent(g.weight) : 'Excluded'}</td>
+              </tr>
+            ))}
+            <tr>
+              <th>Observed share</th>
+              <td>{percent(cohorts.linked.rate)}</td>
+              <td>{percent(cohorts.unlinked.rate)}</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <th>Standardized share</th>
+              <td>{percent(cohorts.linked.standardized)}</td>
+              <td>{percent(cohorts.unlinked.standardized)}</td>
+              <td>{fmt(cohorts.support)} eligible</td>
+            </tr>
+          </tbody>
+        </table>
+      </StudyTable>
+      <p>
+        {cohorts.difference === null
+          ? 'No element-count group has eligible compositions on both sides.'
+          : 'Standardized difference (linked minus unlinked) is ' +
+            (cohorts.difference * 100).toFixed(2) +
+            ' percentage points.'}{' '}
+        Groups missing from either side are excluded from standardization,
+        removing {fmt(cohorts.linked.excluded)} linked and{' '}
+        {fmt(cohorts.unlinked.excluded)} unlinked compositions.
+      </p>
+      <p className="sp-note">
+        Weights use the combined eligible counts in the selected element groups.
+        This accounts for element count only. Linkage also depends on gap and
+        structure criteria. The positive-gap filter changes denominators only
+        because all available spread thresholds are at least 0.1 eV.
+      </p>
+      <h3>Linked examples by gap spread</h3>
       {sameGroup && (
         <p>
           Each composition contributes its largest spread within one space

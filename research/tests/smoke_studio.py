@@ -385,9 +385,20 @@ def exercise(browser, url, user=None, tokens=None):
     different = json.loads(download("Export composition study"))
     assert different["selectedComposition"] == coverage["examples"][1]["key"]
     assert different["selectedRecords"] != coverage["selectedRecords"]
+    cohorts = coverage["cohortComparison"]
+    assert cohorts["denominator"] == "compared"
+    combined = cohorts["linked"]["n"] + cohorts["unlinked"]["n"]
+    assert combined == next(r["compared"] for r in coverage["all"]["series"] if r["window"] == 100)
+    positive = studio.get_by_role("checkbox", name="Require at least one gap")
+    positive.check()
+    restricted = json.loads(download("Export composition study"))["cohortComparison"]
+    assert restricted["denominator"] == "positive"
+    assert restricted["linked"]["n"] == series["positive"]
+    positive.uncheck()
     same = studio.get_by_role("checkbox", name="Compare gaps within the same space group")
     same.check()
     grouped = json.loads(download("Export composition study"))
+    assert grouped["cohortComparison"]["outcome"] == "withinGroup"
     assert grouped["exampleScope"] == "within-space-group"
     assert len(grouped["examples"]) == series["sameGroup"]
     chosen = next(v for v in grouped["examples"] if v["key"] == grouped["selectedComposition"])

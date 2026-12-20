@@ -227,3 +227,91 @@ export function spreadExamples(
   }
   return result.sort((a, b) => b.spread - a.spread)
 }
+
+// The linked set is part of the full release. Subtract it before comparing
+// rates, then weight both cohorts by the same pooled composition counts.
+export function compareCohorts(
+  study: FamilyStudy,
+  energy: number,
+  spread: number,
+  bin: number,
+  positiveOnly: boolean,
+  sameGroup: boolean,
+) {
+  const i = study.windows.indexOf(energy),
+    j = study.spreads.indexOf(spread)
+  if (
+    i < 0 ||
+    j < 0 ||
+    !Number.isInteger(bin) ||
+    bin < -1 ||
+    bin >= study.bins.length
+  )
+    throw Error('Invalid cohort comparison settings')
+  const denominator = positiveOnly ? 'positive' : 'compared'
+  const outcome = sameGroup ? 'withinGroup' : 'spread'
+  const counts = (n: number, changed: number) => {
+    if (
+      !Number.isSafeInteger(n) ||
+      !Number.isSafeInteger(changed) ||
+      changed < 0 ||
+      changed > n
+    )
+      throw Error('Inconsistent disjoint composition counts')
+    return { n, changed, rate: n ? changed / n : null }
+  }
+  const groups = study.bins.flatMap((elements, k) => {
+    if (bin !== -1 && k !== bin) return []
+    const full = study.all[k].windows[i],
+      subset = study.linked[k].windows[i]
+    const linked = counts(subset[denominator], subset[outcome][j])
+    const unlinked = counts(
+      full[denominator] - linked.n,
+      full[outcome][j] - linked.changed,
+    )
+    return [
+      {
+        elements,
+        linked,
+        unlinked,
+        pooled: linked.n && unlinked.n ? linked.n + unlinked.n : 0,
+      },
+    ]
+  })
+  const support = groups.reduce((sum, g) => sum + g.pooled, 0)
+  const strata = groups.map((g) => ({
+    ...g,
+    weight: support ? g.pooled / support : null,
+  }))
+  function summarize(key: 'linked' | 'unlinked') {
+    const raw = counts(
+      groups.reduce((s, g) => s + g[key].n, 0),
+      groups.reduce((s, g) => s + g[key].changed, 0),
+    )
+    const included = groups.filter((g) => g.pooled > 0)
+    const standardized = support
+      ? included.reduce((s, g) => s + g.pooled * g[key].rate!, 0) / support
+      : null
+    return {
+      ...raw,
+      standardized,
+      excluded: raw.n - included.reduce((s, g) => s + g[key].n, 0),
+    }
+  }
+  const linked = summarize('linked'),
+    unlinked = summarize('unlinked')
+  return {
+    energy,
+    spread,
+    denominator,
+    outcome,
+    strata,
+    support,
+    linked,
+    unlinked,
+    difference:
+      linked.standardized === null || unlinked.standardized === null
+        ? null
+        : linked.standardized - unlinked.standardized,
+  }
+}
