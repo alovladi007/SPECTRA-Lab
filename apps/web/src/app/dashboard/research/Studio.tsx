@@ -1,4 +1,5 @@
 'use client'
+import { PhaseTransfer, type PhaseTransferData } from './PhaseTransfer'
 import { PhaseWitness } from './PhaseWitness'
 import { PhaseTriage } from './PhaseTriage'
 import type { Triage } from './phaseModel'
@@ -66,6 +67,7 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  phase_transfer: PhaseTransferData
   phase_risk: RiskAtlas
   phase_triage: Triage
   sky: Sky
@@ -193,7 +195,7 @@ const tabs = [
   {
     label: 'Phase sensitivity',
     icon: GitCompare,
-    need: ['phase_risk', 'phase_triage'],
+    need: ['phase_risk', 'phase_triage', 'phase_transfer'],
   },
 ] as const
 export function Studio({
@@ -329,6 +331,7 @@ export function Studio({
                 {[
                   'Population study',
                   'Conflict prediction',
+                  'Eligible cohorts',
                   'Window transfer',
                 ].map((name) => (
                   <button
@@ -340,7 +343,9 @@ export function Studio({
                   </button>
                 ))}
               </div>
-              {phaseView === 'Window transfer' ? (
+              {phaseView === 'Eligible cohorts' ? (
+                <PhaseTransfer data={data.phase_transfer} />
+              ) : phaseView === 'Window transfer' ? (
                 <PhaseWitness
                   data={data.phase_triage}
                   credit={data.phase_risk.credit}

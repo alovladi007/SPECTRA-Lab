@@ -7,6 +7,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from research.replay_phase_transfer import replay as verify_transfer
 from research.replay_phase_risk import replay
 from research.replay_phase_triage import replay as verify_ranking
 
@@ -81,10 +82,28 @@ def exercise(page, url):
         check=True,
         cwd=Path(__file__).resolve().parents[2],
     )
+    button("Eligible cohorts").click()
+    for width in (1280, 375):
+        page.set_viewport_size({"width": width, "height": 820})
+        page.wait_for_function("document.documentElement.scrollWidth<=window.innerWidth")
+        page.get_by_label("Test cohort").select_option("all")
+        page.get_by_label("Cohort window").select_option("25")
+        page.get_by_text("706 of 1,683", exact=True).wait_for()
+        page.get_by_label("Test cohort").select_option("common")
+        page.get_by_label("Cohort window").select_option("5")
+        page.get_by_text("263 of 905", exact=True).wait_for()
+        page.get_by_label("Test cohort").select_option("new")
+        assert page.get_by_label("Cohort window").input_value() == "100"
+        page.get_by_label("Calculation weights").select_option("2")
+    with page.expect_download() as pending:
+        button("Export cohort study").click()
+    selected = verify_transfer(json.loads(pending.value.path().read_bytes()))
+    assert selected["cohort"] == "new" and selected["window"] == 100
+    assert selected["method"] == 2 and selected["n"] == 265
     button("Population study").click()
     button("Export phase study").wait_for()
     assert not errors, errors
-    print("Verified phase screen, mobile layout, transitions and five downloads")
+    print("Verified phase screen, mobile layout, transitions and six downloads")
 
 
 if __name__ == "__main__":

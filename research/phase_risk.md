@@ -91,3 +91,11 @@ python -m research.preview studio.html --esbuild apps/web/node_modules/.bin/esbu
 python -m research.tests.check_preview studio.html
 python -m research.tests.check_phase_browser /path/to/chromium studio.html
 ```
+
+### Test other formation windows
+
+Use [Eligible cohorts](phase_transfer.md) for eight windows from 5 through
+200 meV/atom, with an alternative required at each window. [Window transfer](phase_witness.md)
+keeps the original test roster for a separate comparison of narrower
+windows. Both views include mixture sensitivity, uncertainty and replayable
+downloads. Neither changes the fitted model.

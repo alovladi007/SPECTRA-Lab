@@ -142,6 +142,7 @@ def exercise(router, token, work, executable, esbuild, proxy=False):
         "/atlas/family_study",
         "/atlas/phase_risk",
         "/atlas/phase_triage",
+        "/atlas/phase_transfer",
         "/atlas/secom_feedback",
         "/atlas/overlay_study",
         "/atlas/screening",
