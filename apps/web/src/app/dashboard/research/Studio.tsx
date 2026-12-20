@@ -10,6 +10,7 @@ import { Powder, PowderCheck } from './Powder'
 import type { Measurements } from './Measured'
 import type { PowderData } from './powderModel'
 import React, { useEffect, useState } from 'react'
+import { loadTab, type Load } from './loadTab'
 import {
   Radio,
   Microscope,
@@ -108,7 +109,6 @@ type Dataset = {
   gap: LM[]
   geometry: Record<string, { geometry: string; volume_ratio: number }>
 }
-type Load = (url: string, body?: unknown) => Promise<unknown>
 const tabs = [
   {
     label: 'Film design',
@@ -206,24 +206,21 @@ export function Studio({
     }
   }, [fetcher])
   useEffect(() => {
-    let live = true
+    const controller = new AbortController()
+    const { signal } = controller
+    update({})
     setError('')
-    const missing = tabs[tab].need.filter((k) => !cache[k])
-    if (missing.length)
-      Promise.all(
-        missing.map(async (k) => [k, await fetcher('/atlas/' + k)] as const),
-      )
-        .then((entries) => {
-          if (live) update((c) => ({ ...c, ...Object.fromEntries(entries) }))
-        })
-        .catch((e) => {
-          if (live)
-            setError(e instanceof Error ? e.message : 'Could not load data')
-        })
-    return () => {
-      live = false
-    }
-  }, [tab, cache, attempt, fetcher])
+    loadTab(tabs[tab].need, fetcher, signal)
+      .then((records) => {
+        if (!signal.aborted) update(records)
+      })
+      .catch((e) => {
+        if (signal.aborted) return
+        controller.abort()
+        setError(e instanceof Error ? e.message : 'Could not load data')
+      })
+    return () => controller.abort()
+  }, [tab, attempt, fetcher])
   const ready = tabs[tab].need.every((k) => cache[k])
   const data = cache as Dataset
   return (

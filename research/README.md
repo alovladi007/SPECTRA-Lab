@@ -1,6 +1,6 @@
 # SPECTRA semiconductor research studio
 
-Use the signed-in **Research studio** dashboard entry or open the standalone HTML in a modern browser. Both render the same React components. The offline build decompresses its own data in memory. It does not require a key, a local server, a database or a cloud model. Download exports before switching tabs. Component-local state, including imported traces and reading lists, is transient.
+Use the signed-in **Research studio** dashboard entry or open the standalone HTML in a modern browser. Both render the same React components. The offline build decompresses its own data in memory. Both versions load at most two datasets at a time for the active tab and release its decoded data on navigation. Returning to a tab reloads it from the service or the embedded archive. It does not require a key, a local server, a database or a cloud model. Download exports before switching tabs. Component-local state, including imported traces and reading lists, is transient.
 
 ## Restore the database, models and offline Studio
 
