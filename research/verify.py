@@ -15,6 +15,7 @@ from pathlib import Path
 
 from research.alexandria import MANIFEST, digest
 from research.sources import ATLAS
+from research.asset_checks import check_release
 from research.experimental_checks import check_sem, check_patterns, check_sky
 
 HOME = Path(__file__).resolve().parent
@@ -60,6 +61,7 @@ def integrity(dbfile):
 
 def verify(dbfile=None):
     manifest = json.loads(CHECKS.read_text())
+    check_release(manifest["database_sha256"])
     expected = manifest["artifacts"]
     check(set(expected) == {str(f.relative_to(BASE)) for f in paths()}, "Artifact set differs")
     for file, sha in expected.items():

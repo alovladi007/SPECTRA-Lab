@@ -29,6 +29,8 @@ A blocked plan lists the conflicts, leaves the totals for remaining work unset, 
 
 ### Verify the archived parts
 
+The standard `python -m research.verify` check compares the recovery manifest with the required checkpoint files, training partitions, database members and standalone Studio. It checks source shard provenance, weight digests, part order and declared lengths without downloading anything. This tests the inventory. Run the audit below to check the actual bytes.
+
 For a read-only check of the source archive, run `python -m research.restore_assets --audit --offline` from the complete checkout. This reads one part at a time and compares both individual parts and concatenated files with their pinned sizes and SHA-256 digests. No second copy or extraction is required. Omit `--offline` on the code branch to retrieve any missing parts from the pinned GitHub revision. A full audit can transfer about 4.6 GB. Use `model --audit` or another selection to limit the transfer. Use `--check` separately to check installed files, including the unpacked SQLite database.
 
 ### Verify compatibility after restoring an archive
