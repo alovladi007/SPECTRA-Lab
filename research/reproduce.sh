@@ -10,6 +10,21 @@ case "$stage" in
   index)
     python -m research.alexandria "$root/pbe" --download
     ;;
+  symmetry)
+    python -m research.blind "$root/symmetry" --index "$root/pbe/alexandria.sqlite"
+    python -m research.symmetry_rank "$root/symmetry"
+    python -m research.symmetry_release "$root/symmetry"
+    ;;
+  coating-grid)
+    python -m research.film_grid "$root/coating-grid" --subdivisions 8
+    python -m research.film_grid "$root/coating-grid" --subdivisions 8 --publish
+    python -m research.film_process "$root/coating-grid" --power 12
+    python -m research.film_process "$root/coating-grid" --power 12 --publish
+    ;;
+  daily-inspection)
+    python -m research.secom_stability research/secom "$root/refits"
+    python -m research.secom_release "$root/refits"
+    ;;
   catalog)
     python -m research.sources "$root"
     python -m research.audit "$root"
