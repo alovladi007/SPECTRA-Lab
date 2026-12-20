@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import tempfile
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from playwright.sync_api import sync_playwright
 
 from research.phase_bounds import replay as verify_bounds
 from research.phase_concordance import replay as verify_order
+from research.replay_phase_calibration import replay as verify_calibration
 from research.replay_phase_transfer import replay as verify_transfer
 from research.replay_phase_risk import replay
 from research.replay_phase_triage import replay as verify_ranking
@@ -99,9 +101,31 @@ def exercise(page, url):
         page.get_by_label("Calculation weights").select_option("2")
     with page.expect_download() as pending:
         button("Export cohort study").click()
-    selected = verify_transfer(json.loads(pending.value.path().read_bytes()))
+    cohort = json.loads(pending.value.path().read_bytes())
+    selected = verify_transfer(cohort)
     assert selected["cohort"] == "new" and selected["window"] == 100
     assert selected["method"] == 2 and selected["n"] == 265
+    page.get_by_text("Trace this cohort to source calculations", exact=True).click()
+    page.get_by_text("The CSV covers 265 compositions", exact=False).wait_for()
+    page.wait_for_function("document.documentElement.scrollWidth<=window.innerWidth")
+    button("Calibration").click()
+    page.get_by_role("heading", name="Calibration", exact=True).wait_for()
+    for width in (375, 1280):
+        page.set_viewport_size({"width": width, "height": 820})
+        page.get_by_label("Calibration predictor").select_option("model")
+        page.get_by_label("Calibration window").select_option("25")
+        page.get_by_text("41.22%", exact=True).wait_for()
+        page.get_by_label("Calibration window").select_option("100")
+        page.get_by_text("58.95%", exact=True).wait_for()
+        page.get_by_text("0.20955", exact=True).wait_for()
+        page.get_by_label("Calibration predictor").select_option("constant")
+        page.get_by_label("Calibration predictor").select_option("spaceGroup")
+        page.get_by_role("img", name="Mean error by window for Space group", exact=False).wait_for()
+        page.wait_for_function("document.documentElement.scrollWidth<=window.innerWidth")
+        with page.expect_download() as pending:
+            button("Export calibration CSV").click()
+        comparison = verify_calibration(pending.value.path().read_text(encoding="utf-8"))
+        assert comparison["window"] == 100 and comparison["predictor"] == "spaceGroup"
     button("Gap ordering").click()
     page.get_by_role("heading", name="Gap ordering", exact=True).wait_for()
     chart = page.get_by_role("img", name="Signed optB88-vdW contrast", exact=False)
@@ -155,13 +179,17 @@ def exercise(page, url):
     button("Population study").click()
     button("Export phase study").wait_for()
     assert not errors, errors
-    print("Verified phase screen, mobile layout, transitions and eleven downloads")
+    print("Verified phase screen, mobile layout, transitions and thirteen downloads")
+    return cohort
 
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("browser", type=Path)
     parser.add_argument("html", type=Path)
+    parser.add_argument(
+        "--database", type=Path, help="Expand and independently reduce the downloaded cohort"
+    )
     args = parser.parse_args()
     with sync_playwright() as tool:
         browser = tool.chromium.launch(
@@ -169,6 +197,17 @@ if __name__ == "__main__":
             args=["--disable-gpu", "--disable-dev-shm-usage", "--renderer-process-limit=1"],
         )
         try:
-            exercise(browser.new_page(), args.html.resolve().as_uri())
+            cohort = exercise(browser.new_page(), args.html.resolve().as_uri())
         finally:
             browser.close()
+
+    if args.database:
+        from research.phase_transfer_rows import audit
+        from research.tests.test_phase_transfer_rows import verify_csv
+
+        with tempfile.TemporaryDirectory() as work:
+            output = Path(work) / "cohort.csv"
+            summary = audit(args.database, cohort, output)["csv"]
+            verify_csv(output, cohort, summary)
+            assert summary["rows"] == 566
+            print("Verified 566 source calculations behind the 265 downloaded compositions")

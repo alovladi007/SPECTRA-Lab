@@ -111,3 +111,19 @@ The comparison concerns fundamental gaps only.
 relative formation energies of 3,547 alternatives changes failure weights.
 It holds the original anchor and screen decisions fixed and includes exact
 attainable extrema alongside the nominal study.
+
+### Check calibration and reconstruct the evidence
+
+[Calibration](phase_calibration.md) compares the frozen predictions with
+a training-only intercept adjustment at each of the eight positive
+windows. It preserves review order. **Export calibration CSV** includes
+both controls, all windows, roster digests and paired uncertainty.
+
+[Trace a selected cohort to calculations](phase_transfer.md#trace-a-selected-cohort-to-calculations)
+explains how to expand **Export cohort study** into source rows, normalized
+weights and individual contributions to the Brier comparison. The browser
+test can also verify the selected cohort against a restored index.
+
+```sh
+python -m research.tests.check_phase_browser /path/to/chromium studio.html --database "$db"
+```

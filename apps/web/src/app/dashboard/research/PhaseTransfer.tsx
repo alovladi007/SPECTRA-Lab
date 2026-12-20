@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Export, fmt, pct, save, Stat } from './common'
 import { StudyTable } from './StudyViewport'
 
-type Metric = {
+export type Metric = {
   n: number
   positive: number
   mean: number
@@ -11,6 +11,7 @@ type Metric = {
 }
 type Estimate = [number, number, number]
 type Group = {
+  roster: string
   model: Metric
   constant: Metric
   spaceGroup: Metric
@@ -20,6 +21,8 @@ type Group = {
 }
 type Cell = { window: number; all: Group; common: Group; new: Group | null }
 export type PhaseTransferData = {
+  modelHash: string
+  database: string
   cells: Cell[]
   methods: string[]
   credit: string
@@ -226,6 +229,29 @@ export function PhaseTransfer({ data }: { data: PhaseTransferData }) {
           observations. The intervals exclude training uncertainty and errors in
           the underlying PBE calculations.
         </p>
+        <details>
+          <summary>Trace this cohort to source calculations</summary>
+          <p>
+            Use Export cohort study and the pinned Alexandria index. Run this
+            command from the repository root with a new CSV filename.
+          </p>
+          <p style={{ overflowWrap: 'anywhere' }}>
+            <code>
+              python -m research.replay_phase_transfer
+              SPECTRA-phase-transfer.json --database alexandria.sqlite --csv
+              cohort.csv
+            </code>
+          </p>
+          <p>
+            The CSV covers {fmt(r.model.n)} compositions at {cell.window}{' '}
+            meV/atom. Sum failure contributions within each composition, then
+            average across compositions. Use just the anchor rows for Brier
+            scores.
+          </p>
+          <p className="sp-note" style={{ overflowWrap: 'anywhere' }}>
+            Roster SHA-256 {r.roster}
+          </p>
+        </details>
         <p className="sp-note">{data.credit}</p>
       </section>
     </>

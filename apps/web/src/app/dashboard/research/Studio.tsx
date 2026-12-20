@@ -1,4 +1,6 @@
 'use client'
+import { PhaseCalibration } from './PhaseCalibration'
+import type { Calibration } from './phaseCalibrationModel'
 import { PhaseBounds } from './PhaseBounds'
 import type { Alternatives } from './phaseBoundModel'
 import { PhaseConcordance } from './PhaseConcordance'
@@ -72,6 +74,7 @@ import './studio.css'
 type Dataset = {
   phase_alternatives: Alternatives
   phase_transfer: PhaseTransferData
+  phase_calibration: Calibration
   phase_risk: RiskAtlas
   phase_triage: Triage
   sky: Sky
@@ -203,6 +206,7 @@ const tabs = [
       'phase_risk',
       'phase_triage',
       'phase_transfer',
+      'phase_calibration',
       'phase_alternatives',
     ],
   },
@@ -341,6 +345,7 @@ export function Studio({
                   'Population study',
                   'Conflict prediction',
                   'Eligible cohorts',
+                  'Calibration',
                   'Window transfer',
                   'Gap ordering',
                   'Mixture bounds',
@@ -362,6 +367,11 @@ export function Studio({
                 />
               ) : phaseView === 'Gap ordering' ? (
                 <PhaseConcordance fetcher={fetcher} />
+              ) : phaseView === 'Calibration' ? (
+                <PhaseCalibration
+                  fit={data.phase_calibration}
+                  study={data.phase_transfer}
+                />
               ) : phaseView === 'Eligible cohorts' ? (
                 <PhaseTransfer data={data.phase_transfer} />
               ) : phaseView === 'Window transfer' ? (
