@@ -352,11 +352,24 @@ The checker regenerates the split using integer arithmetic. At each information 
 
 In **Overlay**, run the fixed audit and select a budget. Under **Confirm a plan on later wafers**, choose a strategy and a positive RMS limit in nanometres before locking the plan. Export the required positions. The roles identify which marks will be used to fit the model and which marks must remain reserved for evaluation. Keep wafer diameter, origin, orientation and units consistent across files. The example wafer offers eight additional simulations with seeds 414–421.
 
+**Export locked plan** saves the full reference wafer with its model, split, strategy, fit and reserved sites, coefficients and refit limit. Keep that JSON private. Record the displayed SHA-256 independently before collecting the later wafers. A hash links exact files. It cannot identify the operator or establish when a decision was made.
+
+In another session use **Overlay → Distortion model → Open locked plan**. Opening a valid file replaces the current analysis and clears the later batch. Studio reconstructs the design from the full reference and requires the original export including its formatting and fitted values. Keep the original file unchanged. Numerical differences between browser engines can prevent exact restoration. Confirm that the displayed hash matches the one recorded earlier, especially for the chosen limit and unused reference measurements. Those settings can change without altering the fitted model.
+
+With NumPy installed, verify the reference before collection and later check the linked confirmation.
+
+```bash
+python -m research.replay_wafer_plan SPECTRA-wafer-plan.json
+python -m research.replay_wafer_plan SPECTRA-wafer-plan.json --confirmation SPECTRA-wafer-confirmation.json
+```
+
+Append `--sha256` followed by the independently recorded digest to check the original file identity. The verifier reconstructs the split and selection, checks the frozen fit and, for a linked confirmation, checks all later fits and signed errors. Linked verification requires Web Crypto at the time of confirmation. An earlier unlinked export remains compatible with the separate replay command below.
+
 Select 1–32 later CSV files with the same four columns as the reference (`x_mm,y_mm,dx_nm,dy_nm`), 24–1,500 unique marks per file and up to 300 kB each. The browser matches numeric positions exactly, in any row order. Include all required positions. Extra marks do not affect the results. Missing or repeated positions and exact repeats of the complete required measurement vectors invalidate the batch. These checks cannot establish that files are independent wafers.
 
 The frozen score applies the reference coefficients to the later wafer. The refit score estimates new coefficients on that wafer’s locked training sites. Both use the same reserved marks and include measurement noise. A negative change means the refit reduced RMS. The inclusive limit applies to each refit RMS. Each wafer has equal weight in the mean change. Select a wafer number to inspect all six sectors. Treat results as exploratory if you change a plan after looking at the later wafers.
 
-The JSON export includes the fitted coefficients, settings, required measurements and signed residuals. File names and unused measurements are excluded. Changing the reference, model, split or selected budget clears the batch. Export before switching tabs. The standalone archive in the asset manifest is a frozen release. Rebuild from this branch to use the new controls.
+The confirmation JSON includes the fitted coefficients, settings, required measurements and signed residuals. File names and unused measurements are excluded. Changing the reference, model, split or selected budget clears the batch. Export before switching tabs. The standalone archive in the asset manifest is a frozen release. Rebuild from this branch to use the new controls.
 
 Run `node research/tests/test_wafer_confirmation.mjs` to check known translations, reserved-site perturbations, row permutations, duplicate rejection, 200 and 300 mm wafers and the batch limit.
 

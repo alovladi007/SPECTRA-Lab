@@ -609,6 +609,11 @@ def exercise(browser, url, user=None, tokens=None):
     studio.get_by_label("Plan to confirm").select_option("coverage")
     studio.get_by_label("Refit RMS limit (nm)").fill("2.75")
     studio.get_by_role("button", name="Lock 60 fit marks").click()
+    from hashlib import sha256
+
+    saved_plan = download("Export locked plan")
+    fingerprint = sha256(saved_plan.encode()).hexdigest()
+    assert json.loads(saved_plan)["rows"] == result["rows"]
     marks = download("Export required marks").splitlines()
     assert marks[0] == "x_mm,y_mm,role" and len(marks) == 1 + 60 + len(other_audit["audit"])
     later = studio.get_by_label("Later wafer CSVs")
@@ -630,6 +635,7 @@ def exercise(browser, url, user=None, tokens=None):
     later.set_input_files([shifted_csv(3), shifted_csv(-2)])
     check = json.loads(download("Export confirmation"))
     assert check["protocol"]["budget"] == 60 and check["protocol"]["seed"] == 317
+    assert check["planSha256"] == fingerprint
     assert check["protocol"]["limit"] == 2.75 and check["protocol"]["strategy"] == "coverage"
     assert len(check["results"]) == 2
     first, second = check["results"]
@@ -663,6 +669,31 @@ def exercise(browser, url, user=None, tokens=None):
     assert simulated["active"] == "coverage" and simulated["scenario"] == "Edge noise"
     assert simulated["budget"] == 28 and len(simulated["study"]["rows"]) == 648
     assert len(simulated["comparison"]) == 3 and simulated["sample"]["rows"] != result["rows"]
+    # Reopen in a fresh view and reject a corrupt model without losing the batch.
+    go("Transistors", "Transistor model verification")
+    go("Overlay", "Wafer overlay")
+
+    def open_plan(contents):
+        studio.get_by_label("Open locked plan", exact=True).set_input_files(
+            {"name": "plan.json", "mimeType": "application/json", "buffer": contents.encode()}
+        )
+
+    open_plan(saved_plan)
+    studio.get_by_text(fingerprint, exact=True).wait_for()
+    assert download("Export locked plan") == saved_plan
+    assert studio.get_by_role("combobox", name="Audit split", exact=True).input_value() == "317"
+    assert studio.get_by_label("Site budget", exact=True).input_value() == "60"
+    assert studio.get_by_role("combobox", name="Site selection", exact=True).input_value() == "coverage"
+    later.set_input_files([shifted_csv(3), shifted_csv(-2)])
+    assert json.loads(download("Export confirmation")) == check
+    edited = json.loads(saved_plan)
+    edited["protocol"]["frozen"]["x"][0] += 1
+    open_plan(json.dumps(edited, ensure_ascii=False, separators=(",", ":")) + "\n")
+    studio.get_by_text("Current data retained.", exact=False).wait_for()
+    assert json.loads(download("Export confirmation")) == check
+    for n in [36, 60]:
+        studio.get_by_role("button", name=f"Inspect audit at {n} marks").click()
+        assert not later.count()
     go("Transistors", "Transistor model verification")
     studio.get_by_role("combobox", name="Transistor", exact=True).select_option("4")
     sweep = json.loads(download("Export sweep"))

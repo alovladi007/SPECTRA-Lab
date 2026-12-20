@@ -3,9 +3,14 @@ import * as engine from '../../apps/web/src/app/dashboard/research/wafer.ts'
 import {
   fixedAudit,
   lockAudit,
+  serializePlan,
+  restorePlan,
   confirmWafers,
 } from '../../apps/web/src/app/dashboard/research/waferAudit.ts'
-import { plans } from '../../apps/web/src/app/dashboard/research/waferStudy.ts'
+import {
+  plans,
+  budgets,
+} from '../../apps/web/src/app/dashboard/research/waferStudy.ts'
 
 const close = (x, y) => assert(Math.abs(x - y) < 1e-9, x + ' vs ' + y)
 const run = (p, ...batch) => confirmWafers(p, batch, engine)
@@ -13,14 +18,12 @@ let tested = 0
 for (const radius of [100, 150])
   for (const order of [1, 2, 3])
     for (const robust of [false, true]) {
-      const reference = engine
-        .benchmark()
-        .map(({ x, y }) => ({
-          x: (x * radius) / 150,
-          y: (y * radius) / 150,
-          dx: 1 + x / 50,
-          dy: 2 - y / 75,
-        }))
+      const reference = engine.benchmark().map(({ x, y }) => ({
+        x: (x * radius) / 150,
+        y: (y * radius) / 150,
+        dx: 1 + x / 50,
+        dy: 2 - y / 75,
+      }))
       const shifted = reference
         .map((r) => ({ ...r, dx: r.dx + 3, dy: r.dy - 4 }))
         .reverse()
@@ -103,3 +106,66 @@ console.log(
   tested,
   'protocols verified on paired test wafers, plus a 32-wafer batch and rejection checks.',
 )
+
+const open = (text) => restorePlan(text, plans, budgets, engine)
+const saved = serializePlan('Simulation · seed 413', engine.benchmark(), p)
+const restored = open(saved)
+assert.equal(
+  serializePlan(restored.reference, restored.rows, restored.protocol),
+  saved,
+)
+assert.deepEqual(run(restored.protocol, w), run(p, w))
+for (const corrupt of [
+  (o) => (o.protocol.frozen.x[0] += 1e-9),
+  (o) => o.protocol.training.reverse(),
+  (o) => o.protocol.reserved[0].sector++,
+  (o) => (o.protocol.limit = 0),
+  (o) => (o.protocol.strategy = 'other'),
+  (o) => (o.protocol.budget = 37),
+  (o) => (o.protocol.robust = 1),
+  (o) => (o.protocol.seed = 1234),
+  (o) => (o.protocol.radius = 100),
+  (o) => (o.rows[1].x = '23'),
+  (o) => o.rows.splice(1, 1, o.rows[2]),
+  (o) => o.rows[0].dx++,
+  (o) => (o.units.limit = 'mm'),
+  (o) => (o.labels = []),
+  (o) => (o.reference = 'unknown'),
+]) {
+  const value = JSON.parse(saved)
+  corrupt(value)
+  assert.throws(() => open(JSON.stringify(value) + '\n'))
+}
+assert.throws(() => open(' '.repeat(750001)), /750/)
+assert.throws(() => open(saved.trim()), /original/)
+for (const radius of [100, 150])
+  for (const order of [1, 2, 3])
+    for (const robust of [true, false]) {
+      const marks = engine
+        .benchmark()
+        .map((r) => ({
+          ...r,
+          x: (r.x * radius) / 150,
+          y: (r.y * radius) / 150,
+        }))
+        .reverse()
+      const source = fixedAudit(
+        marks,
+        radius,
+        order,
+        robust,
+        317,
+        plans,
+        budgets,
+        engine,
+      )
+      const plan = lockAudit(marks, source, plans[order - 1], 60, 0.025)
+      const file = serializePlan('Imported CSV', marks, plan)
+      const reopened = open(file)
+      assert.equal(reopened.reference, 'Imported CSV')
+      assert.equal(
+        serializePlan(reopened.reference, reopened.rows, reopened.protocol),
+        file,
+      )
+    }
+console.log('Reopened 13 locked plans and rejected altered files')

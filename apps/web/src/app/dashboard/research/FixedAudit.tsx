@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react'
-import { fixedAudit, auditSeeds } from './waferAudit'
+import React, { useEffect, useMemo, useState } from 'react'
+import { fixedAudit, auditSeeds, type LockedPlan } from './waferAudit'
 import { SplitComparison } from './SplitComparison'
 import { design, fit, terms, type Mark, type Order } from './wafer'
 import { plans, budgets } from './waferStudy'
@@ -14,17 +14,25 @@ export function FixedAudit({
   order,
   robust,
   source,
+  initialPlan,
 }: {
+  initialPlan?: LockedPlan
   rows: Mark[]
   radius: number
   order: Order
   robust: boolean
   source: string
 }) {
-  const [seed, setSeed] = useState(413)
+  // Seed the confirmation on its first mount only. Revisiting the restored
+  // budget or split after an edit must never silently re-lock the plan.
+  const [pending, setPending] = useState(initialPlan)
+  useEffect(() => {
+    if (pending) setPending(undefined)
+  }, [pending])
+  const [seed, setSeed] = useState(initialPlan?.seed ?? 413)
   const [metric, setMetric] = useState<'rms' | 'p95' | 'peak'>('rms')
-  const [size, choose] = useState(36)
-  const [enabled, run] = useState(false)
+  const [size, choose] = useState(initialPlan?.budget ?? 36)
+  const [enabled, run] = useState(!!initialPlan)
   const outcome = useMemo(() => {
     if (!enabled) return null
     try {
@@ -223,6 +231,7 @@ export function FixedAudit({
       </section>
       {report && current && (
         <WaferConfirmation
+          initialPlan={pending}
           key={[radius, order, robust, seed, current].join('/')}
           rows={rows}
           report={report}

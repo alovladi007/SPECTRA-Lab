@@ -327,3 +327,86 @@ export function summarizeSplits(
     mostShared: Math.max(...intersections),
   }
 }
+
+export type LockedPlan = ReturnType<typeof lockAudit>
+
+export function serializePlan(
+  reference: string,
+  rows: Mark[],
+  protocol: LockedPlan,
+) {
+  return (
+    JSON.stringify({
+      format: 'SPECTRA-wafer-plan-v1',
+      reference,
+      units: {
+        positions: 'mm',
+        radius: 'mm',
+        vectors: 'nm',
+        coefficients: 'nm',
+        limit: 'nm',
+      },
+      rows,
+      protocol,
+    }) + '\n'
+  )
+}
+
+// Rebuild the design from the complete reference. No data supplied in a file
+// becomes active until site roles, order and the fitted model all agree.
+export function restorePlan(
+  text: string,
+  plans: SitePlan[],
+  budgets: number[],
+  engine: Engine &
+    Pick<typeof import('./wafer'), 'csv' | 'parseCSV' | 'benchmark'>,
+) {
+  if (text.length > 750000) throw Error('Plan exceeds 750 kB.')
+  const saved = JSON.parse(text)
+  if (
+    saved?.format !== 'SPECTRA-wafer-plan-v1' ||
+    !['Simulation · seed 413', 'Imported CSV'].includes(saved.reference) ||
+    !Array.isArray(saved.rows) ||
+    saved.rows.length < 24 ||
+    saved.rows.length > 1500 ||
+    !saved.rows.every(
+      (r: Mark) => r && [r.x, r.y, r.dx, r.dy].every(Number.isFinite),
+    )
+  )
+    throw Error('Invalid plan or reference measurements.')
+  const p = saved.protocol as LockedPlan
+  if (
+    !p ||
+    p.version !== 1 ||
+    !auditSeeds.includes(p.seed) ||
+    !plans.includes(p.strategy) ||
+    !budgets.includes(p.budget) ||
+    typeof p.robust !== 'boolean' ||
+    ![1, 2, 3].includes(p.order)
+  )
+    throw Error('Unknown plan settings.')
+  const rows = engine.parseCSV(engine.csv(saved.rows), p.radius)
+  if (
+    saved.reference === 'Simulation · seed 413' &&
+    (p.radius !== 150 || engine.csv(rows) !== engine.csv(engine.benchmark()))
+  )
+    throw Error('Reference differs from the simulation.')
+  const report = fixedAudit(
+    rows,
+    p.radius,
+    p.order,
+    p.robust,
+    p.seed,
+    plans,
+    budgets,
+    engine,
+  )
+  const protocol = lockAudit(rows, report, p.strategy, p.budget, p.limit)
+  // Studio files are deliberately byte-stable. Reject extra, reformatted or
+  // repeated fields, including a second interpretation of the same settings.
+  if (serializePlan(saved.reference, rows, protocol) !== text)
+    throw Error(
+      'Plan differs from the reconstructed reference. Use the original export.',
+    )
+  return { reference: saved.reference as string, rows, protocol }
+}

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   benchmark,
   fit,
@@ -7,7 +7,13 @@ import {
   type Mark,
   type SitePlan,
 } from './wafer'
-import { confirmWafers, lockAudit, type fixedAudit } from './waferAudit'
+import {
+  confirmWafers,
+  lockAudit,
+  serializePlan,
+  type fixedAudit,
+} from './waferAudit'
+import { checksum } from './fileDigest'
 import { planNames } from './planComparison'
 import { plans } from './waferStudy'
 import { Export, save, Stat } from './common'
@@ -24,25 +30,49 @@ export function WaferConfirmation({
   report,
   budget,
   source,
+  initialPlan,
 }: {
+  initialPlan?: Plan
   rows: Mark[]
   report: ReturnType<typeof fixedAudit>
   budget: number
   source: string
 }) {
-  const [strategy, choose] = useState<SitePlan>('information')
-  const [target, change] = useState('1')
-  const [locked, lock] = useState<Plan | null>(null)
+  const [strategy, choose] = useState<SitePlan>(
+    initialPlan?.strategy ?? 'information',
+  )
+  const [target, change] = useState(String(initialPlan?.limit ?? 1))
+  const [locked, lock] = useState<Plan | null>(initialPlan ?? null)
   const [batch, show] = useState<Result | null>(null)
   const [error, warn] = useState('')
   const [busy, reading] = useState(false)
   const [selected, inspect] = useState(1)
+  const planText = useMemo(
+    () => locked && serializePlan(source, rows, locked),
+    [locked, rows, source],
+  )
+  const [digest, setDigest] = useState<string>()
+  useEffect(() => {
+    if (!planText || !globalThis.crypto?.subtle) return
+    let active = true
+    checksum(new TextEncoder().encode(planText).buffer)
+      .then((value) => {
+        if (active) setDigest(value)
+      })
+      .catch(() => {
+        if (active) setDigest(undefined)
+      })
+    return () => {
+      active = false
+    }
+  }, [planText])
   const request = useRef(0)
   const focus = batch?.results[selected - 1]
   function reset() {
     request.current++
     reading(false)
     lock(null)
+    setDigest(undefined)
     show(null)
     warn('')
   }
@@ -97,6 +127,7 @@ export function WaferConfirmation({
                 JSON.stringify(
                   {
                     reference: source,
+                    planSha256: digest,
                     units: {
                       positions: 'mm',
                       radius: 'mm',
@@ -172,7 +203,25 @@ export function WaferConfirmation({
             determines wafer numbers. Files stay in this tab. Changing the
             reference, split, budget or model clears the confirmation.
           </p>
+          <p className="sp-note">
+            Save the locked plan before collecting later measurements. It
+            includes the entire reference wafer and the chosen fit, audit and
+            limit settings. Reopen it under Distortion model.
+          </p>
+          {digest && (
+            <p className="sp-note" style={{ overflowWrap: 'anywhere' }}>
+              Plan SHA-256 · <code>{digest}</code>
+            </p>
+          )}
           <div className="sp-fields">
+            {planText && (
+              <Export
+                label="Export locked plan"
+                action={() =>
+                  save('SPECTRA-wafer-plan.json', planText, 'application/json')
+                }
+              />
+            )}
             <Export
               label="Export required marks"
               action={() =>

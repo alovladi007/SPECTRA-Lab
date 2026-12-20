@@ -260,5 +260,23 @@ def browse(origin, executable, token, errors):
             assert len(audit["results"]) == 27
             reserved = {site["index"] for site in audit["audit"]}
             assert all(reserved.isdisjoint(r["selection"]) for r in audit["results"])
+            from research.replay_wafer_plan import verify as verify_plan
+
+            click("Lock 36 fit marks")
+            with page.expect_download() as saved:
+                click("Export locked plan")
+            raw = saved.value.path().read_bytes()
+            fingerprint, count, held = verify_plan(raw)
+            assert (count, held) == (36, 42)
+            click("Unlock and clear")
+            assert not studio.get_by_label("Later wafer CSVs").count()
+            studio.get_by_label("Open locked plan", exact=True).set_input_files(
+                {"name": "saved.json", "mimeType": "application/json", "buffer": raw}
+            )
+            studio.get_by_text(fingerprint, exact=True).wait_for()
+            click("Try 8 simulated wafers")
+            batch = export("Export confirmation")
+            assert len(batch["results"]) == 8
+            verify_plan(raw, fingerprint, batch)
         finally:
             browser.close()

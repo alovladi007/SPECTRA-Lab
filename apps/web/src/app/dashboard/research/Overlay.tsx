@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useRef } from 'react'
 import {
   assess,
+  design,
+  fit,
   benchmark,
   parseCSV,
   terms,
@@ -14,7 +16,8 @@ import { FixedAudit } from './FixedAudit'
 import type { WaferStudy } from './waferStudy'
 import type { SitePlan } from './wafer'
 import { planNames, commonHoldout } from './planComparison'
-import { plans } from './waferStudy'
+import { plans, budgets } from './waferStudy'
+import { restorePlan, type LockedPlan } from './waferAudit'
 import { Export, Range, save, Stat } from './common'
 const display = [
   'Observed',
@@ -179,6 +182,7 @@ export function Overlay({ study }: { study: WaferStudy }) {
     [budget, plan] = useState(36)
   const [source, label] = useState('Simulation · seed 413'),
     [error, report] = useState('')
+  const [initialPlan, resume] = useState<LockedPlan>()
   const [revision, advance] = useState(0)
   const reading = useRef(0)
   const [strategy, setStrategy] = useState<SitePlan>('information')
@@ -208,14 +212,26 @@ export function Overlay({ study }: { study: WaferStudy }) {
     const models = outcomes.flatMap(({ model }) => (model ? [model] : []))
     return models.length === plans.length ? commonHoldout(models) : null
   }, [outcomes])
-  function replace(data: Mark[], r: number, origin: string) {
+  function replace(
+    data: Mark[],
+    r: number,
+    origin: string,
+    locked?: LockedPlan,
+  ) {
+    resume(locked)
     reading.current++
     advance((v) => v + 1)
     setRadius(r)
     setRows(data)
     label(origin)
     select(0)
-    plan(Math.min(36, data.length - 6))
+    plan(locked?.budget ?? Math.min(36, data.length - 6))
+    if (locked) {
+      input(r)
+      setOrder(locked.order)
+      setRobust(locked.robust)
+      setStrategy(locked.strategy)
+    }
     report('')
   }
   return (
@@ -419,6 +435,52 @@ export function Overlay({ study }: { study: WaferStudy }) {
               }}
             />
           </label>
+          <label>
+            Open locked plan
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                const token = ++reading.current
+                try {
+                  if (file.size > 750000) throw Error('Plan exceeds 750 kB.')
+                  const text = new TextDecoder('utf-8', {
+                    fatal: true,
+                    ignoreBOM: true,
+                  }).decode(await file.arrayBuffer())
+                  if (token !== reading.current) return
+                  const restored = restorePlan(text, plans, budgets, {
+                    benchmark,
+                    csv,
+                    parseCSV,
+                    design,
+                    fit,
+                  })
+                  replace(
+                    restored.rows,
+                    restored.protocol.radius,
+                    restored.reference,
+                    restored.protocol,
+                  )
+                } catch (err) {
+                  if (token !== reading.current) return
+                  report(
+                    (err instanceof Error && !(err instanceof SyntaxError)
+                      ? err.message
+                      : 'Invalid plan file.') + ' Current data retained.',
+                  )
+                }
+              }}
+            />
+          </label>
+          <small>
+            Opening a verified plan replaces this reference wafer, restores the
+            fixed audit and clears any later wafer results. Save current work
+            first.
+          </small>
           {error && (
             <p className="sp-warning" role="alert">
               {error}
@@ -442,6 +504,7 @@ export function Overlay({ study }: { study: WaferStudy }) {
       </div>
       <FixedAudit
         key={revision}
+        initialPlan={initialPlan}
         rows={rows}
         radius={radius}
         order={order}
