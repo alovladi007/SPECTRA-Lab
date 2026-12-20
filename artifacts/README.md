@@ -28,9 +28,10 @@ The [manifest](../originals/sources.json) records each original URL and SHA-256.
 
 For a smaller checkout with just the raw source data and research code,
 use the [source archive branch](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/polymorph-sources).
-SECOM and SKY130 are bundled with the research code. Separate reproduction
-scripts retain the pinned [Matbench](../research/transfer.py) and
-[literature](../research/reported_gaps.py) downloads. See the
+SECOM and SKY130 are bundled with the research code. Use
+`python3 -m research.restore_benchmarks data-local` to recover the Matbench and
+literature inputs. The [coverage notes](../research/README.md#archive-coverage-and-separate-downloads)
+explain which metadata snapshots are available. See the
 [source notes](../research/README.md#sources-and-redistribution) for the
 scope of the processed tables and the credited authors.
 
