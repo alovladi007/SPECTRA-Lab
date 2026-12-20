@@ -75,6 +75,7 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohor
                         "/status",
                         "/sky130/0",
                         "/atlas/portable",
+                        "/atlas/phase_risk",
                         "/atlas/families",
                         "/record/agm003195681/family",
                     ):
@@ -96,7 +97,13 @@ def check(database, browser=None, esbuild=None, proxy=False, parity=False, cohor
                     from research.tests.check_screen_parity import check as compare_screens
 
                     compare_screens(client, root, database, verify_source)
-                for key in ("family_study", "overlay_study", "secom_feedback", "screening"):
+                for key in (
+                    "phase_risk",
+                    "family_study",
+                    "overlay_study",
+                    "secom_feedback",
+                    "screening",
+                ):
                     response = client.get(root + "/atlas/" + key)
                     assert response.is_success and response.json()
                 seen = set()

@@ -1,4 +1,6 @@
 'use client'
+import { PhaseRisk } from './PhaseRisk'
+import type { RiskAtlas } from './phaseRiskModel'
 import type { Reports } from './Reported'
 import type { TransferData } from './Transfer'
 import type { Guard } from './skySensitivity'
@@ -27,6 +29,7 @@ import {
   Layers3,
   Network,
   ScanLine,
+  GitCompare,
 } from 'lucide-react'
 import type { Trajectory } from './Refinement'
 import { Hypotheses, Proposals, Relaxation, Modes } from './Hypotheses'
@@ -60,6 +63,7 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  phase_risk: RiskAtlas
   sky: Sky
   sky_transfer: LayoutTest
   sky_guard: Guard
@@ -182,6 +186,7 @@ const tabs = [
   },
   { label: 'SEM metrology', icon: Microscope, need: ['sem', 'sem_audit'] },
   { label: 'SKY130', icon: Radio, need: ['sky', 'sky_transfer', 'sky_guard'] },
+  { label: 'Phase sensitivity', icon: GitCompare, need: ['phase_risk'] },
 ] as const
 export function Studio({
   fetcher,
@@ -297,6 +302,7 @@ export function Studio({
               }}
             />
           )}
+          {tab === 15 && <PhaseRisk data={data.phase_risk} />}
           {tab === 14 && (
             <SkyBench
               study={data.sky_transfer}
