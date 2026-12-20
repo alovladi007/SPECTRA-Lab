@@ -484,6 +484,21 @@ The four source bitmaps are retained byte-for-byte in `sem.json`. Read their whi
 
 In each along-line block choose the nearest same-direction crossing within 20% of the median pitch. Retain blocks only when all edges are present. Require at least 12 blocks and 80% coverage. Remove a separate straight line from each edge, then average paired residuals for each center trace. Withhold each line when fitting a common quadratic to the others. Report the aggregate reduction in squared center displacement over all withheld lines. The display curve uses all lines. A separate 499-repetition circular-shift diagnostic measures the alignment of the mean displacement with a one-count tail adjustment. It is unavailable with incomplete blocks. These image metrics are sensitive to blur, sampling and charging.
 
+#### Independent SEM replay
+
+Run from the repository root with NumPy. The first command verifies the checked-in sensitivity sweep. The other two commands check the corresponding JSON files from the SEM metrology panel.
+
+```bash
+python -m research.replay_sem
+python -m research.replay_sem SPECTRA-SEM-sweep.json
+python -m research.replay_sem SPECTRA-SEM.json
+python -m unittest research.tests.test_sem_replay
+```
+
+The verifier reads the embedded grayscale bitmaps, checks each original byte digest against `sem_sources.json`, and independently locates the 11 scale-bar ticks. It reconstructs the line profiles, crossing coordinates, block tracking and separate least-squares edge trends. The curvature fit is scored by leaving one line out at a time. The 499 circular shifts use the same deterministic seed as the Studio, and the test is omitted for incomplete blocks. A report with fewer than 12 complete blocks or under 80% coverage must omit the fitted model and tracks. The raw sweep contains 48 combinations and 240 trim cases including zero trim.
+
+The replay covers the four bundled Bath exposures, both contrast directions and both calibration settings. Local image exports omit the raw pixels, so the verifier rejects them. The reference widths come from the archived dose table in the atlas. The comparison checks numerical reproducibility on the same pixels. It cannot independently establish calibration accuracy, material properties or the physical cause of an observed pattern.
+
 ### Measured diffraction
 
 The streaming importer verifies archive MD5 and SHA-256 before publication. It requires explicit non-simulated status, one labeled phase, a fully occupied supported basis, 1.539–1.543 Å primary wavelength, increasing samples spaced by at most 0.101° and a usable window of at least 30° within 5–90°. It linearly resamples only inside measured support and deduplicates by the window and 16-bit normalized intensities. Counts for all exclusions are in `measured.json`. Most rejected records lack exactly one labeled phase. This is a narrow metadata-defined subset.

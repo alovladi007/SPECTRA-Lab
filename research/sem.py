@@ -17,7 +17,13 @@ MANIFEST = Path(__file__).with_name("sem_sources.json")
 
 
 def read(path):
-    b = path.read_bytes()
+    return read_bytes(path.read_bytes())
+
+
+def read_bytes(b):
+    """Decode the released uncompressed 8-bit grayscale bitmap."""
+    if len(b) != 308278:
+        raise ValueError("Unexpected bitmap length")
     offset = struct.unpack_from("<I", b, 10)[0]
     if (
         b[:2] != b"BM"
