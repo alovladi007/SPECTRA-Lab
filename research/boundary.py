@@ -12,10 +12,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-import torch
 from ase import Atoms
-from chgnet.model.dynamics import CHGNetCalculator
-from chgnet.model.model import CHGNet
 from scipy.linalg import null_space
 
 from research.sources import ATLAS
@@ -70,6 +67,11 @@ def spectrum(blocks, masses):
 
 
 def run(root):
+    # The force-response and spectrum utilities also work with other ASE calculators.
+    import torch
+    from chgnet.model.dynamics import CHGNetCalculator
+    from chgnet.model.model import CHGNet
+
     torch.set_num_threads(1)
     calc = CHGNetCalculator(
         model=CHGNet.load(model_name="0.3.0", use_device="cpu", verbose=False),

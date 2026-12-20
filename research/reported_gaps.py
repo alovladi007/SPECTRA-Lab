@@ -20,11 +20,9 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
-from pymatgen.core import Composition
 
 from research.alexandria import digest, signature
 from research.sources import ATLAS
-from research.transfer import load, infer, summary, uncertainty
 
 URL = "https://raw.githubusercontent.com/QingyangDong-qd220/BandgapDatabase1/fc4046aea2d190253dcd32f1a38f469431bbac97/database.zip"
 SHA = "61bc781d99a0a33786fdbde5b6317a92dd49b34a431964b7d4a91f98e7a7607c"
@@ -81,6 +79,10 @@ def collect(root, allowed):
 
 
 def run(root):
+    # Parsing a reported formula does not need the transfer model.
+    from pymatgen.core import Composition
+    from research.transfer import load, infer, summary, uncertainty
+
     net = json.loads((ATLAS / "ensemble.json").read_bytes())
     elements = net["elements"]
     allowed = {el for el, n in zip(elements, net["element_rows"]) if n}
