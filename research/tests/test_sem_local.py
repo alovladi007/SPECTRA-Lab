@@ -82,6 +82,9 @@ class LocalSEM(unittest.TestCase):
                 replay(report, self.path)
         for patch in [
             dict(imageProof=None),
+            dict(imageProof=original["imageProof"] | {"dose": 60}),
+            dict(input=dict(local="reference.bmp", dose=60)),
+            dict(input=dict(local="")),
             dict(pixel_nm=-1),
             dict(pixel_nm=True),
             dict(calibration="nominal pitch"),

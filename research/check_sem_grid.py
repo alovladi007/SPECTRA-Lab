@@ -3,14 +3,13 @@
 import argparse
 import csv
 import io
-import json
 from pathlib import Path
 from statistics import median
 import sys
 
 import numpy as np
 
-from research.replay_numeric import check, compare
+from research.replay_numeric import check, compare, read_json
 from research.replay_sem import BLOCKS, TRIMS, analyze, measure, sources
 
 ARCHIVE = Path(__file__).with_name("sem_grid.csv")
@@ -45,7 +44,7 @@ def verify(stream):
                         key = f"{dose} {bright} {percent} {block} {trim}"
                         line = next(stream, None)
                         check(line is not None, "Missing SEM result at " + key)
-                        row = json.loads(line)
+                        row = read_json(line)
                         tracks, model = analyze(field, m, block, trim)
                         expected = dict(
                             dose=dose,

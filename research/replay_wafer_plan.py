@@ -2,14 +2,14 @@
 
 import argparse
 from hashlib import sha256
-import json
 import math
 from pathlib import Path
 
 import numpy as np
 
 from research.replay_fixed_audit import BUDGETS, STRATEGIES, reserve, validate_design
-from research.replay_numeric import check, compare, numeric
+from research.replay_numeric import check, compare, numeric, read_json
+from research.replay_numeric import unique_fields as unique_fields
 from research.replay_screen import equal
 from research.replay_wafer_confirmation import UNITS, coefficients, fit, measurements, replay
 
@@ -39,18 +39,12 @@ def simulation():
             yield dict(x=x, y=y, dx=dx, dy=dy)
 
 
-def unique_fields(pairs):
-    result = dict(pairs)
-    check(len(pairs) == len(result), "Duplicate JSON field")
-    return result
-
-
 def verify(raw, expected=None, confirmation=None):
     check(len(raw) <= 750000, "Oversize plan")
     fingerprint = sha256(raw).hexdigest()
     if expected is not None:
         check(fingerprint == expected, "Plan SHA-256 mismatch")
-    data = json.loads(raw, object_pairs_hook=unique_fields)
+    data = read_json(raw)
     check(set(data) == {"format", "reference", "rows", "units", "protocol"}, "Unexpected fields")
     check(
         data["format"] == "SPECTRA-wafer-plan-v1" and data["units"] == UNITS,
@@ -125,7 +119,7 @@ if __name__ == "__main__":
         check(args.plan.stat().st_size <= 750000, "Oversize plan")
         linked = None
         if args.confirmation:
-            linked = json.loads(args.confirmation.read_bytes(), object_pairs_hook=unique_fields)
+            linked = read_json(args.confirmation.read_bytes())
             check(isinstance(linked, dict), "Invalid confirmation")
         fingerprint, n, marks = verify(args.plan.read_bytes(), args.sha256, linked)
     except (

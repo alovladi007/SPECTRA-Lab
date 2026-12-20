@@ -12,6 +12,7 @@ import re
 import sqlite3
 
 from research.alexandria import digest
+from research.replay_numeric import read_json
 from research.sources import ATLAS
 
 PAIRS = "Paired calculations"
@@ -24,27 +25,6 @@ UNITS = {"gap": "eV", "hull": "eV/atom", "direct_margin": "eV"}
 def require(ok, reason):
     if not ok:
         raise ValueError(reason)
-
-
-def read_json(raw):
-    """Keep ambiguous fields out of screens, CSV mixtures and verification receipts."""
-
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            require(key not in result, f"Duplicate field {key}")
-            result[key] = value
-        return result
-
-    def finite(text):
-        value = float(text)
-        require(math.isfinite(value), "Expected a finite number")
-        return value
-
-    try:
-        return json.loads(raw, object_pairs_hook=unique, parse_float=finite, parse_constant=finite)
-    except RecursionError as exc:
-        raise ValueError("JSON nesting is too deep") from exc
 
 
 def equal(a, b):

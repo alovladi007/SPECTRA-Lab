@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from research.replay_numeric import compare
+from research.replay_numeric import compare, read_json
 from research.replay_sem import ATLAS, measure, sources
 
 
@@ -89,7 +89,7 @@ if __name__ == "__main__":
     parser.add_argument("export", type=Path)
     args = parser.parse_args()
     try:
-        replay(json.loads(args.export.read_bytes()))
+        replay(read_json(args.export.read_bytes()))
     except (ValueError, TypeError, OSError, KeyError, OverflowError) as exc:
         parser.error(str(exc))
     print("Verified 248 widths and three adjacent dose comparisons on the Bath images")

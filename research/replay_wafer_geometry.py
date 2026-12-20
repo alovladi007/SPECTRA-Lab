@@ -1,18 +1,17 @@
 """Check prediction noise factors against a locked wafer plan with NumPy."""
 
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
 
-from research.replay_numeric import check, compare
-from research.replay_wafer_plan import unique_fields, verify
+from research.replay_numeric import check, compare, read_json
+from research.replay_wafer_plan import verify
 
 
 def replay_geometry(plan, result):
     fingerprint, _, _ = verify(plan)
-    p = json.loads(plan)["protocol"]
+    p = read_json(plan)["protocol"]
 
     def basis(rows):
         u, v = np.array([(r["x"], r["y"]) for r in rows]).T / p["radius"]
@@ -68,7 +67,7 @@ if __name__ == "__main__":
     try:
         check(args.plan.stat().st_size <= 750000, "Plan exceeds 750 kB")
         check(args.geometry.stat().st_size <= 1000000, "Report exceeds 1 MB")
-        values = json.loads(args.geometry.read_bytes(), object_pairs_hook=unique_fields)
+        values = read_json(args.geometry.read_bytes())
         n, k = replay_geometry(args.plan.read_bytes(), values)
     except (KeyError, TypeError, ValueError, OSError, OverflowError, np.linalg.LinAlgError) as exc:
         parser.error(str(exc))

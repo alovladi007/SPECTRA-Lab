@@ -638,6 +638,8 @@ python -m research.replay_sem SPECTRA-SEM.json
 python -m unittest research.tests.test_sem_replay
 ```
 
+The verifier checks the complete SEM atlas against the SHA-256 in `research/release.json` before using its dose table. It rejects conflicting local and archived source labels, unrecognized proof fields, thresholds between integer percentages and changes to the instrument-blur notice. The wafer, SEM and crystal file readers reject duplicate JSON fields and non-finite numbers. These checks establish consistency with the supplied data. They do not certify a physical scale or a tool calibration.
+
 The verifier reads the embedded grayscale bitmaps, checks each original byte digest against `sem_sources.json`, and independently locates the 11 scale-bar ticks. It reconstructs the line profiles, crossing coordinates, block tracking and separate least-squares edge trends. The curvature fit is scored by leaving one line out at a time. The 499 circular shifts use the same deterministic seed as the Studio, and the test is omitted for incomplete blocks. A report with fewer than 12 complete blocks or under 80% coverage must omit the fitted model and tracks. The raw sweep contains 48 combinations and 240 trim cases including zero trim.
 
 The replay covers the four bundled Bath exposures, both contrast directions and both calibration settings. The reference widths come from the archived dose table in the atlas. The comparison checks numerical reproducibility on the same pixels. It cannot independently establish calibration accuracy, material properties or the physical cause of an observed pattern.

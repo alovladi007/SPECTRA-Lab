@@ -4,12 +4,11 @@ import argparse
 from base64 import b64decode
 from hashlib import sha256
 from io import BytesIO
-import json
 from pathlib import Path
 
 import numpy as np
 
-from research.replay_numeric import check, compare, numeric
+from research.replay_numeric import check, compare, numeric, read_json
 from research.sem import MANIFEST, URL, profile, read_bytes, ticks
 from research.sources import ATLAS
 
@@ -19,8 +18,12 @@ BLOCKS = (1, 2, 4, 8)
 
 def sources():
     raw = (ATLAS / "sem.json").read_bytes()
-    atlas = json.loads(raw)
-    pins = list(json.loads(MANIFEST.read_bytes()).items())
+    release = read_json(Path(__file__).with_name("release.json").read_bytes())
+    expected_hash = release["artifacts"]["services/analysis/app/research/atlas/sem.json"]
+    actual_hash = sha256(raw).hexdigest()
+    check(actual_hash == expected_hash, "Different SEM release")
+    atlas = read_json(raw)
+    pins = list(read_json(MANIFEST.read_bytes()).items())
     frames = {}
     check(len(atlas["images"]) == 4 and len(pins) == 5, "Unexpected SEM release")
     for i, frame in enumerate(atlas["images"], 1):
@@ -35,7 +38,7 @@ def sources():
         compare("scale ticks", frame["bar"], marks)
         frames[dose] = (source, image, 1000 / (marks[-1] - marks[0]))
     check(atlas["table_sha256"] == pins[-1][1], "Unexpected reference table")
-    return frames, dict(atlas["curve"]), sha256(raw).hexdigest()
+    return frames, dict(atlas["curve"]), actual_hash
 
 
 def measure(image, cut, bright, bottom=60):
@@ -171,9 +174,12 @@ def analyze(field, m, block, trim):
 
 def local_image(data, path):
     check(path is not None, "Local images require --image and the original image file")
-    check(type(data["input"]["local"]) is str, "Invalid file name")
+    check(set(data["input"]) == {"local"}, "Unexpected local source metadata")
+    name = data["input"]["local"]
+    check(type(name) is str and bool(name.strip()), "Invalid file name")
     proof = data.get("imageProof")
     check(isinstance(proof, dict), "Re-export the image with checksums in a secure context")
+    check(set(proof) == {"width", "height", "fileSha256", "rgbaSha256"}, "Unexpected image proof")
     with path.open("rb") as stream:
         raw = stream.read(8 * 1024 * 1024 + 1)
     check(len(raw) <= 8 * 1024 * 1024, "Image exceeds 8 MiB")
@@ -207,7 +213,33 @@ def local_image(data, path):
 
 def replay(data, image_path=None):
     source = data["input"]
+    check(isinstance(source, dict), "Missing source information")
     local = "local" in source
+    fields = {
+        "input",
+        "pixel_nm",
+        "calibration",
+        "threshold",
+        "block",
+        "endTrim",
+        "bright",
+        "units",
+        "roi",
+        "measurement",
+        "tracks",
+        "model",
+    }
+    if local:
+        fields.add("imageProof")
+    # Some numerical fixtures predate the explanatory note.
+    if "limits" in data:
+        fields.add("limits")
+        check(
+            data["limits"]
+            == "Intensity crossings with unresolved instrument blur. No automatic correction applied.",
+            "Changed SEM measurement limits",
+        )
+    check(set(data) <= fields, "Unexpected SEM analysis fields")
     if local:
         image = local_image(data, image_path)
         bottom = data["roi"]["bottom"]
@@ -227,7 +259,7 @@ def replay(data, image_path=None):
     check(data["units"] == "pixels except pixel_nm", "Unexpected units")
     cut, bright, block, trim = (data[k] for k in ("threshold", "bright", "block", "endTrim"))
     check(
-        numeric(cut) and 0.35 <= cut <= 0.65 and abs(100 * cut - round(100 * cut)) < 1e-8,
+        numeric(cut) and 0.35 <= cut <= 0.65 and round(100 * cut) / 100 == cut,
         "Invalid threshold",
     )
     check(type(bright) is bool and type(block) is int and block in BLOCKS, "Invalid tracking")
@@ -246,6 +278,7 @@ def replay(data, image_path=None):
 
 
 def sweep(data):
+    check(set(data) == {"sha256", "rows"}, "Unexpected SEM sweep fields")
     frames, curve, expected = sources()
     compare("SEM archive hash", data["sha256"], expected)
     check(len(data["rows"]) == len(frames) * 3 * len(BLOCKS), "Incomplete sweep")
@@ -315,7 +348,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     try:
-        report = json.loads(args.export.read_bytes())
+        report = read_json(args.export.read_bytes())
         check(isinstance(report, dict), "Expected a JSON object")
         if "input" in report:
             lines, blocks = replay(report, args.image)

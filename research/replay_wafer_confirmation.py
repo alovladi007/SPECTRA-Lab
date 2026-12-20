@@ -5,13 +5,12 @@ confirmation, so the complete pool is unavailable for reselecting locations.
 """
 
 import argparse
-import json
 import math
 from pathlib import Path
 
 import numpy as np
 
-from research.replay_numeric import check, compare, numeric
+from research.replay_numeric import check, compare, numeric, read_json
 
 TERMS = "1 u v u² uv v² u³ u²v uv² v³".split()
 UNITS = dict(positions="mm", radius="mm", vectors="nm", coefficients="nm", limit="nm")
@@ -188,7 +187,7 @@ if __name__ == "__main__":
     parser.add_argument("export", type=Path)
     args = parser.parse_args()
     try:
-        count, marks = replay(json.loads(args.export.read_bytes()))
+        count, marks = replay(read_json(args.export.read_bytes()))
     except (KeyError, ValueError, OSError, TypeError, OverflowError, np.linalg.LinAlgError) as exc:
         parser.error(str(exc))
     print(f"Verified {count} wafers and {marks} reserved positions per wafer")
