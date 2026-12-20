@@ -461,6 +461,21 @@ Record each terminal assignment in the IC-CAP header. For an eligible output fil
 
 ## Evidence-reading data and grading
 
+### Verify the questions offline
+
+After restoring the database and indexes, run the following from the repository root. The two programs stream the actual training, validation and test questions through their dataset readers. They need only the Python standard library. For a shorter run, add `--split test` to either command. Use a separate process for model inference.
+
+```bash
+python -m research.tests.check_individual_replay data-local/pbe/alexandria.sqlite data-local/atlas-index
+python -m research.tests.check_contrast_replay data-local/pbe/alexandria.sqlite data-local/contrast-index
+```
+
+Each check verifies the database and the partition files, reconstructs each question, reads the printed values as decimals and grades an independently calculated answer. The individual check reads the hull threshold from the question. The paired check swaps records, converts units and handles withheld values. It also compares the entire test result and prompt order with the archived control. No model weights or API calls are needed.
+
+Each split emits a SHA-256 digest over its ordered UTF-8 prompts, separated and terminated by zero bytes. For paired prompts the order within each trio follows the evaluation export. Retain the digests when comparing experiments. A successful replay validates the generated inputs and grading. It does not measure a trained model's ability to answer.
+
+### Evaluate a model
+
 The single-record benchmark exposes label frequency bias. A test model can copy a record ID while ignoring the properties entirely. Use the paired benchmark for checking reversals and missing evidence. Both are derived from the same 5,777,914 calculations. They do not supply independent experimental evidence.
 
 Use the unpacked SQLite file at `$root/pbe/alexandria.sqlite`. Set `root` to an absolute working directory. Each preparation stage requires a fresh index folder, verifies the release hash and writes about 23 MB of integer offsets. The binary offsets can be regenerated from the database. No materialized prompt corpus is required.
