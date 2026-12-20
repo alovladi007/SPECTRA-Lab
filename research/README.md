@@ -484,6 +484,17 @@ The four source bitmaps are retained byte-for-byte in `sem.json`. Read their whi
 
 In each along-line block choose the nearest same-direction crossing within 20% of the median pitch. Retain blocks only when all edges are present. Require at least 12 blocks and 80% coverage. Remove a separate straight line from each edge, then average paired residuals for each center trace. Withhold each line when fitting a common quadratic to the others. Report the aggregate reduction in squared center displacement over all withheld lines. The display curve uses all lines. A separate 499-repetition circular-shift diagnostic measures the alignment of the mean displacement with a one-count tail adjustment. It is unavailable with incomplete blocks. These image metrics are sensitive to blur, sampling and charging.
 
+Open **Does trimming change the conclusion?** in the four-frame test. Compare each end trim with the untrimmed field at the same threshold and pooling length. The table counts strict improvements in held-out squared center displacement. Change is the median of the paired differences in percentage points. The final column counts improvements at every trim among settings with complete data. Changing this comparison leaves the active measurement and its export unchanged.
+
+| Dose (mJ/cm²) | Full field | Trim 16 px | Trim 40 px | Trim 80 px | Trim 128 px | Positive at all five |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 50 | 0/12 | 0/12 | 12/12 | 12/12 | 10/12 | 0/12 |
+| 60 | 12/12 | 12/12 | 12/12 | 12/12 | 11/12 | 11/12 |
+| 70 | 12/12 | 12/12 | 12/12 | 12/12 | 5/12 | 5/12 |
+| 80 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 | 12/12 |
+
+At 50 mJ/cm² all 12 classifications change when trimming 40 pixels from each end. At 70 mJ/cm² seven improvements disappear at 128 pixels. The counts describe 12 analyses of one image at each dose. They provide no estimate of between-image repeatability. The 50 mJ/cm² exposure is also the only vertical frame. Keep crop selection independent of the outcome when evaluating new images. Run `node research/tests/test_sem_sensitivity.mjs` to verify the counts and incomplete-case handling.
+
 #### Independent SEM replay
 
 Run from the repository root with NumPy. The first command verifies the checked-in sensitivity sweep. The other two commands check the corresponding JSON files from the SEM metrology panel.

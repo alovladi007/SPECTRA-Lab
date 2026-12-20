@@ -694,6 +694,22 @@ def exercise(browser, url, user=None, tokens=None):
     result = json.loads(download("Export SEM analysis"))
     assert abs(result["model"]["withheld"] - 0.36498156) < 1e-6
     assert len(json.loads(download("Export sensitivity sweep"))["rows"]) == 48
+    studio.get_by_text("Does trimming change the conclusion?", exact=True).click()
+    changes = studio.get_by_role("region", name="Paired changes in held-out reduction")
+    assert changes.locator("tbody tr").first.locator("td").all_text_contents()[:4] == [
+        "50",
+        "12",
+        "12",
+        "0",
+    ]
+    studio.get_by_label("Compare with full field").select_option(label="128 px from each end")
+    assert changes.locator("tbody tr").nth(2).locator("td").all_text_contents()[:4] == [
+        "70",
+        "12",
+        "0",
+        "7",
+    ]
+    assert json.loads(download("Export SEM analysis")) == result
     studio.get_by_label("Bath exposure").select_option("0")
     studio.get_by_role("button", name="Hide edges").click()
     assert json.loads(download("Export SEM analysis"))["measurement"]["vertical"]

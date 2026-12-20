@@ -9,22 +9,16 @@ import {
   Scan,
 } from './semModel'
 import { Export, Range, Stat, Reference, pct, save } from './common'
-type AuditRow = {
-  dose: number
-  cut: number
-  block: number
-  cd: number
-  pitch: number
-  cdNominal: number
-  reported: number
-  fraction: number
-  withheld: number
-  bowNm: number
-  trims: { trim: number; withheld: number }[]
-}
+import type { AuditRow } from './semSensitivity'
+import { SemCropComparison } from './SemCropComparison'
 export interface SemAudit {
   rows: AuditRow[]
 }
+function trimmedReduction(row: AuditRow) {
+  const item = row.trims.find((t) => t?.trim === 128)
+  return item ? pct(item.withheld, 1) : 'Unavailable'
+}
+
 const nm = (v: number) => v.toFixed(2) + ' nm'
 const frameIds = [0, 1, 2, 3]
 type Uploaded = { raw: Scan; url: string; name: string }
@@ -549,9 +543,7 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
                   <td>{nm(r.cd)}</td>
                   <td>{nm(r.pitch)}</td>
                   <td>{pct(r.withheld, 1)}</td>
-                  <td>
-                    {pct(r.trims.find((t) => t.trim === 128)!.withheld, 1)}
-                  </td>
+                  <td>{trimmedReduction(r)}</td>
                   <td>
                     {
                       audit.rows.filter(
@@ -565,6 +557,7 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
             </tbody>
           </table>
         </div>
+        <SemCropComparison rows={audit.rows} />
         <p>
           Each frame was tested at three thresholds and four pooling lengths.
           The three horizontal frames share a predictable bend that weakens when
