@@ -221,6 +221,14 @@ The numerical jobs use deterministic seeds where applicable. Basis libraries, CP
 
 ## Model cards
 
+### Crystal filter counts and complete exports
+
+In **Crystal screen**, open **How the filters affected this collection**. The counts follow the order in the table. Each calculation leaves the cohort only on its first failed criterion. A different filter order can change those intermediate counts. The composition count uses the reduced composition field, so several calculations can count as one composition.
+
+**Export all matches** includes every result in the selected bundled collection, even beyond the current page. It also supports empty selections. **Export page** includes up to 30 rows and records a zero-based page number, offset and a flag for additional results. The mounted index retains its existing authenticated page limits. The full database menu does not expose a bulk export. Each mounted row carries its source archive and checksum.
+
+The default close-geometry comparison starts with 4,646 pairs. After geometry, three-gap bounds, both hull checks and the direct gap margin, 537 calculations remain across 527 reduced compositions. The on-hull screen starts with 58,546 PBE calculations and retains 22,435 across 22,425 compositions at the default bounds. Run `node research/tests/test_crystal_selection.mjs` to reproduce selection checks.
+
 ### Alternative structures at fixed composition
 
 Group the released Alexandria PBE calculations by their sorted integer element ratios reduced to lowest terms. Display formulas can differ at the same composition. For each group, subtract the lowest reported formation energy per atom from every reported value. This is a within-composition difference. The published energy above hull measures a different quantity involving competing compositions. No phase stability or thermal probability is inferred from the energy window.

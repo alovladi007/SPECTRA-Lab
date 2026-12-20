@@ -361,6 +361,11 @@ def exercise(browser, url, user=None, tokens=None):
     assert studio.get_by_text("537 matches", exact=True).count() == 1
     initial = json.loads(download("Export page"))
     assert len(initial["rows"]) == 30
+    cohort = json.loads(download("Export all matches"))
+    assert cohort["scope"] == "cohort" and cohort["page"] is None
+    assert len(cohort["rows"]) == cohort["audit"]["matches"] == 537
+    assert cohort["rows"][:30] == initial["rows"] and initial["more"]
+    assert sum(s["excluded"] for s in cohort["audit"]["stages"]) == 4646 - 537
     group = initial["rows"][0]["sg"]
     space_group = studio.get_by_role("combobox", name="Space group number", exact=True)
     space_group.select_option(str(group))
@@ -413,6 +418,10 @@ def exercise(browser, url, user=None, tokens=None):
     portable = json.loads(download("Export page"))
     assert portable["filters"]["max_hull"] == 0
     assert portable["filters"]["space_group"] is None
+    assert portable["audit"]["matches"] == 22435
+    studio.get_by_role("searchbox").fill("missing-record-xyz")
+    empty = json.loads(download("Export all matches"))
+    assert empty["rows"] == [] and empty["audit"]["compositions"] == 0
     studio.get_by_role("searchbox").fill("GaN")
     studio.get_by_role("button", name="Export page").wait_for()
     if tokens:
@@ -420,7 +429,9 @@ def exercise(browser, url, user=None, tokens=None):
         studio.get_by_role("button", name="Search all 5,777,914").click()
         full = json.loads(download("Export page"))
         assert len(full["rows"]) == 30
-        assert "manifest" not in full
+        assert "manifest" not in full and "audit" not in full
+        assert full["scope"] == "page" and full["limit"] == 30 and full["offset"] == 0
+        assert not studio.get_by_role("button", name="Export all matches").count()
         assert all(r["file"] and len(r["sha256"]) == 64 for r in full["rows"])
         studio.get_by_text("Compare structures for ", exact=False).first.click()
         load = studio.get_by_role("button", name="Load alternatives from full index")

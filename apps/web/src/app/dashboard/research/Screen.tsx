@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react'
+import { screenCollection, split, spread } from './crystalSelection'
+import { StudyTable } from './StudyViewport'
 import { FamilyDetails, FamilyPopulation } from './FamilyComparison'
 import type { FamilyCatalog, FamilyStudy } from './families'
 import { Export, fmt, Stat, Reference, save, Range } from './common'
@@ -59,21 +61,6 @@ interface Props {
   fetcher: Fetcher
   geometry: Record<string, { geometry: string; volume_ratio: number }>
 }
-const spread = (r: LinkRow) =>
-  Math.max(r.gap, r.opt, r.mbj) - Math.min(r.gap, r.opt, r.mbj)
-const split = (r: Row): RecordRow => ({
-  id: r[0],
-  formula: r[1],
-  system: r[2],
-  sg: r[3],
-  gap: r[4],
-  direct: r[5],
-  hull: r[6],
-  formation: r[7],
-  shard: r[8],
-  ordinal: r[9],
-  composition: r[10],
-})
 const pageSize = 30
 const methods = ['Paired calculations', 'On-hull index', 'Full PBE database']
 const credit =
@@ -108,77 +95,76 @@ export function Screen({
     [working, busy] = useState(false)
   const q = query.trim().toLowerCase(),
     el = element.trim()
-  const filters = {
-    gap_min: gapMin,
-    gap_max: gapMax,
-    max_hull: mode === 1 ? 0 : hull / 1000,
-    space_group: group || null,
-    direct_margin: direct / 1000,
-    element: el || null,
-  }
+  const filters = useMemo(
+    () => ({
+      gap_min: gapMin,
+      gap_max: gapMax,
+      max_hull: mode === 1 ? 0 : hull / 1000,
+      space_group: group || null,
+      direct_margin: direct / 1000,
+      element: el || null,
+    }),
+    [gapMin, gapMax, mode, hull, group, direct, el],
+  )
   const reset = () => {
     select(0)
     page(0)
     setRemote(null)
     show('')
   }
-  const results = useMemo(() => {
-    function byElement(comp: string) {
-      return (
-        !el || (comp.match(/[A-Z][a-z]?/g) ?? ([] as string[])).includes(el)
-      )
-    }
-    function byName(id: string, formula: string) {
-      return (
-        !q || id.toLowerCase().includes(q) || formula.toLowerCase().includes(q)
-      )
-    }
-    if (mode === 0)
-      return links
-        .filter(
-          (r) =>
-            (grade === 'all' || geometry[r.id]?.geometry === grade) &&
-            byName(r.id + ' ' + r.jid, r.formula) &&
-            byElement(r.composition) &&
-            (!group || r.sg === group) &&
-            Math.min(r.gap, r.opt, r.mbj) >= gapMin &&
-            Math.max(r.gap, r.opt, r.mbj) <= gapMax &&
-            Math.max(r.hull, r.reconstructed) <= hull / 1000 &&
-            r.direct >= r.gap &&
-            r.direct - r.gap <= direct / 1000 + 1e-10,
-        )
-        .sort((a, b) => spread(a) - spread(b))
-    if (mode === 1)
-      return portable
-        .filter(
-          (r) =>
-            (!group || r[3] === group) &&
-            r[4] >= gapMin &&
-            r[4] <= gapMax &&
-            r[5] - r[4] <= direct / 1000 + 1e-10 &&
-            byName(r[0], r[1]) &&
-            byElement(r[10]),
-        )
-        .map(split)
-    return remote?.rows ?? []
-  }, [
-    links,
-    portable,
-    mode,
-    q,
-    el,
-    group,
-    geometry,
-    grade,
-    hull,
-    direct,
-    gapMin,
-    gapMax,
-    remote,
-  ])
+  const records = useMemo(
+    () => (mode === 1 ? portable.map(split) : []),
+    [mode, portable],
+  )
+  const local = useMemo(
+    () =>
+      mode === 2
+        ? null
+        : screenCollection(
+            mode === 0
+              ? { kind: 'pairs', links, geometry, grade }
+              : { kind: 'portable', records },
+            filters,
+            q,
+          ),
+    [mode, links, geometry, grade, records, filters, q],
+  )
+  const results = local?.rows ?? remote?.rows ?? []
   const rows =
     mode === 2 ? results : results.slice(pg * pageSize, (pg + 1) * pageSize)
   const active = rows[pick]
+  function exportScreen(complete: boolean) {
+    if (complete && !local) return
+    const items = complete ? results : rows
+    save(
+      complete ? 'SPECTRA-screen-cohort.json' : 'SPECTRA-screen.json',
+      JSON.stringify({
+        credit,
+        source: methods[mode],
+        manifest: mode === 2 ? undefined : pop.manifest_sha256,
+        provenance:
+          mode === 2
+            ? 'Each file and SHA-256 comes from the mounted source table. Shard and ordinal start at zero.'
+            : 'Bundled Alexandria manifest SHA-256. Shard and ordinal start at zero.',
+        filters,
+        geometryFilter: mode === 0 ? grade : null,
+        query: mode === 2 ? '' : q,
+        units: { gap: 'eV', hull: 'eV/atom', direct_margin: 'eV' },
+        scope: complete ? 'cohort' : 'page',
+        page: complete ? null : pg,
+        offset: complete ? 0 : pg * pageSize,
+        limit: complete ? null : pageSize,
+        more: complete
+          ? false
+          : mode === 2
+            ? remote?.more
+            : (pg + 1) * pageSize < results.length,
+        audit: local?.audit,
+        rows: items.map((r) => (mode === 0 ? { ...r, ...geometry[r.id] } : r)),
+      }),
+      'application/json',
+    )
+  }
   async function run(next: number) {
     busy(true)
     show('')
@@ -212,36 +198,17 @@ export function Screen({
             reduced compositions.
           </p>
         </div>
-        {active && (
-          <Export
-            label="Export page"
-            action={() =>
-              save(
-                'SPECTRA-screen.json',
-                JSON.stringify(
-                  {
-                    credit,
-                    source: methods[mode],
-                    manifest: mode === 2 ? undefined : pop.manifest_sha256,
-                    provenance:
-                      mode === 2
-                        ? 'Each file and SHA-256 comes from the mounted source table. Shard and ordinal start at zero.'
-                        : 'Bundled Alexandria manifest SHA-256. Shard and ordinal start at zero.',
-                    filters,
-                    geometryFilter: mode === 0 ? grade : null,
-                    query: mode === 2 ? '' : q,
-                    page: pg,
-                    rows: rows.map((r) =>
-                      mode === 0 ? { ...r, ...geometry[r.id] } : r,
-                    ),
-                  },
-                  null,
-                  2,
-                ),
-              )
-            }
-          />
-        )}
+        <div className="sp-row">
+          {active && (
+            <Export label="Export page" action={() => exportScreen(false)} />
+          )}
+          {local && (
+            <Export
+              label="Export all matches"
+              action={() => exportScreen(true)}
+            />
+          )}
+        </div>
       </div>
       <section className="sp-panel">
         <div className="sp-row">
@@ -404,6 +371,52 @@ export function Screen({
           >
             {working ? 'Searching…' : 'Search all ' + fmt(pop.rows)}
           </button>
+        )}
+        {local && (
+          <details>
+            <summary>How the filters affected this collection</summary>
+            <p>
+              {fmt(local.audit.matches)} calculations across{' '}
+              {fmt(local.audit.compositions)} reduced compositions remain.
+              Starting count is {fmt(local.audit.total)}. Each calculation is
+              counted at the first filter it fails.
+            </p>
+            <StudyTable name="Crystal filter counts">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Filter</th>
+                    <th>Excluded here</th>
+                    <th>Remaining</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {local.audit.stages.map((stage) => (
+                    <tr key={stage.key}>
+                      <td>{stage.label}</td>
+                      <td>{fmt(stage.excluded)}</td>
+                      <td>{fmt(stage.remaining)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </StudyTable>
+            <p className="sp-note">
+              Export all matches saves every matching calculation in this
+              collection, including all pages, with the filters, counts and
+              source information.
+            </p>
+          </details>
+        )}
+        {mode === 2 && remote && (
+          <p className="sp-note">
+            Export page saves the current server response only.{' '}
+            {remote.more
+              ? disabled
+                ? 'More matches exist beyond the paging limit. Narrow the search.'
+                : 'More matches are available.'
+              : 'End of results.'}
+          </p>
         )}
         {error && <p role="alert">{error}</p>}
       </section>
