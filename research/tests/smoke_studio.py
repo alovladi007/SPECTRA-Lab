@@ -402,13 +402,13 @@ def exercise(browser, url, user=None, tokens=None):
     area = studio.get_by_role("region", name="Reporting lag by test window")
     area.get_by_role("button").last.click()
     assert json.loads(download("Export daily inspection"))["selectedDate"] == last["start"]
-    studio.get_by_label("Refit frequency").select_option("week")
-    studio.get_by_label("Inspection date").select_option("20")
+    studio.get_by_role("combobox", name="Refit frequency", exact=True).select_option("week")
+    studio.get_by_role("combobox", name="Inspection date", exact=True).select_option("20")
     assert json.loads(download("Export daily inspection"))["current"]["hits"] == 9
     assert daily["overlap"] <= 111
     assert len(daily["gained"]) - len(daily["lost"]) == -6
-    studio.get_by_label("History before cutoff").select_option("14")
-    studio.get_by_label("Reporting lag").select_option("3")
+    studio.get_by_role("combobox", name="History before cutoff", exact=True).select_option("14")
+    studio.get_by_role("combobox", name="Reporting lag", exact=True).select_option("3")
     replay = json.loads(download("Export daily inspection"))
     assert replay["current"]["span"] == 14 and replay["current"]["delay"] == 3
     assert replay["current"]["reviewed"] == 111
@@ -507,7 +507,7 @@ def exercise(browser, url, user=None, tokens=None):
         for item in common["scores"]
     )
     studio.get_by_label("Study budget").select_option("28")
-    studio.get_by_label("Simulated field").select_option("2")
+    studio.get_by_role("combobox", name="Simulated field", exact=True).select_option("2")
     studio.get_by_role("button", name="Use Space filling").click()
     changed = json.loads(download("Export analysis"))
     assert changed["rows"] == result["rows"] and changed["source"] == "Imported CSV"
