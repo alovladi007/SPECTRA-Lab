@@ -6,6 +6,29 @@ Use the signed-in **Research studio** dashboard entry or open the standalone HTM
 
 The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) lives in this repository. From the code branch, run `python -m research.restore_assets` for all files, or select `database`, `model`, `small`, `indexes` or `studio`. On the complete archive branch, add `--offline` to restore from the checked-out parts. Use `python -m research.restore_assets --check` to verify a complete installation. The default output directory is `data-local`. The two base directories are `base-medium` and `base-small`. For the reproduction commands below you can use `root="$PWD/data-local"` and point the inference commands at the restored base directories.
 
+### Estimate space and check interrupted transfers
+
+```bash
+python -m research.restore_assets --plan
+python -m research.restore_assets model --plan --output data-local
+```
+
+The first command covers the whole archive. The second covers the 1.5B model. Both read local output files and verify SHA-256 values without creating directories, downloading data or contacting GitHub. They can take time when the output already includes large models.
+
+A fresh full restore currently requires about 5.53 GB beyond the checkout, including the compressed database and the extracted SQLite index. Leave additional space for filesystem overhead. The JSON field `additional_bytes` counts file contents still needed after crediting verified files and the usable prefix of each partial transfer. `source_bytes` counts parts to read from a local checkout, Git objects or HTTPS. It can exceed the actual network transfer. The free space and shortfall fields refer to the filesystem containing the output directory or its closest existing parent.
+
+| File state | What the next restore will do |
+| --- | --- |
+| verified | Reuse the file after checking its size and digest |
+| assemble | Read the corresponding source parts |
+| resume | Reuse consecutive verified parts and replace any incomplete or invalid tail |
+| extract | Recover this database member from the verified archive |
+| blocked | Stop at a conflicting destination. Choose a different `--output` to preserve both versions. |
+
+A blocked plan lists the conflicts, leaves the totals for remaining work unset, and exits with code 1. Otherwise the plan is informational, including when space is short. Run the restore with the same selection and output directory, omitting `--plan`, once space is available. A valid extracted database can be reused without a second compressed copy.
+
+### Verify the archived parts
+
 For a read-only check of the source archive, run `python -m research.restore_assets --audit --offline` from the complete checkout. This reads one part at a time and compares both individual parts and concatenated files with their pinned sizes and SHA-256 digests. No second copy or extraction is required. Omit `--offline` on the code branch to retrieve any missing parts from the pinned GitHub revision. A full audit can transfer about 4.6 GB. Use `model --audit` or another selection to limit the transfer. Use `--check` separately to check installed files, including the unpacked SQLite database.
 
 ### Verify compatibility after restoring an archive

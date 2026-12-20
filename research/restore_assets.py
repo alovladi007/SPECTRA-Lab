@@ -224,6 +224,10 @@ def main():
     parser.add_argument("--source", type=Path, default=ROOT, help="Root of the artifact checkout")
     parser.add_argument("--offline", action="store_true", help="Use only local parts")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--plan", action="store_true",
+        help="Inspect verified local files, reusable parts and space needed without installing",
+    )
     mode.add_argument("--audit", action="store_true", help="Read and verify all selected source parts without installing")
     mode.add_argument("--check", action="store_true", help="Verify installed files without downloading")
     args = parser.parse_args()
@@ -232,7 +236,14 @@ def main():
         parser.error("Unrecognized manifest")
     fetch = source(args.source.resolve(), manifest["revision"], args.offline or args.check)
     try:
-        if args.audit:
+        if args.plan:
+            from research.restore_plan import plan
+
+            result = plan(manifest, args.output.resolve(), args.selection)
+            print(json.dumps(result, indent=2))
+            if "blocked" in result["counts"]:
+                parser.exit(1, "Conflicting files. Choose a separate --output directory.\n")
+        elif args.audit:
             audit_parts(manifest, args.selection, fetch)
         else:
             restore(manifest, args.output.resolve(), args.selection, fetch, args.check)
