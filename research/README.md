@@ -121,6 +121,19 @@ bash research/reproduce.sh /absolute/path/to/cache index
 
 Use the same directory with the next stage name. Reproduction writes generated results into the checkout. Preserve the released manifest and compare outputs in a separate worktree.
 
+### Check existing study checkpoints
+
+Run any subset of these checks from the repository root. They use the Python standard library and leave both the atlas and the cache unchanged.
+
+```bash
+python -m research.checkpoints --family-study data-local/family-study \
+  --feedback data-local/feedback --overlay data-local/overlay
+```
+
+The checker compares the final composition cursor and count arrays, reconstructs the chronological UCI row order and all daily ranks for 213 fits, and compares the 24 simulation batches with all 648 frozen summaries. Missing or changed checkpoints cause a nonzero exit. For a partial wafer run it reports the matched count and missing batch names. These checks establish agreement with the release. To independently regenerate results, run the stages below in an isolated checkout with a new cache.
+
+### Reproduction stages
+
 | Stage | Prerequisite | Work |
 | --- | --- | --- |
 | index | Network and disk for the full release | Verify compressed and projected hashes and assemble the read-only index |
