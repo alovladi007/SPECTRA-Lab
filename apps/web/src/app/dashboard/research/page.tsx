@@ -3,8 +3,9 @@ import React from 'react'
 import { authHeader } from '@/lib/api-client'
 import { Studio } from './Studio'
 
-async function fetcher(url: string, body?: unknown) {
+async function fetcher(url: string, body?: unknown, signal?: AbortSignal) {
   const res = await fetch('/api/v1/research' + url, {
+    signal,
     headers: { ...authHeader(), 'Content-Type': 'application/json' },
     method: body ? 'POST' : 'GET',
     body: body ? JSON.stringify(body) : undefined,

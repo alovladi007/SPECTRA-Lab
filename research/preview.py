@@ -24,7 +24,8 @@ import {createRoot} from 'react-dom/client'
 import {Studio} from './src/app/dashboard/research/Studio'
 const root=document.getElementById('spectra')
 async function start(){
-  const fetcher=async(url:string)=>{
+  const fetcher=async(url:string,_body?:unknown,signal?:AbortSignal)=>{
+  signal?.throwIfAborted()
   if(url==='/status')return {full_index:false}
   const key=url.split('/').pop()
   const node=document.getElementById('atlas-'+key)
@@ -36,7 +37,8 @@ async function start(){
     return packed
   })()
 
-  const data=await unpack(bytes)
+  const data=await unpack(bytes,signal)
+  signal?.throwIfAborted()
   if(key!=='portable')return data
   const [ids,formula,sg,gap,diff,formation,shard,ordinal,composition]=data
   return ids.map((id,i)=>[
@@ -83,7 +85,7 @@ def columns(rows):
 def decoder(compact):
     if not compact:
         return """
-async function unpack(bytes){
+async function unpack(bytes,signal){
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   return new Response(stream).json()
 }
@@ -101,8 +103,9 @@ async function unpack(bytes){
         + """
 // Limit simultaneous decoder allocations when a tab requests many blocks.
 let pending=Promise.resolve()
-async function unpack(bytes){
+async function unpack(bytes,signal){
   const task=pending.then(()=>new Promise((resolve,reject)=>{
+    signal?.throwIfAborted()
     codec.LZMA.decompress(new Int8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength),
       (value,error)=>error?reject(error):resolve(value))
   }))
