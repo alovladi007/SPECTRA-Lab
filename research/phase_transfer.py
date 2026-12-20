@@ -220,7 +220,7 @@ if __name__ == "__main__":
     result = study(args.database, args.agree, args.mixed)
     payload = json.dumps(result, allow_nan=False, separators=(",", ":")) + "\n"
     if args.check:
-        if json.loads(OUTPUT.read_bytes()) != result:
+        if OUTPUT.read_bytes() != payload.encode("utf-8"):
             raise ValueError("Transfer study has changed")
     else:
         OUTPUT.write_text(payload)

@@ -61,7 +61,16 @@ for (const r of overlap) {
 }
 
 // Recompute via the linear difference of squared losses and normalized row weights.
+const eligible = JSON.parse(read('phase_transfer'))
 for (const [i, cell] of series.entries()) {
+  // These comparisons are empirical properties of this release. Missing data in
+  // wider windows could otherwise make narrower cohorts non-nested.
+  const full = eligible.cells.find(c => c.window === cell.window).all
+  check(full.model.n >= cell.confirmed && full.model.n <= cell.confirmed + cell.uncertain,
+    'Index membership outside witness bounds')
+  check(full.model.positive === cell.conflicts, 'Index conflict count')
+  check(full.gain[0] >= cell.bounds[0] - 1e-11 && full.gain[0] <= cell.bounds[1] + 1e-11,
+    'Index gain outside witness bounds')
   let gain = 0, conflicts = 0, pairs = 0
   const totals = [0, 0, 0, 0]
   for (const r of data.ranking) {
