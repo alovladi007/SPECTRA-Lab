@@ -106,3 +106,8 @@ downloads. Neither changes the fitted model.
 JARVIS calculations on linked structures. Filter by geometry, separation
 and formation window, inspect reversals and replay the full paired export.
 The comparison concerns fundamental gaps only.
+
+[Mixture bounds](phase_bounds.md) tests how independently shifting the
+relative formation energies of 3,547 alternatives changes failure weights.
+It holds the original anchor and screen decisions fixed and includes exact
+attainable extrema alongside the nominal study.

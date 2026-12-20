@@ -43,3 +43,55 @@ Source credit goes to Alexandria Materials Database PBE 2025.07.02,
 Cavignac et al., [doi:10.1088/2515-7639/ae6620](https://doi.org/10.1088/2515-7639/ae6620),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 SPECTRA grouped calculations and evaluated sensitivity of their weights.
+
+## Results
+
+Open **Phase sensitivity → Mixture bounds**. At 25 meV/atom, with a
+10 meV/atom exponential scale and a ±5 meV/atom tolerance, mean failure
+weight ranges from 7.15% to 14.20% across the fixed roster. Its nominal
+value is 10.76%. This includes all 1,957 compositions, even if the anchor
+is the only row remaining inside the chosen window. The
+[eligible-cohort study](phase_transfer.md) uses a different denominator.
+
+| Tolerance (meV/atom) | Mean weight range | Always ≥25% | Can cross 25% | Always below 25% |
+|---:|---:|---:|---:|---:|
+| 0 | 10.76–10.76% | 412 | 0 | 1,545 |
+| 1 | 9.94–11.52% | 388 | 55 | 1,514 |
+| 5 | 7.15–14.20% | 260 | 274 | 1,423 |
+| 10 | 4.48–17.05% | 94 | 540 | 1,323 |
+| 25 | 0–23.39% | 0 | 829 | 1,128 |
+
+At the primary settings 621 compositions must contain a failure, 140
+can gain or lose their last failure in the window, and 1,196 cannot
+contain one. Compare that to the smaller count above the weight threshold.
+A single failure need not carry much weight. In the same window and
+tolerance, equal weights yield a nominal 17.13% with extrema 14.72–18.87%.
+
+Search for **Cr1Cs1F4**. Its eight rows include four failures.
+The share changes from 35.90% nominal to as little as 18.90% or as much
+as 53.82%. **Bi1Cl3Hg1** has a wider attainable range, 26.45–62.55%, yet
+remains above 25% throughout. A wide range need not change the decision.
+
+## Rebuild and replay
+
+Use the two verified 50 meV/atom [SQL expansions](phase_risk.md).
+The build keeps all 3,547 alternatives for the held-out anchors in the
+published model. It checks source hashes, unique IDs, screen decisions,
+anchor identity, window membership, pass counts and witness correspondence.
+The default CSV operation checks the shipped bytes. Add --write to regenerate.
+
+```sh
+python -m research.phase_bounds --csv agree.csv mixed.csv
+python -m research.phase_bounds
+node research/tests/test_phase_bounds.mjs
+python -m unittest research.tests.test_phase_bounds
+python -m research.phase_bounds SPECTRA-mixture-bounds.json
+```
+
+Every export contains controls, provenance, all per-composition bounds
+and the selected family's raw formation and decision rows. The independent
+replay compares the full result with a numerical tolerance of 1e-11.
+The tests enumerate all corners for 1,927 families with at most eight
+alternatives at the primary window and tolerance for exponential and equal
+weights. They replay all 64 settings from the browser model in Python,
+including the remaining larger families. Use Node 22.18 or later.

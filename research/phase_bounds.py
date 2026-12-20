@@ -10,8 +10,6 @@ from pathlib import Path
 from research.alexandria import digest
 from research.phase_concordance import compare
 from research.phase_risk import CREDIT
-from research.phase_transfer import MODEL
-from research.phase_triage import INPUTS
 from research.sources import ATLAS
 
 OUTPUT = ATLAS / "phase_alternatives.json"
@@ -22,15 +20,19 @@ SCALES = (0, 10, 25, 50)
 DEFAULT = dict(window=25, radius=5, scale=10)
 
 
-def model_rows():
+def model_rows(expected):
     path = ATLAS / "phase_triage.json"
-    if digest(path) != MODEL:
+    if digest(path) != expected:
         raise ValueError("Unexpected test roster")
     return json.loads(path.read_bytes())["ranking"]
 
 
 def build(agree, mixed):
-    ranking = model_rows()
+    # The offline replay needs only the standard library and pinned atlas.
+    from research.phase_transfer import MODEL
+    from research.phase_triage import INPUTS
+
+    ranking = model_rows(MODEL)
     held = {r["key"]: r for r in ranking}
     families = {}
     seen = set()
@@ -71,11 +73,18 @@ def build(agree, mixed):
     return dict(model=MODEL, inputs=INPUTS, rows={k: families[k] for k in sorted(families)})
 
 
-def load():
+def archive():
     if digest(OUTPUT) != ARCHIVE:
         raise ValueError("Unexpected alternative archive")
-    rows = json.loads(OUTPUT.read_bytes())["rows"]
-    return {r["key"]: [[r["id"], r["anchor"][0], 1], *rows[r["key"]]] for r in model_rows()}
+    return json.loads(OUTPUT.read_bytes())
+
+
+def load():
+    data = archive()
+    rows = data["rows"]
+    return {
+        r["key"]: [[r["id"], r["anchor"][0], 1], *rows[r["key"]]] for r in model_rows(data["model"])
+    }
 
 
 def weight(d, window, scale):
@@ -125,6 +134,7 @@ def replay(packet, groups=None):
     if selected not in groups:
         raise ValueError("Unknown composition")
     result = study(groups, **settings)
+    source = archive()
     compare(
         packet,
         dict(
@@ -133,9 +143,9 @@ def replay(packet, groups=None):
             selected=selected,
             evidence=groups[selected],
             result=result,
-            model=MODEL,
+            model=source["model"],
             archive=ARCHIVE,
-            inputs=INPUTS,
+            inputs=source["inputs"],
             credit=CREDIT,
             protocol="research/phase_bounds.md",
             units="Window, radius and scale in meV/atom. Scale 0 means equal weights. Evidence gives ID, formation in eV/atom and pass flag. Triples give minimum, nominal and maximum.",

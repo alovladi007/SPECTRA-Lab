@@ -1,4 +1,6 @@
 'use client'
+import { PhaseBounds } from './PhaseBounds'
+import type { Alternatives } from './phaseBoundModel'
 import { PhaseConcordance } from './PhaseConcordance'
 import { PhaseTransfer, type PhaseTransferData } from './PhaseTransfer'
 import { PhaseWitness } from './PhaseWitness'
@@ -68,6 +70,7 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  phase_alternatives: Alternatives
   phase_transfer: PhaseTransferData
   phase_risk: RiskAtlas
   phase_triage: Triage
@@ -196,7 +199,12 @@ const tabs = [
   {
     label: 'Phase sensitivity',
     icon: GitCompare,
-    need: ['phase_risk', 'phase_triage', 'phase_transfer'],
+    need: [
+      'phase_risk',
+      'phase_triage',
+      'phase_transfer',
+      'phase_alternatives',
+    ],
   },
 ] as const
 export function Studio({
@@ -335,6 +343,7 @@ export function Studio({
                   'Eligible cohorts',
                   'Window transfer',
                   'Gap ordering',
+                  'Mixture bounds',
                 ].map((name) => (
                   <button
                     key={name}
@@ -345,7 +354,13 @@ export function Studio({
                   </button>
                 ))}
               </div>
-              {phaseView === 'Gap ordering' ? (
+              {phaseView === 'Mixture bounds' ? (
+                <PhaseBounds
+                  data={data.phase_triage}
+                  archive={data.phase_alternatives}
+                  credit={data.phase_risk.credit}
+                />
+              ) : phaseView === 'Gap ordering' ? (
                 <PhaseConcordance fetcher={fetcher} />
               ) : phaseView === 'Eligible cohorts' ? (
                 <PhaseTransfer data={data.phase_transfer} />

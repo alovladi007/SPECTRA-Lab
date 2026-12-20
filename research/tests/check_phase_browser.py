@@ -7,6 +7,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from research.phase_bounds import replay as verify_bounds
 from research.phase_concordance import replay as verify_order
 from research.replay_phase_transfer import replay as verify_transfer
 from research.replay_phase_risk import replay
@@ -125,10 +126,36 @@ def exercise(page, url):
     with page.expect_download() as pending:
         button("Export gap comparison").click()
     assert verify_order(json.loads(pending.value.path().read_bytes()))["opt"]["same"] == 243
+    button("Mixture bounds").click()
+    page.get_by_role("heading", name="Mixture bounds", exact=True).wait_for()
+    for width in (1280, 375):
+        page.set_viewport_size({"width": width, "height": 820})
+        page.wait_for_function("document.documentElement.scrollWidth<=window.innerWidth")
+        page.get_by_text("274 can cross the threshold", exact=True).wait_for()
+        page.get_by_label("Mixture window").select_option("50")
+        assert page.get_by_label("Energy tolerance").input_value() == "0"
+        page.get_by_label("Mixture window").select_option("10")
+        page.get_by_label("Energy tolerance").select_option("25")
+        page.get_by_label("Weight rule").select_option("0")
+        button("Next 50").click()
+        page.get_by_text("51–100 of 1,957", exact=True).wait_for()
+        button("Previous 50").click()
+        page.get_by_label("Mixture composition").select_option(index=3)
+        key = page.get_by_label("Mixture composition").input_value()
+        page.get_by_label("Find reduced key").fill("NoMatches!")
+        assert not button("Export mixture bounds").count()
+        page.get_by_label("Find reduced key").fill(key)
+        page.get_by_label("Mixture composition").select_option(key)
+        with page.expect_download() as pending:
+            button("Export mixture bounds").click()
+        bounds = json.loads(pending.value.path().read_bytes())
+        assert bounds["settings"] == dict(window=10, radius=25, scale=0)
+        assert bounds["selected"] == key and verify_bounds(bounds)["conflicts"][1] == 414
+        button("Reset mixture").click()
     button("Population study").click()
     button("Export phase study").wait_for()
     assert not errors, errors
-    print("Verified phase screen, mobile layout, transitions and nine downloads")
+    print("Verified phase screen, mobile layout, transitions and eleven downloads")
 
 
 if __name__ == "__main__":
