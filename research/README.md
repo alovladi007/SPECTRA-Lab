@@ -130,6 +130,21 @@ For the smaller portable build, append `--compact` to the preview command. This 
 
 Omit `--db` for the offline browser test alone. Omit `--browser` to use Playwright's installed Chromium. For a test with real PostgreSQL, LIMS, analysis and simulated process control, add `--stack` to the browser command. Install each service's dependencies and provide PostgreSQL tools or pgserver 0.1.4. Run as a non-root user. The reference browser environment paired Playwright 1.53 with Chromium 138. Add `--live-only` to skip the standalone test. The live test requires no existing production credentials. It checks anonymous and refresh-token rejection, reads an authenticated source record, exercises the portal and invokes pagination. Use `--record` on the verifier only when deliberately establishing a newly reviewed release. Rehashing modified files is not validation.
 
+### Reproduce the archived Studio byte for byte
+
+Use the locked web dependencies and esbuild **0.25.12** for the compact release referenced by `research/asset_manifest.json`. The minifier version changes the emitted JavaScript. For example, 0.28.2 reproduced all 50 data blocks but produced a different executable bundle. The following check uses a new output directory and leaves the archive untouched.
+
+```bash
+build=$(mktemp -d)
+npm install --prefix "$build/tools" --no-audit --no-fund --save-exact esbuild@0.25.12
+python -m research.preview "$build/SPECTRA-Studio.html" --compact \
+  --esbuild "$build/tools/node_modules/.bin/esbuild"
+python -m research.tests.check_preview "$build/SPECTRA-Studio.html"
+python -m research.restore_assets studio --check --output "$build"
+```
+
+The first check decodes every data block in Python and Node. The last command compares the complete HTML size and SHA-256 with the local manifest, including the application, styles and notices. It makes no download. A source change after an archive snapshot can legitimately change this digest. Use the corresponding research revision to reproduce that snapshot.
+
 ## Reproduce the computations
 
 The service does not require PyTorch, GPAW or ngspice to serve the released results. Use a dedicated CPU environment for regeneration. Install the appropriate PyTorch build and `python -m pip install -r research/requirements.txt`. The pinned Python versions describe the recorded environment. GPAW also requires compatible PAW setups, localized basis files, libxc and numerical libraries. The reference jobs used GPAW 25.7.0, gpaw-data 1.2.1 and libxc 5.2.3. Regeneration can require substantial disk, memory and CPU time. Run stages sequentially on smaller hosts. Use an empty cache for new inputs or dependency versions. Caches are trusted local intermediates.
@@ -141,6 +156,10 @@ bash research/reproduce.sh /absolute/path/to/cache index
 Use the same directory with the next stage name. Reproduction writes generated results into the checkout. Preserve the released manifest and compare outputs in a separate worktree.
 
 ### Check existing study checkpoints
+
+The [study ZIP](https://github.com/alovladi007/SPECTRA-Lab/raw/0aec15255eff8c3125b8c4ce77a7affc2a19aa0e/artifacts/studies/SPECTRA-Study-Checkpoints.zip) contains 336 original checkpoint files, two control reports and 27 earlier trials in a separate directory. It is an optional supplement to the main restore. See the [file guide and extraction instructions](https://github.com/alovladi007/SPECTRA-Lab/blob/0aec15255eff8c3125b8c4ce77a7affc2a19aa0e/artifacts/studies/README.md).
+
+Run `python -m research.tests.check_study_archive` to verify the ZIP without installing it. The command uses the local archive first, otherwise it reads about 2.58 MB from the pinned Git revision. Add `--offline` to prohibit downloads. Use `--source PATH` to select another archive checkout. It checks the outer digest and all 366 internal checksums, compares the symmetry fit and both control rankings with the source files, then verifies the three studies below in a temporary directory. It does not train models or rerun the optical simulations.
 
 Run any subset of these checks from the repository root. They use the Python standard library and leave both the atlas and the cache unchanged.
 

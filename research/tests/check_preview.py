@@ -70,6 +70,10 @@ console.log(JSON.stringify(hashes))
         result = subprocess.run(
             [
                 "node",
+                # Keep the transient allocations of the vendored LZMA decoder
+                # bounded while Python retains the reference digest table.
+                "--max-old-space-size=215",
+                "--max-semi-space-size=2",
                 "--expose-gc",
                 "-e",
                 check_js,
