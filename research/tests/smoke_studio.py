@@ -552,7 +552,8 @@ def exercise(browser, url, user=None, tokens=None):
     upload("bad")
     studio.get_by_role("alert").wait_for()
     upload(example)
-    studio.get_by_text("Imported CSV", exact=False).wait_for()
+    # The fixed-audit panel also identifies its input as an imported CSV.
+    studio.get_by_text("Imported CSV · 300 mm · 213 measurement sites", exact=False).wait_for()
     result = json.loads(download("Export analysis"))
     assert len(result["analysis"]["selection"]) == 36
     assert result["analysis"]["strategy"] == "information"
