@@ -18,7 +18,8 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
 from fastapi.exceptions import WebSocketException
 
 from app.models.job import JobStore, JobType, JobStatus as JobStatusEnum
-from app.auth import decode_token, User, Permission
+from app.auth import active_user, User, Permission
+from services.shared.db.base import SessionLocal
 
 # ============================================================================
 # Router Setup
@@ -47,7 +48,7 @@ class ConnectionManager:
 
     def disconnect(self, run_id: str, websocket: WebSocket):
         """Remove WebSocket connection."""
-        if run_id in self.active_connections:
+        if websocket in self.active_connections.get(run_id, []):
             self.active_connections[run_id].remove(websocket)
             if not self.active_connections[run_id]:
                 del self.active_connections[run_id]
@@ -79,40 +80,22 @@ manager = ConnectionManager()
 # ============================================================================
 
 
-async def authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> Optional[User]:
-    """Authenticate WebSocket connection using JWT token.
+def _stream_user(token: str) -> User:
+    # Each refresh owns a short read transaction. No connection is checked
+    # out while waiting for telemetry or for the next update.
+    with SessionLocal() as db:
+        return active_user(token, db)
 
-    Args:
-        websocket: WebSocket connection
-        token: JWT token from query parameter
 
-    Returns:
-        User object if authenticated, None otherwise
-
-    Raises:
-        WebSocketException: If authentication fails
-    """
-    if not token:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
-
-    try:
-        token_data = decode_token(token)
-        from app.auth import Role, ROLE_PERMISSIONS
-
-        role = Role(token_data.role)
-        permissions = ROLE_PERMISSIONS.get(role, [])
-
-        return User(
-            user_id=token_data.user_id,
-            email=token_data.email,
-            org_id=token_data.org_id,
-            role=role,
-            permissions=permissions,
-        )
-    except Exception:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
+async def authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> User:
+    """Use the same live account, tenant and permission checks as HTTP."""
+    if token:
+        try:
+            return await asyncio.to_thread(_stream_user, token)
+        except Exception:
+            # Do not publish credential details or a database failure to the client.
+            pass
+    raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
 
 
 # ============================================================================
@@ -282,8 +265,10 @@ async def stream_ion_telemetry(
 
         # Stream telemetry
         while True:
-            # Get current job status
+            user = await authenticate_websocket(websocket, token)
             job = JobStore.get_job_by_run_id(run_id)
+            if job is not None and job.org_id != user.org_id:
+                raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
 
             if not job:
                 await websocket.send_json(
@@ -375,9 +360,10 @@ async def stream_ion_telemetry(
             await asyncio.sleep(1.0)
 
     except WebSocketDisconnect:
-        manager.disconnect(run_id, websocket)
-    except Exception as e:
-        print(f"WebSocket error: {e}")
+        pass
+    except WebSocketException:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+    finally:
         manager.disconnect(run_id, websocket)
 
 
@@ -505,8 +491,10 @@ async def stream_rtp_telemetry(
 
         # Stream telemetry
         while True:
-            # Get current job status
+            user = await authenticate_websocket(websocket, token)
             job = JobStore.get_job_by_run_id(run_id)
+            if job is not None and job.org_id != user.org_id:
+                raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
 
             if not job:
                 await websocket.send_json(
@@ -599,9 +587,10 @@ async def stream_rtp_telemetry(
             await asyncio.sleep(1.0)
 
     except WebSocketDisconnect:
-        manager.disconnect(run_id, websocket)
-    except Exception as e:
-        print(f"WebSocket error: {e}")
+        pass
+    except WebSocketException:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+    finally:
         manager.disconnect(run_id, websocket)
 
 

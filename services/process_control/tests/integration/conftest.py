@@ -145,48 +145,48 @@ def shared_auth_header():
 
 
 @pytest.fixture
-def pc_admin_token(org1) -> str:
+def pc_admin_token(org1, admin_user) -> str:
     from app.auth import Role, create_access_token
 
     return create_access_token(
-        user_id="test-admin-user",
-        email="admin@test.local",
+        user_id=str(admin_user.id),
+        email=admin_user.email,
         org_id=str(org1.id),
         role=Role.ADMIN,
     )
 
 
 @pytest.fixture
-def pc_engineer_token(org1) -> str:
+def pc_engineer_token(org1, engineer_user) -> str:
     from app.auth import Role, create_access_token
 
     return create_access_token(
-        user_id="test-engineer-user",
-        email="engineer@test.local",
+        user_id=str(engineer_user.id),
+        email=engineer_user.email,
         org_id=str(org1.id),
         role=Role.ENGINEER,
     )
 
 
 @pytest.fixture
-def pc_operator_token(org1) -> str:
+def pc_operator_token(org1, technician_user) -> str:
     from app.auth import Role, create_access_token
 
     return create_access_token(
-        user_id="test-operator-user",
-        email="operator@test.local",
+        user_id=str(technician_user.id),
+        email=technician_user.email,
         org_id=str(org1.id),
         role=Role.OPERATOR,
     )
 
 
 @pytest.fixture
-def pc_viewer_token(org1) -> str:
+def pc_viewer_token(org1, viewer_user) -> str:
     from app.auth import Role, create_access_token
 
     return create_access_token(
-        user_id="test-viewer-user",
-        email="viewer@test.local",
+        user_id=str(viewer_user.id),
+        email=viewer_user.email,
         org_id=str(org1.id),
         role=Role.VIEWER,
     )

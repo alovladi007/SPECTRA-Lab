@@ -7,12 +7,19 @@ organization-level access guards for Ion Implantation and RTP endpoints.
 import os
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timedelta
+from uuid import UUID
 from enum import Enum as PyEnum
 
-from fastapi import Depends, HTTPException, status, Header
+from fastapi import Depends, HTTPException, status, Header, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from services.shared.db.deps import get_db
+from services.shared.db.models import User as Account
+from services.shared.tenancy import set_session_tenant
 
 # ============================================================================
 # Configuration
@@ -315,7 +322,9 @@ def decode_token(token: str) -> TokenData:
         org_id: str = payload.get("org_id")
         role: str = payload.get("role")
 
-        if user_id is None or email is None or org_id is None or role is None:
+        if payload.get("type") == "refresh" or not all(
+            isinstance(value, str) and value for value in (user_id, email, org_id, role)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid token payload",
@@ -341,74 +350,65 @@ def decode_token(token: str) -> TokenData:
 security = HTTPBearer()
 
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
-    """Get current authenticated user from JWT token.
+def active_user(token: str, db: Session) -> User:
+    """Resolve both token formats against the current, scoped account.
 
-    This is the main authentication dependency for protected endpoints.
-
-    Usage:
-        @app.get("/api/protected")
-        async def protected_route(user: User = Depends(get_current_user)):
-            return {"user_id": user.user_id}
-
-    Args:
-        credentials: HTTP Bearer token from Authorization header
-
-    Returns:
-        User object with permissions
-
-    Raises:
-        HTTPException: If authentication fails
+    The signed tenant selects the RLS context. Reading only the required
+    columns avoids accepting an identity cached before an account change.
+    A role change in either direction requires a fresh session.
     """
-    token = credentials.credentials
-    token_data = decode_token(token)
-
-    # Map role to permissions
-    role = Role(token_data.role)
-    permissions = ROLE_PERMISSIONS.get(role, [])
-
+    identity = decode_token(token)
+    denied = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Account unavailable or changed. Sign in again.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        actor, tenant = UUID(identity.user_id), UUID(identity.org_id)
+    except (ValueError, TypeError, AttributeError):
+        raise denied from None
+    set_session_tenant(db, str(tenant))
+    record = db.execute(
+        select(Account.email, Account.role).where(
+            Account.organization_id == tenant, Account.id == actor, Account.is_active.is_(True)
+        )
+    ).one_or_none()
+    if record is None:
+        raise denied
+    current = _SHARED_ROLE_TO_PC.get(record.role.value)
+    if not current or current != identity.role:
+        raise denied
+    role = Role(current)
     return User(
-        user_id=token_data.user_id,
-        email=token_data.email,
-        org_id=token_data.org_id,
+        user_id=str(actor),
+        email=record.email,
+        org_id=str(tenant),
         role=role,
-        permissions=permissions,
+        permissions=ROLE_PERMISSIONS[role],
     )
 
 
-async def get_optional_user(authorization: Optional[str] = Header(None)) -> Optional[User]:
-    """Get current user if authenticated, None otherwise.
+def get_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+) -> User:
+    user = active_user(credentials.credentials, db)
+    request.state.user_id = user.user_id
+    return user
 
-    For endpoints that optionally use authentication.
 
-    Args:
-        authorization: Optional Authorization header
-
-    Returns:
-        User object if authenticated, None otherwise
-    """
-    if not authorization:
+def get_optional_user(
+    request: Request, authorization: Optional[str] = Header(None), db: Session = Depends(get_db)
+) -> Optional[User]:
+    if not authorization or not authorization.startswith("Bearer "):
         return None
-
-    if not authorization.startswith("Bearer "):
-        return None
-
-    token = authorization[7:]  # Remove "Bearer " prefix
-
     try:
-        token_data = decode_token(token)
-        role = Role(token_data.role)
-        permissions = ROLE_PERMISSIONS.get(role, [])
-
-        return User(
-            user_id=token_data.user_id,
-            email=token_data.email,
-            org_id=token_data.org_id,
-            role=role,
-            permissions=permissions,
-        )
+        user = active_user(authorization[7:], db)
     except HTTPException:
         return None
+    request.state.user_id = user.user_id
+    return user
 
 
 # ============================================================================

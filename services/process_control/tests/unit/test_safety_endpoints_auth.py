@@ -35,9 +35,15 @@ from app.api.safety_endpoints import safety_router  # noqa: E402
 from app.auth import Role, create_access_token  # noqa: E402
 from app.safety import _calibration_records, _safety_approvals  # noqa: E402
 
+from services.process_control.tests.unit.account_directory import (  # noqa: E402
+    ACTORS,
+    ORGANIZATION,
+    install_directory,
+)
+
 pytestmark = pytest.mark.unit
 
-ORG_ID = "test-org-safety"
+ORG_ID = ORGANIZATION
 
 CAL_BODY = {
     "instrument_id": str(uuid4()),
@@ -54,19 +60,21 @@ CAL_BODY = {
 @pytest.fixture
 def client():
     app = FastAPI()
+    engine = install_directory(app)
     app.include_router(safety_router)
     _calibration_records.clear()
     _safety_approvals.clear()
     try:
         yield TestClient(app)
     finally:
+        engine.dispose()
         _calibration_records.clear()
         _safety_approvals.clear()
 
 
 def _auth(role: Role) -> dict:
     token = create_access_token(
-        user_id=f"u-safety-{role.value}",
+        user_id=ACTORS[role],
         email=f"{role.value}@test.local",
         org_id=ORG_ID,
         role=role,

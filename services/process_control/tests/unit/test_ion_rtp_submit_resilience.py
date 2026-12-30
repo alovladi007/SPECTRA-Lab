@@ -38,9 +38,15 @@ from app.models.job import Job, JobStatus, JobStore, JobType  # noqa: E402
 from app.routers.ion import router as ion_router  # noqa: E402
 from app.routers.rtp import router as rtp_router  # noqa: E402
 
+from services.process_control.tests.unit.account_directory import (  # noqa: E402
+    ACTORS,
+    ORGANIZATION,
+    install_directory,
+)
+
 pytestmark = pytest.mark.unit
 
-ORG_ID = "test-org-submit"
+ORG_ID = ORGANIZATION
 
 ION_BODY = {
     "species": "P",
@@ -80,18 +86,20 @@ def client(monkeypatch):
     # has a database configured for the rest of the stack.
     monkeypatch.setenv("PC_JOBSTORE_BACKEND", "memory")
     app = FastAPI()
+    engine = install_directory(app)
     app.include_router(ion_router)
     app.include_router(rtp_router)
     JobStore._jobs.clear()
     try:
         yield TestClient(app)
     finally:
+        engine.dispose()
         JobStore._jobs.clear()
 
 
 def _auth(role: Role = Role.ENGINEER) -> dict:
     token = create_access_token(
-        user_id="u-submit-test",
+        user_id=ACTORS[role],
         email="submit@test.local",
         org_id=ORG_ID,
         role=role,
@@ -191,7 +199,7 @@ def _seed_job(run_id: str, job_type: JobType, job_id: str) -> Job:
         run_id=run_id,
         org_id=ORG_ID,
         job_type=job_type,
-        user_id="u-submit-test",
+        user_id=ACTORS[Role.ENGINEER],
         recipe_data={"species": "P", "energy_kev": 40.0},
         status=JobStatus.QUEUED,
     )

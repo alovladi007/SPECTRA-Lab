@@ -39,9 +39,15 @@ from app.auth import Role, create_access_token  # noqa: E402
 from app.models.job import Job, JobStatus, JobStore, JobType  # noqa: E402
 from app.routers.jobs import router as jobs_router  # noqa: E402
 
+from services.process_control.tests.unit.account_directory import (  # noqa: E402
+    ACTORS,
+    ORGANIZATION,
+    install_directory,
+)
+
 pytestmark = pytest.mark.unit
 
-ORG_ID = "test-org-cancel"
+ORG_ID = ORGANIZATION
 
 
 @pytest.fixture
@@ -50,17 +56,19 @@ def client(monkeypatch):
     # has a database configured for the rest of the stack.
     monkeypatch.setenv("PC_JOBSTORE_BACKEND", "memory")
     app = FastAPI()
+    engine = install_directory(app)
     app.include_router(jobs_router)
     JobStore._jobs.clear()
     try:
         yield TestClient(app)
     finally:
+        engine.dispose()
         JobStore._jobs.clear()
 
 
 def _auth(role: Role = Role.ENGINEER) -> dict:
     token = create_access_token(
-        user_id="u-cancel-test",
+        user_id=ACTORS[role],
         email="cancel@test.local",
         org_id=ORG_ID,
         role=role,
@@ -74,7 +82,7 @@ def _seed_job(status_value: JobStatus, job_id: str = "job-cancel-1") -> Job:
         run_id="ION-CANCEL-TEST",
         org_id=ORG_ID,
         job_type=JobType.ION_IMPLANT,
-        user_id="u-cancel-test",
+        user_id=ACTORS[Role.ENGINEER],
         recipe_data={"species": "P", "energy_kev": 40.0},
         status=status_value,
     )
