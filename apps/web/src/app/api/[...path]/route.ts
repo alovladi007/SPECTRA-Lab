@@ -9,6 +9,7 @@
 
 import { NextRequest } from 'next/server'
 import { resolveProxy, serviceBase } from '@/lib/proxy-map'
+import { proxyFetch } from '@/lib/proxy-fetch'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +27,7 @@ async function forward(req: NextRequest): Promise<Response> {
   headers.delete('connection')
   headers.delete('content-length')
 
-  const res = await fetch(url, {
+  const res = await proxyFetch(url, {
     method: req.method,
     headers,
     body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body,

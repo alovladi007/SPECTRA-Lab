@@ -2,16 +2,8 @@
 #
 # Frontend type-error RATCHET gate.
 #
-# The apps/web codebase carries a large number of pre-existing TypeScript errors
-# (mostly UI-primitive prop typing). Fixing them all at once is out of scope, but
-# we must stop NEW ones from creeping in. This script runs `tsc --noEmit`, counts
-# the errors, and compares the count to the committed baseline in tsc-baseline.txt:
-#
-#   count >  baseline  -> FAIL  (you introduced type errors — fix them, or they're
-#                                listed below so you can see exactly which)
-#   count <  baseline  -> PASS, but loudly asks you to LOWER the baseline so the
-#                                ratchet tightens and the win is locked in
-#   count == baseline  -> PASS
+# A clean build reached zero diagnostics on the research branch. Keep the
+# baseline at zero so new type errors fail CI, including on clean checkouts.
 #
 # Determinism: the TypeScript version is pinned by apps/web/package-lock.json
 # (npm ci installs it), and tsconfig.tsbuildinfo is gitignored, so CI computes
