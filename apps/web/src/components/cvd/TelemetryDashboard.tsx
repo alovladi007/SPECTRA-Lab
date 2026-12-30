@@ -5,7 +5,7 @@
  * WebSocket-based live monitoring of CVD process parameters
  */
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,50 +69,9 @@ export default function TelemetryDashboard({
   const [flowHistory, setFlowHistory] = useState<TelemetryHistory[]>([]);
   const [alarms, setAlarms] = useState<string[]>([]);
 
-  const wsRef = useRef<WebSocket | null>(null);
   const maxHistoryPoints = 300; // 5 minutes at 1 Hz
 
-  // WebSocket connection
-  useEffect(() => {
-    if (!runId) return;
-
-    const ws = cvdApi.connectTelemetryStream(runId);
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      console.log("WebSocket connected");
-      setIsConnected(true);
-    };
-
-    ws.onmessage = (event) => {
-      try {
-        const data: TelemetryData = JSON.parse(event.data);
-        handleTelemetryUpdate(data);
-      } catch (error) {
-        console.error("Error parsing telemetry data:", error);
-      }
-    };
-
-    ws.onerror = (error) => {
-      console.error("WebSocket error:", error);
-      setAlarms((prev) => [...prev, "WebSocket connection error"]);
-    };
-
-    ws.onclose = () => {
-      console.log("WebSocket disconnected");
-      setIsConnected(false);
-      onDisconnect?.();
-    };
-
-    return () => {
-      // Only close if the WebSocket is still open
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-        ws.close();
-      }
-    };
-  }, [runId]); // Removed onDisconnect from dependencies to prevent unnecessary reconnections
-
-  const handleTelemetryUpdate = useCallback((data: TelemetryData) => {
+  const handleTelemetryUpdate = (data: TelemetryData) => {
     setCurrentData(data);
 
     const timestamp = new Date(data.timestamp).getTime();
@@ -152,7 +111,7 @@ export default function TelemetryDashboard({
 
     // Check for alarms (simplified)
     checkAlarms(data);
-  }, []);
+  };
 
   const checkAlarms = (data: TelemetryData) => {
     const newAlarms: string[] = [];
@@ -175,6 +134,61 @@ export default function TelemetryDashboard({
       setAlarms((prev) => [...prev.slice(-4), ...newAlarms].slice(-5));
     }
   };
+
+  // Read the latest committed handlers without reopening the stream on re-render.
+  const handlers = useRef({ handleTelemetryUpdate, onDisconnect });
+  useLayoutEffect(() => {
+    handlers.current = { handleTelemetryUpdate, onDisconnect };
+  });
+
+  // WebSocket connection
+  useEffect(() => {
+    setIsConnected(false);
+    setCurrentData(null);
+    setTemperatureHistory([]);
+    setPressureHistory([]);
+    setFlowHistory([]);
+    setAlarms([]);
+    if (!runId) return;
+
+    const ws = cvdApi.connectTelemetryStream(runId);
+
+    ws.onopen = () => {
+      console.log("WebSocket connected");
+      setIsConnected(true);
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data: TelemetryData = JSON.parse(event.data);
+        handlers.current.handleTelemetryUpdate(data);
+      } catch (error) {
+        console.error("Error parsing telemetry data:", error);
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.error("WebSocket error:", error);
+      setAlarms((prev) => [...prev, "WebSocket connection error"]);
+    };
+
+    ws.onclose = () => {
+      console.log("WebSocket disconnected");
+      setIsConnected(false);
+      handlers.current.onDisconnect?.();
+    };
+
+    return () => {
+      // A local teardown is not a remote disconnect.
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        ws.close();
+      }
+    };
+  }, [runId]);
 
   const formatTime = (timestamp: number) => {
     const date = new Date(timestamp);

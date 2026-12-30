@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
   Button, Input, Label, Textarea, Select, SelectContent, SelectItem,
@@ -238,33 +239,76 @@ export const SampleCreateForm: React.FC<{
   );
 };
 
+// Both views read the same record shape. Discard late responses when the user switches samples.
+function useSampleRecord(sampleId: string) {
+  const [result, setResult] = useState<{
+    id: string;
+    record?: { sample?: any; custody_chain?: any[] };
+  } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const fetchSample = async () => {
+      try {
+        const response = await fetch(`/api/v1/lims/samples/${sampleId}`, { signal });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const record = await response.json();
+        if (!signal.aborted) setResult({ id: sampleId, record });
+      } catch (error) {
+        if (signal.aborted) return;
+        console.error('Failed to fetch sample record:', error);
+        setResult({ id: sampleId });
+      }
+    };
+
+    setResult(null);
+    void fetchSample();
+    return () => controller.abort();
+  }, [sampleId]);
+
+  return { loading: result?.id !== sampleId, record: result?.record };
+}
+
+// A label can arrive as a plain identifier or a rendered code. Keep the
+// original pixels for scanners and avoid requesting a bare ID as a URL.
+function SampleCode({ value, label, width, height }: {
+  value?: string | null;
+  label: string;
+  width: number;
+  height: number;
+}) {
+  if (!value) return <span className="text-sm text-gray-500">Unavailable</span>;
+  if (!/^(?:data:image\/|blob:|https?:\/\/|\/)/i.test(value)) {
+    return <code className="break-all">{value}</code>;
+  }
+  return (
+    <Image
+      src={value}
+      alt={label}
+      width={width}
+      height={height}
+      unoptimized
+      className="w-full h-auto"
+    />
+  );
+}
+
 /**
  * Sample Details with Barcode/QR Code Display
  */
 export const SampleDetailsCard: React.FC<{
   sampleId: string;
 }> = ({ sampleId }) => {
-  const [sample, setSample] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchSample();
-  }, [sampleId]);
-
-  const fetchSample = async () => {
-    try {
-      const response = await fetch(`/api/v1/lims/samples/${sampleId}`);
-      const data = await response.json();
-      setSample(data.sample);
-    } catch (error) {
-      console.error('Failed to fetch sample:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { loading, record } = useSampleRecord(sampleId);
+  const sample = record?.sample;
 
   if (loading) {
     return <div className="animate-pulse">Loading sample...</div>;
+  }
+
+  if (!record) {
+    return <Alert><AlertDescription>Sample details unavailable</AlertDescription></Alert>;
   }
 
   if (!sample) {
@@ -323,11 +367,7 @@ export const SampleDetailsCard: React.FC<{
               Barcode
             </Label>
             <div className="border rounded-lg p-4 bg-white">
-              <img
-                src={sample.barcode}
-                alt="Sample Barcode"
-                className="w-full h-auto"
-              />
+              <SampleCode value={sample.barcode} label="Sample Barcode" width={360} height={120} />
             </div>
             <Button variant="outline" size="sm" className="w-full">
               <Printer className="w-4 h-4 mr-2" />
@@ -341,11 +381,7 @@ export const SampleDetailsCard: React.FC<{
               QR Code
             </Label>
             <div className="border rounded-lg p-4 bg-white">
-              <img
-                src={sample.qr_code}
-                alt="Sample QR Code"
-                className="w-full h-auto"
-              />
+              <SampleCode value={sample.qr_code} label="Sample QR Code" width={256} height={256} />
             </div>
             <Button variant="outline" size="sm" className="w-full">
               <Printer className="w-4 h-4 mr-2" />
@@ -400,28 +436,16 @@ export const SampleDetailsCard: React.FC<{
 export const CustodyChainViewer: React.FC<{
   sampleId: string;
 }> = ({ sampleId }) => {
-  const [logs, setLogs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchCustodyLogs();
-  }, [sampleId]);
-
-  const fetchCustodyLogs = async () => {
-    try {
-      const response = await fetch(`/api/v1/lims/samples/${sampleId}`);
-      const data = await response.json();
-      setLogs(data.custody_chain || []);
-    } catch (error) {
-      console.error('Failed to fetch custody logs:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { loading, record } = useSampleRecord(sampleId);
 
   if (loading) {
     return <Progress value={50} className="w-full" />;
   }
+
+  if (!record) {
+    return <Alert><AlertDescription>Custody history unavailable</AlertDescription></Alert>;
+  }
+  const logs = record.custody_chain || [];
 
   return (
     <Card>
@@ -791,49 +815,43 @@ export const SOPViewer: React.FC<{
   showChecklist?: boolean;
   onChecklistComplete?: (completed: boolean) => void;
 }> = ({ sopNumber, showChecklist = false, onChecklistComplete }) => {
-  const [sop, setSop] = useState<any>(null);
-  const [checklistState, setChecklistState] = useState<Record<string, boolean>>({});
-  const [loading, setLoading] = useState(true);
+  const [checklistState, setChecklistState] = useState<Record<number, boolean>>({});
+  const previousSop = useRef(sopNumber);
 
   useEffect(() => {
-    fetchSOP();
-  }, [sopNumber]);
+    if (previousSop.current === sopNumber) return;
+    previousSop.current = sopNumber;
+    setChecklistState({});
+    onChecklistComplete?.(false);
+  }, [sopNumber, onChecklistComplete]);
 
-  const fetchSOP = async () => {
-    // Fetch SOP details
-    setLoading(false);
-    // Mock data for demo
-    setSop({
-      sop_number: sopNumber,
-      title: 'Four-Point Probe Measurement Procedure',
-      version: '2.1',
-      effective_date: '2025-01-15',
-      content: '# Procedure\n\n1. Safety first...\n2. Sample preparation...',
-      checklist_items: [
-        { id: 1, item: 'Verify sample is clean and dry', required: true },
-        { id: 2, item: 'Check instrument calibration date', required: true },
-        { id: 3, item: 'Ensure proper grounding', required: true },
-        { id: 4, item: 'Record environmental conditions', required: false }
-      ]
-    });
+  // Mock data for demo
+  const sop = {
+    sop_number: sopNumber,
+    title: 'Four-Point Probe Measurement Procedure',
+    version: '2.1',
+    effective_date: '2025-01-15',
+    content: '# Procedure\n\n1. Safety first...\n2. Sample preparation...',
+    checklist_items: [
+      { id: 1, item: 'Verify sample is clean and dry', required: true },
+      { id: 2, item: 'Check instrument calibration date', required: true },
+      { id: 3, item: 'Ensure proper grounding', required: true },
+      { id: 4, item: 'Record environmental conditions', required: false }
+    ]
   };
 
   const handleChecklistChange = (itemId: number, checked: boolean) => {
-    const newState = { ...checklistState, [itemId]: checked };
+    const newState: Record<number, boolean> = { ...checklistState, [itemId]: checked };
     setChecklistState(newState);
 
     // Check if all required items are completed
-    const requiredItems = sop.checklist_items.filter((item: any) => item.required);
-    const allComplete = requiredItems.every((item: any) => (newState as Record<string, any>)[item.id]);
+    const requiredItems = sop.checklist_items.filter((item) => item.required);
+    const allComplete = requiredItems.every((item) => newState[item.id]);
     
     if (onChecklistComplete) {
       onChecklistComplete(allComplete);
     }
   };
-
-  if (loading || !sop) {
-    return <div className="animate-pulse">Loading SOP...</div>;
-  }
 
   return (
     <Card>
@@ -887,7 +905,7 @@ export const SOPViewer: React.FC<{
               </Alert>
 
               <div className="space-y-3">
-                {sop.checklist_items.map((item: any) => (
+                {sop.checklist_items.map((item) => (
                   <div
                     key={item.id}
                     className="flex items-start space-x-3 p-3 border rounded-lg"
@@ -1141,7 +1159,7 @@ const getActionIcon = (action: string) => {
   return icons[action] || <Clock className="w-4 h-4 text-gray-500" />;
 };
 
-export default {
+const limsComponents = {
   SampleCreateForm,
   SampleDetailsCard,
   CustodyChainViewer,
@@ -1150,3 +1168,5 @@ export default {
   SOPViewer,
   ReportGenerator
 };
+
+export default limsComponents;

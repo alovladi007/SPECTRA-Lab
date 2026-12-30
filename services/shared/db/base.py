@@ -5,7 +5,7 @@ Database connection and session management for SPECTRA-Lab Platform.
 Provides SQLAlchemy engine, session factory, and base declarative class.
 """
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import NullPool, QueuePool
@@ -184,7 +184,7 @@ def check_database_health() -> dict:
     """
     try:
         with session_scope() as session:
-            result = session.execute("SELECT 1").scalar()
+            result = session.execute(text("SELECT 1")).scalar()
             if result != 1:
                 raise Exception("Unexpected query result")
 

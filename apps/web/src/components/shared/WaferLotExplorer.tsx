@@ -14,7 +14,7 @@
 
 import { getAccessToken } from '@/lib/api-client';
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -96,60 +96,47 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
   const [processTypeFilter, setProcessTypeFilter] = useState<string>(filterProcessType || 'all')
   const [dateRangeFilter, setDateRangeFilter] = useState<string>('all')
 
-  // Fetch lots and wafers
+  // Load both lists independently. A success on one must not hide an outage on the other.
   useEffect(() => {
-    fetchLots()
-    fetchRecentWafers()
-  }, [])
-
-  const fetchLots = async () => {
-    try {
-      const response = await fetch(`${apiEndpoint}/api/v1/lims/lots`, {
-        headers: {
-          'Authorization': `Bearer ${getAccessToken()}`,
-        },
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        setLots(data)
-        setLoadError(null)
-      } else {
-        // An outage must look like an outage. This used to swap in
-        // generateMockLots(), so a failed request rendered as healthy data
-        // (audit 2026-09-15, finding H2).
-        setLots([])
-        setLoadError(`Could not load lots (HTTP ${response.status})`)
-      }
-    } catch (error) {
-      console.error('Failed to fetch lots:', error)
-      setLots([])
-      setLoadError('Could not load lots')
+    const controller = new AbortController()
+    const { signal } = controller
+    function reportError(message: string) {
+      setLoadError(previous => previous ? previous + '. ' + message : message)
     }
-  }
 
-  const fetchRecentWafers = async () => {
-    try {
-      const response = await fetch(`${apiEndpoint}/api/v1/lims/wafers/recent`, {
-        headers: {
-          'Authorization': `Bearer ${getAccessToken()}`,
-        },
-      })
+    async function fetchList<T>(path: string, label: string, setRows: (rows: T[]) => void) {
+      try {
+        const response = await fetch(`${apiEndpoint}/api/v1/lims/${path}`, {
+          signal,
+          headers: {
+            'Authorization': `Bearer ${getAccessToken()}`,
+          },
+        })
+        if (signal.aborted) return
 
-      if (response.ok) {
-        const data = await response.json()
-        setRecentWafers(data)
-        setLoadError(null)
-      } else {
-        setRecentWafers([])
-        setLoadError(`Could not load recent wafers (HTTP ${response.status})`)
+        if (!response.ok) {
+          reportError(`Could not load ${label} (HTTP ${response.status})`)
+          return
+        }
+        const rows = await response.json()
+        if (!signal.aborted) setRows(rows)
+      } catch (error) {
+        if (signal.aborted) return
+        console.error(`Failed to fetch ${label}:`, error)
+        reportError(`Could not load ${label}`)
       }
-    } catch (error) {
-      console.error('Failed to fetch recent wafers:', error)
-      setRecentWafers([])
-      setLoadError('Could not load recent wafers')
     }
-  }
+
+    setLoadError(null)
+    setLots([])
+    setRecentWafers([])
+    setSelectedWafers(new Set())
+    setSelectedLot(null)
+    setExpandedLots(new Set())
+    void fetchList('lots', 'lots', setLots)
+    void fetchList('wafers/recent', 'recent wafers', setRecentWafers)
+    return () => controller.abort()
+  }, [apiEndpoint])
 
   const filteredLots = lots.filter(lot => {
     if (searchQuery) {

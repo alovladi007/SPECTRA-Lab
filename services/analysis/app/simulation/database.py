@@ -3,6 +3,7 @@ Database Connection and Session Management for Diffusion Module
 Provides connection pooling, session management, and helper functions for database operations
 """
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 import os
 from contextlib import contextmanager
@@ -307,7 +308,7 @@ def health_check() -> bool:
     """
     try:
         with get_db() as db:
-            db.execute("SELECT 1")
+            db.execute(text("SELECT 1"))
         return True
     except Exception as e:
         logger.error(f"Database health check failed: {e}")

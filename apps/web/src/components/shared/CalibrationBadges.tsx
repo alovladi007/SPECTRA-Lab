@@ -62,43 +62,49 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
+  const url = equipmentIds && equipmentIds.length > 0
+    ? `${apiEndpoint}/api/v1/calibrations?equipment_ids=${equipmentIds.join(',')}`
+    : `${apiEndpoint}/api/v1/calibrations`
+
   useEffect(() => {
-    fetchCalibrations()
-  }, [equipmentIds])
+    const controller = new AbortController()
+    const { signal } = controller
+    const fetchCalibrations = async () => {
+      try {
+        const response = await fetch(url, {
+          signal,
+          headers: {
+            'Authorization': `Bearer ${getAccessToken()}`,
+          },
+        })
 
-  const fetchCalibrations = async () => {
-    try {
-      const url = equipmentIds && equipmentIds.length > 0
-        ? `${apiEndpoint}/api/v1/calibrations?equipment_ids=${equipmentIds.join(',')}`
-        : `${apiEndpoint}/api/v1/calibrations`
-
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${getAccessToken()}`,
-        },
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        setCalibrations(data)
-        setLoadError(null)
-      } else {
-        // Calibration status is compliance-relevant: a fabricated "calibrated"
-        // badge during an outage could let someone run an out-of-calibration
-        // instrument. Show nothing rather than something reassuring and false
-        // (audit 2026-09-15, finding H2).
+        if (signal.aborted) return
+        if (response.ok) {
+          const data = await response.json()
+          if (!signal.aborted) setCalibrations(data)
+        } else {
+          // Calibration status is compliance-relevant: a fabricated "calibrated"
+          // badge during an outage could let someone run an out-of-calibration
+          // instrument. Show nothing rather than something reassuring and false
+          // (audit 2026-09-15, finding H2).
+          setCalibrations([])
+          setLoadError(`Calibration status unavailable (HTTP ${response.status})`)
+        }
+      } catch (error) {
+        if (signal.aborted) return
+        console.error('Failed to fetch calibrations:', error)
         setCalibrations([])
-        setLoadError(`Calibration status unavailable (HTTP ${response.status})`)
+        setLoadError('Calibration status unavailable')
+      } finally {
+        if (!signal.aborted) setIsLoading(false)
       }
-    } catch (error) {
-      console.error('Failed to fetch calibrations:', error)
-      setCalibrations([])
-      setLoadError('Calibration status unavailable')
-    } finally {
-      setIsLoading(false)
     }
-  }
 
+    setIsLoading(true)
+    setLoadError(null)
+    void fetchCalibrations()
+    return () => controller.abort()
+  }, [url])
 
   // Calculate days until calibration
   const getDaysUntilCalibration = (nextDue: string): number => {
@@ -287,6 +293,14 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
     )
   }
 
+  if (loadError) {
+    return (
+      <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        {loadError}
+      </div>
+    )
+  }
+
   if (calibrations.length === 0) {
     return (
       <Badge variant="secondary">
@@ -318,11 +332,6 @@ export const CalibrationBadges: React.FC<CalibrationBadgesProps> = ({
 
   return (
     <div className="space-y-3">
-      {loadError && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {loadError}
-        </div>
-      )}
       {calibrations.map(renderExpandedCard)}
     </div>
   )

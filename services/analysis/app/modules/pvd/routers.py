@@ -5,6 +5,7 @@ REST API endpoints for PVD process analytics
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 import tempfile
 import os
@@ -807,7 +808,7 @@ async def health_check(db: Session = Depends(get_tenant_db)):
     """
     try:
         # Test database connection
-        db.execute("SELECT 1")
+        db.execute(text("SELECT 1"))
         return {"status": "healthy", "module": "pvd", "database": "connected"}
     except Exception as e:
         logger.error(f"Health check failed: {e}")

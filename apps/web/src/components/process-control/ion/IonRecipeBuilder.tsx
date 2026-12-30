@@ -14,7 +14,7 @@
 
 import { getAccessToken } from '@/lib/api-client';
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useMemo } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -134,30 +134,26 @@ export const IonRecipeBuilder: React.FC<IonRecipeBuilderProps> = ({
   })
 
   const [safetyChecks, setSafetyChecks] = useState<SafetyCheckItem[]>(defaultSafetyChecks)
-  const [validation, setValidation] = useState<ValidationResult | null>(null)
-  const [srimPrediction, setSrimPrediction] = useState<SRIMPrediction | null>(null)
-  const [isValidating, setIsValidating] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Calculate SRIM predictions
-  useEffect(() => {
+  const srimPrediction = useMemo<SRIMPrediction>(() => {
     // Simple LSS theory approximation
     const Rp = recipe.energy_kev * 0.3 // nm (very rough)
     const deltaRp = recipe.energy_kev * 0.1 // nm
     const peakConc = recipe.dose_atoms_cm2 / (deltaRp * 1e-7 * Math.sqrt(2 * Math.PI))
     const implantTime = recipe.dose_atoms_cm2 / (recipe.beam_current_ma * 6.24e15)
 
-    setSrimPrediction({
+    return {
       projected_range_nm: Rp,
       straggle_nm: deltaRp,
       peak_concentration_cm3: peakConc,
       implant_time_s: implantTime,
-    })
-  }, [recipe.species, recipe.energy_kev, recipe.dose_atoms_cm2, recipe.beam_current_ma])
+    }
+  }, [recipe.energy_kev, recipe.dose_atoms_cm2, recipe.beam_current_ma])
 
-  // Validate recipe
-  const validateRecipe = async () => {
-    setIsValidating(true)
+  // Validate against the prediction for this edit, without waiting for an effect.
+  const validation = useMemo<ValidationResult>(() => {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -200,22 +196,16 @@ export const IonRecipeBuilder: React.FC<IonRecipeBuilderProps> = ({
     }
 
     // Long implant time warning
-    if (srimPrediction && srimPrediction.implant_time_s > 600) {
+    if (srimPrediction.implant_time_s > 600) {
       warnings.push(`Long implant time (${Math.round(srimPrediction.implant_time_s / 60)} minutes) - consider increasing beam current`)
     }
 
-    setValidation({
+    return {
       valid: errors.length === 0,
       errors,
       warnings,
-    })
-
-    setIsValidating(false)
-  }
-
-  useEffect(() => {
-    validateRecipe()
-  }, [recipe])
+    }
+  }, [recipe, srimPrediction])
 
   const updateRecipe = (field: keyof IonRecipe, value: any) => {
     console.log(`updateRecipe called: field="${field}", value="${value}"`)
