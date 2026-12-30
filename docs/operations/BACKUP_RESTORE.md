@@ -7,11 +7,33 @@
 | Postgres | `pg_dump --clean --if-exists \| gzip` | 03:00 UTC daily | `s3://${BACKUP_BUCKET}/postgres/<YYYY>/<MM>/<DD>/<host>-<unix>.sql.gz` |
 | MinIO bucket | `mc mirror --remove --overwrite` | 03:30 UTC daily | `s3://${MINIO_DEST_BUCKET}/...` (off-cluster) |
 
-Both jobs push `backup_last_success_timestamp_seconds{target=...}` to
-Pushgateway. Prometheus scrapes Pushgateway every 15s. The
-`BackupStale` alert in [`infra/prometheus/alerts.yml`](../../infra/prometheus/alerts.yml)
-fires `critical` if no successful run for any target in 36 hours, OR
-if the metric is absent entirely.
+[Monitored deployments](../../k8s/monitoring/README.md) set
+`PUSHGATEWAY_URL` for both jobs. The default overlays leave it empty.
+A successful copy updates the timestamp when a gateway is configured.
+If metric delivery fails, the job logs a warning and leaves the metric stale.
+A failed copy stops before reporting success. `BackupStale` checks the age
+of available timestamps. `MissingBackupTarget` also detects one absent
+target when the other keeps succeeding.
+
+The PostgreSQL job uses a dedicated libpq URL from
+`postgres-backup-credentials/postgres-url`. Have the database owner verify
+complete read access across tenants and sequences. The API role is restricted
+by row-level security. A successful job alone cannot establish recoverability.
+
+## Local recovery test
+
+The restore script requires trusted temporary space for the entire
+uncompressed SQL dump. It finishes the download and gzip check before
+opening the connection. It then runs psql in a single transaction.
+Only restore trusted dumps. A valid gzip stream does not establish provenance.
+
+With the test dependencies, PostgreSQL binaries and a non-root account, run
+`python -m research.tests.check_backup_recovery`. Set
+`SPECTRA_TEST_PG_BIN` if the binaries are outside PATH. The exercise uses
+an isolated database and local storage in place of the cloud CLI. It checks
+cross-tenant data, RLS, identity sequences, interrupted uploads, SQL rollback
+and rejection of truncated archives. Schedule a separate test of real object
+storage, retention, encryption and the restore procedure before release.
 
 ## Where the backup bucket lives
 
@@ -42,11 +64,11 @@ now (e.g., before a risky migration):
 
 ```bash
 # From an operator workstation with kubectl access:
-kubectl -n spectra-lab create job --from=cronjob/postgres-backup \
+kubectl -n spectra-lab-production create job --from=cronjob/postgres-backup \
     postgres-backup-manual-$(date +%s)
 
 # Watch progress:
-kubectl -n spectra-lab logs -l app=postgres-backup --tail=200 -f
+kubectl -n spectra-lab-production logs -l app=postgres-backup --tail=200 -f
 ```
 
 For the dev stack, run the same script directly:
@@ -159,9 +181,9 @@ Check, in order:
 1. **Pushgateway uptime**: `curl -fs http://pushgateway:9091/-/healthy`.
    If down, restart it; the scraper recovers automatically when the
    pod comes back. The alert clears after the next successful job.
-2. **CronJob status**: `kubectl -n spectra-lab get cronjob,job`. If
+2. **CronJob status**: `kubectl -n spectra-lab-production get cronjob,job`. If
    recent jobs all failed, check the most recent pod's logs.
-3. **Pod logs**: `kubectl -n spectra-lab logs job/postgres-backup-<jobname>`.
+3. **Pod logs**: `kubectl -n spectra-lab-production logs job/postgres-backup-<jobname>`.
    Common failures and remediations:
    - `pg_dump: error: could not connect to server` → Postgres
      unreachable. Check the StatefulSet.
@@ -200,8 +222,8 @@ These names appear across multiple files; keep them in sync.
 | `BACKUP_BUCKET` | `k8s/base/backup/kustomization.yaml` ConfigMap | `scripts/backup_postgres.sh`, both CronJobs |
 | `MINIO_SOURCE_*`, `MINIO_DEST_*` | same ConfigMap | `minio-mirror-cronjob.yaml` |
 | `PUSHGATEWAY_URL` | same ConfigMap | both CronJobs |
-| `backup-credentials` Secret | same kustomization | postgres-backup |
-| `minio-{source,dest}-credentials` Secret | same kustomization | minio-mirror |
+| `backup-credentials` and `postgres-backup-credentials` Secrets | cluster secret manager | postgres-backup |
+| `minio-{source,dest}-credentials` Secrets | cluster secret manager | minio-mirror |
 | `BackupStale` alert | `infra/prometheus/alerts.yml` | Prometheus/Alertmanager |
 | Pushgateway scrape config | `infra/prometheus/prometheus.yml` | Prometheus |
 | Pushgateway compose service | `docker-compose.yml` | dev stack |

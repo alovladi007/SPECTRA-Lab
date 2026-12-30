@@ -1,0 +1,56 @@
+# Run from the repository root with promtool test rules infra/prometheus/alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 30s
+
+tests:
+  - name: failures before the first successful task
+    interval: 1m
+    input_series:
+      - series: 'celery_task_failed_total{name="app.tasks.ion_tasks.execute_ion_run"}'
+        values: '0+1x20'
+    alert_rule_test:
+      - alertname: CeleryHighFailureRate
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: CeleryHighFailureRate
+        eval_time: 12m
+        exp_alerts: &failure_alert
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Celery task failure rate >10%"
+              description: "More than 10% of Celery tasks have failed over the last 10 minutes."
+
+  - name: one failure and four successes per minute
+    interval: 1m
+    input_series:
+      - series: 'celery_task_failed_total{name="task_a"}'
+        values: '0+1x20'
+      - series: 'celery_task_succeeded_total{name="task_b"}'
+        values: '0+4x20'
+    alert_rule_test:
+      - alertname: CeleryHighFailureRate
+        eval_time: 15m
+        exp_alerts: *failure_alert
+
+  - name: exactly ten percent is below the firing threshold
+    interval: 1m
+    input_series:
+      - series: 'celery_task_failed_total{name="task_a"}'
+        values: '0+1x20'
+      - series: 'celery_task_succeeded_total{name="task_a"}'
+        values: '0+9x20'
+    alert_rule_test:
+      - alertname: CeleryHighFailureRate
+        eval_time: 15m
+        exp_alerts: []
+
+  - name: successes without any failures
+    interval: 1m
+    input_series:
+      - series: 'celery_task_succeeded_total{name="task_a"}'
+        values: '0+4x20'
+    alert_rule_test:
+      - alertname: CeleryHighFailureRate
+        eval_time: 15m
+        exp_alerts: []

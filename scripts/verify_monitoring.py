@@ -46,11 +46,12 @@ def rendered(env, schema):
         matches = [
             d
             for (kind, k), d in objects.items()
-            if kind == "ConfigMap" and k.startswith(name + "-")
+            if kind == "ConfigMap" and (k == name or k.startswith(name + "-"))
         ]
         assert len(matches) == 1, name
         return matches[0]
 
+    check_database(objects, config, env)
     backups = config("backup-config")
     assert backups["data"]["PUSHGATEWAY_URL"] == "http://pushgateway:9091"
     for task in ("minio-mirror", "postgres-backup"):
@@ -92,6 +93,85 @@ def rendered(env, schema):
         len(objects),
         "resources, three headless selectors, five dashboards, both backup targets",
     )
+
+
+def check_database(objects, config, env):
+    """Check which principal each pod receives, including worker deployments."""
+
+    def secret(container, name):
+        (item,) = (e for e in container["env"] if e["name"] == name)
+        return item["valueFrom"]["secretKeyRef"]
+
+    pg = objects["StatefulSet", "postgres"]["spec"]["template"]["spec"]
+    data = pg["containers"][0]
+    assert next(v["value"] for v in data["env"] if v["name"] == "POSTGRES_DB") == "spectra_lab"
+    assert "listen_addresses = '*'" in config("postgres-config")["data"]["postgresql.conf"]
+    assert pg["securityContext"]["runAsUser"] == 70
+    (rule,) = objects["NetworkPolicy", "postgres-clients"]["spec"]["ingress"]
+    assert rule["ports"] == [{"protocol": "TCP", "port": 5432}]
+    (client,) = rule["from"][0]["podSelector"]["matchExpressions"]
+    assert client["operator"] == "In"
+    apps = (
+        "analysis-service",
+        "lims-service",
+        "process-control-service",
+        "celery-worker",
+        "celery-beat",
+        "pc-worker",
+    )
+    for name in apps:
+        pod = objects["Deployment", name]["spec"]["template"]
+        assert pod["metadata"]["labels"][client["key"]] in client["values"]
+        container = pod["spec"]["containers"][0]
+        assert secret(container, "DATABASE_URL") == {
+            "name": "database-credentials",
+            "key": "postgres-url",
+        }
+        assert not any(
+            v["name"] in {"ALEMBIC_DATABASE_URL", "SPECTRA_APP_DB_PASSWORD"}
+            for v in container["env"]
+        )
+        if name == "analysis-service":
+            (migration,) = pod["spec"]["initContainers"]
+            assert secret(migration, "ALEMBIC_DATABASE_URL") == {
+                "name": "migration-credentials",
+                "key": "postgres-url",
+            }
+            assert secret(migration, "SPECTRA_APP_DB_PASSWORD") == {
+                "name": "spectra-app-db",
+                "key": "password",
+            }
+    backup = objects["CronJob", "postgres-backup"]["spec"]["jobTemplate"]["spec"]["template"]
+    assert backup["metadata"]["labels"][client["key"]] in client["values"]
+    assert secret(backup["spec"]["containers"][0], "DATABASE_URL") == {
+        "name": "postgres-backup-credentials",
+        "key": "postgres-url",
+    }
+    if env == "staging":
+        from base64 import b64decode
+        from urllib.parse import urlsplit
+
+        def read(name, key="postgres-url"):
+            return b64decode(objects["Secret", name]["data"][key]).decode()
+
+        owner, app, backup = [
+            urlsplit(read(name))
+            for name in (
+                "migration-credentials",
+                "database-credentials",
+                "postgres-backup-credentials",
+            )
+        ]
+        assert all(
+            u.hostname == "postgres" and u.port == 5432 and u.path == "/spectra_lab"
+            for u in (owner, app, backup)
+        )
+        assert owner.username == read("postgres-credentials", "username")
+        assert owner.password == read("postgres-credentials", "password")
+        assert app.username == "spectra_app" and app.password == read("spectra-app-db", "password")
+        assert (
+            backup.scheme == "postgresql" and len({u.username for u in (owner, app, backup)}) == 3
+        )
 
 
 def address():

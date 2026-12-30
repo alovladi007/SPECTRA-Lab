@@ -48,7 +48,7 @@ kubectl apply -f https://github.com/bitnami-labs/sealed-secrets/releases/latest/
 kubectl wait --namespace kube-system --for=condition=Available deployment/sealed-secrets-controller --timeout=5m
 
 echo "==> namespace"
-kubectl create namespace spectra-lab --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace spectra-lab-production --dry-run=client -o yaml | kubectl apply -f -
 
 echo
 echo "✅ Add-ons installed. Ingress external IP (create your DNS A records to it):"

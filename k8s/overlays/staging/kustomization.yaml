@@ -27,6 +27,19 @@ secretGenerator:
       - username=spectra
       - password=CHANGE_ME_IN_PRODUCTION
 
+  - name: migration-credentials
+    literals:
+      - postgres-url=postgresql+psycopg://spectra:CHANGE_ME_IN_PRODUCTION@postgres:5432/spectra_lab
+
+  - name: spectra-app-db
+    literals:
+      - password=CHANGE_ME
+
+  # The backup identity must be provisioned separately before enabling backups.
+  - name: postgres-backup-credentials
+    literals:
+      - postgres-url=postgresql://spectra_backup:CHANGE_ME@postgres:5432/spectra_lab
+
   - name: database-credentials
     literals:
       # Database name must match POSTGRES_DB in k8s/base/postgresql.yaml
@@ -42,3 +55,21 @@ secretGenerator:
     literals:
       - root-user=spectra-minio-admin
       - root-password=CHANGE_ME_IN_PRODUCTION
+
+  # Placeholder credentials — overlays MUST override these. Default
+  # values are intentionally invalid so a misconfigured deploy fails
+  # loudly on first run rather than silently uploading nothing.
+  - name: backup-credentials
+    literals:
+      - aws-access-key-id=CHANGEME-bucket-access-key
+      - aws-secret-access-key=CHANGEME-bucket-secret-key
+
+  - name: minio-source-credentials
+    literals:
+      - access-key=CHANGEME-minio-source-key
+      - secret-key=CHANGEME-minio-source-secret
+
+  - name: minio-dest-credentials
+    literals:
+      - access-key=CHANGEME-minio-dest-key
+      - secret-key=CHANGEME-minio-dest-secret

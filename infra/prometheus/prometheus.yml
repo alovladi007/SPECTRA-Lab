@@ -2,8 +2,7 @@
 #
 # Each service exposes /metrics on its main HTTP port. Prometheus
 # scrapes them at 15s intervals. The targets here are the Docker
-# Compose service names; for k8s, the equivalent is a ServiceMonitor
-# CR (Phase 9 wiring).
+# Compose service names. Kubernetes uses k8s/monitoring/prometheus.yml.
 #
 # Reload Prometheus after editing:
 #   curl -X POST http://localhost:9090/-/reload
@@ -52,11 +51,8 @@ scrape_configs:
           service: process_control
 
   # ============================================================================
-  # Celery worker — instrumented via Celery signals (Phase 5.2).
-  # The worker doesn't expose its own /metrics endpoint by default; we
-  # rely on prometheus_client's multiprocess mode + a sidecar exporter
-  # to publish CELERY_TASK_DURATION_SECONDS. Wired in 5.3 alongside the
-  # celery-exporter container.
+  # celery-exporter publishes the workers' task events and Redis queue
+  # lengths. Worker-local Python metric registries are not scraped.
   # ============================================================================
 
   - job_name: spectra-celery-exporter

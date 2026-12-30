@@ -1,5 +1,6 @@
 {
   "title": "SPECTRA-Lab — Process Runs",
+  "description": "Celery worker events for CVD, diffusion, oxidation, ion implantation and RTP execution tasks. Counts are estimates from sampled counters. A task can return normally after recording a failed or cancelled run. Check run records for outcomes and quality results.",
   "uid": "spectra-process-runs",
   "tags": ["spectra-lab", "runs"],
   "timezone": "browser",
@@ -10,51 +11,55 @@
   "panels": [
     {
       "type": "timeseries",
-      "title": "Run completions (per module)",
+      "title": "Run tasks started per second",
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
       "targets": [{
-        "expr": "sum by (module, status) (rate(spectra_runs_total[5m]))",
-        "legendFormat": "{{module}} / {{status}}",
+        "expr": "sum by (name) (rate(celery_task_started_total{name=~\"app[.]tasks[.](cvd|diffusion|oxidation|ion|rtp)_tasks[.]execute_(cvd|diffusion|oxidation|ion|rtp)_run\"}[5m]))",
+        "legendFormat": "{{name}}",
         "refId": "A"
       }]
     },
     {
       "type": "stat",
-      "title": "Runs in last hour",
+      "title": "Run tasks returned normally (1h)",
       "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
       "targets": [{
-        "expr": "sum(increase(spectra_runs_total[1h]))",
+        "expr": "sum(increase(celery_task_succeeded_total{name=~\"app[.]tasks[.](cvd|diffusion|oxidation|ion|rtp)_tasks[.]execute_(cvd|diffusion|oxidation|ion|rtp)_run\"}[1h]))",
+        "instant": true,
+        "range": false,
         "refId": "A"
       }]
     },
     {
       "type": "stat",
-      "title": "Failed runs in last hour",
+      "title": "Run tasks that raised errors (1h)",
       "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
       "targets": [{
-        "expr": "sum(increase(spectra_runs_total{status=\"failed\"}[1h]))",
+        "expr": "sum(increase(celery_task_failed_total{name=~\"app[.]tasks[.](cvd|diffusion|oxidation|ion|rtp)_tasks[.]execute_(cvd|diffusion|oxidation|ion|rtp)_run\"}[1h]))",
+        "instant": true,
+        "range": false,
         "refId": "A"
       }],
       "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}]}}}
     },
     {
       "type": "timeseries",
-      "title": "p95 run duration (per tool)",
+      "title": "p95 run task duration",
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
       "targets": [{
-        "expr": "histogram_quantile(0.95, sum by (tool, module, le) (rate(spectra_run_duration_seconds_bucket[10m])))",
-        "legendFormat": "{{tool}} ({{module}})",
+        "expr": "histogram_quantile(0.95, sum by (name, le) (rate(celery_task_runtime_bucket{name=~\"app[.]tasks[.](cvd|diffusion|oxidation|ion|rtp)_tasks[.]execute_(cvd|diffusion|oxidation|ion|rtp)_run\"}[10m])))",
+        "legendFormat": "{{name}}",
         "refId": "A"
       }],
       "fieldConfig": {"defaults": {"unit": "s"}}
     },
     {
-      "type": "barchart",
-      "title": "Run count by status (1h)",
+      "type": "timeseries",
+      "title": "Pending messages in process queues",
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
       "targets": [{
-        "expr": "sum by (status) (increase(spectra_runs_total[1h]))",
-        "legendFormat": "{{status}}",
+        "expr": "celery_queue_length{queue_name=~\"cvd_runs|diffusion_runs|oxidation_runs|ion|rtp\"}",
+        "legendFormat": "{{queue_name}}",
         "refId": "A"
       }]
     }

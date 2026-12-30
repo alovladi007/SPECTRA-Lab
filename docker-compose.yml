@@ -214,11 +214,10 @@ services:
     volumes:
       - ./services/analysis:/app
       - ./services/shared:/app/services/shared
-    # Workers consume from all three run queues plus the default
-    # queue. To run a dedicated worker per process module in production
-    # (recommended for isolation), launch separate worker processes with
-    # --queues=cvd_runs / --queues=diffusion_runs / --queues=oxidation_runs.
-    command: celery -A app.tasks worker --loglevel=info --concurrency=4 --queues=cvd_runs,diffusion_runs,oxidation_runs,monitoring,default
+    # If dedicated workers consume the three run queues, keep a worker for
+    # monitoring, default and celery. Unrouted maintenance and retention
+    # tasks use the built-in celery queue.
+    command: celery -A app.tasks worker --events --loglevel=info --concurrency=4 --queues=cvd_runs,diffusion_runs,oxidation_runs,monitoring,default,celery
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.tasks inspect ping"]
       interval: 30s
@@ -428,7 +427,7 @@ services:
     volumes:
       - ./services/process_control:/app
       - ./services/shared:/app/services/shared
-    command: celery -A app.celery_app worker --loglevel=info --concurrency=2 --queues=ion,rtp,default
+    command: celery -A app.celery_app worker --events --loglevel=info --concurrency=2 --queues=ion,rtp,default
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.celery_app inspect ping -d celery@$$HOSTNAME"]
       interval: 30s
@@ -559,10 +558,12 @@ services:
     # stack also stops squatting risk: SPECTRA re-claims its published
     # ports before another project can race for them).
     restart: unless-stopped
-    image: danihodovic/celery-exporter:latest
+    image: danihodovic/celery-exporter:0.12.2
     container_name: spectra-celery-exporter
     environment:
+      - CE_PORT=9540
       - CE_BROKER_URL=redis://redis:6379/2
+      - CE_QUEUES=cvd_runs,diffusion_runs,oxidation_runs,monitoring,default,celery,ion,rtp
       - CE_LOG_LEVEL=INFO
     ports:
       - "9540:9540"

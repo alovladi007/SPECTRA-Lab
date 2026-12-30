@@ -139,14 +139,27 @@ against this cluster, writes committable manifests + kustomization under
 ./scripts/provision/make_sealed_secrets.sh
 ```
 
-Only the ghcr pull secret needs your hands (the PAT is yours to create) —
-the script prints the exact command. The manual flow, for reference:
+This is an initial setup command. Verify the cluster context and the
+`spectra-lab-production` namespace before running it. Running it again
+generates different values. Coordinate role password changes with the database
+owner before changing any installed Secret. The migration creates the
+application role only when it is absent.
+
+Production needs a storage class named `fast-ssd` or a reviewed change to the
+claim template. The Alpine PostgreSQL image uses UID and GID 70. Review the
+owner of an existing data volume before upgrading, especially a deployment
+previously configured for UID 999. Do not change a database volume while the
+server is running. The PostgreSQL ingress policy requires a CNI that enforces
+NetworkPolicy. Reconcile any external clients and policies separately.
+
+The registry pull secret, backup identities, storage configuration and any
+optional monitoring secrets require environment-specific values.
 
 The namespace must exist first:
 
 ```bash
 kubectl apply -k k8s/overlays/production --dry-run=client >/dev/null 2>&1 || true
-kubectl create namespace spectra-lab --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace spectra-lab-production --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 **a. Registry pull secret** (the ghcr images are private). Create a
@@ -154,7 +167,7 @@ GitHub fine-grained PAT with only `read:packages`, then:
 
 ```bash
 kubectl create secret docker-registry ghcr-pull-secret \
-  --namespace spectra-lab \
+  --namespace spectra-lab-production \
   --docker-server=ghcr.io \
   --docker-username=alovladi007 \
   --docker-password=<PAT> \
@@ -169,14 +182,32 @@ Secrets per-secret flow in [SECRETS.md](SECRETS.md) for:
 |---|---|
 | `jwt-secret` | `secret-key` |
 | `postgres-credentials` | `username`, `password` |
-| `database-credentials` | `postgres-url` (embed the same password) |
+| `migration-credentials` | `postgres-url` for the owner, using `postgresql+psycopg`. Only the migration init container reads it. |
+| `database-credentials` | `postgres-url` for `spectra_app`, using `postgresql+psycopg`. Applications and workers use this restricted role. |
+| `spectra-app-db` | `password` matching the application URI. The initial migration reads it. |
+| `postgres-backup-credentials` | `postgres-url` for the dedicated read-only backup role. Use a libpq `postgresql://` URI. |
+| `backup-credentials` | `aws-access-key-id`, `aws-secret-access-key` scoped to the backup destination |
+| `minio-source-credentials`, `minio-dest-credentials` | Each requires `access-key` and `secret-key` for its own endpoint |
 | `redis-credentials` | `redis-url` (`redis://redis:6379/0`) |
 | `minio-credentials` | `root-user`, `root-password` |
 
-The sealed manifests are committed under `k8s/overlays/production/` and
-take precedence over the CHANGE_ME secretGenerator placeholders — remove
-the placeholder generators from the overlay's kustomization when the
-sealed versions land.
+The generated application secrets use the in-namespace database
+`postgres:5432/spectra_lab`. The production overlay references the generated
+sealed resources directly. Never commit the plaintext templates after filling
+in real values. Staging uses separate placeholders in `spectra-lab`.
+
+Provision backup identities separately through the cluster secret manager.
+The backup role must read all in-scope tenant records and sequences for a
+complete dump. Have the database owner verify it with an isolated restore
+drill. Do not use the application or migration role to run backups.
+Replace all placeholder bucket and endpoint settings before scheduling
+the jobs. The MinIO mirror removes destination objects deleted at the source.
+Read the [recovery guide](../operations/BACKUP_RESTORE.md) first.
+
+The default CD workflow selects the ordinary production overlay. For optional
+monitoring, reconcile the [monitored overlay](../../k8s/monitoring/README.md)
+through your deployment controller and provide its two additional secrets.
+Do not manage both versions of the same namespace concurrently.
 
 ## 6. Wire GitHub to the cluster
 
@@ -211,7 +242,7 @@ The analysis init container runs `alembic upgrade head` before anything
 serves traffic. Verify from your machine:
 
 ```bash
-kubectl get pods -n spectra-lab   # everything Running/Completed
+kubectl get pods -n spectra-lab-production   # everything Running/Completed
 ```
 
 Expected workloads: analysis-service, lims-service,
@@ -222,7 +253,7 @@ CronJobs scheduled.
 ## 8. First admin
 
 ```bash
-kubectl exec -n spectra-lab deploy/analysis-service -- \
+kubectl exec -n spectra-lab-production deploy/analysis-service -- \
   python bootstrap_admin.py --org "Your Lab" --email you@yourdomain.com
 ```
 
@@ -235,7 +266,7 @@ is the only first-user path.
 - `https://<your-app-host>/login` → log in with the bootstrap admin.
 - Create a sample in LIMS, run an ellipsometry analyze, check the
   equipment page — the same three paths the CI smoke test proves.
-- `kubectl logs -n spectra-lab deploy/celery-worker` shows the worker
+- `kubectl logs -n spectra-lab-production deploy/celery-worker` shows the worker
   consuming queues.
 
 ## 10. Day 2

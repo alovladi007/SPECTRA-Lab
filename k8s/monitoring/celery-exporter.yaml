@@ -54,8 +54,12 @@ spec:
         - name: http
           containerPort: 9540
         env:
+        - name: CE_PORT
+          value: "9540"
         - name: CE_BROKER_URL
           value: redis://redis:6379/2
+        - name: CE_QUEUES
+          value: cvd_runs,diffusion_runs,oxidation_runs,monitoring,default,celery,ion,rtp
         - name: CE_LOG_LEVEL
           value: INFO
         - name: HOME

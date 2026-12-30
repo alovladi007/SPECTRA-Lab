@@ -1,12 +1,13 @@
 # Database migrations — operations runbook
 
-**Status:** Authored Session 3.2 (2026-05-09). Authoritative for both local dev and production.
-
-The migration source of truth is `alembic/versions/`. There is exactly one chain (5 revisions: `0001` → `0002` → `0003` → `0004` → `0005`). The previous parallel `db/migrations/*.sql` tree was deleted in Session 3.1; a CI guardrail (`db-guardrail` job in `.github/workflows/ci.yml`) prevents it from coming back.
+Use `alembic heads` and `alembic history` to inspect the current chain
+in `alembic/versions/`. The December 30 integration test exercised all
+25 revisions on an empty PostgreSQL database with two concurrent migration
+processes and checked the resulting schema against the ORM.
 
 ## When migrations run
 
-Three places. All use the same `alembic upgrade head` invocation against the same migration files; the difference is just the orchestration layer.
+Each environment runs `alembic upgrade head` against the same migration files.
 
 ### 1. Local dev (Docker)
 
@@ -52,29 +53,20 @@ The CI Status job's `needs:` list includes `migration-test`, so a broken migrati
 
 ### 4. Production (Kubernetes)
 
-`k8s/base/analysis-deployment.yaml` declares an **init container** in the analysis pod template:
+Each analysis pod runs the `migrate` init container before starting the API.
+It reads `ALEMBIC_DATABASE_URL` from `migration-credentials/postgres-url` and
+`SPECTRA_APP_DB_PASSWORD` from `spectra-app-db/password`. The latter is used
+when the application role is first created. The main container and workers
+read only `database-credentials/postgres-url` for database access. Configure
+the [three identities](PRODUCTION_RUNBOOK.md#5-provision-secrets) separately.
 
-```yaml
-initContainers:
-  - name: migrate
-    image: ghcr.io/spectra-lab/analysis:latest
-    command: [alembic, upgrade, head]
-    env:
-      - name: DATABASE_URL
-        valueFrom:
-          secretKeyRef:
-            name: database-credentials
-            key: postgres-url
-```
-
-How it behaves under rollout:
-
-- Every new analysis pod runs the init container before its main container.
-- The image is the same one the main container uses — alembic + `alembic/versions/*.py` are baked in by `services/analysis/Dockerfile`.
-- On migration failure: init container exits non-zero → pod stays in `Init:Error` → the rollout pauses. No analysis pod ever serves traffic against an un-migrated DB.
-- Concurrency safety: with `replicas: 3` (or HPA-scaled), three init containers race for the alembic version-table lock. One wins; the others see "no upgrade needed" and exit cleanly. Alembic's transactional DDL handles this without orchestration.
-
-If you want a stricter pattern (one-shot Job rather than per-pod init container), the architecturally pure version is a `kind: Job` resource with completion-driven gating. The init-container approach is operationally simpler and equally correct given alembic's locking. We've chosen the simpler one for now; revisit when the operator pattern lands in Phase 9.
+The online PostgreSQL migration path takes a transaction advisory lock before
+Alembic inspects the version table. Waiting replicas see the committed
+revision after the first process finishes. An exception rolls back the
+transaction and releases the lock. Review the locking strategy if a future
+migration introduces an autocommit block. An init error blocks that pod's
+API startup. Coordinate schema compatibility with the other services during
+rolling updates.
 
 ## Adding a new migration
 
@@ -101,13 +93,12 @@ make migrate-down         # alias for migrate-rollback
 make migrate-base         # downgrade to base — confirms first; DESTROYS schema
 ```
 
-For production rollback in Kubernetes:
-
-1. Roll the deployment image back to the previous tag (the previous image's init container will downgrade as needed because alembic compares against the current revision in the DB).
-2. If that fails, exec into a pod and run `alembic downgrade <rev>` directly.
-3. Last resort: manual SQL via psql.
-
-There is no automated production rollback right now. Forward-fix migrations are strongly preferred — write a new migration that undoes the change rather than running `downgrade` against a pod that's already taken traffic.
+For production rollback, first check schema compatibility with the prior
+image and confirm a tested recovery point. An earlier image cannot
+automatically downgrade the database. Prefer a reviewed forward migration
+that restores compatibility. Rehearse any necessary downgrade on a restored
+copy and coordinate it with the database owner. The runtime containers
+do not receive migration credentials.
 
 ## Verifying a migration end-to-end
 

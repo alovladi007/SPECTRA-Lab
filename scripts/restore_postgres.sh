@@ -2,7 +2,7 @@
 # Postgres restore — counterpart to scripts/backup_postgres.sh
 # (Session 6.3).
 #
-# Pulls a gzipped pg_dump from the backup bucket and pipes it into psql
+# Fully downloads and decompresses a gzipped pg_dump before starting psql
 # against $TARGET_DATABASE_URL. By default uses last_success.txt to find
 # the most recent backup; can be pointed at a specific S3 key with
 # BACKUP_KEY=<key>.
@@ -18,6 +18,8 @@
 #                         last_success.txt for the most recent
 #   BACKUP_PREFIX         default: postgres
 #   ALLOW_DESTRUCTIVE     "yes" to confirm. Refuses to run otherwise.
+#   TMPDIR                trusted local storage with space for the uncompressed
+#                         SQL dump (default: /tmp). Temporary files are private.
 #
 # Exit 0 on success; non-zero on any failure (the script does NOT
 # fall through to a partial restore — set -e is on).
@@ -55,10 +57,13 @@ if [[ -n "${BACKUP_S3_ENDPOINT:-}" ]]; then
     ENDPOINT_OPT="--endpoint-url=${BACKUP_S3_ENDPOINT}"
 fi
 
+umask 077
+work="$(mktemp -d "${TMPDIR:-/tmp}/spectra-restore.XXXXXX")"
+trap 'rm -f -- "$work/dump.sql" "$work/last_success.txt"; rmdir -- "$work"' EXIT
+
 if [[ -z "${BACKUP_KEY:-}" ]]; then
     echo "[restore] resolving most recent backup from last_success.txt"
-    sentinel="$(mktemp /tmp/spectra-restore-last.XXXXXX.txt)"
-    trap 'rm -f "$sentinel"' EXIT
+    sentinel="$work/last_success.txt"
     aws s3 cp ${ENDPOINT_OPT} "s3://${BACKUP_BUCKET}/${PREFIX}/last_success.txt" "$sentinel"
     BACKUP_KEY="$(grep '^key=' "$sentinel" | head -1 | cut -d= -f2)"
     if [[ -z "$BACKUP_KEY" ]]; then
@@ -69,10 +74,15 @@ fi
 
 echo "[restore] restoring s3://${BACKUP_BUCKET}/${BACKUP_KEY} → \$TARGET_DATABASE_URL"
 
-# Pipe straight from S3 → gunzip → psql. No tempfile, no half-restored
-# disk state if the network blips.
+# psql can commit on EOF before the shell sees a download or gzip error.
+# Let pipefail verify both stages before opening the target connection.
 aws s3 cp ${ENDPOINT_OPT} "s3://${BACKUP_BUCKET}/${BACKUP_KEY}" - \
-    | gunzip \
-    | psql --single-transaction --set ON_ERROR_STOP=1 "$TARGET_DATABASE_URL"
+    | gunzip > "$work/dump.sql"
+if [[ ! -s "$work/dump.sql" ]]; then
+    echo "[restore] empty SQL dump; aborting" >&2
+    exit 1
+fi
+psql --single-transaction --set ON_ERROR_STOP=1 --no-psqlrc "$TARGET_DATABASE_URL" \
+    < "$work/dump.sql"
 
 echo "[restore] complete"

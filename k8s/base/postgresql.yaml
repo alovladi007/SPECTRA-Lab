@@ -18,8 +18,12 @@ spec:
         app: postgres
     spec:
       securityContext:
-        fsGroup: 999
-        runAsUser: 999
+        # postgres:15-alpine runs the postgres account as uid/gid 70.
+        # Reconcile existing PVC ownership before changing an installed cluster.
+        runAsNonRoot: true
+        fsGroup: 70
+        runAsUser: 70
+        runAsGroup: 70
 
       containers:
         - name: postgres
@@ -73,7 +77,7 @@ spec:
               command:
                 - /bin/sh
                 - -c
-                - pg_isready -U postgres
+                - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
@@ -84,7 +88,7 @@ spec:
               command:
                 - /bin/sh
                 - -c
-                - pg_isready -U postgres
+                - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
             initialDelaySeconds: 5
             periodSeconds: 5
             timeoutSeconds: 3
@@ -136,6 +140,7 @@ metadata:
 data:
   postgresql.conf: |
     # PostgreSQL configuration for SPECTRA-Lab
+    listen_addresses = '*'
     max_connections = 200
     shared_buffers = 1GB
     effective_cache_size = 3GB
@@ -152,3 +157,32 @@ data:
     max_parallel_workers_per_gather = 2
     max_parallel_workers = 4
     max_parallel_maintenance_workers = 2
+
+---
+# Only the application, its workers and the backup job in this namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-clients
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - analysis
+                  - lims
+                  - process-control
+                  - celery-worker
+                  - celery-beat
+                  - pc-worker
+                  - postgres-backup
+      ports:
+        - protocol: TCP
+          port: 5432

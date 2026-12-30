@@ -46,9 +46,11 @@ spec:
             - -A
             - app.tasks
             - worker
+            - --events
             - --loglevel=info
             - --concurrency=4
-            - --queues=cvd_runs,diffusion_runs,oxidation_runs,monitoring,default
+            # Unrouted analysis beat tasks use Celery's built-in "celery" queue.
+            - --queues=cvd_runs,diffusion_runs,oxidation_runs,monitoring,default,celery
           env:
             - name: DATABASE_URL
               valueFrom:
@@ -235,6 +237,7 @@ spec:
             - -A
             - app.celery_app
             - worker
+            - --events
             - --loglevel=info
             - --concurrency=2
             - --queues=ion,rtp,default

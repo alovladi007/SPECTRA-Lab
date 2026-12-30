@@ -12,7 +12,7 @@ targets even when the other backup succeeds, and Prometheus notification errors.
 ## Validate without a cluster
 
 From the repository root, put Kustomize, Python with PyYAML and
-`kubernetes-validate` on PATH. The exercise also requires Bash, curl, date,
+`kubernetes-validate` on PATH. Metric tests use `promtool`. The exercise also requires Bash, curl, date,
 prometheus, alertmanager and pushgateway. The checked configuration used
 Kustomize 5.6, Kubernetes schemas 1.32, Prometheus 3.13.7, Alertmanager 0.35.1
 and Pushgateway 1.11.4.
@@ -20,10 +20,16 @@ and Pushgateway 1.11.4.
 ```sh
 kustomize build k8s/overlays/monitored-staging > /dev/null
 kustomize build k8s/overlays/monitored-production > /dev/null
+promtool test rules infra/prometheus/alerts.test.yml
+python scripts/test_monitoring_metrics.py
 python scripts/verify_monitoring.py --schema 1.32.0 --exercise
 make backup-check
 bash scripts/test_backup_postgres.sh
 ```
+
+The metric tests evaluate all dashboard queries and the Celery failure rule
+against local time series fixtures. They also compare producer, worker and
+exporter configuration across Compose and the rendered overlays.
 
 The verifier checks resource references, namespace, dashboard identities,
 selectors and both backup jobs. It starts local processes in a temporary
@@ -50,8 +56,12 @@ The separate backup script test stubs the database and object-store clients.
 - The additional four ReadWriteOnce claims request 16 GiB in total.
   Supply a default storage class or configure the claims explicitly. The
   exporter uses an amd64 node and the existing Redis broker in database 2.
-  Adapt both worker and exporter connection settings together if the broker
-  requires a different endpoint, credentials or TLS.
+  Update the APIs, workers, Beat and exporter together if the broker requires
+  a different endpoint, credentials or TLS. The APIs keep their application
+  `REDIS_URL` and use `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND` for Celery.
+- Before upgrading existing workers, review any backlog in the `celery` queue.
+  The analysis worker now consumes maintenance, calibration and retention
+  tasks scheduled there. Check the retention dry-run setting before rollout.
 - Use an ingress-policy-enforcing CNI. Only cluster-internal Services are
   installed. Grafana has no application ingress. Use authorized Kubernetes
   port forwarding, for example
@@ -64,6 +74,12 @@ The separate backup script test stubs the database and object-store clients.
   failure should advance the reported time of the last successful copy.
 
 ## Qualification and recovery
+
+The Process Runs dashboard shows worker events for execution tasks. A task
+can return normally after recording a cancelled or failed run. Use the run
+records for process outcomes. Counter-based task totals are estimates and
+require multiple scrapes. A blank failure ratio indicates insufficient data
+or no observed completions during the window.
 
 After an authorized staging rollout verify target counts against ready pods,
 dashboard queries, queue depth, real backup timestamps for both targets,

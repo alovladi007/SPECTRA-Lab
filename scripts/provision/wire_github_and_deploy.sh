@@ -24,6 +24,6 @@ git push origin "$TAG"
 
 echo
 echo "✅ CD firing. Watch it:  gh run watch \$(gh run list --workflow=cd.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
-echo "   When green:           kubectl get pods -n spectra-lab"
-echo "   Then runbook step 6:  kubectl exec -n spectra-lab deploy/analysis-service -- \\"
+echo "   When green:           kubectl get pods -n spectra-lab-production"
+echo "   Then runbook step 6:  kubectl exec -n spectra-lab-production deploy/analysis-service -- \\"
 echo "                           python bootstrap_admin.py --org \"Your Lab\" --email you@yourdomain.com"

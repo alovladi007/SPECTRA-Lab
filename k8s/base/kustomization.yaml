@@ -34,9 +34,12 @@ configMapGenerator:
 # production gets real SealedSecrets wired in by
 # scripts/provision/make_sealed_secrets.sh.
 
-commonLabels:
-  app.kubernetes.io/managed-by: kustomize
-  app.kubernetes.io/part-of: spectra-lab
+labels:
+  - includeSelectors: true
+    includeTemplates: true
+    pairs:
+      app.kubernetes.io/managed-by: kustomize
+      app.kubernetes.io/part-of: spectra-lab
 
 commonAnnotations:
   managed-by: "kustomize"

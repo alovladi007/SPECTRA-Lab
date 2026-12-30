@@ -55,11 +55,16 @@ spec:
             - upgrade
             - head
           env:
-            - name: DATABASE_URL
+            - name: ALEMBIC_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: database-credentials
+                  name: migration-credentials
                   key: postgres-url
+            - name: SPECTRA_APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: spectra-app-db
+                  key: password
           resources:
             requests:
               memory: "256Mi"
@@ -101,6 +106,12 @@ spec:
                 secretKeyRef:
                   name: redis-credentials
                   key: redis-url
+
+            # Keep shared auth/cache storage separate from the worker broker.
+            - name: CELERY_BROKER_URL
+              value: "redis://redis:6379/2"
+            - name: CELERY_RESULT_BACKEND
+              value: "redis://redis:6379/2"
 
             - name: JWT_SECRET
               valueFrom:
