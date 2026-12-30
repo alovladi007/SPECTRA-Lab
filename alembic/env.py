@@ -92,7 +92,7 @@ if not database_url:
         "DATABASE_URL is required for Alembic migrations. "
         "Local dev: postgresql+psycopg://spectra:spectra@localhost:5435/spectra"
     )
-config.set_main_option("sqlalchemy.url", database_url)
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 # Interpret the config file for Python logging
 if config.config_file_name is not None:
@@ -180,6 +180,10 @@ def run_migrations_online() -> None:
         )
 
         with context.begin_transaction():
+            # Serialize replicas before Alembic reads or creates its version
+            # table. PostgreSQL releases the lock on commit or rollback.
+            if connection.dialect.name == "postgresql":
+                connection.exec_driver_sql("SELECT pg_advisory_xact_lock(1397769556, 1)")
             context.run_migrations()
 
 

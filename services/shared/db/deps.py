@@ -48,7 +48,9 @@ def get_db() -> Generator[Session, None, None]:
     try:
         yield db
     except Exception as e:
-        logger.error(f"Database error: {e}")
+        # Validation exceptions can include the raw submitted body.
+        if not isinstance(e, HTTPException):
+            logger.warning("Database dependency rolled back (%s)", type(e).__name__)
         db.rollback()
         raise
     finally:
@@ -353,45 +355,28 @@ class OrgSession:
 def get_tenant_db(
     current_user: User = Depends(get_current_user),
 ) -> Generator[Session, None, None]:
-    """Yield a session whose transaction carries the caller's org GUC.
+    """Bind each transaction to the authenticated organization and audit actor.
 
-    Postgres RLS (tenant_isolation policies) then enforces isolation for
-    every query in the request — reads return only the caller's org rows
-    and writes must match it (WITH CHECK) — with no per-query filtering
-    code. Use for module routers whose tables are RLS-protected
-    (pvd_*/cmp_* as of migration 0019).
-
-    On SQLite (unit tests) the GUC is a no-op; isolation there is not
-    enforced — RLS behavior is exercised in the PG integration tests.
+    This dependency can use a different Session and worker thread from the
+    authentication dependency. Preserve the actor on this session as well.
+    The tenant hook reapplies SET LOCAL on every new transaction, including
+    refreshes after commit. A pool checkout never inherits this request's GUC.
     """
-    from uuid import UUID as _UUID
+    from uuid import UUID
 
-    from sqlalchemy import text as _text
+    from services.shared.audit import AuditContext
+    from services.shared.tenancy import set_session_tenant
 
-    from services.shared.tenancy.session import TENANT_GUC
-
-    org = str(current_user.organization_id)
-    _UUID(org)  # sanitize — the SET below interpolates it
+    org = UUID(str(current_user.organization_id))
     db = SessionLocal()
     try:
-        # Plain SET (NOT SET LOCAL): handlers commit mid-request and then
-        # read back (db.refresh after INSERT is everywhere) — a transaction-
-        # scoped GUC would reset at the first commit and RLS would hide the
-        # row the handler just wrote. The GUC is cleared in finally before
-        # the connection returns to the pool.
-        db.execute(_text(f"SET {TENANT_GUC} = '{org}'"))
+        db.info["audit_context"] = AuditContext(user_id=current_user.id, organization_id=org)
+        set_session_tenant(db, str(org))
         yield db
-    except Exception as e:
-        logger.error(f"Database error: {e}")
+    except Exception:
         db.rollback()
         raise
     finally:
-        try:
-            db.rollback()
-            db.execute(_text(f"SET {TENANT_GUC} = ''"))
-            db.commit()
-        except Exception:  # noqa: BLE001 — pool reset must not mask errors
-            pass
         db.close()
 
 

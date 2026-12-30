@@ -407,3 +407,43 @@ def test_multiple_objects_in_one_commit(session: Session, org: Organization):
     ]
     assert len(inst_creates) == 1
     assert len(cal_creates) == 1
+
+
+def test_credentials_and_relationships_do_not_enter_audit_rows(session, user):
+    from sqlalchemy import inspect
+    from services.shared.audit.listener import _audit_value
+
+    created = _audit_rows(session, "users")[0].details["snapshot"]
+    assert created["password_hash"] == "[redacted]"
+    assert created.keys() == {column.key for column in inspect(user).mapper.column_attrs}
+    user.password_hash = "changed-test-value"
+    session.commit()
+    updated = _audit_rows(session, "users")[-1].details["diff"]
+    assert updated["password_hash"] == {"before": "[redacted]", "after": "[redacted]"}
+    assert "changed-test-value" not in str(updated)
+    nested = {"rows": [{"client_secret": "private-test-value", "unit": "nm"}]}
+    rendered = _audit_value("settings", nested)
+    assert "private-test-value" not in rendered and "nm" in rendered
+    assert nested["rows"][0]["client_secret"] == "private-test-value"
+    assert _audit_value("token_hash", "opaque") == "[redacted]"
+
+
+def test_tenant_session_keeps_actor_for_dedicated_writes(SessionClass, user, monkeypatch):
+    from services.shared.db import deps
+    from services.shared.tenancy.session import SESSION_TENANT_KEY
+
+    monkeypatch.setattr(deps, "SessionLocal", SessionClass)
+    sessions = deps.get_tenant_db(user)
+    db = next(sessions)
+    try:
+        assert db.info[SESSION_TENANT_KEY] == str(user.organization_id)
+        assert db.info["audit_context"].user_id == user.id
+        account = db.get(User, user.id)
+        account.name = "Audited update"
+        db.commit()
+        assert db.info[SESSION_TENANT_KEY] == str(user.organization_id)
+        event = _audit_rows(db, "users")[-1]
+        assert event.user_id == user.id and event.organization_id == user.organization_id
+        assert event.details["diff"]["name"]["after"] == "Audited update"
+    finally:
+        sessions.close()

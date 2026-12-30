@@ -78,6 +78,42 @@ def _serialize(value: Any) -> Any:
     return str(value)
 
 
+# Record a rotation without storing either credential in the audit table.
+_REDACTED = frozenset(
+    {
+        "password",
+        "hashed_password",
+        "password_hash",
+        "token_hash",
+        "refresh_jti",
+        "access_token",
+        "refresh_token",
+        "api_key",
+        "client_secret",
+        "secret_key",
+    }
+)
+
+
+def _audit_value(key: str, value: Any) -> Any:
+    if key.lower() in _REDACTED:
+        return "[redacted]"
+    if isinstance(value, (dict, list, tuple)):
+
+        def clean(item):
+            if isinstance(item, dict):
+                return {
+                    k: "[redacted]" if str(k).lower() in _REDACTED else clean(v)
+                    for k, v in item.items()
+                }
+            if isinstance(item, (list, tuple)):
+                return [clean(v) for v in item]
+            return item
+
+        value = clean(value)
+    return _serialize(value)
+
+
 def _column_diff(obj: Any) -> Dict[str, Dict[str, Any]]:
     """Return {column: {before, after}} for changed columns of `obj`.
 
@@ -87,16 +123,18 @@ def _column_diff(obj: Any) -> Dict[str, Dict[str, Any]]:
     """
     state = sa_inspect(obj)
     diff: Dict[str, Dict[str, Any]] = {}
-    for attr in state.attrs:
+    # Never traverse lazy relationships from after_flush. Doing so can
+    # rehydrate a just-inserted child before its identity has been registered.
+    for attr in state.mapper.column_attrs:
         try:
-            hist = attr.load_history()
+            hist = state.attrs[attr.key].history
         except Exception:  # noqa: BLE001 — defensive; never fail mutation flow
             continue
         if not (hist.added or hist.deleted):
             continue
         diff[attr.key] = {
-            "before": _serialize(hist.deleted[0]) if hist.deleted else None,
-            "after": _serialize(hist.added[0]) if hist.added else None,
+            "before": _audit_value(attr.key, hist.deleted[0]) if hist.deleted else None,
+            "after": _audit_value(attr.key, hist.added[0]) if hist.added else None,
         }
     return diff
 
@@ -104,7 +142,10 @@ def _column_diff(obj: Any) -> Dict[str, Dict[str, Any]]:
 def _snapshot_all_columns(obj: Any) -> Dict[str, Any]:
     """Snapshot every column value on `obj` — used for INSERT / DELETE."""
     state = sa_inspect(obj)
-    return {attr.key: _serialize(getattr(obj, attr.key, None)) for attr in state.attrs}
+    return {
+        attr.key: _audit_value(attr.key, getattr(obj, attr.key, None))
+        for attr in state.mapper.column_attrs
+    }
 
 
 def _build_row(obj: Any, action: str, ctx: Any) -> Optional[Dict[str, Any]]:
