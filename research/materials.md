@@ -6,7 +6,7 @@ Open **Research studio → Materials search**. Search by integer formula, elemen
 
 | Source | Input rows | Searchable | Portable scope |
 | --- | ---: | ---: | --- |
-| [Alexandria PBE](https://doi.org/10.1088/2515-7639/ae6620) | 5,777,914 | 5,777,914 | Selected compositions and binary envelopes |
+| [Alexandria PBE](https://doi.org/10.1088/2515-7639/ae6620) | 5,777,914 | 5,777,914 | Selected compositions, 36 binary and 8 ternary envelopes |
 | [JARVIS bulk](https://doi.org/10.6084/m9.figshare.6815699.v11) | 93,902 | 93,902 | Selected compositions and 60 cells |
 | [JARVIS 2D](https://doi.org/10.6084/m9.figshare.6815705) | 1,103 | 1,103 | Selected compositions |
 | [OQMD snapshot](https://doi.org/10.6084/m9.figshare.14206169.v1) | 817,642 | 813,237 | Selected compositions |
@@ -50,6 +50,12 @@ python -m pytest research/tests/test_materials.py services/analysis/tests/unit/t
 node research/tests/test_materials.mjs
 python -m research.tests.check_materials_browser /path/to/chromium SPECTRA-Studio.html
 ```
+
+## Ternary diagrams
+
+Choose **Ternary diagrams** and select one of eight Alexandria PBE systems. Tap the triangle, select a composition in the table or enter three relative atom amounts. For Cu-In-Se, try 25 Cu, 30 In and 45 Se. The calculated mixture assigns 10% of the atoms to Cu, 30% to InSe and 60% to CuInSe₂.
+
+**Export decomposition** saves the source records for each composition minimum, lower facets, phase weights and checks on atom balance and energy. The 0 K model omits temperature, disorder and kinetics. See the [ternary guide](ternary.md) for coverage, numerical tolerances and offline reproduction.
 
 ## External structures from OPTIMADE and AFLOW
 

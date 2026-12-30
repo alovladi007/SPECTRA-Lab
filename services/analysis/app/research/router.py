@@ -32,7 +32,9 @@ router = APIRouter(
 router.include_router(materials_router)
 
 Dataset = Literal[
+    "lm_transfer",
     "materials",
+    "ternary",
     "structures",
     "discovery",
     "quantum",

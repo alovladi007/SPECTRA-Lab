@@ -6,6 +6,8 @@ import type { Load } from './loadTab'
 import { Federation } from './Federation'
 import type { Exchange } from './federationModel'
 import { BinaryDiagram } from './BinaryDiagram'
+import { Ternary } from './Ternary'
+import type { TernaryAtlas } from './ternaryModel'
 import {
   initial,
   localSearch,
@@ -22,6 +24,7 @@ import './materials.css'
 
 type Props = {
   data: Materials
+  ternary: TernaryAtlas
   structures: StructureRecord[]
   offline: boolean
   fetcher: Load
@@ -34,6 +37,7 @@ type Mode =
   | 'External structures'
   | 'Compare calculations'
   | 'Binary diagrams'
+  | 'Ternary diagrams'
   | 'Source coverage'
 type Result = {
   source: SourceKey
@@ -151,6 +155,7 @@ function Summary({
 }
 export function MaterialExplorer({
   data,
+  ternary,
   structures,
   offline,
   fetcher,
@@ -386,6 +391,7 @@ export function MaterialExplorer({
           [
             'Compare calculations',
             'Binary diagrams',
+            'Ternary diagrams',
             'External structures',
             'Source coverage',
           ] as Mode[]
@@ -414,6 +420,8 @@ export function MaterialExplorer({
         <Summary data={data} mounts={mounts} mountError={mountError} />
       ) : mode === 'Binary diagrams' ? (
         <BinaryDiagram data={data} compare={preset} />
+      ) : mode === 'Ternary diagrams' ? (
+        <Ternary atlas={ternary} formulas={data.formulas} compare={preset} />
       ) : (
         <>
           <div className="sp-heading">

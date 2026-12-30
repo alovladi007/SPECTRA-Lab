@@ -1,0 +1,70 @@
+@container (min-width:841px) {
+  .sp-layout.sp-tern-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+  }
+}
+.sp-studio .sp-tern-layout select {
+  width: auto;
+  max-width: 100%;
+}
+.sp-tern-plot {
+  max-width: 480px;
+  margin: auto;
+  cursor: crosshair;
+  user-select: none;
+}
+.sp-tern-plot.sp-chart text {
+  font-size: 14px;
+  font-weight: 650;
+  fill: var(--ink);
+}
+.sp-tern-plot.sp-chart .sp-tern-number {
+  font-size: 11px;
+  fill: #fff;
+}
+.sp-tern-index {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-right: 6px;
+  border-radius: 50%;
+  color: #fff;
+  background: #00665e;
+  font-size: 11px;
+}
+.sp-tern-result .sp-tern-atoms {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 14px 0 8px;
+}
+.sp-studio .sp-tern-atoms input[type='number'] {
+  font-size: 16px;
+  padding: 6px;
+  min-height: 42px;
+}
+.sp-tern-result .sp-link {
+  min-height: 38px;
+}
+.sp-tern-mix {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 14px;
+}
+.sp-tern-phase {
+  margin: 13px 0;
+}
+.sp-tern-phase > div[aria-hidden] {
+  margin-top: 5px;
+  height: 6px;
+  border-radius: 3px;
+  background: #e6eef3;
+  overflow: hidden;
+}
+.sp-tern-phase > div[aria-hidden] > div {
+  height: 100%;
+  background: var(--teal);
+}
+.sp-tern-mix .sp-material-energy {
+  margin-bottom: 0;
+}

@@ -26,3 +26,62 @@ The scoring command verifies the database, checkpoint files, adapter and SHA-256
 The scorer writes batches of 16. Before resuming it checks each row against the frozen sample, verifies finite scores and requires a newline after the final row. Preserve the original file before recovering a partial write and resume from a copy ending at the last complete batch. At staging, `research.lm_transfer_report` automatically selects the largest complete tier. An optional `--test-count` must match that tier.
 
 Data are derived from [Cavignac et al., Alexandria Materials Database](https://doi.org/10.1088/2515-7639/ae6620), PBE release 2025.07.02, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The selection, labels and scores are SPECTRA transformations. Refer to the [archived weight checks](weights.py), upstream [Qwen2.5-0.5B-Instruct model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) and the license packaged with the exact checkpoint for model terms.
+
+## Results on the complete tier
+
+The character model is a strong first choice for this screen. It ranked
+the 8,192 held-out systems more effectively than the adapted Qwen model.
+Combining all three scores found five additional positives in a budget of
+819. The paired intervals include zero for that comparison. This study
+does not establish that running the two neural scores improves on the
+character model alone.
+
+Of 2,048 calibration systems, 274 met the gap threshold. Among the test
+systems, 1,092 met it (13.33%). Always predicting the calibration fraction
+gives a test Brier score of 0.1155. Lower Brier scores indicate better
+probability estimates. Average precision measures ranking across thresholds.
+
+| Ranking | Average precision (95% interval) | ROC area | Brier score | Expected hits in 819 | Precision in 819 |
+| --- | --- | --- | --- | --- | --- |
+| Qwen2.5-0.5B-Instruct | 0.1236 (0.1157–0.1329) | 0.4773 | 0.1155 | 75.69 | 9.24% |
+| Qwen with SPECTRA LoRA | 0.6000 (0.5703–0.6315) | 0.9315 | 0.0704 | 513.04 | 62.64% |
+| Character n-grams | 0.6626 (0.6320–0.6944) | 0.9429 | 0.0645 | 552 | 67.40% |
+| Combined | 0.6672 (0.6366–0.6988) | 0.9446 | 0.0638 | 557 | 68.01% |
+
+The original model and the adapter have ties at the review boundary.
+The expected yields average over possible choices from these groups.
+A realized list contains integer counts. The primary comparison uses
+paired resampling to preserve the correlation between the rankings.
+
+| First ranking minus second | Change in average precision, 95% interval | Change in precision at 10%, 95% interval |
+| --- | --- | --- |
+| Adapter minus base | +44.81 to +50.58 pp | +49.81 to +57.01 pp |
+| Adapter minus character model | −8.65 to −3.69 pp | −7.69 to −1.68 pp |
+| Combined minus adapter | +4.70 to +8.51 pp | +3.05 to +8.05 pp |
+| Combined minus character model | −0.39 to +1.34 pp | −0.73 to +2.44 pp |
+
+Here pp means percentage points. The calculation used the full planned
+tier and 2,000 paired resamples. CPU scoring resumed twice from validated
+batch boundaries. No training or cohort changes occurred between batches.
+Independent experimental measurements remain necessary before inferring
+physical band gaps.
+
+### Inspect and replay
+
+Open **Models → Gap ranking on new chemical systems**. Select a review
+budget and inspect the reliability bins and paired differences.
+The JSON export includes the source digests and the selected view. The
+[compressed scores](models/transfer/scores.csv.gz) allow an offline
+recalculation without loading either neural checkpoint.
+
+```sh
+# Verify the published scores and rebuild the metrics byte for byte.
+python -m research.lm_transfer_report
+# Also reconstruct the selected records from the full verified database.
+python -m research.lm_transfer_report --database data-local/pbe/alexandria.sqlite
+```
+
+Only when publishing a regenerated run, stage a complete score file with
+`python -m research.lm_transfer_report --database data-local/pbe/alexandria.sqlite --stage data-local/transfer.csv --test-count 8192`.
+This writes the compressed rows and the Studio projection. Check the
+results before updating the release hashes.

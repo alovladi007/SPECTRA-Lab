@@ -6,6 +6,8 @@ import { KnowledgeGraph } from './KnowledgeGraph'
 import { Quantum, type QuantumData } from './Quantum'
 import type { Exchange } from './federationModel'
 import { MaterialExplorer } from './MaterialExplorer'
+import { LanguageTransfer, type LanguageStudy } from './LanguageTransfer'
+import type { TernaryAtlas } from './ternaryModel'
 import type { Materials } from './materialModel'
 import { CrystalStructure } from './CrystalStructure'
 import type { StructureRecord } from './structureModel'
@@ -97,6 +99,7 @@ type Dataset = {
   quantum: QuantumData
   materials: Materials
   structures: StructureRecord[]
+  ternary: TernaryAtlas
   discovery: DiscoveryAtlas
   phase_alternatives: Alternatives
   phase_transfer: PhaseTransferData
@@ -117,6 +120,7 @@ type Dataset = {
   devices: DeviceLibrary
   junction: Junctions
   instructions: Instructions
+  lm_transfer: LanguageStudy
   contrast: Contrast
   publications: Publications
   latent: Latent
@@ -193,6 +197,7 @@ const tabs = [
       'gap',
       'screening',
       'instructions',
+      'lm_transfer',
       'contrast',
     ],
   },
@@ -241,7 +246,7 @@ const tabs = [
   {
     label: 'Materials search',
     icon: Database,
-    need: ['materials', 'structures'],
+    need: ['materials', 'structures', 'ternary'],
   },
   {
     label: 'Quantum simulation',
@@ -580,6 +585,7 @@ export function Studio({
           {tab === 18 && (
             <MaterialExplorer
               data={data.materials}
+              ternary={data.ternary}
               structures={data.structures}
               fetcher={fetcher}
               offline={offline}
@@ -718,6 +724,7 @@ export function Studio({
                 screening={data.screening}
                 strata={data.strata}
               />
+              <LanguageTransfer study={data.lm_transfer} />
               <UnitReview source={data.instructions} data={data.contrast} />
             </>
           )}
