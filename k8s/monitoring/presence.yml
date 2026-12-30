@@ -1,0 +1,29 @@
+groups:
+  - name: target-presence
+    rules:
+      - alert: MissingServiceTargets
+        expr: |
+          absent(up{job="spectra-analysis"})
+          or absent(up{job="spectra-lims"})
+          or absent(up{job="spectra-process_control"})
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No ready pods discovered for {{ $labels.job }}"
+      - alert: MissingBackupTarget
+        expr: |
+          absent(backup_last_success_timestamp_seconds{target="postgres"})
+          or absent(backup_last_success_timestamp_seconds{target="minio"})
+        for: 36h
+        labels:
+          severity: critical
+        annotations:
+          summary: "No success metric from {{ $labels.target }} for 36 hours"
+      - alert: AlertDeliveryFailures
+        expr: increase(prometheus_notifications_errors_total[10m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus could not send alerts to Alertmanager"

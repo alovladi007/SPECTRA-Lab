@@ -21,9 +21,9 @@
 #   BACKUP_PREFIX           default: postgres
 #   BACKUP_KEEP_DAYS        default: 30 (informational; lifecycle-driven)
 #
-# Exits non-zero on any failure so the CronJob status reflects reality
-# and Pushgateway is NOT updated on failure (the metric goes stale,
-# the alert fires).
+# A failed dump or upload exits nonzero before any metric is sent.
+# A telemetry outage leaves a stale metric and a warning. The scheduler
+# should not repeat an already completed backup to retry a metric.
 
 set -euo pipefail
 
@@ -74,7 +74,7 @@ aws s3 cp ${ENDPOINT_OPT} "$sentinel" "s3://${BACKUP_BUCKET}/${PREFIX}/last_succ
 # Push the success timestamp metric — Prometheus's BackupStale alert
 # (infra/prometheus/alerts.yml) reads this; absence == "alert fires".
 if [[ -n "${PUSHGATEWAY_URL:-}" ]]; then
-    cat <<EOF | curl --silent --show-error --fail-with-body --max-time 10 \
+    if cat <<EOF | curl --silent --show-error --fail-with-body --max-time 10 \
         --data-binary @- \
         "${PUSHGATEWAY_URL%/}/metrics/job/spectra_backup/target/postgres"
 # TYPE backup_last_success_timestamp_seconds gauge
@@ -82,7 +82,11 @@ backup_last_success_timestamp_seconds $(date -u +%s)
 # TYPE backup_size_bytes gauge
 backup_size_bytes ${bytes}
 EOF
-    echo "[backup] pushed metrics to ${PUSHGATEWAY_URL}"
+    then
+        echo "[backup] pushed success metrics"
+    else
+        echo "[backup] WARNING: upload completed but the metric push failed" >&2
+    fi
 else
     echo "[backup] PUSHGATEWAY_URL unset — skipping metric push"
 fi

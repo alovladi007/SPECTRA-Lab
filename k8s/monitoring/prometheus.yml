@@ -1,0 +1,52 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+  - /etc/prometheus/presence.yml
+
+# Each headless service returns the addresses of individual ready pods.
+# Scraping a load-balanced Service instead would alternate counter histories.
+scrape_configs:
+  - job_name: spectra-analysis
+    dns_sd_configs:
+      - names: [analysis-metrics]
+        type: A
+        port: 8001
+    relabel_configs:
+      - target_label: service
+        replacement: analysis
+  - job_name: spectra-lims
+    dns_sd_configs:
+      - names: [lims-metrics]
+        type: A
+        port: 8002
+    relabel_configs:
+      - target_label: service
+        replacement: lims
+  - job_name: spectra-process_control
+    dns_sd_configs:
+      - names: [process-control-metrics]
+        type: A
+        port: 8003
+    relabel_configs:
+      - target_label: service
+        replacement: process_control
+  - job_name: spectra-celery-exporter
+    static_configs:
+      - targets: ["celery-exporter:9540"]
+        labels:
+          service: celery-worker
+  - job_name: spectra-pushgateway
+    honor_labels: true
+    static_configs:
+      - targets: ["pushgateway:9091"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

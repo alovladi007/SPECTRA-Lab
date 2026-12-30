@@ -1,0 +1,120 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-prometheus
+  labels:
+    app.kubernetes.io/name: metrics-prometheus
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+      app.kubernetes.io/component: monitoring
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: grafana
+          app.kubernetes.io/component: monitoring
+    ports:
+    - protocol: TCP
+      port: 9090
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-alertmanager
+  labels:
+    app.kubernetes.io/name: metrics-alertmanager
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+      app.kubernetes.io/component: monitoring
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+          app.kubernetes.io/component: monitoring
+    ports:
+    - protocol: TCP
+      port: 9093
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-pushgateway
+  labels:
+    app.kubernetes.io/name: metrics-pushgateway
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pushgateway
+      app.kubernetes.io/component: monitoring
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+          app.kubernetes.io/component: monitoring
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/component: backup
+          app.kubernetes.io/part-of: spectra-lab
+    ports:
+    - protocol: TCP
+      port: 9091
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-celery-exporter
+  labels:
+    app.kubernetes.io/name: metrics-celery-exporter
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: celery-exporter
+      app.kubernetes.io/component: monitoring
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: prometheus
+          app.kubernetes.io/component: monitoring
+    ports:
+    - protocol: TCP
+      port: 9540
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-grafana
+  labels:
+    app.kubernetes.io/name: metrics-grafana
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+      app.kubernetes.io/component: monitoring
+  policyTypes:
+  - Ingress
+  ingress: []

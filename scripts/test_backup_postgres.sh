@@ -52,7 +52,7 @@ done
     echo "BODY: \$body"
     echo "---"
 } >> "$WORK/curl.log"
-exit 0
+exit "\${CURL_STATUS:-0}"
 EOF
 chmod +x "$WORK/curl"
 
@@ -122,6 +122,11 @@ assert "grep -qE 'metrics/job/spectra_backup/target/postgres' '$WORK/curl.log'" 
     "metric pushed to /metrics/job/spectra_backup/target/postgres"
 
 # ---------------------------------------------------------------------------
+# An unreachable Pushgateway must not retry an already uploaded backup.
+output="$(CURL_STATUS=22 bash "$REPO_ROOT/scripts/backup_postgres.sh" 2>&1)"
+assert "[[ \"\$output\" == *'WARNING: upload completed but the metric push failed'* ]]" \
+    "failed metric push warns after a successful backup"
+
 # Negative: unset PUSHGATEWAY_URL → no curl invocation.
 # ---------------------------------------------------------------------------
 

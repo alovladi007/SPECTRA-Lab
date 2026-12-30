@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: analysis-metrics
+  labels:
+    app.kubernetes.io/name: analysis-metrics
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  type: ClusterIP
+  ports:
+  - name: http
+    port: 8001
+    targetPort: 8001
+  selector:
+    app: analysis
+    app.kubernetes.io/part-of: spectra-lab
+  clusterIP: None
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lims-metrics
+  labels:
+    app.kubernetes.io/name: lims-metrics
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  type: ClusterIP
+  ports:
+  - name: http
+    port: 8002
+    targetPort: 8002
+  selector:
+    app: lims
+    app.kubernetes.io/part-of: spectra-lab
+  clusterIP: None
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: process-control-metrics
+  labels:
+    app.kubernetes.io/name: process-control-metrics
+    app.kubernetes.io/part-of: spectra-lab
+    app.kubernetes.io/component: monitoring
+spec:
+  type: ClusterIP
+  ports:
+  - name: http
+    port: 8003
+    targetPort: 8003
+  selector:
+    app: process-control
+    app.kubernetes.io/part-of: spectra-lab
+  clusterIP: None

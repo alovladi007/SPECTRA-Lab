@@ -30,12 +30,9 @@ configMapGenerator:
     literals:
       - BACKUP_BUCKET=spectra-backups-CHANGEME
       - BACKUP_S3_ENDPOINT=
-      # Left EMPTY deliberately. No Pushgateway (or Prometheus, or
-      # Alertmanager) is deployed to Kubernetes at all — they exist only in
-      # docker-compose — so this pointed at a service that cannot resolve, and
-      # the metric push would fail the job under `set -e` AFTER a successful
-      # backup. backup_postgres.sh skips the push when this is unset. Set it
-      # once a monitoring stack is deployed (audit 2026-09-15, finding H7).
+      # Keep base, staging and production standalone. The optional
+      # monitored overlays set the in-namespace Pushgateway URL and
+      # include its receiver, scrape rules and delivery stack.
       - PUSHGATEWAY_URL=
       - AWS_REGION=us-east-1
       # Namespace-relative on purpose: the fully-qualified form hardcoded

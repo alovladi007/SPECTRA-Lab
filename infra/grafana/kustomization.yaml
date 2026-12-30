@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: spectra-dashboards
+    files:
+      - dashboards/dashboards.yml
+      - dashboards/celery.json
+      - dashboards/database.json
+      - dashboards/platform-overview.json
+      - dashboards/process-runs.json
+      - dashboards/spc.json
+  - name: spectra-datasources
+    files:
+      - datasources/prometheus.yml

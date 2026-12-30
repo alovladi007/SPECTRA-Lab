@@ -101,13 +101,20 @@ spec:
                   mc mirror --remove --overwrite "src/$SOURCE_BUCKET" "dst/$DEST_BUCKET"
 
                   if [ -n "${PUSHGATEWAY_URL:-}" ]; then
-                      now=$(date -u +%s)
-                      cat <<EOF | wget -qO- --post-file=- \
-                          "${PUSHGATEWAY_URL%/}/metrics/job/spectra_backup/target/minio"
-                  # TYPE backup_last_success_timestamp_seconds gauge
-                  backup_last_success_timestamp_seconds $now
-                  EOF
-                      echo "[mirror] pushed metric to $PUSHGATEWAY_URL"
+                      url="${PUSHGATEWAY_URL%/}/metrics/job/spectra_backup/target/minio"
+                      # Do not rerun a completed mirror on telemetry failure.
+                      push_success() {
+                          if command -v curl >/dev/null 2>&1; then
+                              curl -fsS --max-time 10 --data-binary @- "$url"
+                          else
+                              wget -qO- -T 10 --post-file=- "$url"
+                          fi
+                      }
+                      if printf 'backup_last_success_timestamp_seconds %s\n' "$(date -u +%s)" | push_success; then
+                          echo "[mirror] pushed success metric"
+                      else
+                          echo "[mirror] WARNING: mirror completed but the metric push failed" >&2
+                      fi
                   fi
 
                   echo "[mirror] complete"
