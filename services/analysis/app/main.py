@@ -2,6 +2,7 @@
 Analysis Service - Port 8001
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -83,10 +84,15 @@ async def lifespan(app: FastAPI):
     Alembic migrations (run via the migrate-session17 Makefile target or
     the deployment init container described in Phase 3 of BUILD_PLAN.md).
 
-    Behavior on missing/unreachable DB: log a warning and continue. The
-    /health endpoint (and Kubernetes readiness probes) will report the
-    service as unhealthy until the DB comes online.
+    A missing relational database makes /ready fail while /health stays
+    available. An explicitly required immutable research index must be
+    fully verified before the service starts.
     """
+    from app.research.materials import preflight
+
+    required = await asyncio.to_thread(preflight)
+    if required:
+        logger.info("Verified required materials indexes %s", ", ".join(required))
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         logger.warning(
@@ -338,7 +344,7 @@ async def health():
 
 @app.get("/ready")
 async def ready():
-    """Readiness: the pod can serve traffic — the database is reachable.
+    """Readiness: the pod can serve traffic — database and required indexes available.
 
     Phase 5.2: the k8s Deployment's readinessProbe targeted /ready, which
     did not exist, so pods never became Ready (rollout stuck). A failing
@@ -350,16 +356,20 @@ async def ready():
 
     from services.shared.db.base import SessionLocal
 
-    db = SessionLocal()
+    from app.research.materials import preflight
+
     try:
-        db.execute(text("SELECT 1"))
+        # Do not hold a pooled application connection during file checks.
+        # Unchanged indexes take only a stat and a verification cache hit.
+        if "SPECTRA_REQUIRED_MATERIALS" in os.environ:
+            await asyncio.to_thread(preflight)
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
         return {"status": "ready", "service": "analysis"}
-    except Exception as exc:  # noqa: BLE001 — surface as not-ready, not a crash
-        logger.warning("Readiness check failed: %s", exc)
+    except Exception as exc:  # noqa: BLE001 — return only a dependency status
+        logger.warning("Readiness check failed (%s)", type(exc).__name__)
         return Response(
             content='{"status": "not_ready", "service": "analysis"}',
             media_type="application/json",
             status_code=503,
         )
-    finally:
-        db.close()

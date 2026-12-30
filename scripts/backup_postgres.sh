@@ -41,7 +41,9 @@ ymd="$(date -u +%Y/%m/%d)"
 host="$(hostname -s 2>/dev/null || echo unknown)"
 key="${PREFIX}/${ymd}/${host}-${ts}.sql.gz"
 
-tmpfile="$(mktemp /tmp/spectra-pgdump.XXXXXX.sql.gz)"
+# Alpine's BusyBox mktemp requires XXXXXX at the end of each template.
+# The uploaded object names carry the extensions independently.
+tmpfile="$(mktemp /tmp/spectra-pgdump.XXXXXX)"
 trap 'rm -f "$tmpfile"' EXIT
 
 echo "[backup] pg_dump → ${tmpfile}"
@@ -60,7 +62,7 @@ aws s3 cp ${ENDPOINT_OPT} "$tmpfile" "s3://${BACKUP_BUCKET}/${key}" \
 
 # Also write a sentinel pointer at a stable key so quarterly restore
 # tests + monitors don't have to enumerate the date-prefixed tree.
-sentinel="$(mktemp /tmp/spectra-pgdump-last.XXXXXX.txt)"
+sentinel="$(mktemp /tmp/spectra-pgdump-last.XXXXXX)"
 trap 'rm -f "$tmpfile" "$sentinel"' EXIT
 {
     echo "key=${key}"

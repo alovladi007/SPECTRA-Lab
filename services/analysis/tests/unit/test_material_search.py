@@ -115,3 +115,51 @@ def test_changed_content_rejected_even_with_expected_counts_and_manifest(mounted
     assert (
         client.post(ROOT + "/search", json={"source": "bulk", "formula": "Si"}).status_code == 503
     )
+
+
+@pytest.mark.parametrize("config", ["", "pbe,", "PBE", "other", "mp,mp", "2d, 2d"])
+def test_invalid_required_sources_stop_startup(monkeypatch, config):
+    monkeypatch.setenv("SPECTRA_REQUIRED_MATERIALS", config)
+    with pytest.raises(RuntimeError, match="unique names"):
+        materials.preflight()
+
+
+def test_index_preflight_is_opt_in_and_checks_each_source(tmp_path, monkeypatch):
+    monkeypatch.delenv("SPECTRA_REQUIRED_MATERIALS", raising=False)
+    monkeypatch.delenv("SPECTRA_ALEXANDRIA_DB", raising=False)
+    monkeypatch.setenv("SPECTRA_MATERIALS_DIR", str(tmp_path))
+    assert materials.preflight() == ()
+    monkeypatch.setenv("SPECTRA_REQUIRED_MATERIALS", "pbe, bulk")
+    with pytest.raises(RuntimeError, match="Missing .*pbe"):
+        materials.preflight()
+    bad = tmp_path / "wrong.sqlite"
+    bad.write_bytes(b"incomplete")
+    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(bad))
+    with pytest.raises(RuntimeError, match="Invalid .*pbe"):
+        materials.preflight()
+    calls = []
+
+    def record(key):
+        calls.append(key)
+        return bad
+
+    monkeypatch.setattr(materials, "verified_path", record)
+    assert materials.preflight() == ("pbe", "bulk")
+    assert calls == ["pbe", "bulk"]
+
+
+def test_preflight_rechecks_replaced_shards_and_caches_unmodified_files(mounted, monkeypatch):
+    _, path = mounted
+    monkeypatch.setenv("SPECTRA_REQUIRED_MATERIALS", "bulk")
+    before = materials.validate.cache_info().hits
+    assert materials.preflight() == ("bulk",)
+    assert materials.preflight() == ("bulk",)
+    assert materials.validate.cache_info().hits > before
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("UPDATE material SET gap=8.125")
+        db.commit()
+    with pytest.raises(RuntimeError, match="Invalid .*bulk"):
+        materials.preflight()
+    path.unlink()
+    with pytest.raises(RuntimeError, match="Missing .*bulk"):
+        materials.preflight()

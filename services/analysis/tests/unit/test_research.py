@@ -109,7 +109,9 @@ def test_screen_units_elements_pagination_and_validation(client, tmp_path, monke
     """
     )
     db.close()
-    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(path))
+    # Exercise row-level checks on a tiny query fixture. A separate test
+    # below covers all these routes with real file validation enabled.
+    monkeypatch.setattr("app.research.router.database", lambda: path)
     url = "/api/v1/research/screen"
     for body in [{"limit": 201}, {"offset": -1}, {"element": "Sn%"}, {"gap_min": 4}, {"path": "x"}]:
         assert client.post(url, json=body).status_code == 422
@@ -168,7 +170,9 @@ def test_incomplete_family_provenance(client, tmp_path, monkeypatch, change):
             "INSERT INTO source VALUES (?,?,?,?)",
             [(0, "a.bz2", "a" * 64, 1), (1, "b.bz2", "b" * 64, 2)],
         )
-    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(path))
+    # Exercise row-level checks on a tiny query fixture. A separate test
+    # below covers all these routes with real file validation enabled.
+    monkeypatch.setattr("app.research.router.database", lambda: path)
     root = "/api/v1/research"
     assert [v["file"] for v in client.get(root + "/record/a/family").json()["rows"]] == [
         "b.bz2",
@@ -226,7 +230,7 @@ def test_status_rejects_unreadable_or_partial_release(client, tmp_path, monkeypa
     with sqlite3.connect(path) as db:
         db.executescript("""
             CREATE TABLE source(shard INTEGER PRIMARY KEY, file, sha256, rows);
-            CREATE TABLE material(id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal);
+            CREATE TABLE material(id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal,sites);
         """)
         db.executemany("INSERT INTO source VALUES(?,?,?,?)", catalog)
     assert client.get(url).status_code == 503
@@ -241,10 +245,26 @@ def test_status_rejects_unreadable_or_partial_release(client, tmp_path, monkeypa
     )
     assert client.get(url).status_code == 503
     with sqlite3.connect(path) as db:
-        db.execute("INSERT INTO material VALUES('a','Si','Si1','Si',227,1.2,1.2,0.,0,0,0)")
+        db.execute("INSERT INTO material VALUES('a','Si','Si1','Si',227,1.2,1.2,0.,0,0,0,1)")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    monkeypatch.setattr(
+        "app.research.materials.catalog", lambda: {"pbe": {"database_sha256": digest}}
+    )
     assert client.get(url).json() == {"full_index": True}
+    root = "/api/v1/research"
+    assert client.get(root + "/record/a").status_code == 200
+    assert client.get(root + "/record/a/family").status_code == 200
+    assert client.post(root + "/screen", json={}).status_code == 200
+    # Keep the schema, catalog and row count unchanged. A content edit
+    # must invalidate every read route, including legacy screens.
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE material SET gap=2.3")
+    for endpoint in (url, root + "/record/a", root + "/record/a/family"):
+        assert client.get(endpoint).status_code == 503
+    assert client.post(root + "/screen", json={}).status_code == 503
     with sqlite3.connect(path) as db:
         db.execute("UPDATE source SET sha256=? WHERE shard=0", ("0" * 64,))
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
     assert client.get(url).status_code == 503
 
 
@@ -288,7 +308,9 @@ def test_ambiguous_or_invalid_calculations(client, tmp_path, monkeypatch, change
             "INSERT INTO source VALUES(?,?,?,?)",
             [(0, "one", "a" * 64, 2), (-1, "bad", "b" * 64, 2)],
         )
-    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(path))
+    # Exercise row-level checks on a tiny query fixture. A separate test
+    # below covers all these routes with real file validation enabled.
+    monkeypatch.setattr("app.research.router.database", lambda: path)
     root = "/api/v1/research"
     initial = client.post(root + "/screen", json={})
     assert initial.status_code == 200

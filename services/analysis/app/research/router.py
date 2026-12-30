@@ -7,7 +7,6 @@ import json
 import hashlib
 import math
 import zipfile
-import os
 import re
 import sqlite3
 import time
@@ -20,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from services.shared.db.deps import get_current_user
-from .materials import router as materials_router
+from .materials import router as materials_router, verified_path
 
 ATLAS = Path(__file__).with_name("atlas")
 router = APIRouter(
@@ -98,17 +97,15 @@ Dataset = Literal[
 
 
 def database():
-    location = os.getenv("SPECTRA_ALEXANDRIA_DB")
-    if not location:
-        return None
-    path = Path(location)
-    if not path.is_file():
-        raise HTTPException(503, "Configured Alexandria database is missing")
-    return path.resolve()
+    """Record, family, screen and status reads share the Materials release checks."""
+    return verified_path("pbe")
 
 
 def connect_index(path: Path):
-    return sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", timeout=1, uri=True)
+    db = sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", timeout=1, uri=True)
+    db.execute("PRAGMA trusted_schema=OFF")
+    db.execute("PRAGMA query_only=ON")
+    return db
 
 
 # SHA-256 of the ordered [shard, file, sha256, rows] tuples from the released
@@ -143,15 +140,7 @@ def check_mount(path: Path, _stamp: tuple[int, ...]):
 
 @router.get("/status")
 def status():
-    path = database()
-    if path is None:
-        return {"full_index": False}
-    try:
-        stat = path.stat()
-    except OSError as exc:
-        raise HTTPException(503, "Configured Alexandria database is unavailable") from exc
-    check_mount(path, (stat.st_dev, stat.st_ino, stat.st_size, stat.st_ctime_ns, stat.st_mtime_ns))
-    return {"full_index": True}
+    return {"full_index": database() is not None}
 
 
 @lru_cache(maxsize=10)

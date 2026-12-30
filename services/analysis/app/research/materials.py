@@ -107,11 +107,11 @@ def validate(key, path, stamp):
     if key == "pbe":
         from .router import check_mount
 
+        if database_digest(path) != expected["database_sha256"]:
+            raise ValueError("Unexpected Alexandria database content")
         check_mount(path, stamp)
         with closing(connect(path)) as db:
             db.execute(selection(key) + " LIMIT 0")
-        if database_digest(path) != expected["database_sha256"]:
-            raise ValueError("Unexpected Alexandria database content")
         return
     with closing(connect(path, limit=240)) as db:
         rows = db.execute("SELECT data FROM manifest LIMIT 2").fetchall()
@@ -145,6 +145,30 @@ def verified_path(key):
         return path
     except (sqlite3.Error, OSError, ValueError, TypeError, KeyError) as exc:
         raise HTTPException(503, "Material index unavailable or inconsistent") from exc
+
+
+def preflight() -> tuple[str, ...]:
+    """Warm the verification cache for explicitly required immutable sources.
+
+    The embedded Studio and installations with only selected indexes stay
+    available by default. An operator can require one or several archives.
+    """
+    raw = os.environ.get("SPECTRA_REQUIRED_MATERIALS")
+    if raw is None:
+        return ()
+    sources = tuple(item.strip() for item in raw.split(","))
+    if any(k not in KEYS for k in sources) or len(sources) != len(set(sources)):
+        raise RuntimeError(
+            "SPECTRA_REQUIRED_MATERIALS expects unique names from " + ", ".join(KEYS)
+        )
+    for key in sources:
+        try:
+            path = verified_path(key)
+        except HTTPException as exc:
+            raise RuntimeError(f"Invalid required materials index: {key}") from exc
+        if path is None:
+            raise RuntimeError(f"Missing required materials index: {key}")
+    return sources
 
 
 @router.get("/mounts")

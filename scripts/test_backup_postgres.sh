@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Smoke test for scripts/backup_postgres.sh (Session 6.3).
 #
-# Replaces pg_dump and aws with fakes that record what was called,
+# Replaces pg_dump, aws and curl with fakes and records mktemp templates,
 # then asserts the script:
 #   1. resolves the S3 key under the right prefix
 #   2. writes a sentinel file with key= bytes= unix= iso= lines
 #   3. POSTs metrics to PUSHGATEWAY_URL when set
 #   4. exits 0
+#   5. uses templates accepted by Alpine's BusyBox mktemp
 #
 # Run from the repo root:
 #   bash scripts/test_backup_postgres.sh
@@ -55,6 +56,17 @@ done
 exit "\${CURL_STATUS:-0}"
 EOF
 chmod +x "$WORK/curl"
+
+# GNU mktemp permits suffixes after the Xs. The Alpine backup container
+# uses BusyBox, which requires six trailing Xs. Still create real files.
+REAL_MKTEMP="$(command -v mktemp)"
+export REAL_MKTEMP
+cat > "$WORK/mktemp" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${!#}" >> "${0%/*}/mktemp.log"
+exec "$REAL_MKTEMP" "$@"
+EOF
+chmod +x "$WORK/mktemp"
 
 # Put fakes first on PATH.
 export PATH="$WORK:$PATH"
@@ -120,6 +132,10 @@ assert "grep -q 'backup_last_success_timestamp_seconds' '$WORK/curl.log'" \
 # 8. metric URL has the right path with target/postgres
 assert "grep -qE 'metrics/job/spectra_backup/target/postgres' '$WORK/curl.log'" \
     "metric pushed to /metrics/job/spectra_backup/target/postgres"
+
+# 9. Both the dump and the sentinel use portable temporary filenames.
+assert "[ \$(grep -c 'XXXXXX$' '$WORK/mktemp.log') -eq 2 ]" \
+    "dump and sentinel mktemp templates end in XXXXXX"
 
 # ---------------------------------------------------------------------------
 # An unreachable Pushgateway must not retry an already uploaded backup.
