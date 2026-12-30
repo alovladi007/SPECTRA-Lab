@@ -22,6 +22,9 @@ from research.tests.local_postgres import local_database
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 BACKUP = SCRIPTS / "backup_postgres.sh"
 RESTORE = SCRIPTS / "restore_postgres.sh"
+GRANTS = SCRIPTS / "restore_app_grants.sql"
+RED = "00000000-0000-0000-0000-000000000001"
+BLUE = "00000000-0000-0000-0000-000000000002"
 
 # Only implement the uploads and downloads used by the two real scripts.
 LOCAL_AWS = """#!/bin/bash
@@ -40,23 +43,27 @@ else
 fi
 """
 
-FIXTURE = r"""
+FIXTURE = rf"""
+CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY);
+INSERT INTO alembic_version VALUES ('test-fixture');
 CREATE TABLE samples (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    tenant text NOT NULL,
+    organization_id uuid NOT NULL,
     note text
 );
-INSERT INTO samples (tenant, note) VALUES
-    ('tenant_red', E'α\nsecond line'),
-    ('tenant_blue', NULL),
-    ('tenant_red', 'O''Brien'),
-    ('tenant_blue', E'tab\tβ');
+INSERT INTO samples (organization_id, note) VALUES
+    ('{RED}', E'α\nsecond line'),
+    ('{BLUE}', NULL),
+    ('{RED}', 'O''Brien'),
+    ('{BLUE}', E'tab\tβ');
 ALTER TABLE samples ENABLE ROW LEVEL SECURITY;
 ALTER TABLE samples FORCE ROW LEVEL SECURITY;
-CREATE POLICY own_rows ON samples USING (tenant = current_user);
-GRANT SELECT ON samples, samples_id_seq TO fixture_backup;
+CREATE POLICY tenant_isolation ON samples
+    USING (organization_id::text = current_setting('spectra.current_org_id', true))
+    WITH CHECK (organization_id::text = current_setting('spectra.current_org_id', true));
+GRANT SELECT ON samples, samples_id_seq, alembic_version TO fixture_backup;
+GRANT SELECT ON samples TO spectra_app;
 """
-TENANT_ACCESS = "GRANT SELECT ON samples TO tenant_red, tenant_blue;"
 
 
 @contextmanager
@@ -117,10 +124,21 @@ def exercise(work, port, admin, gateway, metrics):
         version = run([pg / program, "--version"], env).stdout
         assert version.startswith(f"{program} (PostgreSQL) 17."), version
 
-    def sql(url, statement):
-        return run(
-            [pg / "psql", "-X", "-qAtw", "-v", "ON_ERROR_STOP=1", url], env, sql=statement
-        ).stdout.strip()
+    def sql(url, statement, *, fail=False):
+        proc = run(
+            [pg / "psql", "-X", "-qAtw", "-v", "ON_ERROR_STOP=1", url],
+            env,
+            sql=statement,
+            fail=fail,
+        )
+        return (proc.stderr if fail else proc.stdout).strip()
+
+    def scoped(login, tenant, statement, *, fail=False):
+        return sql(
+            login,
+            f"BEGIN; SET LOCAL spectra.current_org_id = '{tenant}'; {statement}; ROLLBACK;",
+            fail=fail,
+        )
 
     password = secrets.token_hex(24)
     admin = admin.replace("postgresql+psycopg://", "postgresql://", 1)
@@ -128,16 +146,19 @@ def exercise(work, port, admin, gateway, metrics):
     source = admin.rsplit("/", 1)[0] + "/fixture_source"
     target = admin.rsplit("/", 1)[0] + "/fixture_restored"
     url = f"postgresql://fixture_backup:{password}@127.0.0.1:{port}/fixture_source"
+    app_password = secrets.token_hex(24)
+    login = f"postgresql://spectra_app:{app_password}@127.0.0.1:{port}"
+    source_app, target_app = login + "/fixture_source", login + "/fixture_restored"
     sql(
         admin,
         f"""
         CREATE ROLE fixture_backup LOGIN NOSUPERUSER BYPASSRLS PASSWORD '{password}';
-        CREATE ROLE tenant_red NOLOGIN NOBYPASSRLS;
-        CREATE ROLE tenant_blue NOLOGIN NOBYPASSRLS;
+        CREATE ROLE spectra_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
+            NOREPLICATION PASSWORD '{app_password}';
         CREATE DATABASE fixture_source;
     """,
     )
-    sql(source, FIXTURE + TENANT_ACCESS)
+    sql(source, FIXTURE)
     privileges = sql(
         url,
         """
@@ -148,19 +169,20 @@ def exercise(work, port, admin, gateway, metrics):
     )
     assert privileges == "f|t|t|f"
 
-    def check_tenants(database):
+    def check_tenants(database, application):
         flags = "SELECT relrowsecurity, relforcerowsecurity FROM pg_class"
         assert sql(database, flags + " WHERE oid = 'samples'::regclass;") == "t|t"
         query = "SELECT json_agg(samples ORDER BY id) FROM samples;"
         rows = json.loads(sql(database, query))
         assert len(rows) == 4
-        for tenant in ("tenant_red", "tenant_blue"):
-            own = [row for row in rows if row["tenant"] == tenant]
+        assert sql(application, "SELECT count(*) FROM samples;") == "0"
+        for tenant in (RED, BLUE):
+            own = [row for row in rows if row["organization_id"] == tenant]
             assert len(own) == 2
-            assert json.loads(sql(database, f"SET ROLE {tenant}; " + query)) == own
+            assert json.loads(scoped(application, tenant, query)) == own
         return rows
 
-    original = check_tenants(source)
+    original = check_tenants(source, source_app)
     backup = dict(env, DATABASE_URL=url, PUSHGATEWAY_URL=gateway)
     uploads = objects / "uploads"
     pointer = objects / "postgres/last_success.txt"
@@ -219,12 +241,76 @@ def exercise(work, port, admin, gateway, metrics):
     assert sql(target, "SELECT to_regclass('stray') IS NULL;") == "t"
     assert "[restore] complete" in run([RESTORE], restore).stdout
     assert not list(work.glob("spectra-restore.*"))
-    # The backup deliberately uses --no-privileges. Grants are a separate step.
-    assert sql(target, "SELECT has_table_privilege('tenant_red', 'samples', 'SELECT');") == "f"
-    sql(target, TENANT_ACCESS)
-    assert check_tenants(target) == original
-    assert sql(target, "INSERT INTO samples (tenant) VALUES ('tenant_red') RETURNING id;") == "5"
-    assert check_tenants(source) == original
+
+    # The cluster login survives this two-database drill, but --no-privileges
+    # omits the database grants even though the schema revision was restored.
+    def remediate(expected="fixture_restored", *, fail=False):
+        return run(
+            [pg / "psql", "-Xqw", "-v", f"restore_database={expected}", "-f", GRANTS, target],
+            env,
+            fail=fail,
+        ).stderr
+
+    read = "SELECT count(*) FROM samples"
+    assert sql(target, "SELECT version_num FROM alembic_version;") == "test-fixture"
+    assert "permission denied" in scoped(target_app, RED, read, fail=True)
+    assert "Unexpected recovery database" in remediate("fixture_source", fail=True)
+    sql(target, "GRANT CREATE ON SCHEMA public TO spectra_app;")
+    assert "lack CREATE privileges" in remediate(fail=True)
+    sql(target, "REVOKE CREATE ON SCHEMA public FROM spectra_app;")
+    sql(target, "GRANT UPDATE ON alembic_version TO spectra_app;")
+    assert "migration metadata" in remediate(fail=True)
+    sql(target, "REVOKE UPDATE ON alembic_version FROM spectra_app;")
+    # This table sorts after samples. A late failure must roll back earlier grants.
+    sql(target, "CREATE TABLE zz_unprotected (organization_id uuid);")
+    assert "missing forced tenant policy" in remediate(fail=True)
+    assert "permission denied" in scoped(target_app, RED, read, fail=True)
+    sql(target, "DROP TABLE zz_unprotected;")
+    remediate()
+    remediate()  # Rerunning should be harmless.
+    assert check_tenants(target, target_app) == original
+
+    access = sql(
+        target_app,
+        """
+        SELECT current_user, rolsuper, rolbypassrls,
+               has_schema_privilege('public', 'CREATE'),
+               has_table_privilege('samples', 'TRUNCATE, TRIGGER, REFERENCES'),
+               has_table_privilege('alembic_version', 'INSERT, UPDATE, DELETE'),
+               has_sequence_privilege('samples_id_seq', 'USAGE'),
+               has_sequence_privilege('samples_id_seq', 'UPDATE')
+        FROM pg_roles WHERE rolname = current_user;
+    """,
+    )
+    assert access == "spectra_app|f|f|f|f|f|t|f"
+    insert = "INSERT INTO samples (organization_id) VALUES ('{}') RETURNING id"
+    assert scoped(target_app, RED, insert.format(RED)) == "5"
+    assert scoped(target_app, RED, "UPDATE samples SET note='ok' WHERE id=1 RETURNING note") == "ok"
+    assert scoped(target_app, RED, "DELETE FROM samples WHERE id=1 RETURNING id") == "1"
+    for own, other in ((RED, BLUE), (BLUE, RED)):
+        for action in ("UPDATE samples SET note='forbidden'", "DELETE FROM samples"):
+            statement = f"{action} WHERE organization_id='{other}' RETURNING id"
+            assert scoped(target_app, own, statement) == ""
+        assert "row-level security" in scoped(target_app, own, insert.format(other), fail=True)
+        move = f"UPDATE samples SET organization_id='{other}'"
+        assert "row-level security" in scoped(target_app, own, move, fail=True)
+
+    # Exercise the migration owner's default grants on future objects.
+    sql(
+        target,
+        """
+        BEGIN;
+        CREATE TABLE next_samples (id bigserial PRIMARY KEY, organization_id uuid);
+        ALTER TABLE next_samples ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE next_samples FORCE ROW LEVEL SECURITY;
+        CREATE POLICY tenant_isolation ON next_samples
+            USING (organization_id::text = current_setting('spectra.current_org_id', true));
+        COMMIT;
+    """,
+    )
+    assert scoped(target_app, BLUE, insert.replace("samples", "next_samples").format(BLUE)) == "1"
+    assert check_tenants(target, target_app) == original
+    assert check_tenants(source, source_app) == original
 
 
 def main():
@@ -238,7 +324,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="spectra-recovery-") as folder:
         with local_database(folder, port) as admin, metric_receiver() as (gateway, metrics):
             exercise(Path(folder), port, admin, gateway, metrics)
-    print("PASS · PostgreSQL 17 · two RLS tenants · backup, failure guards and restore")
+    print("PASS · PostgreSQL 17 · backup, restore, application grants and two RLS tenants")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 | Target | Mechanism | Schedule | Where it lands |
 | --- | --- | --- | --- |
-| Postgres | `pg_dump --clean --if-exists \| gzip` | 03:00 UTC daily | `s3://${BACKUP_BUCKET}/postgres/<YYYY>/<MM>/<DD>/<host>-<unix>.sql.gz` |
+| Postgres | `pg_dump --clean --if-exists \| gzip` | 03:00 UTC daily | `s3://${BACKUP_BUCKET}/postgres/<YYYY>/<MM>/<DD>/<host>-<UTC timestamp>.sql.gz` |
 | MinIO bucket | `mc mirror --remove --overwrite` | 03:30 UTC daily | `s3://${MINIO_DEST_BUCKET}/...` (off-cluster) |
 
 [Monitored deployments](../../k8s/monitoring/README.md) set
@@ -27,13 +27,20 @@ uncompressed SQL dump. It finishes the download and gzip check before
 opening the connection. It then runs psql in a single transaction.
 Only restore trusted dumps. A valid gzip stream does not establish provenance.
 
-With the test dependencies, PostgreSQL binaries and a non-root account, run
-`python -m research.tests.check_backup_recovery`. Set
-`SPECTRA_TEST_PG_BIN` if the binaries are outside PATH. The exercise uses
-an isolated database and local storage in place of the cloud CLI. It checks
-cross-tenant data, RLS, identity sequences, interrupted uploads, SQL rollback
-and rejection of truncated archives. Schedule a separate test of real object
-storage, retention, encryption and the restore procedure before release.
+Run the drill as a non-root user with Python, Bash, gzip, curl and PostgreSQL 17.
+Set `SPECTRA_TEST_PG_BIN` to the directory containing `initdb`, `pg_ctl`, `pg_dump` and `psql`.
+
+```bash
+SPECTRA_TEST_PG_BIN=/path/to/postgresql/17/bin python -m research.tests.check_backup_recovery
+```
+
+The drill creates a disposable loopback cluster with two databases. It runs the
+real shell scripts, replacing only the AWS CLI with a local file copy. It checks
+dump and upload failures, success metrics, SQL rollback and interrupted archives.
+It also demonstrates missing application grants after restore, runs the operator
+remediation twice and checks two tenant contexts, denied writes, identity
+sequences and future grants. Test real storage, retention, encryption and
+recovery separately before release.
 
 ## Where the backup bucket lives
 
@@ -71,104 +78,159 @@ kubectl -n spectra-lab-production create job --from=cronjob/postgres-backup \
 kubectl -n spectra-lab-production logs -l app=postgres-backup --tail=200 -f
 ```
 
-For the dev stack, run the same script directly:
+For a development drill, use the dedicated backup URL and storage
+credentials supplied through the test environment.
 
 ```bash
-DATABASE_URL=postgresql://spectra:$POSTGRES_PASSWORD@localhost:5435/spectra \
+DATABASE_URL="${BACKUP_DATABASE_URL:?}" \
 BACKUP_BUCKET=spectra-lab-backups \
 BACKUP_S3_ENDPOINT=http://localhost:9000 \
-AWS_ACCESS_KEY_ID=$MINIO_ROOT_USER \
-AWS_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD \
 PUSHGATEWAY_URL=http://localhost:9091 \
 scripts/backup_postgres.sh
 ```
 
-## Restore
+## Restore PostgreSQL
 
-The restore script is intentionally **not** wrapped in a CronJob — it's
-destructive, it requires `ALLOW_DESTRUCTIVE=yes`, and it needs an
-operator's eyes on the target URL.
+**Use a fresh, isolated database.** The dump contains drop statements. Do
+not allow application traffic until the recovery checks pass. If any step
+fails, keep the existing service and its credentials unchanged.
 
-### Restore the most recent backup to a fresh DB
+### Prepare the recovery target
 
-```bash
-# 1. Provision a fresh Postgres instance. Don't restore on top of prod.
-# 2. Restore the most recent backup (last_success.txt points at it).
+1. Verify the archive source, trusted digest or backup inventory, timestamp
+   and expected counts. A valid gzip stream only checks transport integrity.
+2. Provision a dedicated recovery database owned by the migration identity.
+   Only this identity should deploy objects in the `public` schema. Restore
+   using that same identity because `pg_dump --no-owner` omits source ownership.
+3. Provision `spectra_app` separately through the database administrator and
+   secret manager. It needs `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+   NOREPLICATION NOBYPASSRLS`, no role memberships and no database or schema
+   creation rights. Keep backup and migration credentials separate. Cluster
+   roles and passwords are outside a single-database dump.
+4. Export `TARGET_DATABASE_URL` for the recovery owner, `RECOVERY_DATABASE`
+   with the independently verified database name, and `BACKUP_BUCKET`. Use
+   libpq URLs with a protected password file or managed authentication.
+   Configure the AWS CLI for read-only access to the backup and export
+   `BACKUP_S3_ENDPOINT` for a custom endpoint. Reserve trusted local
+   `TMPDIR` space for the full SQL file.
 
-ALLOW_DESTRUCTIVE=yes \
-TARGET_DATABASE_URL=postgresql://spectra:$PASSWORD@db-restore:5432/spectra \
-BACKUP_BUCKET=spectra-lab-backups \
-BACKUP_S3_ENDPOINT=https://s3.amazonaws.com \
-AWS_ACCESS_KEY_ID=$BACKUP_KEY \
-AWS_SECRET_ACCESS_KEY=$BACKUP_SECRET \
-scripts/restore_postgres.sh
-```
+### Load the dump
 
-### Restore a specific older backup
-
-```bash
-ALLOW_DESTRUCTIVE=yes \
-BACKUP_KEY=postgres/2026/05/09/db-1715299200.sql.gz \
-TARGET_DATABASE_URL=... \
-BACKUP_BUCKET=spectra-lab-backups \
-scripts/restore_postgres.sh
-```
-
-### Verifying the restore
-
-After the script returns:
+Confirm the host and database before setting `ALLOW_DESTRUCTIVE=yes`. An
+unset `BACKUP_KEY` selects `last_success.txt`. To choose a specific archive,
+replace the `unset` line with `export BACKUP_KEY='postgres/.../host-time.sql.gz'`
+using the exact object key. Reserve this variable for the archive path.
 
 ```bash
-psql "$TARGET_DATABASE_URL" -c "
-    SELECT count(*) AS users        FROM users;
-    SELECT count(*) AS organizations FROM organizations;
-    SELECT count(*) AS runs          FROM runs;
-    SELECT count(*) AS audit_logs    FROM audit_logs;
-    SELECT max(timestamp) AS most_recent_audit FROM audit_logs;
-    SELECT version FROM alembic_version;
-"
+(
+  set -eu
+  unset BACKUP_KEY
+  test -n "$RECOVERY_DATABASE"
+  test "$(psql -XAt -v ON_ERROR_STOP=1 "$TARGET_DATABASE_URL" -c 'SELECT current_database()')" = "$RECOVERY_DATABASE"
+  ALLOW_DESTRUCTIVE=yes scripts/restore_postgres.sh
+)
 ```
 
-The `alembic_version` row should match a migration revision that
-exists in the codebase at the moment of the dump. If it doesn't, the
-restored DB needs `alembic upgrade head` before it can serve traffic.
+### Verify the restored schema and data
 
-### Restore the MinIO bucket
+Check the restored revision against the backup's release. Compare counts and
+the most recent audit timestamp with the recovery inventory using an authorized
+identity with complete read visibility. A tenant-filtered count can be zero
+even when the table contains data. The local row security setting below
+stops a filtered query with an error. It cannot grant additional access.
 
 ```bash
-# Point mc at both ends:
-mc alias set src https://minio-backup.example.com $BACKUP_KEY $BACKUP_SECRET
-mc alias set dst http://minio.spectra-lab.svc:9000  $APP_KEY    $APP_SECRET
-
-# Mirror in reverse — backup → primary.
-mc mirror --remove --overwrite src/spectra-lab-backup dst/spectra-lab
+psql -X -v ON_ERROR_STOP=1 "$TARGET_DATABASE_URL" <<'SQL'
+BEGIN READ ONLY;
+SET LOCAL row_security = off;
+SELECT version_num FROM public.alembic_version;
+SELECT count(*) AS organizations FROM public.organizations;
+SELECT count(*) AS users FROM public.users;
+SELECT count(*) AS runs FROM public.runs;
+SELECT count(*), max(timestamp) AS most_recent_audit FROM public.audit_logs;
+COMMIT;
+SQL
 ```
 
-`--remove` ensures the primary becomes an exact copy of the backup
-(any object that exists in primary but not in backup is deleted). To
-restore only specific paths, drop `--remove` and use `--include` /
-`--exclude` glob filters.
+If the restored revision predates the deployment, check the migration path
+against [the migration procedure](../deployment/MIGRATIONS.md) before upgrading.
+Stop on an unknown revision. An up-to-date Alembic revision does **not**
+restore access. The dump omits object grants and default privileges, and
+Alembic skips the already-applied grants in migration 0019.
+
+### Restore application access
+
+Run [restore_app_grants.sql](../../scripts/restore_app_grants.sql) explicitly
+against the isolated target as its migration owner. The script checks the
+database name, login restrictions, table ownership and forced tenant policies
+before committing permissions in one transaction. It changes no login,
+password or policy. Review unexpected schema differences instead of weakening
+the checks.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -v restore_database="$RECOVERY_DATABASE" \
+    -f scripts/restore_app_grants.sql "$TARGET_DATABASE_URL"
+```
+
+The script grants database connection, public schema usage, select, insert,
+update and delete on application tables, and sequence usage and read access.
+It refuses pre-existing write access to migration metadata. It excludes the Alembic table and
+extension-owned objects. It restores the migration owner's defaults for future
+tables and sequences in `public`. At revision 0025, `organizations`,
+`implant_telemetry` and `rtp_telemetry` lack tenant RLS. Review access to
+these tables separately. Check future migrations for tenant policies before
+deploying them. The script assumes a trusted schema and does not audit every
+policy expression or revoke pre-existing grants.
+
+### Check the application identity before cutover
+
+Set `RECOVERY_APP_URL` to the application login on the same restored database.
+Choose two known, distinct organization UUIDs with samples. Check the target
+and role, then check that the unscoped count is zero. Each scoped result must
+contain only its expected organization and match its source count.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -v org_a="$ORG_A" -v org_b="$ORG_B" "$RECOVERY_APP_URL" <<'SQL'
+SELECT current_database(), current_user;
+SELECT count(*) AS unscoped FROM public.samples;
+BEGIN READ ONLY;
+SET LOCAL spectra.current_org_id = :'org_a';
+SELECT organization_id, count(*) FROM public.samples GROUP BY organization_id;
+ROLLBACK;
+BEGIN READ ONLY;
+SET LOCAL spectra.current_org_id = :'org_b';
+SELECT organization_id, count(*) FROM public.samples GROUP BY organization_id;
+ROLLBACK;
+SQL
+```
+
+The application sets tenant context after authentication. Keep SQL credentials
+within the trusted service. The context setting is not an independent identity
+check. Exercise authenticated requests from both organizations and confirm
+that each cannot read or modify the other's records. Reprovision the dedicated
+backup role's read access and verify a new backup before directing traffic
+to the restored service.
+
+## Restore the MinIO bucket
+
+Configure a read-only `src` alias for the backup and a `dst` alias for a
+fresh, empty recovery bucket. Verify the endpoints and both bucket names.
+
+```bash
+mc mirror "src/$BACKUP_OBJECT_BUCKET" "dst/$RECOVERY_OBJECT_BUCKET"
+```
+
+Compare the recovered object inventory and checksums with the expected
+versions before cutover. Use `--include` or `--exclude` for selected paths.
+Avoid `--remove` on a populated destination because it can delete unrelated
+objects.
 
 ## Quarterly restore test
 
-The build plan calls for a **quarterly** verification that backups
-are actually restorable. The procedure:
-
-1. Spin up a throwaway Postgres instance (`postgres:15-alpine`,
-   `kubectl apply -f restore-test-pg.yaml`).
-2. Run `scripts/restore_postgres.sh` against it pointed at the most
-   recent backup.
-3. Run the verification SQL above.
-4. Run `alembic upgrade head` against the restored DB and confirm it
-   returns 0 (no pending migrations means schema matches the dump).
-5. Tear down the throwaway instance.
-6. File the result in the runbook tracker (date, restore size,
-   total time, any anomalies).
-
-This should be **scheduled as a recurring routine** so it cannot be
-forgotten. If running on Claude Code, use the `/schedule` skill to
-create a quarterly task that pages an operator. The build plan
-explicitly calls this out.
+Restore a trusted archive in a throwaway environment and follow the full
+schema, access and tenant checks above. Verify object storage as well.
+Record the backup timestamp, size, elapsed time, revision, counts and any
+anomalies. Delete the disposable environment after collecting the results.
 
 ## Failure modes & runbook
 
@@ -193,9 +255,9 @@ Check, in order:
    - `pg_dump: error: server version: 16; pg_dump version: 15` →
      image needs to match the DB. Bump `image: postgres:15-alpine`
      in the CronJob.
-4. **Disk space**: `kubectl exec -it postgres-0 -- df -h`. pg_dump
-   streams through gzip but momentarily holds the temp file before
-   upload — out-of-disk fails the dump silently.
+4. **Disk space**. Check storage for `/tmp` on the backup pod. The job
+   stages the compressed dump there before uploading it. A full volume
+   causes a failed job and no new success marker.
 
 If you cannot recover within an hour, **raise an incident**. Manually
 trigger a backup (recipe above) so the alert clears on the next scrape.
