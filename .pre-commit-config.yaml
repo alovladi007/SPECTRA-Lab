@@ -14,7 +14,13 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
-        exclude: ^(k8s/.*template.*\.yaml|.*sealed-secret.*\.yaml)$
+        exclude: ^(k8s/.*template.*\.yaml|.*sealed-secret.*\.yaml|research/compose\.verified\.yml)$
+      # Compose's !override tag needs syntax-only parsing in the generic hook.
+      # scripts/verify_research_mounts.py checks the exact permitted replacements.
+      - id: check-yaml
+        name: Check verified Compose YAML syntax
+        files: ^research/compose\.verified\.yml$
+        args: [--unsafe]
       - id: check-merge-conflict
       - id: detect-private-key
 

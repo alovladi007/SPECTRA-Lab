@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analysis-service
+spec:
+  progressDeadlineSeconds: 900
+  template:
+    spec:
+      automountServiceAccountToken: false
+      volumes:
+        - name: research-indexes
+          persistentVolumeClaim:
+            claimName: spectra-research-indexes
+            readOnly: true
+      containers:
+        - name: analysis
+          env:
+            - name: SPECTRA_ALEXANDRIA_DB
+              value: /opt/spectra/alexandria.sqlite
+            - name: SPECTRA_MATERIALS_DIR
+              value: /opt/spectra/materials
+            - name: SPECTRA_REQUIRED_MATERIALS
+              value: pbe,bulk,2d,mp,oqmd
+          # Allow a cold scan before the standard readiness/liveness probes run.
+          startupProbe:
+            periodSeconds: 5
+            failureThreshold: 120
+          volumeMounts:
+            - name: research-indexes
+              mountPath: /opt/spectra/alexandria.sqlite
+              subPath: pbe/alexandria.sqlite
+              readOnly: true
+            - name: research-indexes
+              mountPath: /opt/spectra/materials/bulk.sqlite
+              subPath: materials/bulk.sqlite
+              readOnly: true
+            - name: research-indexes
+              mountPath: /opt/spectra/materials/2d.sqlite
+              subPath: materials/2d.sqlite
+              readOnly: true
+            - name: research-indexes
+              mountPath: /opt/spectra/materials/mp.sqlite
+              subPath: materials/mp.sqlite
+              readOnly: true
+            - name: research-indexes
+              mountPath: /opt/spectra/materials/oqmd.sqlite
+              subPath: materials/oqmd.sqlite
+              readOnly: true

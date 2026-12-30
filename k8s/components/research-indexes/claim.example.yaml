@@ -1,0 +1,15 @@
+# Example for the storage operator, deliberately outside the Kustomization.
+# The existing PV must already hold an immutable, preverified snapshot.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spectra-research-indexes
+  namespace: spectra-lab-production
+spec:
+  storageClassName: ""
+  volumeName: spectra-research-indexes-v1
+  volumeMode: Filesystem
+  accessModes: [ReadOnlyMany]
+  resources:
+    requests:
+      storage: 2Gi

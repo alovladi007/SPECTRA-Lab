@@ -1,0 +1,14 @@
+# Local research indexes and archives are supplied separately at runtime.
+/data-local/
+/artifacts/
+/SPECTRA-Alexandria-PBE.tar.xz
+/SPECTRA-Studio.html
+
+# Keep local credentials, histories and web build output out of root build contexts.
+/.git/
+.env
+.env.*
+!.env.example
+/apps/web/node_modules/
+/apps/web/.next/
+**/__pycache__/

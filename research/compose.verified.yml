@@ -1,0 +1,74 @@
+# Optional private full-index deployment. Merge only with docker-compose.yml.
+# Requires Compose with !override support. See docs/deployment/RESEARCH_INDEXES.md.
+x-index-file: &index-file
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  analysis:
+    environment:
+      SPECTRA_ALEXANDRIA_DB: /opt/spectra/alexandria.sqlite
+      SPECTRA_MATERIALS_DIR: /opt/spectra/materials
+      SPECTRA_REQUIRED_MATERIALS: pbe,bulk,2d,mp,oqmd
+    # Serve the image's code without development source binds or a file watcher.
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, "8001"]
+    volumes: !override
+      - <<: *index-file
+        source: ${ALEXANDRIA_HOST_FILE:?Set ALEXANDRIA_HOST_FILE to the absolute SQLite file path}
+        target: /opt/spectra/alexandria.sqlite
+      - <<: *index-file
+        source: ${MATERIALS_HOST_DIR:?Set MATERIALS_HOST_DIR to the absolute shards directory}/bulk.sqlite
+        target: /opt/spectra/materials/bulk.sqlite
+      - <<: *index-file
+        source: ${MATERIALS_HOST_DIR:?Set MATERIALS_HOST_DIR to the absolute shards directory}/2d.sqlite
+        target: /opt/spectra/materials/2d.sqlite
+      - <<: *index-file
+        source: ${MATERIALS_HOST_DIR:?Set MATERIALS_HOST_DIR to the absolute shards directory}/mp.sqlite
+        target: /opt/spectra/materials/mp.sqlite
+      - <<: *index-file
+        source: ${MATERIALS_HOST_DIR:?Set MATERIALS_HOST_DIR to the absolute shards directory}/oqmd.sqlite
+        target: /opt/spectra/materials/oqmd.sqlite
+    user: "10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8001/ready]
+      start_period: 10m
+    ports: !override []
+
+  # The authenticated web proxy is the only host entry point for this profile.
+  web:
+    ports: !override ["127.0.0.1:3012:3012"]
+    depends_on:
+      analysis:
+        condition: service_healthy
+      lims:
+        condition: service_started
+      process_control:
+        condition: service_started
+  db:
+    ports: !override []
+  redis:
+    ports: !override []
+  keycloak:
+    ports: !override []
+  flower:
+    ports: !override []
+  lims:
+    ports: !override []
+  process_control:
+    ports: !override []
+  minio:
+    ports: !override []
+  pushgateway:
+    ports: !override []
+  celery-exporter:
+    ports: !override []
+  prometheus:
+    ports: !override []
+  alertmanager:
+    ports: !override []
+  grafana:
+    ports: !override []
