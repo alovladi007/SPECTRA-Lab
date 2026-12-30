@@ -1,0 +1,12 @@
+# Optional in addition to compose.index.yml. Only analysis reads the public shards.
+services:
+  analysis:
+    environment:
+      SPECTRA_MATERIALS_DIR: /opt/spectra/materials
+    volumes:
+      - type: bind
+        source: ${MATERIALS_HOST_DIR:?Set MATERIALS_HOST_DIR to a directory of verified public SQLite shards}
+        target: /opt/spectra/materials
+        read_only: true
+        bind:
+          create_host_path: false

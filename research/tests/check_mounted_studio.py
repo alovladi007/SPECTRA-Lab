@@ -99,6 +99,11 @@ def check(
                         "/status",
                         "/sky130/0",
                         "/atlas/portable",
+                        "/materials/mounts",
+                        "/materials/cell/bulk/JVASP-1174",
+                        "/atlas/structures",
+                        "/atlas/discovery",
+                        "/atlas/materials",
                         "/atlas/phase_risk",
                         "/atlas/phase_triage",
                         "/atlas/phase_transfer",
@@ -113,6 +118,9 @@ def check(
                     )
                 client.headers.update({"Authorization": "Bearer " + tokens["access_token"]})
                 assert client.get(root + "/status").json() == {"full_index": True}
+                if os.getenv("SPECTRA_MATERIALS_DIR"):
+                    from research.tests.verify_materials_mount import check as check_materials
+                    check_materials(client, root)
                 if sky:
                     from research.tests.check_sky_parity import check_pairs
 

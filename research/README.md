@@ -2,6 +2,10 @@
 
 Use the signed-in **Research studio** dashboard entry or open the standalone HTML in a modern browser. Both render the same React components. The offline build decompresses its own data in memory. Both versions load at most two datasets at a time for the active tab and release its decoded data on navigation. Returning to a tab reloads it from the service or the embedded archive. It does not require a key, a local server, a database or a cloud model. Download exports before switching tabs. Component-local state, including imported traces and reading lists, is transient.
 
+## Materials research
+
+Start with [Materials search](materials.md) to compare calculations across five historical archives and estimate binary phase fractions. Open an available cell in [Crystal structures](structures.md) to measure periodic contacts, modify a supercell or export a POSCAR. [Discovery](discovery.md) evaluates composition models, their coverage and how ranking changes on a broader population.
+
 ## Restore the database, models and offline Studio
 
 The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) lives in this repository. From the code branch, run `python -m research.restore_assets` for all files, or select `database`, `model`, `small`, `indexes` or `studio`. On the complete archive branch, add `--offline` to restore from the checked-out parts. Use `python -m research.restore_assets --check` to verify a complete installation. The default output directory is `data-local`. The two base directories are `base-medium` and `base-small`. For the reproduction commands below you can use `root="$PWD/data-local"` and point the inference commands at the restored base directories.

@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from services.shared.db.deps import get_current_user
+from .materials import router as materials_router
 
 ATLAS = Path(__file__).with_name("atlas")
 router = APIRouter(
@@ -28,7 +29,12 @@ router = APIRouter(
     dependencies=[Depends(get_current_user)],
 )
 
+router.include_router(materials_router)
+
 Dataset = Literal[
+    "materials",
+    "structures",
+    "discovery",
     "phase_risk",
     "phase_triage",
     "phase_transfer",

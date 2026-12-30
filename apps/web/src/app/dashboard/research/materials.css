@@ -1,0 +1,140 @@
+.sp-studio .sp-material-nav {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.sp-material-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.sp-material-fields label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.sp-material-fields :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid #c7d5de;
+  border-radius: 6px;
+  height: 40px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 450;
+}
+.sp-material-form .sp-action {
+  justify-content: center;
+  min-height: 40px;
+}
+.sp-material-form details {
+  margin: 16px 0;
+}
+.sp-material-form summary {
+  margin-bottom: 10px;
+}
+.sp-material-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  color: var(--text);
+  font-size: 13px;
+}
+.sp-material-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 10px;
+}
+.sp-material-totals div {
+  display: grid;
+  align-content: start;
+  padding: 14px 16px;
+  background: #f1f6f8;
+  border-radius: 9px;
+}
+.sp-material-totals span,
+.sp-material-totals small {
+  font-size: 12px;
+  color: var(--text);
+}
+.sp-material-totals strong {
+  font-size: 18px;
+  color: var(--teal);
+  line-height: 1.35;
+  margin: 4px 0;
+}
+.sp-material-results tr[data-selected='true'] {
+  background: #e1f3f0;
+}
+.sp-material-results table {
+  white-space: nowrap;
+}
+.sp-material-results :is(button, .sp-segment) {
+  line-height: 1.4;
+}
+.sp-material-results .sp-note {
+  margin: 8px 0 14px;
+}
+.sp-material-detail,
+.sp-source {
+  overflow-wrap: anywhere;
+}
+.sp-material-detail > * + *,
+.sp-source > * + * {
+  margin-top: 12px;
+}
+.sp-material-energy {
+  font-size: 28px;
+  color: var(--teal);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  margin: 16px 0 8px;
+}
+.sp-material-energy small {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.sp-material-detail code,
+.sp-source code {
+  white-space: normal;
+  font-size: 12px;
+}
+.sp-source {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.sp-fraction {
+  background: #7891ad;
+  height: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 17px 0;
+}
+.sp-fraction div {
+  height: 100%;
+  background: var(--teal);
+}
+.sp-fraction + .sp-readout {
+  margin-bottom: 6px;
+}
+@container (max-width:540px) {
+  .sp-material-form .sp-material-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-material-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sp-material-totals div {
+    padding: 10px;
+  }
+  .sp-material-totals strong {
+    font-size: 16px;
+  }
+}

@@ -8,6 +8,8 @@ A semiconductor characterization and manufacturing-execution platform. Combines 
 
 Visit **Dashboard → Research studio** at `/dashboard/research` after signing in. This research branch adds a read-only analysis API, interactive work areas, tested local exports and a portable edition. The historical deployment status above covers the earlier release. These new calculations, models and workflows are experimental.
 
+The [materials explorer](research/materials.md) combines five releases with 6,812,491 calculation records. Inspect [periodic structures and defects](research/structures.md) and compare [graph models for material discovery](research/discovery.md) with held-out chemical systems.
+
 [Run, validate and reproduce the studio](research/README.md) · [Read the engineering review and research findings](docs/SPECTRA-Research-Report.md)
 
 [Complete database, both Qwen base models, training indexes and offline Studio](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts)

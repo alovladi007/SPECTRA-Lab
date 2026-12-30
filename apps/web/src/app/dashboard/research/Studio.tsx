@@ -1,4 +1,10 @@
 'use client'
+import { MaterialExplorer } from './MaterialExplorer'
+import type { Materials } from './materialModel'
+import { CrystalStructure } from './CrystalStructure'
+import type { StructureRecord } from './structureModel'
+import { Discovery } from './Discovery'
+import type { DiscoveryAtlas } from './discoveryModel'
 import { PhaseCalibration } from './PhaseCalibration'
 import type { Calibration } from './phaseCalibrationModel'
 import { PhaseBounds } from './PhaseBounds'
@@ -39,6 +45,9 @@ import {
   Network,
   ScanLine,
   GitCompare,
+  Database,
+  Box,
+  ScanSearch,
 } from 'lucide-react'
 import type { Trajectory } from './Refinement'
 import { Hypotheses, Proposals, Relaxation, Modes } from './Hypotheses'
@@ -72,6 +81,9 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  materials: Materials
+  structures: StructureRecord[]
+  discovery: DiscoveryAtlas
   phase_alternatives: Alternatives
   phase_transfer: PhaseTransferData
   phase_calibration: Calibration
@@ -210,6 +222,13 @@ const tabs = [
       'phase_alternatives',
     ],
   },
+  { label: 'Crystal structures', icon: Box, need: ['relax', 'structures'] },
+  { label: 'Discovery', icon: ScanSearch, need: ['discovery'] },
+  {
+    label: 'Materials search',
+    icon: Database,
+    need: ['materials', 'structures'],
+  },
 ] as const
 export function Studio({
   fetcher,
@@ -262,6 +281,14 @@ export function Studio({
       })
     return () => controller.abort()
   }, [tab, attempt, fetcher])
+  const [structure, setStructure] = useState<{
+    id: string
+    record?: StructureRecord
+  }>()
+  const openCell = (id: string, record?: StructureRecord) => {
+    setStructure({ id, record })
+    setTab(tabs.findIndex((area) => area.label === 'Crystal structures'))
+  }
   const [phaseView, setPhaseView] = useState('Population study')
   const ready = tabs[tab].need.every((k) => cache[k])
   const data = cache as Dataset
@@ -331,6 +358,24 @@ export function Studio({
                 const i = tabs.findIndex((t) => t.label === name)
                 if (i >= 0) setTab(i)
               }}
+            />
+          )}
+          {tab === 16 && (
+            <CrystalStructure
+              relax={data.relax}
+              structures={data.structures}
+              initialId={structure?.id}
+              external={structure?.record}
+            />
+          )}
+          {tab === 17 && <Discovery data={data.discovery} />}
+          {tab === 18 && (
+            <MaterialExplorer
+              data={data.materials}
+              structures={data.structures}
+              fetcher={fetcher}
+              offline={offline}
+              open={openCell}
             />
           )}
           {tab === 15 && (

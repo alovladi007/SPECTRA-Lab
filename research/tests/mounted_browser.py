@@ -217,6 +217,10 @@ def browse(origin, executable, token, errors):
                 f"if (location.origin === {json.dumps(origin)}) "
                 f"localStorage.setItem('auth_tokens', {storage})"
             )
+            if os.getenv("SPECTRA_MATERIALS_DIR"):
+                from research.tests.check_materials_browser import check as check_materials
+
+                check_materials(page, origin + "/dashboard/research", mounted=True)
             from research.tests.check_phase_browser import exercise as check_phase
 
             check_phase(page, origin + "/dashboard/research")
