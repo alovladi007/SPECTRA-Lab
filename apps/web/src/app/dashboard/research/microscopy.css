@@ -1,0 +1,141 @@
+.sp-micro .sp-status {
+  display: inline-flex;
+}
+.sp-micro-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px;
+}
+.sp-micro .sp-micro-strip button {
+  border: 1px solid var(--line);
+  background: white;
+  padding: 6px;
+  border-radius: 9px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+}
+.sp-micro .sp-micro-strip button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--teal);
+  border-color: var(--teal);
+  background: #eaf8f5;
+}
+.sp-micro .sp-micro-strip button:hover {
+  border-color: var(--teal);
+}
+.sp-micro-strip canvas {
+  width: min(44%, 62px);
+  height: auto;
+  border-radius: 5px;
+}
+.sp-micro-strip span {
+  display: grid;
+}
+.sp-micro-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 3fr) minmax(270px, 1fr);
+  align-items: start;
+}
+.sp-micro-pair,
+.sp-micro-details {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sp-micro-details {
+  margin-top: 18px;
+}
+.sp-micro-pair .sp-row {
+  gap: 4px;
+}
+.sp-micro-pair .sp-micro-frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  overflow: hidden;
+  margin: 10px 0 8px;
+  border-radius: 8px;
+  position: relative;
+  background: #071425;
+}
+.sp-micro-pair button.sp-micro-frame {
+  cursor: crosshair;
+}
+.sp-micro-frame canvas,
+.sp-micro-frame svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.sp-micro-meta {
+  display: flex;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text);
+}
+.sp-micro-meta b {
+  color: var(--ink);
+  font-weight: 600;
+}
+@container (max-width: 1020px) {
+  .sp-micro-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-micro .sp-micro-strip button {
+    gap: 5px;
+  }
+}
+@container (max-width: 760px) {
+  .sp-micro-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sp-micro-pair {
+    gap: 10px;
+  }
+}
+@container (max-width: 645px) {
+  .sp-micro-pair,
+  .sp-micro-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .sp-micro-strip {
+    gap: 5px;
+  }
+  .sp-micro .sp-micro-strip button {
+    font-size: 12px;
+    padding: 6px 4px;
+    justify-content: center;
+  }
+  .sp-micro-strip small {
+    font-size: 11px;
+  }
+  .sp-micro-strip canvas {
+    width: min(40%, 44px);
+  }
+  .sp-micro .sp-status {
+    font-size: 11px;
+  }
+}
+@container (max-width: 365px) {
+  .sp-micro .sp-micro-strip button {
+    flex-direction: column;
+    text-align: center;
+  }
+  .sp-micro-strip canvas {
+    width: min(90%, 68px);
+  }
+}

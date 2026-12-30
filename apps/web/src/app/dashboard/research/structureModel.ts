@@ -386,7 +386,9 @@ export function fromRecord({
         ? alexandria
         : label)
   if (
-    !/^[A-Za-z0-9._:-]{1,128}$/.test(id) ||
+    !(id.startsWith('ext:')
+      ? /^ext:[a-z0-9_]{1,30}:[a-f0-9]{16}:[A-Za-z0-9._:-]{1,86}$/.test(id)
+      : /^[A-Za-z0-9._:-]{1,128}$/.test(id)) ||
     id.startsWith('local-') ||
     (cell_digest !== undefined && !/^[a-f0-9]{64}$/.test(cell_digest)) ||
     !Number.isSafeInteger(ordinal) ||
@@ -551,8 +553,17 @@ export function replay(value: unknown, library: Source[]): Study {
 }
 
 // JSON.parse validates syntax but silently keeps the last copy of a field.
-// Inspect string tokens in valid JSON before using its data as a study.
-function uniqueKeys(text: string) {
+// Inspect decoded keys in each object before trusting a study or provider file.
+export function parseStrictJson(
+  text: string,
+  invalid = 'Invalid JSON.',
+): unknown {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw Error(invalid)
+  }
   const stack: Set<string>[] = []
   const tokens = /[{}]|"(?:[^"\\]|\\.)*"\s*(:?)/g
   for (const [part, key] of text.matchAll(tokens)) {
@@ -565,6 +576,7 @@ function uniqueKeys(text: string) {
       keys.add(field)
     }
   }
+  return value
 }
 
 export function readStudy(
@@ -576,15 +588,10 @@ export function readStudy(
   const data = text.trimStart()
   let cell: Cell
   if (data.startsWith('{')) {
-    let obj: unknown
-    try {
-      obj = JSON.parse(data)
-    } catch {
-      throw Error(
-        'Invalid JSON. Supply a cell or an exported SPECTRA structure study.',
-      )
-    }
-    uniqueKeys(data)
+    const obj = parseStrictJson(
+      data,
+      'Invalid JSON. Supply a cell or an exported SPECTRA structure study.',
+    )
     if (record(obj) && 'format' in obj) return replay(obj, library)
     if (
       record(obj) &&

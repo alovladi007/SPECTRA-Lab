@@ -6,6 +6,32 @@ Use the signed-in **Research studio** dashboard entry or open the standalone HTM
 
 Start with [Materials search](materials.md) to compare calculations across five historical archives and estimate binary phase fractions. Open an available cell in [Crystal structures](structures.md) to measure periodic contacts, modify a supercell or export a POSCAR. [Discovery](discovery.md) evaluates composition models, their coverage and how ranking changes on a broader population.
 
+Use the **Research area** menu to jump between 23 areas. The arrow buttons
+move the visible row of tools. Each area has a stable fragment, such as
+`/dashboard/research#area=materials-search`. Back, Forward and reload restore
+the area only. Export a study before switching. Query text, measurement
+inputs, imported structures and session credentials stay out of the fragment.
+
+| Question | Where to start | What to check |
+| --- | --- | --- |
+| Are two candidate structures the same? | [Materials search](materials.md) | Inspect source, normalization, periodic geometry and energy convention. The portable selection is smaller than the mounted indexes. |
+| Does a calculated gap depend on sampling? | [Quantum simulation](quantum.md) | Compare three mesh changes, then switch to diamond. The small energy change can conceal a large gap change. |
+| Which observations support a link? | [Knowledge graph](knowledge_graph.md) | Export the directed path, distinguish title mentions from curated links and inspect source identifiers. |
+| Is a contrast change local? | [STEM microscopy](microscopy.md) | Compare windows inside the measured field and export calibrated coordinates, contrast and spatial frequencies. |
+| Does the electrostatic solution converge? | [MOS capacitor](tcad.md) | Check charge, differential capacitance and residuals against the first integral. Inspect classical carrier limits before interpreting a curve. |
+| Do the predictors transfer? | [Discovery](discovery.md) and [Models](lm_transfer.md) | Contrast the screened and broader populations. Keep gap ranking separate from energy prediction. |
+
+For the **current** offline edition, use the repository source and the
+verified atlas on this branch. The restore command below recovers an older,
+pinned edition for reproducing its release.
+
+```sh
+python -m research.verify
+python -m research.preview SPECTRA-Materials-Studio.html --esbuild "$(command -v esbuild)"
+python -m research.tests.check_preview SPECTRA-Materials-Studio.html --release
+python -m research.tests.test_navigation_browser /path/to/chromium SPECTRA-Materials-Studio.html
+```
+
 ## Restore the database, models and offline Studio
 
 The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) lives in this repository. From the code branch, run `python -m research.restore_assets` for all files, or select `database`, `model`, `small`, `indexes` or `studio`. On the complete archive branch, add `--offline` to restore from the checked-out parts. Use `python -m research.restore_assets --check` to verify a complete installation. The default output directory is `data-local`. The two base directories are `base-medium` and `base-small`. For the reproduction commands below you can use `root="$PWD/data-local"` and point the inference commands at the restored base directories.

@@ -2,13 +2,27 @@
 
 A semiconductor characterization and manufacturing-execution platform. Combines a Python/FastAPI backend, a Next.js 15 / React 19 frontend, PostgreSQL persistence, and a Celery+Redis async layer into one repo. Covers metrology (electrical, optical, structural, chemical), process control (CVD, PVD, CMP, Diffusion, Oxidation, Ion Implant, RTP), SPC, ML/virtual-metrology, and a LIMS/ELN.
 
-> **Project status (2026-08-04): production-ready.** The remediation pass, the production-completion plan (Phases 0–6), and the account-lifecycle phase are all complete and merged. [Release v0.1.0](https://github.com/alovladi007/SPECTRA-Lab/releases/tag/v0.1.0) exists with all four service images built, Trivy-scanned to **zero HIGH/CRITICAL findings**, and pushed to ghcr by the tag-triggered CD pipeline; the Kubernetes manifests deploy every workload (services, celery workers, MinIO, Postgres, redis, backups) and are render-validated in CI. What stands between this repo and a live deployment is provisioning only — a cluster, a domain, and secret values — with the exact sequence in [`docs/deployment/PRODUCTION_RUNBOOK.md`](docs/deployment/PRODUCTION_RUNBOOK.md) and one-command helpers in [`scripts/provision/`](scripts/provision/).
+> **Historical release status, 4 August 2026.** The remediation pass, the production-completion plan (Phases 0–6), and the account-lifecycle phase are all complete and merged. [Release v0.1.0](https://github.com/alovladi007/SPECTRA-Lab/releases/tag/v0.1.0) exists with all four service images built, Trivy-scanned to **zero HIGH/CRITICAL findings**, and pushed to ghcr by the tag-triggered CD pipeline; the Kubernetes manifests deploy every workload (services, celery workers, MinIO, Postgres, redis, backups) and are render-validated in CI. What stands between this repo and a live deployment is provisioning only — a cluster, a domain, and secret values — with the exact sequence in [`docs/deployment/PRODUCTION_RUNBOOK.md`](docs/deployment/PRODUCTION_RUNBOOK.md) and one-command helpers in [`scripts/provision/`](scripts/provision/).
+
+## Research and operations review · 30 December 2026
+
+The work here is on `research/polymorph-atlas`. The earlier release images do
+not contain this branch. For the current research findings, use the
+[December review](docs/SPECTRA-Research-Report.md) and the
+[walkthrough](research/README.md#materials-research). The [optional Kubernetes
+monitoring overlays](k8s/monitoring/README.md) require separate operator setup.
 
 ## Semiconductor research studio
 
 Visit **Dashboard → Research studio** at `/dashboard/research` after signing in. This research branch adds a read-only analysis API, interactive work areas, tested local exports and a portable edition. The historical deployment status above covers the earlier release. These new calculations, models and workflows are experimental.
 
 The [materials explorer](research/materials.md) combines five releases with 6,812,491 calculation records. Inspect [periodic structures and defects](research/structures.md) and compare [graph models for material discovery](research/discovery.md) with held-out chemical systems.
+
+Use [Quantum simulation](research/quantum.md) to compare silicon, cubic SiC
+and diamond. [MOS capacitor](research/tcad.md) checks equilibrium electrostatics
+against a separate analytical calculation. [STEM microscopy](research/microscopy.md)
+contains measured alloy fields. The [Knowledge graph](research/knowledge_graph.md)
+links records and preserves the evidence for each step.
 
 [Run, validate and reproduce the studio](research/README.md) · [Read the engineering review and research findings](docs/SPECTRA-Research-Report.md)
 
@@ -23,7 +37,7 @@ cover 74,698 calculations. The [original data archive](https://github.com/alovla
 preserves 89 upstream files, including the 58 Alexandria structure archives.
 Use the [combined checkout](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery)
 for the current research code, original inputs, database, both Qwen base models
-and the latest [offline phase study](https://github.com/alovladi007/SPECTRA-Lab/blob/artifacts/semiconductor-discovery/artifacts/studio/SPECTRA-Phase-Study.html).
+and the archived [offline phase study](https://github.com/alovladi007/SPECTRA-Lab/blob/artifacts/semiconductor-discovery/artifacts/studio/SPECTRA-Phase-Study.html).
 Download the HTML and open it locally. The older Studio remains pinned for reproducibility.
 
 ## Architecture

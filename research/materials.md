@@ -50,3 +50,18 @@ python -m pytest research/tests/test_materials.py services/analysis/tests/unit/t
 node research/tests/test_materials.mjs
 python -m research.tests.check_materials_browser /path/to/chromium SPECTRA-Studio.html
 ```
+
+## External structures from OPTIMADE and AFLOW
+
+Open **External structures**. Choose a formula such as GaN. Follow a query link and save the unmodified JSON response. The NOMAD query uses an exact reduced formula. The AFLOW query selects a chemical system, so a single page can include several ratios. Choose **Only matching formula** to filter the combined import. Selecting a formula returns to the indexed archives. **View cell** transfers the full cell to the crystal editor. The file-level audit records the file SHA-256, provider, per-record acceptance decision, property values and exclusions. Keep each original file so you can check its identity and terms or reopen the same structure.
+
+- [OPTIMADE](https://www.optimade.org/specification/latest/) v1 structure responses must identify a provider, contain full ordered occupancies, three periodic axes, a complete lattice and Cartesian positions in ångströms. SPECTRA uses dual lattice vectors to obtain fractional coordinates and preserves site order when orienting the basis. It omits unsupported assemblies, partial occupancies and ambiguous geometries. [NOMAD calculations](https://nomad-lab.eu/optimade/app/calculations/v1/info) were tested with this path.
+- [AFLOW AFLUX](https://aflow.org/documentation/) JSON arrays use relaxed cell parameters, fractional coordinates and ordered composition counts. SPECTRA reconstructs row vectors from the three lengths and α, β and γ in degrees. It retains the reported gap and formation enthalpy separately from the five release archives. Some AFLOW OPTIMADE responses omit lattice vectors. Use the native query to obtain the missing fields.
+- All files are local to the open tab. A link sends only the chosen formula or element set to the specified public service. The importer does not follow URLs in data, request subsequent pages or forward private inputs. Provider metadata is self-reported, and the file digest verifies identity only. Check source terms and citations before sharing.
+
+During verification, seven public responses contained 145 rows. 82 rows had complete periodic geometry, 36 lacked complete lattice vectors and 27 had nonperiodic axes. Several responses described overlapping calculations. These were integration checks and are excluded from archive counts. The results can change as providers update their catalogs.
+
+```sh
+node research/tests/test_federation.mjs data-local/optimade/*.json
+python -m research.tests.check_external_structures /path/to/chromium SPECTRA-Studio.html data-local/optimade/aflow-gan.json data-local/optimade/nomad-gan.json
+```

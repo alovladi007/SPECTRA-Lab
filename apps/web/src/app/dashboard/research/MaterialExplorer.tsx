@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { Export, Reference, Stat, fmt, save } from './common'
 import { StudyTable } from './StudyViewport'
 import type { Load } from './loadTab'
+import { Federation } from './Federation'
+import type { Exchange } from './federationModel'
 import { BinaryDiagram } from './BinaryDiagram'
 import {
   initial,
@@ -25,8 +27,14 @@ type Props = {
   fetcher: Load
   open: (id: string, record?: StructureRecord) => void
   initialFormula?: string
+  imports: Exchange[]
+  setImports: (files: Exchange[]) => void
 }
-type Mode = 'Compare calculations' | 'Binary diagrams' | 'Source coverage'
+type Mode =
+  | 'External structures'
+  | 'Compare calculations'
+  | 'Binary diagrams'
+  | 'Source coverage'
 type Result = {
   source: SourceKey
   scope: 'mount' | 'sample'
@@ -35,6 +43,7 @@ type Result = {
   error?: string
 }
 const limit = 40
+const requiresMount = (g: Result) => g.source === 'mp' && g.scope === 'sample'
 const fixed = (n: number | null) => (n === null ? '—' : n.toFixed(4))
 const sourceNames: Record<SourceKey, string> = {
   pbe: 'Alexandria',
@@ -43,8 +52,16 @@ const sourceNames: Record<SourceKey, string> = {
   oqmd: 'OQMD',
   mp: 'MP 2020',
 }
-function Summary({ data, mounts }: { data: Materials; mounts: Mounts }) {
-  const ready = sources.filter((k) => mounts[k] === 'ready')
+function Summary({
+  data,
+  mounts,
+  mountError,
+}: {
+  data: Materials
+  mounts?: Mounts
+  mountError: boolean
+}) {
+  const ready = sources.filter((k) => mounts?.[k] === 'ready')
   return (
     <section className="sp-panel">
       <h2>Source coverage</h2>
@@ -60,8 +77,18 @@ function Summary({ data, mounts }: { data: Materials; mounts: Mounts }) {
         />
         <Stat
           label="Available from mounts"
-          value={fmt(ready.reduce((n, k) => n + data.sources[k].rows, 0))}
-          detail={ready.length + ' connected archives'}
+          value={
+            !mounts || mountError
+              ? '—'
+              : fmt(ready.reduce((n, k) => n + data.sources[k].rows, 0))
+          }
+          detail={
+            mountError
+              ? 'Status unavailable'
+              : !mounts
+                ? 'Checking mounts'
+                : ready.length + ' connected archives'
+          }
         />
         <Stat
           label="Portable records"
@@ -75,11 +102,15 @@ function Summary({ data, mounts }: { data: Materials; mounts: Mounts }) {
           <details key={k} className="sp-source">
             <summary>
               {s.label} · {fmt(s.rows)} records ·{' '}
-              {mounts[k] === 'ready'
-                ? 'Connected'
-                : mounts[k] === 'invalid'
-                  ? 'Check mount'
-                  : 'Not mounted'}
+              {mountError
+                ? 'Status unavailable'
+                : !mounts
+                  ? 'Checking mount'
+                  : mounts[k] === 'ready'
+                    ? 'Connected'
+                    : mounts[k] === 'invalid'
+                      ? 'Check mount'
+                      : 'Not mounted'}
             </summary>
             <p>
               {fmt(s.raw)} input rows · {fmt(s.compositions)} reduced
@@ -125,6 +156,8 @@ export function MaterialExplorer({
   fetcher,
   open,
   initialFormula,
+  imports,
+  setImports,
 }: Props) {
   const [mode, selectMode] = useState<Mode>('Compare calculations')
   const defaults = { ...initial, formula: initialFormula || initial.formula }
@@ -138,11 +171,22 @@ export function MaterialExplorer({
   const [mountError, setMountError] = useState(false)
   const [page, setPage] = useState(0),
     [groups, update] = useState<Result[] | undefined>()
+  const [emptySources, setEmptySources] = useState<SourceKey[]>([])
   const [problem, fail] = useState(''),
     [selected, select] = useState<MaterialRow>()
   const [loadingCell, setLoadingCell] = useState(false),
     [cellError, report] = useState('')
   const cellRequest = useRef<AbortController | null>(null)
+  function cancelCell() {
+    cellRequest.current?.abort()
+    cellRequest.current = null
+    setLoadingCell(false)
+    report('')
+  }
+  function changePage(next: number) {
+    cancelCell()
+    setPage(next)
+  }
   useEffect(() => {
     if (offline) return
     const c = new AbortController()
@@ -182,6 +226,11 @@ export function MaterialExplorer({
           }
           if (response.archive.sha256 !== data.sources[key].sha256)
             throw Error('Source revision mismatch')
+          if (
+            !Array.isArray(response.rows) ||
+            typeof response.more !== 'boolean'
+          )
+            throw Error('Incomplete search response')
           return {
             source: key,
             scope: 'mount',
@@ -192,7 +241,10 @@ export function MaterialExplorer({
           return {
             source: key,
             scope: 'mount',
-            error: e instanceof Error ? e.message : 'Search unavailable',
+            error:
+              e instanceof Error && e.message
+                ? e.message
+                : 'Search unavailable',
             rows: [],
             more: false,
           }
@@ -209,6 +261,12 @@ export function MaterialExplorer({
     Promise.all(keys.map(load)).then((list) => {
       if (!c.signal.aborted) {
         update(list)
+        if (page === 0)
+          setEmptySources(
+            list
+              .filter((g) => !g.error && !requiresMount(g) && !g.rows.length)
+              .map((g) => g.source),
+          )
         const candidates = list.flatMap((g) => g.rows)
         select(
           candidates.find(
@@ -229,9 +287,8 @@ export function MaterialExplorer({
       request(f)
       apply({ ...f })
       setActive(key)
-      setPage(0)
+      changePage(0)
       fail('')
-      report('')
       update(undefined)
     } catch (e) {
       fail(e instanceof Error ? e.message : 'Invalid filter')
@@ -249,16 +306,15 @@ export function MaterialExplorer({
       structures.some((s) => s.id === r.id)) ||
     (r.source !== 'pbe' && mounts?.[r.source] === 'ready')
   async function openCell(r: MaterialRow) {
+    cancelCell()
     if (
       (r.source === 'pbe' || r.source === 'bulk') &&
       structures.some((s) => s.id === r.id)
     )
       return open(r.id)
-    cellRequest.current?.abort()
     const c = new AbortController()
     cellRequest.current = c
     setLoadingCell(true)
-    report('')
     try {
       const value = (await fetcher(
         '/materials/cell/' + r.source + '/' + encodeURIComponent(r.id),
@@ -279,10 +335,26 @@ export function MaterialExplorer({
       if (!c.signal.aborted)
         report(e instanceof Error ? e.message : 'Structure unavailable')
     } finally {
-      if (!c.signal.aborted) setLoadingCell(false)
+      if (cellRequest.current === c) {
+        cellRequest.current = null
+        if (!c.signal.aborted) setLoadingCell(false)
+      }
     }
   }
   const rows = groups?.flatMap((g) => g.rows) ?? []
+  const failed = groups?.some((g) => g.error)
+  const searched = groups?.some((g) => !g.error && !requiresMount(g))
+  function shown(g: Result) {
+    if (g.error) return 'Search failed'
+    if (requiresMount(g))
+      return mountError
+        ? 'Unavailable'
+        : mounts?.mp === 'invalid'
+          ? 'Check mount'
+          : 'Not mounted'
+    if (g.rows.length) return fmt(g.rows.length) + ' shown'
+    return emptySources.includes(g.source) ? 'No matches' : 'No more rows'
+  }
   const pending =
     source !== active || JSON.stringify(draft) !== JSON.stringify(applied)
   function exportPage() {
@@ -314,20 +386,32 @@ export function MaterialExplorer({
           [
             'Compare calculations',
             'Binary diagrams',
+            'External structures',
             'Source coverage',
           ] as Mode[]
         ).map((t) => (
           <button
             key={t}
             aria-pressed={mode === t}
-            onClick={() => selectMode(t)}
+            onClick={() => {
+              if (t !== mode) cancelCell()
+              selectMode(t)
+            }}
           >
             {t}
           </button>
         ))}
       </div>
-      {mode === 'Source coverage' ? (
-        <Summary data={data} mounts={mounts ?? {}} />
+      {mode === 'External structures' ? (
+        <Federation
+          initial={applied.formula}
+          open={open}
+          compare={preset}
+          imports={imports}
+          setImports={setImports}
+        />
+      ) : mode === 'Source coverage' ? (
+        <Summary data={data} mounts={mounts} mountError={mountError} />
       ) : mode === 'Binary diagrams' ? (
         <BinaryDiagram data={data} compare={preset} />
       ) : (
@@ -475,21 +559,16 @@ export function MaterialExplorer({
                 {groups.map((g) => (
                   <div key={g.source}>
                     <span>{sourceNames[g.source]}</span>
-                    <strong>
-                      {g.error
-                        ? 'Unavailable'
-                        : g.source === 'mp' && g.scope === 'sample'
-                          ? 'Not mounted'
-                          : g.rows.length + (g.more ? '+' : '')}
-                    </strong>
+                    <strong>{shown(g)}</strong>
                     <small>
                       {g.scope === 'mount'
-                        ? 'Full index'
-                        : mounts?.[g.source] === 'invalid'
-                          ? 'Check mount · sample'
-                          : g.source === 'mp'
-                            ? 'Local index required'
+                        ? 'Mounted index'
+                        : requiresMount(g)
+                          ? 'Local index required'
+                          : mounts?.[g.source] === 'invalid'
+                            ? 'Check mount · sample'
                             : 'Portable sample'}
+                      {g.more && ' · More results'}
                     </small>
                   </div>
                 ))}
@@ -506,13 +585,13 @@ export function MaterialExplorer({
                 <section className="sp-panel sp-material-results">
                   <div className="sp-row">
                     <h3>
-                      Page {page + 1} · {fmt(rows.length)} records
+                      Page {page + 1} · {fmt(rows.length)} shown
                     </h3>
                     <div className="sp-segment">
                       <button
                         disabled={page === 0}
                         aria-label="Previous results"
-                        onClick={() => setPage(page - 1)}
+                        onClick={() => changePage(page - 1)}
                       >
                         <ChevronLeft size={17} />
                       </button>
@@ -521,16 +600,16 @@ export function MaterialExplorer({
                           !groups.some((g) => g.more) || page * limit >= 10000
                         }
                         aria-label="Next results"
-                        onClick={() => setPage(page + 1)}
+                        onClick={() => changePage(page + 1)}
                       >
                         <ChevronRight size={17} />
                       </button>
                     </div>
                   </div>
                   <p className="sp-note">
-                    Up to {limit} rows per source on this page. Gaps use eV.
-                    Formation and hull energies use eV per atom. An em dash
-                    marks missing data.
+                    Counts cover this page only, up to {limit} rows per source.
+                    Gaps use eV. Formation and hull energies use eV per atom. An
+                    em dash marks missing data.
                   </p>
                   {page * limit >= 10000 && groups.some((g) => g.more) && (
                     <p className="sp-note">
@@ -561,10 +640,8 @@ export function MaterialExplorer({
                                   className="sp-link"
                                   aria-pressed={selected === r}
                                   onClick={() => {
-                                    cellRequest.current?.abort()
+                                    if (selected !== r) cancelCell()
                                     select(r)
-                                    report('')
-                                    setLoadingCell(false)
                                   }}
                                 >
                                   {r.id}
@@ -581,9 +658,16 @@ export function MaterialExplorer({
                       </table>
                     </StudyTable>
                   ) : (
-                    <p className="sp-note">
-                      No matching records in the available collections. Check
-                      source coverage or broaden your filters.
+                    <p className="sp-note" role="status">
+                      {failed
+                        ? searched
+                          ? 'No rows returned on this page from the sources that responded. Retry the failed searches.'
+                          : 'Search failed. Check source availability and try again.'
+                        : !searched
+                          ? 'No searchable index is available for this source. Check source coverage.'
+                          : page > 0
+                            ? 'No more rows on this page. Return to a previous page.'
+                            : 'No matching records in the available collections. Check source coverage or broaden your filters.'}
                     </p>
                   )}
                 </section>

@@ -37,8 +37,8 @@ def port():
 
 
 @contextmanager
-def server(command, cwd, url):
-    process = subprocess.Popen(command, cwd=cwd, start_new_session=True)
+def server(command, cwd, url, env=None):
+    process = subprocess.Popen(command, cwd=cwd, start_new_session=True, env=env)
     try:
         for _ in range(160):
             if process.poll() is not None:
@@ -63,8 +63,19 @@ def server(command, cwd, url):
                 process.wait()
 
 
+def packaged_web(work):
+    build = WEB / ".next"
+    if not (build / "standalone/server.js").is_file():
+        raise FileNotFoundError("Build apps/web with npm run build first")
+    directory = work / "web"
+    shutil.copytree(build / "standalone", directory, symlinks=True)
+    shutil.copytree(build / "static", directory / ".next/static", dirs_exist_ok=True)
+    shutil.copytree(WEB / "public", directory / "public", dirs_exist_ok=True)
+    return directory
+
+
 @contextmanager
-def live(db, stack=False):
+def live(db, stack=False, standalone=False):
     with tempfile.TemporaryDirectory() as work, ExitStack() as cleanup:
         database = "sqlite:///" + work + "/test.db"
         if stack:
@@ -150,11 +161,24 @@ def live(db, stack=False):
         ):
             web = port()
             url = f"http://127.0.0.1:{web}"
-            with server(
-                [str(WEB / "node_modules/.bin/next"), "dev", "-H", "127.0.0.1", "-p", str(web)],
-                WEB,
-                url + "/api/v1/research/status",
-            ):
+            # Assemble in a temporary folder so production-mode tests never
+            # mutate a developer's build. Match apps/web/Dockerfile exactly.
+            if standalone:
+                directory = packaged_web(Path(work))
+                command = ["node", "server.js"]
+                environment = dict(os.environ, HOSTNAME="127.0.0.1", PORT=str(web))
+            else:
+                directory = WEB
+                command = [
+                    str(WEB / "node_modules/.bin/next"),
+                    "dev",
+                    "-H",
+                    "127.0.0.1",
+                    "-p",
+                    str(web),
+                ]
+                environment = None
+            with server(command, directory, url + "/api/v1/research/status", environment):
                 tokens = create_token_pair(
                     user["id"], user["organization_id"], user["role"], user["email"]
                 )
@@ -230,6 +254,7 @@ def check_study_tables(page, studio):
 
 def check_screening(studio, download):
     """Change both rankings and carry a parenthesized source formula to the ensemble."""
+
     def export():
         return json.loads(download("Export screening comparison"))
 
@@ -316,7 +341,9 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None
         assert all(row["composition"] == group.json()["composition"] for row in members)
 
         p.add_init_script(
-            "if (location.origin === " + json.dumps(url.split("/dashboard/")[0]) + ") {"
+            "if (location.origin === "
+            + json.dumps(url.split("/dashboard/")[0])
+            + ") {"
             + "localStorage.setItem('auth_tokens',"
             + json.dumps(json.dumps(tokens))
             + ");localStorage.setItem('auth_user',"
@@ -484,7 +511,7 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None
     studio.get_by_label("Elements in composition").select_option(label="2")
     pair = json.loads(download("Export composition study"))
     assert pair["all"]["elements"] == "2" and pair["linked"]["spread"] == 1
-    studio.locator("select").first.select_option("1")
+    studio.get_by_role("combobox", name="Collection", exact=True).select_option("1")
     portable = json.loads(download("Export page"))
     assert portable["filters"]["max_hull"] == 0
     assert portable["filters"]["space_group"] is None
@@ -502,7 +529,7 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None
     studio.get_by_role("searchbox").fill("GaN")
     studio.get_by_role("button", name="Export page").wait_for()
     if tokens:
-        studio.locator("select").first.select_option("2")
+        studio.get_by_role("combobox", name="Collection", exact=True).select_option("2")
         studio.get_by_role("button", name="Search all 5,777,914").click()
         full = json.loads(download("Export page", shared=False))
         compare_table(full, mounted=True)
@@ -532,7 +559,7 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None
         studio.get_by_role("button", name="Next →").click()
         studio.get_by_text("Page 2", exact=True).wait_for()
         next_page = json.loads(download("Export page", shared=False))
-        studio.locator("select").first.select_option("0")
+        studio.get_by_role("combobox", name="Collection", exact=True).select_option("0")
         reopen.click()
         open_screen(next_page, "Verified 30 saved records in Full PBE database · page 2")
         assert json.loads(download("Export page", shared=False)) == next_page
@@ -546,7 +573,11 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None
     assert sum(w["delta"] for w in daily["windows"]) == -6
     sweep = daily["capacitySweep"]["steps"]
     assert len(sweep) == 100 and [s["capacity"] for s in sweep if s["delta"] < 0] == [
-        13, 23, 32, 74, 86
+        13,
+        23,
+        32,
+        74,
+        86,
     ]
     studio.get_by_role("combobox", name="Explore a decline", exact=True).select_option("13")
     studio.get_by_role("button", name="827 · 2008-09-13", exact=True).click()
@@ -631,7 +662,12 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None
     title = json.loads(download("Export title analysis"))
     assert title["result"]["ranked"][0]["field"] == "Power devices"
     studio.locator(".sp-budget").first.click()
-    assert studio.get_by_role("combobox", name="Research area").input_value() == "Power devices"
+    assert (
+        studio.locator("label:not(.sp-jump)")
+        .get_by_role("combobox", name="Research area", exact=True)
+        .input_value()
+        == "Power devices"
+    )
     assert studio.get_by_role("button", name="Export reading list (1)").count() == 1
     go("Overlay", "Wafer overlay")
     studio.get_by_label("Comparison metric").select_option("p95")
@@ -798,7 +834,10 @@ def exercise(browser, url, user=None, tokens=None, *, capture=None, reports=None
     assert download("Export locked plan") == saved_plan
     assert studio.get_by_role("combobox", name="Audit split", exact=True).input_value() == "317"
     assert studio.get_by_label("Site budget", exact=True).input_value() == "60"
-    assert studio.get_by_role("combobox", name="Site selection", exact=True).input_value() == "coverage"
+    assert (
+        studio.get_by_role("combobox", name="Site selection", exact=True).input_value()
+        == "coverage"
+    )
     later.set_input_files([shifted_csv(3), shifted_csv(-2)])
     assert json.loads(download("Export confirmation")) == check
     edited = json.loads(saved_plan)
@@ -993,12 +1032,17 @@ def main():
     parser.add_argument("--browser", type=Path)
     parser.add_argument("--live-only", action="store_true")
     parser.add_argument(
+        "--standalone",
+        action="store_true",
+        help="Test the built Next.js server with the runtime services instead of the dev server",
+    )
+    parser.add_argument(
         "--replay-reports",
         action="store_true",
         help="Recompute crystal, wafer and SEM downloads with NumPy and Pillow",
     )
     args = parser.parse_args()
-    if (args.stack or args.live_only) and not args.db:
+    if (args.stack or args.live_only or args.standalone) and not args.db:
         parser.error("--db is required for a live session")
 
     def browser_run(*params):
@@ -1022,7 +1066,7 @@ def main():
     if args.db:
         if not shutil.which("node") or not args.db.is_file():
             raise ValueError("Node and extracted database required")
-        with live(args.db, args.stack) as params:
+        with live(args.db, args.stack, args.standalone) as params:
             with urllib.request.urlopen(params[0], timeout=90) as r:
                 assert r.status == 200
             browser_run(*params)

@@ -1,4 +1,10 @@
 'use client'
+import { Tcad } from './Tcad'
+import { Microscopy } from './Microscopy'
+import type { MicroscopyAtlas } from './microscopyModel'
+import { KnowledgeGraph } from './KnowledgeGraph'
+import { Quantum, type QuantumData } from './Quantum'
+import type { Exchange } from './federationModel'
 import { MaterialExplorer } from './MaterialExplorer'
 import type { Materials } from './materialModel'
 import { CrystalStructure } from './CrystalStructure'
@@ -48,6 +54,12 @@ import {
   Database,
   Box,
   ScanSearch,
+  Waves,
+  Waypoints,
+  CircuitBoard,
+  Aperture,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import type { Trajectory } from './Refinement'
 import { Hypotheses, Proposals, Relaxation, Modes } from './Hypotheses'
@@ -81,6 +93,8 @@ import type { Optics } from './optics'
 import './studio.css'
 
 type Dataset = {
+  microscopy: MicroscopyAtlas
+  quantum: QuantumData
   materials: Materials
   structures: StructureRecord[]
   discovery: DiscoveryAtlas
@@ -229,7 +243,197 @@ const tabs = [
     icon: Database,
     need: ['materials', 'structures'],
   },
+  {
+    label: 'Quantum simulation',
+    icon: Waves,
+    need: ['quantum', 'electronic', 'boundary'],
+  },
+  {
+    label: 'Knowledge graph',
+    icon: Waypoints,
+    need: [
+      'materials',
+      'structures',
+      'links',
+      'publications',
+      'reported',
+      'measured',
+      'junction',
+      'sky',
+      'sem',
+      'proposals',
+      'evidence',
+    ],
+  },
+  { label: 'MOS capacitor', icon: CircuitBoard, need: [] },
+  { label: 'STEM microscopy', icon: Aperture, need: ['microscopy'] },
 ] as const
+type Area = (typeof tabs)[number]['label']
+const groups = {
+  'Materials and structures': [
+    'Materials search',
+    'Crystal structures',
+    'Crystal screen',
+    'Discovery',
+    'Quantum simulation',
+    'Hull audit',
+    'Phase sensitivity',
+    '2D interfaces',
+  ],
+  'Devices and films': [
+    'Film design',
+    'MOS capacitor',
+    'Transistors',
+    'Diodes',
+    'SKY130',
+  ],
+  'Measurement and yield': [
+    'STEM microscopy',
+    'SEM metrology',
+    'Diffraction',
+    'Overlay',
+    'Yield review',
+  ],
+  'Models and evidence': [
+    'Models',
+    'Knowledge graph',
+    'Literature',
+    'Hypotheses',
+    'Evidence',
+  ],
+} satisfies Record<string, Area[]>
+
+function areaHash(label: string) {
+  return '#area=' + label.toLowerCase().replaceAll(' ', '-')
+}
+
+function ResearchNavigation({
+  tab,
+  select,
+  offline,
+}: {
+  tab: number
+  select: (index: number) => void
+  offline: boolean
+}) {
+  const nav = React.useRef<HTMLElement>(null)
+  const [edges, setEdges] = useState({ start: true, end: false })
+  useEffect(() => {
+    const el = nav.current
+    if (!el) return
+    const measure = () => {
+      const start = el.scrollLeft < 2
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
+      setEdges((old) =>
+        old.start === start && old.end === end ? old : { start, end },
+      )
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    el.addEventListener('scroll', measure, { passive: true })
+    measure()
+    return () => {
+      el.removeEventListener('scroll', measure)
+      observer.disconnect()
+    }
+  }, [])
+  useEffect(() => {
+    const el = nav.current
+    const item = el?.querySelector<HTMLButtonElement>(
+      'button[aria-pressed=true]',
+    )
+    if (!el || !item) return
+    const reveal = () => {
+      const x =
+        item.getBoundingClientRect().left - el.getBoundingClientRect().left
+      if (x < 0 || x + item.offsetWidth > el.clientWidth)
+        el.scrollLeft +=
+          x - Math.max(0, (el.clientWidth - item.offsetWidth) / 2)
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(el)
+    reveal()
+    return () => observer.disconnect()
+  }, [tab])
+  function scroll(direction: number) {
+    const el = nav.current
+    if (!el) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollBy({
+      left: direction * el.clientWidth * 0.8,
+      behavior: reduce ? 'instant' : 'smooth',
+    })
+  }
+  return (
+    <>
+      <header className="sp-head">
+        <div>
+          <div className="sp-kicker">
+            <span /> SPECTRA LAB <i /> COMPUTATIONAL RESEARCH
+          </div>
+          <h1>Semiconductor research studio</h1>
+        </div>
+        <div className="sp-nav-info">
+          <span className="sp-status">
+            {offline ? 'Offline edition' : 'Analysis service'}
+          </span>
+          <label className="sp-jump">
+            Research area
+            <select
+              value={tab}
+              onChange={(e) => select(Number(e.target.value))}
+            >
+              {Object.entries(groups).map(([name, labels]) => (
+                <optgroup key={name} label={name}>
+                  {labels.map((label) => (
+                    <option
+                      key={label}
+                      value={tabs.findIndex((area) => area.label === label)}
+                    >
+                      {label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        </div>
+      </header>
+      <div className="sp-rail">
+        <button
+          type="button"
+          aria-label="Scroll to earlier research areas"
+          onClick={() => scroll(-1)}
+          disabled={edges.start}
+        >
+          <ChevronLeft size={18} />
+        </button>
+        <nav ref={nav} aria-label="Research areas" className="sp-tabs">
+          {tabs.map(({ label, icon: Icon }, i) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={i === tab}
+              onClick={() => select(i)}
+            >
+              <Icon size={17} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button
+          type="button"
+          aria-label="Scroll to later research areas"
+          onClick={() => scroll(1)}
+          disabled={edges.end}
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
+    </>
+  )
+}
+
 export function Studio({
   fetcher,
   offline = false,
@@ -239,13 +443,29 @@ export function Studio({
   offline?: boolean
   initialArea?: (typeof tabs)[number]['label']
 }) {
-  const [tab, setTab] = useState(() =>
-      Math.max(
-        0,
-        tabs.findIndex((area) => area.label === initialArea),
-      ),
-    ),
-    [full, setFull] = useState(false)
+  const fallback = Math.max(
+    0,
+    tabs.findIndex((area) => area.label === initialArea),
+  )
+  const [tab, changeTab] = useState(fallback)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const fromLocation = () => {
+      const index = tabs.findIndex(
+        (area) => areaHash(area.label) === window.location.hash,
+      )
+      changeTab(index < 0 ? fallback : index)
+    }
+    fromLocation()
+    window.addEventListener('hashchange', fromLocation)
+    return () => window.removeEventListener('hashchange', fromLocation)
+  }, [fallback])
+  const setTab = (index: number) => {
+    if (!tabs[index] || tab === index) return
+    // Only a public area identifier goes into history. No search, upload or session state.
+    window.location.hash = areaHash(tabs[index].label)
+    changeTab(index)
+  }
   const [mountError, setMountError] = useState(false)
   const [cache, update] = useState<Partial<Dataset>>({}),
     [error, setError] = useState(''),
@@ -289,30 +509,18 @@ export function Studio({
     setStructure({ id, record })
     setTab(tabs.findIndex((area) => area.label === 'Crystal structures'))
   }
+  const [imports, setImports] = useState<Exchange[]>([])
+  const [formula, setFormula] = useState<string>()
+  const goTo = (name: string) => {
+    const i = tabs.findIndex((t) => t.label === name)
+    if (i >= 0) setTab(i)
+  }
   const [phaseView, setPhaseView] = useState('Population study')
   const ready = tabs[tab].need.every((k) => cache[k])
   const data = cache as Dataset
   return (
     <div className="sp-studio">
-      <header className="sp-head">
-        <div>
-          <div className="sp-kicker">
-            <span /> SPECTRA LAB <i /> COMPUTATIONAL RESEARCH
-          </div>
-          <h1>Semiconductor research studio</h1>
-        </div>
-        <span className="sp-status">
-          {offline ? 'Offline edition' : 'Analysis service'}
-        </span>
-      </header>
-      <nav aria-label="Research areas" className="sp-tabs">
-        {tabs.map(({ label, icon: Icon }, i) => (
-          <button key={i} aria-pressed={i === tab} onClick={() => setTab(i)}>
-            <Icon size={17} />
-            {label}
-          </button>
-        ))}
-      </nav>
+      <ResearchNavigation tab={tab} select={setTab} offline={offline} />
       {ready ? (
         <div key={tab} className="sp-work">
           {tab === 0 && (
@@ -375,9 +583,34 @@ export function Studio({
               structures={data.structures}
               fetcher={fetcher}
               offline={offline}
+              imports={imports}
+              setImports={setImports}
+              initialFormula={formula}
               open={openCell}
             />
           )}
+          {tab === 19 && (
+            <Quantum
+              open={openCell}
+              data={data.quantum}
+              electronic={data.electronic}
+              boundary={data.boundary}
+            />
+          )}
+          {tab === 20 && (
+            <KnowledgeGraph
+              full={full}
+              data={data}
+              open={goTo}
+              cell={openCell}
+              compare={(formula) => {
+                setFormula(formula)
+                goTo('Materials search')
+              }}
+            />
+          )}
+          {tab === 21 && <Tcad />}
+          {tab === 22 && <Microscopy data={data.microscopy} />}
           {tab === 15 && (
             <>
               <div

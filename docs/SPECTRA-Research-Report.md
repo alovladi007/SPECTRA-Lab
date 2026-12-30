@@ -1,5 +1,33 @@
 # SPECTRA semiconductor research review
 
+## December 30 follow-up on `research/polymorph-atlas`
+
+**The formation-energy model loses precision outside its original screen.**
+On 2,530 held-out formulas meeting the original selection, the composition network
+predicts the minimum formation energy with a mean absolute error of
+25.13 meV/atom. Ridge regression gives 191.10. On 318,294 formulas with no
+passing row the same network's error is 673.24. A [broader training
+sample](../research/discovery.md) reduces that error to 149.14 while
+raising error on the original selection to 115.13. The broader model was
+developed after seeing the transfer failure. A separate prospective dataset
+is still needed. Neither model distinguishes polymorphs at fixed stoichiometry.
+
+| Evidence | Verified scope | Remaining limitation |
+| --- | --- | --- |
+| [Archive search](../research/materials.md) | 6,812,491 searchable calculations from five releases, 3,870 in the portable comparison | Archives overlap. Rows are calculations and cannot be counted as distinct materials. |
+| [Structure inspection](../research/structures.md) | Periodic positions, contacts, substitutions, vacancies, POSCAR interchange and 36 portable binary envelopes | Edited cells need relaxation. Temperature, pressure and kinetics can change the phase interpretation. |
+| [Quantum calculations](../research/quantum.md) | Silicon passed three successive mesh comparisons through 28³ at 400 eV. The fixed path gives 0.605593 eV. Cubic SiC passed the last grid and cutoff comparisons. | Diamond failed both checks. Its 12³ to 16³ sampled gap changed by 21.03 meV. The energy change alone would miss this. |
+| [Device simulation](../research/tcad.md) | Maximum 3.58 µV surface-potential error over 121 default MOS biases against the independent first integral | This measures numerical error within a classical equilibrium model. Device qualification requires measurements. |
+| [Measured STEM](../research/microscopy.md) | Six calibrated HAADF-STEM fields from two alloys, with local frequency, contrast and OME-TIFF export | A bright region alone does not identify a phase or composition. |
+| [Evidence links](../research/knowledge_graph.md) | 39,501 nodes and 47,783 directed links, including calculation, publication, patent and measurement records | A title match is a search lead. Follow each edge's evidence before drawing a conclusion. |
+
+The [Studio walkthrough](../research/README.md#materials-research) includes
+verification and export steps. The historical report below describes the
+earlier branch and its original archive. Its totals and release links belong
+to that snapshot.
+
+## December 18–20 baseline
+
 **Research branch · 18 December 2026 · Recovery and verification updated 20 December 2026**
 Base [SPECTRA-Lab at fa1bbde](https://github.com/alovladi007/SPECTRA-Lab/tree/fa1bbde6865287d3c1be706e4d766f3c621bb2ad) · Branch `research/semiconductor-discovery`
 

@@ -35,6 +35,8 @@ Dataset = Literal[
     "materials",
     "structures",
     "discovery",
+    "quantum",
+    "microscopy",
     "phase_risk",
     "phase_triage",
     "phase_transfer",
