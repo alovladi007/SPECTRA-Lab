@@ -7,8 +7,10 @@ from datetime import datetime
 from typing import List, Optional
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, WebSocket, WebSocketDisconnect
-from sqlalchemy import and_, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, status, WebSocket
+from sqlalchemy import and_, cast, or_, select
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 import logging
@@ -20,9 +22,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "shared"))
 
 from db.deps import (
     get_tenant_db,
-    get_db,
     get_current_user,
     require_engineer_or_above,
+    require_pi_or_admin,
 )
 from db.models import User
 from ..models.cvd import (
@@ -39,8 +41,18 @@ from ..models.cvd import (
     RunStatus as RunStatusModel,
 )
 from ..tasks.cvd_tasks import execute_cvd_run
-from .cvd_recipe_params import _DEFAULT_SIM_RECIPE, _recipe_params_for_simulator
-from ..drivers.hil_simulator import HILCVDSimulator
+from .cvd_stream import stream_recorded
+from . import cvd_review, cvd_spc
+from .cvd_queue import ACTIVE as _ACTIVE_RUN_STATES, check_run_inputs, commit_and_dispatch
+from .cvd_results import (
+    inactive_tool_state,
+    instrument_status,
+    recipe_values,
+    recipe_view,
+    result_view,
+    run_view,
+    submitted_result,
+)
 from ..schemas.cvd import (
     CVDProcessModeCreate,
     CVDProcessModeUpdate,
@@ -48,6 +60,8 @@ from ..schemas.cvd import (
     CVDRecipeCreate,
     CVDRecipeUpdate,
     CVDRecipeSchema,
+    CVDRecipeApproval,
+    CVDRecipeReview,
     CVDRunCreate,
     CVDRunUpdate,
     CVDRunSchema,
@@ -129,16 +143,18 @@ def create_process_mode(
             **process_mode.model_dump(exclude={"org_id"}), org_id=current_user.organization_id
         )
         db.add(db_process_mode)
-        db.commit()
+        # The tenant setting lasts for this transaction. Serialize before commit.
+        db.flush()
         db.refresh(db_process_mode)
-
-        logger.info(f"User {current_user.email} created process mode: {db_process_mode.id}")
-        return db_process_mode
+        response = CVDProcessModeSchema.model_validate(db_process_mode)
+        db.commit()
+        logger.info("Saved CVD process mode %s", response.id)
+        return response
 
     except Exception as e:
         db.rollback()
-        logger.exception(f"Error creating process mode: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error creating CVD process mode")
+        raise HTTPException(500, "Could not save the process mode") from e
 
 
 @router.get("/process-modes", response_model=List[CVDProcessModeSchema])
@@ -164,7 +180,11 @@ def list_process_modes(
             filters.append(CVDProcessMode.energy_mode == energy_mode)
 
         query = query.where(and_(*filters))
-        query = query.offset(skip).limit(limit).order_by(CVDProcessMode.created_at.desc())
+        query = (
+            query.order_by(CVDProcessMode.created_at.desc(), CVDProcessMode.id)
+            .offset(skip)
+            .limit(limit)
+        )
 
         result = db.execute(query)
         process_modes = result.scalars().all()
@@ -173,8 +193,8 @@ def list_process_modes(
         return process_modes
 
     except Exception as e:
-        logger.exception(f"Error listing process modes: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error listing CVD process modes")
+        raise HTTPException(500, "Could not list process modes") from e
 
 
 @router.get("/process-modes/{process_mode_id}", response_model=CVDProcessModeSchema)
@@ -201,8 +221,8 @@ def get_process_mode(
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception(f"Error getting process mode: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error reading CVD process mode %s", process_mode_id)
+        raise HTTPException(500, "Could not load the process mode") from e
 
 
 @router.patch("/process-modes/{process_mode_id}", response_model=CVDProcessModeSchema)
@@ -212,35 +232,56 @@ def update_process_mode(
     db: Session = Depends(get_tenant_db),
     current_user=Depends(require_engineer_or_above),
 ):
-    """Update a process mode. Multi-tenancy guard (4.3): filtered on org; engineer+ only."""
+    """A mode remains editable until a recipe referencing it is approved."""
     try:
-        query = select(CVDProcessMode).where(
-            CVDProcessMode.id == process_mode_id,
-            CVDProcessMode.org_id == current_user.organization_id,
+        org = current_user.organization_id
+        process_mode = db.scalar(
+            select(CVDProcessMode)
+            .where(CVDProcessMode.id == process_mode_id, CVDProcessMode.org_id == org)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        result = db.execute(query)
-        process_mode = result.scalar_one_or_none()
+        if process_mode is None:
+            raise HTTPException(404, "Process mode not found")
 
-        if not process_mode:
-            raise HTTPException(status_code=404, detail="Process mode not found")
+        # Approval locks this same mode before comparing the review revision.
+        # Check for committed approvals in a new statement after taking the
+        # lock. Do not invert the approval path's recipe -> mode lock order.
+        approved = db.scalar(
+            select(CVDRecipe.id)
+            .where(
+                CVDRecipe.org_id == org,
+                CVDRecipe.process_mode_id == process_mode_id,
+                CVDRecipe.status == "approved",
+            )
+            .limit(1)
+        )
+        if approved is not None:
+            raise HTTPException(
+                409, "An approved recipe uses this mode. Create a new mode to make changes"
+            )
 
-        # Update fields
         update_dict = update_data.model_dump(exclude_unset=True)
+        if "name" in update_dict and not (update_data.name or "").strip():
+            raise HTTPException(422, "A process mode name is required")
         for key, value in update_dict.items():
             setattr(process_mode, key, value)
 
-        db.commit()
+        # The tenant setting lasts for this transaction. Serialize before commit.
+        db.flush()
         db.refresh(process_mode)
-
-        logger.info(f"Updated process mode: {process_mode_id} by user_id={current_user.id}")
-        return process_mode
+        response = CVDProcessModeSchema.model_validate(process_mode)
+        db.commit()
+        logger.info("Saved CVD process mode %s", response.id)
+        return response
 
     except HTTPException:
-        raise
-    except Exception as e:
         db.rollback()
-        logger.exception(f"Error updating process mode: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Error updating CVD process mode %s", process_mode_id)
+        raise HTTPException(500, "Could not update the process mode") from exc
 
 
 # ============================================================================
@@ -265,24 +306,26 @@ def create_recipe(
         if not process_mode_result.scalar_one_or_none():
             raise HTTPException(status_code=404, detail="Process mode not found")
 
-        # Force org_id from authenticated user; reject any org_id
-        # the request body may try to spoof.
-        recipe_data = recipe.model_dump()
-        recipe_data["org_id"] = current_user.organization_id
+        recipe_data = recipe_values(
+            recipe, org_id=current_user.organization_id, user_id=current_user.id
+        )
         db_recipe = CVDRecipe(**recipe_data)
         db.add(db_recipe)
-        db.commit()
+        db.flush()
         db.refresh(db_recipe)
+        response = CVDRecipeSchema.model_validate(recipe_view(db_recipe))
+        db.commit()
 
-        logger.info(f"Created recipe: {db_recipe.id} - {db_recipe.name} (user={current_user.id})")
-        return db_recipe
+        logger.info("Created draft CVD recipe %s", response.id)
+        return response
 
     except HTTPException:
+        db.rollback()
         raise
     except Exception as e:
         db.rollback()
-        logger.exception(f"Error creating recipe: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error creating CVD recipe")
+        raise HTTPException(status_code=500, detail="Could not save the recipe") from e
 
 
 @router.get("/recipes", response_model=List[CVDRecipeSchema])
@@ -298,7 +341,11 @@ def list_recipes(
 ):
     """List CVD recipes (auto-scoped to user's organization, 4.3)."""
     try:
-        query = select(CVDRecipe).options(joinedload(CVDRecipe.process_mode))
+        query = select(CVDRecipe).options(
+            joinedload(
+                CVDRecipe.process_mode.and_(CVDProcessMode.org_id == current_user.organization_id)
+            )
+        )
 
         # Multi-tenancy: ALWAYS filter by current user's org. The
         # spoofable `org_id` / `organization_id` query parameters that
@@ -308,7 +355,7 @@ def list_recipes(
         if process_mode_id:
             filters.append(CVDRecipe.process_mode_id == process_mode_id)
         if is_active is not None:
-            # Map is_active to status field ('approved' = active, 'draft' = inactive)
+            # Only approved recipes are active. Other statuses include archived and deprecated.
             if is_active:
                 filters.append(CVDRecipe.status == "approved")
             else:
@@ -318,28 +365,28 @@ def list_recipes(
             filters.append(
                 or_(
                     CVDRecipe.name.ilike(f"%{search}%"),
-                    CVDRecipe.description.ilike(f"%{search}%"),
+                    CVDRecipe.custom_metadata["description"].as_string().ilike(f"%{search}%"),
                 )
             )
 
         if tags:
-            # JSONB array contains
+            # Exact containment in the stored JSONB array, including all requested tags.
             for tag in tags:
-                filters.append(CVDRecipe.tags.contains([tag]))
+                filters.append(cast(CVDRecipe.custom_metadata["tags"], JSONB).contains([tag]))
 
         if filters:
             query = query.where(and_(*filters))
 
-        query = query.offset(skip).limit(limit).order_by(CVDRecipe.created_at.desc())
+        query = query.order_by(CVDRecipe.created_at.desc(), CVDRecipe.id).offset(skip).limit(limit)
 
         result = db.execute(query)
         recipes = result.scalars().unique().all()
 
-        return recipes
+        return [recipe_view(recipe) for recipe in recipes]
 
     except Exception as e:
-        logger.exception(f"Error listing recipes: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error listing CVD recipes")
+        raise HTTPException(500, "Could not list recipes") from e
 
 
 @router.get("/recipes/{recipe_id}", response_model=CVDRecipeSchema)
@@ -356,7 +403,13 @@ def get_recipe(
                 CVDRecipe.id == recipe_id,
                 CVDRecipe.org_id == current_user.organization_id,
             )
-            .options(joinedload(CVDRecipe.process_mode))
+            .options(
+                joinedload(
+                    CVDRecipe.process_mode.and_(
+                        CVDProcessMode.org_id == current_user.organization_id
+                    )
+                )
+            )
         )
         result = db.execute(query)
         recipe = result.scalar_one_or_none()
@@ -364,13 +417,45 @@ def get_recipe(
         if not recipe:
             raise HTTPException(status_code=404, detail="Recipe not found")
 
-        return recipe
+        return recipe_view(recipe)
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception(f"Error getting recipe: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error reading CVD recipe %s", recipe_id)
+        raise HTTPException(500, "Could not load the recipe") from e
+
+
+@router.get("/recipes/{recipe_id}/review", response_model=CVDRecipeReview)
+def get_recipe_review(
+    recipe_id: UUID,
+    db: Session = Depends(get_tenant_db),
+    current_user: User = Depends(require_pi_or_admin),
+):
+    """Review the current draft and mode without changing either."""
+    _, snapshot = cvd_review.prepare_review(db, recipe_id, current_user)
+    return snapshot
+
+
+@router.post("/recipes/{recipe_id}/approve", response_model=CVDRecipeSchema)
+def approve_recipe(
+    recipe_id: UUID,
+    decision: CVDRecipeApproval,
+    db: Session = Depends(get_tenant_db),
+    current_user: User = Depends(require_pi_or_admin),
+):
+    """Approve one reviewed draft for simulation only. This does not start a run."""
+    try:
+        response = cvd_review.approve(db, recipe_id, current_user, decision)
+        db.commit()
+        return response
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Error recording CVD recipe review %s", recipe_id)
+        raise HTTPException(500, "Could not save the review") from exc
 
 
 @router.patch("/recipes/{recipe_id}", response_model=CVDRecipeSchema)
@@ -382,9 +467,13 @@ def update_recipe(
 ):
     """Update a recipe (org-scoped, engineer+ only, 4.3)."""
     try:
-        query = select(CVDRecipe).where(
-            CVDRecipe.id == recipe_id,
-            CVDRecipe.org_id == current_user.organization_id,
+        query = (
+            select(CVDRecipe)
+            .where(
+                CVDRecipe.id == recipe_id,
+                CVDRecipe.org_id == current_user.organization_id,
+            )
+            .with_for_update()
         )
         result = db.execute(query)
         recipe = result.scalar_one_or_none()
@@ -392,26 +481,35 @@ def update_recipe(
         if not recipe:
             raise HTTPException(status_code=404, detail="Recipe not found")
 
-        # Update fields
-        update_dict = update_data.model_dump(exclude_unset=True)
-        # Strip any attempt to mutate org_id via the request body.
-        update_dict.pop("org_id", None)
-        update_dict.pop("organization_id", None)
+        try:
+            update_dict = recipe_values(
+                update_data,
+                org_id=current_user.organization_id,
+                user_id=current_user.id,
+                existing=recipe,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid recipe changes") from exc
         for key, value in update_dict.items():
             setattr(recipe, key, value)
 
-        db.commit()
+        db.flush()
         db.refresh(recipe)
+        response = CVDRecipeSchema.model_validate(recipe_view(recipe))
+        db.commit()
 
-        logger.info(f"Updated recipe: {recipe_id} by user_id={current_user.id}")
-        return recipe
+        logger.info("Updated draft CVD recipe %s", recipe_id)
+        return response
 
     except HTTPException:
+        db.rollback()
         raise
     except Exception as e:
         db.rollback()
-        logger.exception(f"Error updating recipe: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error updating CVD recipe %s", recipe_id)
+        raise HTTPException(status_code=500, detail="Could not save the recipe") from e
 
 
 # ============================================================================
@@ -427,20 +525,9 @@ def create_run(
 ):
     """Create a new CVD run and enqueue for background execution (requires engineer role or above)"""
     try:
-        # Verify recipe exists and belongs to user's organization
-        recipe_query = select(CVDRecipe).where(
-            CVDRecipe.id == run.cvd_recipe_id, CVDRecipe.org_id == current_user.organization_id
-        )
-        recipe_result = db.execute(recipe_query)
-        recipe = recipe_result.scalar_one_or_none()
-        if not recipe:
-            raise HTTPException(status_code=404, detail="Recipe not found or access denied")
-
-        # Create run with user's organization
-        # column-safe payload (see _cvd_run_payload) with token org; the
-        # authenticated caller is the operator unless one was supplied.
+        check_run_inputs(db, run, current_user.organization_id)
         payload = _cvd_run_payload(run)
-        payload.setdefault("operator_id", current_user.id)
+        payload["operator_id"] = current_user.id
         db_run = CVDRun(
             **payload,
             org_id=current_user.organization_id,
@@ -453,15 +540,11 @@ def create_run(
         # row and this endpoint 500s ("Could not refresh instance").
         db.flush()
         db.refresh(db_run)
-        db.commit()
-
-        # Enqueue run for execution via Celery
-        task = execute_cvd_run.delay(str(db_run.id))
-
-        logger.info(
-            f"User {current_user.email} created CVD run {db_run.id}, enqueued as task {task.id}"
+        response = CVDRunSchema.model_validate(run_view(db_run))
+        commit_and_dispatch(
+            db, [db_run.id], execute_cvd_run.delay, org_id=current_user.organization_id
         )
-        return db_run
+        return response
 
     except HTTPException:
         raise
@@ -479,8 +562,8 @@ def create_batch_runs(
 ):
     """Create multiple runs for a batch of wafers and enqueue for execution (requires engineer role or above)"""
     try:
+        check_run_inputs(db, batch, current_user.organization_id)
         run_ids = []
-        task_ids = []
 
         for wafer_id in batch.wafer_ids:
             # (Fixed in Phase 1.1: this used recipe_id/tool_id/organization_id —
@@ -504,24 +587,14 @@ def create_batch_runs(
             db.flush()  # Get the ID before commit
             run_ids.append(db_run.id)
 
-            # Enqueue each run
-            task = execute_cvd_run.delay(str(db_run.id))
-            task_ids.append(task.id)
-
-        db.commit()
-
-        logger.info(
-            f"User {current_user.email} created batch of {len(run_ids)} runs for lot {batch.lot_id}, "
-            f"enqueued {len(task_ids)} tasks"
+        response = CVDBatchRunResponse(
+            run_ids=run_ids, lot_id=batch.lot_id, total_runs=len(run_ids), status="queued"
         )
+        commit_and_dispatch(db, run_ids, execute_cvd_run.delay, org_id=current_user.organization_id)
+        return response
 
-        return CVDBatchRunResponse(
-            run_ids=run_ids,
-            lot_id=batch.lot_id,
-            total_runs=len(run_ids),
-            status="queued",
-        )
-
+    except HTTPException:
+        raise
     except Exception as e:
         db.rollback()
         logger.exception(f"Error creating batch runs: {e}")
@@ -556,7 +629,7 @@ def list_runs(
         if query_params.status:
             filters.append(CVDRun.status == query_params.status)
         if query_params.lot_id:
-            filters.append(CVDRun.lot_id == query_params.lot_id)
+            filters.append(CVDRun.custom_metadata["lot_id"].as_string() == query_params.lot_id)
 
         if query_params.start_date:
             filters.append(CVDRun.created_at >= query_params.start_date)
@@ -566,18 +639,16 @@ def list_runs(
         if filters:
             query = query.where(and_(*filters))
 
-        # Sorting
-        if query_params.sort_desc:
-            query = query.order_by(getattr(CVDRun, query_params.sort_by).desc())
-        else:
-            query = query.order_by(getattr(CVDRun, query_params.sort_by).asc())
+        field = getattr(CVDRun, query_params.sort_by)
+        order = field.desc() if query_params.sort_desc else field.asc()
+        query = query.order_by(order, CVDRun.id)
 
         query = query.offset(query_params.skip).limit(query_params.limit)
 
         result = db.execute(query)
         runs = result.scalars().unique().all()
 
-        return runs
+        return [run_view(run) for run in runs]
 
     except Exception as e:
         logger.exception(f"Error listing runs: {e}")
@@ -609,7 +680,7 @@ def get_run(
         if not run:
             raise HTTPException(status_code=404, detail="Run not found")
 
-        return run
+        return run_view(run)
 
     except HTTPException:
         raise
@@ -627,34 +698,30 @@ def update_run(
 ):
     """Update a run (org-scoped, engineer+ only, 4.3)."""
     try:
-        query = select(CVDRun).where(
-            CVDRun.id == run_id,
-            CVDRun.org_id == current_user.organization_id,
+        run = db.scalar(
+            select(CVDRun)
+            .where(CVDRun.id == run_id, CVDRun.org_id == current_user.organization_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        result = db.execute(query)
-        run = result.scalar_one_or_none()
+        if run is None:
+            raise HTTPException(404, "Run not found")
+        if run.custom_metadata is not None and not isinstance(run.custom_metadata, dict):
+            raise HTTPException(409, "Run metadata must be reconciled before editing")
+        changes = update_data.model_dump(exclude_unset=True)
+        if run.status in _ACTIVE_RUN_STATES and changes.keys() - {"notes"}:
+            raise HTTPException(409, "Only notes can be edited on an active run")
+        run.custom_metadata = {**(run.custom_metadata or {}), **changes}
 
-        if not run:
-            raise HTTPException(status_code=404, detail="Run not found")
-
-        # Update fields. Strip any attempt to mutate org_id.
-        update_dict = update_data.model_dump(exclude_unset=True)
-        update_dict.pop("org_id", None)
-        update_dict.pop("organization_id", None)
-        for key, value in update_dict.items():
-            setattr(run, key, value)
-
-        # Calculate duration if end_time is set
-        if run.start_time and run.end_time:
-            run.duration_seconds = (run.end_time - run.start_time).total_seconds()
-
-        db.commit()
+        db.flush()
         db.refresh(run)
-
-        logger.info(f"Updated run: {run_id}, status: {run.status}")
-        return run
+        response = CVDRunSchema.model_validate(run_view(run))
+        db.commit()
+        logger.info("Updated run %s, status %s", run_id, response.status)
+        return response
 
     except HTTPException:
+        db.rollback()
         raise
     except Exception as e:
         db.rollback()
@@ -667,6 +734,16 @@ def update_run(
 # ============================================================================
 
 
+def _owned_telemetry_run(db: Session, run_id: UUID, org_id: UUID) -> None:
+    parent = db.scalar(
+        select(CVDRun.id)
+        .where(CVDRun.id == run_id, CVDRun.org_id == org_id)
+        .with_for_update(read=True, key_share=True)
+    )
+    if parent is None:
+        raise HTTPException(404, "Run not found")
+
+
 @router.post("/telemetry", response_model=CVDTelemetrySchema, status_code=status.HTTP_201_CREATED)
 def create_telemetry(
     telemetry: CVDTelemetryCreate,
@@ -675,17 +752,18 @@ def create_telemetry(
 ):
     """Create a single telemetry point (requires engineer role or above)"""
     try:
-        # org stamped explicitly (the ORM's explicit NULL would defeat the
-        # GUC column default); flush+refresh inside the txn — see the PVD
-        # router's create_tool for the pool/GUC race this avoids.
+        _owned_telemetry_run(db, telemetry.cvd_run_id, current_user.organization_id)
         db_telemetry = CVDTelemetry(**telemetry.model_dump(), org_id=current_user.organization_id)
         db.add(db_telemetry)
         db.flush()
         db.refresh(db_telemetry)
+        response = CVDTelemetrySchema.model_validate(db_telemetry)
         db.commit()
+        return response
 
-        return db_telemetry
-
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         logger.exception(f"Error creating telemetry: {e}")
@@ -700,6 +778,7 @@ def create_telemetry_bulk(
 ):
     """Bulk insert telemetry points (requires engineer role or above)"""
     try:
+        _owned_telemetry_run(db, bulk_data.run_id, current_user.organization_id)
         db_telemetry_list = [
             CVDTelemetry(**point.model_dump(), org_id=current_user.organization_id)
             for point in bulk_data.data_points
@@ -714,6 +793,9 @@ def create_telemetry_bulk(
 
         return {"status": "success", "count": len(db_telemetry_list)}
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         logger.exception(f"Error bulk creating telemetry: {e}")
@@ -725,21 +807,29 @@ def get_telemetry_for_run(
     run_id: UUID,
     start_time: Optional[datetime] = None,
     end_time: Optional[datetime] = None,
-    skip: int = 0,
-    limit: int = 10000,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10000, ge=1, le=10000),
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
     """Get telemetry data for a run"""
     try:
-        query = select(CVDTelemetry).where(CVDTelemetry.cvd_run_id == run_id)
+        query = (
+            select(CVDTelemetry)
+            .join(CVDRun, CVDRun.id == CVDTelemetry.cvd_run_id)
+            .where(
+                CVDTelemetry.cvd_run_id == run_id,
+                CVDTelemetry.org_id == current_user.organization_id,
+                CVDRun.org_id == current_user.organization_id,
+            )
+        )
 
         if start_time:
             query = query.where(CVDTelemetry.ts >= start_time)
         if end_time:
             query = query.where(CVDTelemetry.ts <= end_time)
 
-        query = query.order_by(CVDTelemetry.ts.asc()).offset(skip).limit(limit)
+        query = query.order_by(CVDTelemetry.ts.asc(), CVDTelemetry.id).offset(skip).limit(limit)
 
         result = db.execute(query)
         telemetry = result.scalars().all()
@@ -751,119 +841,14 @@ def get_telemetry_for_run(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-async def _authenticate_websocket(websocket: WebSocket, token: Optional[str]) -> Optional[dict]:
-    """Authenticate a WebSocket connection using a JWT passed as `?token=`.
-
-    Mirrors services/process_control/app/routers/websocket.py: the token is
-    validated BEFORE the connection is accepted, and the socket is closed
-    with 1008 (policy violation) when the token is missing or invalid.
-
-    Returns:
-        The decoded token payload on success, None on failure (the
-        connection has already been closed).
-    """
-    if not token:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return None
-
-    try:
-        from services.shared.auth.jwt import decode_token
-
-        return decode_token(token)
-    except Exception:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return None
-
-
-def _load_run_recipe(run_id: UUID) -> Optional["CVDRecipe"]:
-    """Look up a run's recipe for the telemetry websocket.
-
-    The stream isn't user-scoped, so the lookup runs in admin tenancy. Returns
-    None — and the caller falls back to the default sim recipe — on any error.
-    """
-    try:
-        from services.shared.tenancy import with_admin_tenancy
-
-        _db = next(get_db())
-        try:
-            with with_admin_tenancy(_db):
-                run_row = _db.query(CVDRun).filter(CVDRun.id == run_id).first()
-                if run_row is not None and run_row.cvd_recipe_id is not None:
-                    return (
-                        _db.query(CVDRecipe).filter(CVDRecipe.id == run_row.cvd_recipe_id).first()
-                    )
-        finally:
-            _db.close()
-    except Exception as e:  # pragma: no cover - defensive
-        logger.warning(f"Could not load recipe for run {run_id}, using sim defaults: {e}")
-    return None
-
-
 @router.websocket("/ws/telemetry/{run_id}")
 async def websocket_telemetry_stream(
     websocket: WebSocket,
     run_id: UUID,
     token: Optional[str] = Query(None),
 ):
-    """WebSocket endpoint for real-time telemetry streaming from HIL simulator.
-
-    Requires a valid JWT passed as a `token` query parameter; the
-    connection is closed with 1008 before being accepted otherwise.
-    """
-    if await _authenticate_websocket(websocket, token) is None:
-        return
-
-    await websocket.accept()
-
-    logger.info(f"WebSocket connection established for run {run_id}")
-
-    # Create simulator instance. (Fixed in Phase 1.1: this used to pass a
-    # nonexistent name= kwarg — HILCVDSimulator takes vendor/model — so every
-    # accepted telemetry connection crashed with a TypeError right after auth.)
-    simulator = HILCVDSimulator(tool_id="HIL-CVD-SIMULATOR-001", model="HIL CVD Simulator")
-
-    try:
-        # Start the simulator with the run's ACTUAL recipe (loaded from the
-        # DB), falling back to defaults if the run/recipe can't be found.
-        recipe_params = _recipe_params_for_simulator(_load_run_recipe(run_id))
-        await simulator.start_deposition(cvd_run_id=run_id, recipe_params=recipe_params)
-
-        logger.info(f"HIL simulator started for run {run_id}")
-
-        # Stream telemetry from simulator
-        async for telemetry in simulator.stream_telemetry(run_id, interval_sec=1.0):
-            # Convert telemetry object to JSON-serializable dict
-            data = {
-                "run_id": str(run_id),
-                "timestamp": (
-                    telemetry.timestamp.isoformat()
-                    if telemetry.timestamp
-                    else datetime.utcnow().isoformat()
-                ),
-                "temperatures": telemetry.temperatures or {},
-                "pressures": telemetry.pressures or {},
-                "gas_flows": telemetry.gas_flows or {},
-                "rf_power_w": telemetry.rf_power_w,
-                "deposition_rate_nm_min": getattr(telemetry, "deposition_rate_nm_min", None),
-                "thickness_nm": getattr(telemetry, "deposited_thickness_nm", None),
-            }
-
-            await websocket.send_json(data)
-
-    except WebSocketDisconnect:
-        logger.info(f"WebSocket disconnected for run {run_id}")
-        # Stop the simulator
-        try:
-            await simulator.stop_deposition()
-        except:
-            pass
-    except Exception as e:
-        logger.exception(f"WebSocket error: {e}")
-        try:
-            await simulator.stop_deposition()
-        except:
-            pass
-        await websocket.close()
+    """Read persisted telemetry for an authorized run. Never initiate a run."""
+    await stream_recorded(websocket, run_id, token)
 
 
 # ============================================================================
@@ -877,20 +862,66 @@ def create_result(
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create a CVD result (metrology data; requires engineer role or above)"""
+    """Record one submitted result for an existing run in the caller's organization."""
+    org_id = current_user.organization_id
     try:
-        db_result = CVDResult(**result.model_dump())
+        # Serialize edits to custom_metadata as well as the one-row result slot.
+        run = db.execute(
+            select(CVDRun)
+            .where(CVDRun.id == result.run_id, CVDRun.org_id == org_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if run is None:
+            raise HTTPException(status_code=404, detail="Run not found")
+        if run.status != RunStatusModel.SUCCEEDED:
+            raise HTTPException(409, "Results require a successfully completed run")
+        existing = db.execute(
+            select(CVDResult.id).where(CVDResult.cvd_run_id == run.id, CVDResult.org_id == org_id)
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(status_code=409, detail="This run already has a result")
+        recipe = None
+        if result.film_material is None:
+            recipe = db.execute(
+                select(CVDRecipe).where(
+                    CVDRecipe.id == run.cvd_recipe_id, CVDRecipe.org_id == org_id
+                )
+            ).scalar_one_or_none()
+        try:
+            columns, metadata = submitted_result(
+                result,
+                run,
+                result_id=uuid4(),
+                org_id=org_id,
+                user_id=current_user.id,
+                recipe=recipe,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        db_result = CVDResult(**columns)
+        run.custom_metadata = metadata
         db.add(db_result)
-        db.commit()
+        db.flush()
         db.refresh(db_result)
-
-        logger.info(f"Created result for run {result.run_id}, wafer {result.wafer_id}")
-        return db_result
-
-    except Exception as e:
+        response = CVDResultSchema.model_validate(result_view(db_result, run))
+        db.commit()
+        logger.info("Created CVD result %s for run %s", response.id, response.run_id)
+        return response
+    except HTTPException:
         db.rollback()
-        logger.exception(f"Error creating result: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise
+    except IntegrityError as exc:
+        # A background writer may have inserted a result after our read.
+        db.rollback()
+        if (getattr(exc.orig, "sqlstate", None) or getattr(exc.orig, "pgcode", None)) == "23505":
+            raise HTTPException(status_code=409, detail="This run already has a result") from exc
+        logger.exception("CVD result integrity error for run %s", result.run_id)
+        raise HTTPException(status_code=500, detail="Could not save the result") from exc
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Error creating CVD result for run %s", result.run_id)
+        raise HTTPException(status_code=500, detail="Could not save the result") from exc
 
 
 @router.get("/results/run/{run_id}", response_model=List[CVDResultSchema])
@@ -899,21 +930,50 @@ def get_results_for_run(
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Get all results for a run"""
+    """Return zero or one results in the existing list response."""
+    org_id = current_user.organization_id
     try:
-        query = (
-            select(CVDResult)
-            .where(CVDResult.cvd_run_id == run_id)
-            .options(joinedload(CVDResult.run))
+        # Read the result and its provenance in the same database snapshot.
+        pair = db.execute(
+            select(CVDRun, CVDResult)
+            .outerjoin(
+                CVDResult,
+                and_(CVDResult.cvd_run_id == CVDRun.id, CVDResult.org_id == org_id),
+            )
+            .where(CVDRun.id == run_id, CVDRun.org_id == org_id)
+        ).one_or_none()
+        if pair is None:
+            raise HTTPException(status_code=404, detail="Run not found")
+        run, row = pair
+        return [] if row is None else [result_view(row, run)]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Error reading CVD result for run %s", run_id)
+        raise HTTPException(status_code=500, detail="Could not read the result") from exc
+
+
+@router.get("/results/{result_id}", response_model=CVDResultSchema)
+def get_result(
+    result_id: UUID,
+    db: Session = Depends(get_tenant_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Read an individual result and its provenance in the caller's organization."""
+    org_id = current_user.organization_id
+    pair = db.execute(
+        select(CVDResult, CVDRun)
+        .join(CVDRun, CVDRun.id == CVDResult.cvd_run_id)
+        .where(
+            CVDResult.id == result_id,
+            CVDResult.org_id == org_id,
+            CVDRun.org_id == org_id,
         )
-        result = db.execute(query)
-        results = result.scalars().unique().all()
-
-        return results
-
-    except Exception as e:
-        logger.exception(f"Error getting results: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    ).one_or_none()
+    if pair is None:
+        raise HTTPException(status_code=404, detail="Result not found")
+    row, run = pair
+    return result_view(row, run)
 
 
 # ============================================================================
@@ -927,53 +987,49 @@ def create_spc_series(
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
-    """Create an SPC control chart series (requires engineer role or above)"""
-    try:
-        db_series = CVDSPCSeries(**series.model_dump())
-        db.add(db_series)
-        db.commit()
-        db.refresh(db_series)
+    """Create a series for individual observations in the current organization."""
+    from services.shared.db.models import Instrument
 
-        logger.info(f"Created SPC series: {db_series.id} - {db_series.metric_name}")
-        return db_series
-
-    except Exception as e:
-        db.rollback()
-        logger.exception(f"Error creating SPC series: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    org = current_user.organization_id
+    if series.process_mode_id and not db.scalar(
+        select(CVDProcessMode.id).where(
+            CVDProcessMode.id == series.process_mode_id, CVDProcessMode.org_id == org
+        )
+    ):
+        raise HTTPException(404, "Process mode not found")
+    if series.instrument_id and not db.scalar(
+        select(Instrument.id).where(
+            Instrument.id == series.instrument_id, Instrument.organization_id == org
+        )
+    ):
+        raise HTTPException(404, "Instrument not found")
+    row = CVDSPCSeries(**cvd_spc.series_values(series, org))
+    db.add(row)
+    db.flush()
+    db.refresh(row)
+    response = CVDSPCSeriesSchema.model_validate(cvd_spc.series_view(row))
+    db.commit()
+    return response
 
 
 @router.get("/spc/series", response_model=List[CVDSPCSeriesSchema])
 def list_spc_series(
     process_mode_id: Optional[UUID] = None,
     metric_name: Optional[str] = None,
+    cvd_recipe_id: Optional[UUID] = None,
+    recipe_id: Optional[UUID] = None,
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
-    """List SPC series (org-scoped from the caller's token — the former
-    client-supplied org_id/organization_id params returned every org's rows
-    when omitted)."""
-    try:
-        query = select(CVDSPCSeries)
-
-        # Org ALWAYS comes from the authenticated token, never the client.
-        filters = [CVDSPCSeries.org_id == current_user.organization_id]
-        if process_mode_id:
-            filters.append(CVDSPCSeries.process_mode_id == process_mode_id)
-        if metric_name:
-            filters.append(CVDSPCSeries.parameter == metric_name)
-
-        if filters:
-            query = query.where(and_(*filters))
-
-        result = db.execute(query)
-        series = result.scalars().all()
-
-        return series
-
-    except Exception as e:
-        logger.exception(f"Error listing SPC series: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    """Count only points linked to a matching run when a recipe is selected."""
+    recipe = cvd_spc.checked_recipe(cvd_recipe_id, recipe_id)
+    query = cvd_spc.matching_series(
+        current_user.organization_id, process_mode_id, metric_name, recipe
+    )
+    return [
+        cvd_spc.series_view(row, total, violations, filtered=recipe is not None)
+        for row, total, violations in db.execute(query)
+    ]
 
 
 @router.post("/spc/points", response_model=CVDSPCPointSchema, status_code=status.HTTP_201_CREATED)
@@ -982,45 +1038,49 @@ def create_spc_point(
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
-    """Add a point to an SPC series (requires engineer role or above)"""
-    try:
-        db_point = CVDSPCPoint(**point.model_dump())
-        db.add(db_point)
-        db.commit()
-        db.refresh(db_point)
-
-        return db_point
-
-    except Exception as e:
-        db.rollback()
-        logger.exception(f"Error creating SPC point: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    """Record a supplied reading and its original violation flags."""
+    org = current_user.organization_id
+    series = cvd_spc.require_series(db, org, point.series_id)
+    if point.run_id:
+        run = db.scalar(select(CVDRun).where(CVDRun.id == point.run_id, CVDRun.org_id == org))
+        if run is None:
+            raise HTTPException(404, "Run not found")
+        if not cvd_spc.matching_series_for_run(series, run):
+            raise HTTPException(422, "The run does not match the series instrument or mode")
+    if point.timestamp.tzinfo is None:
+        raise HTTPException(422, "Timestamp must include a time zone")
+    row = CVDSPCPoint(
+        series_id=series.id,
+        org_id=org,
+        cvd_run_id=point.run_id,
+        value=point.value,
+        ts=point.timestamp,
+        violation=point.out_of_control,
+        violation_rules=point.violation_rules,
+    )
+    db.add(row)
+    db.flush()
+    db.refresh(row)
+    response = CVDSPCPointSchema.model_validate(cvd_spc.point_view(row))
+    db.commit()
+    return response
 
 
 @router.get("/spc/points/{series_id}", response_model=List[CVDSPCPointSchema])
 def get_spc_points(
     series_id: UUID,
-    limit: int = 1000,
+    limit: int = Query(default=1000, ge=1, le=10000),
+    cvd_recipe_id: Optional[UUID] = None,
+    recipe_id: Optional[UUID] = None,
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Get points for an SPC series"""
-    try:
-        query = (
-            select(CVDSPCPoint)
-            .where(CVDSPCPoint.series_id == series_id)
-            .order_by(CVDSPCPoint.ts.desc())
-            .limit(limit)
-        )
-
-        result = db.execute(query)
-        points = result.scalars().all()
-
-        return points
-
-    except Exception as e:
-        logger.exception(f"Error getting SPC points: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    """Take the most recent observations and display them in chronological order."""
+    org = current_user.organization_id
+    cvd_spc.require_series(db, org, series_id)
+    recipe = cvd_spc.checked_recipe(cvd_recipe_id, recipe_id)
+    stmt = cvd_spc.matching_points(org, series_id, recipe, limit)
+    return [cvd_spc.point_view(row) for row in reversed(db.scalars(stmt).all())]
 
 
 # ============================================================================
@@ -1034,87 +1094,10 @@ def get_analytics(
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(require_engineer_or_above),
 ):
-    """Get analytics data for specified metric (requires engineer role or above)"""
-    try:
-        # Build query based on metric
-        if request.metric == "thickness":
-            base_query = select(
-                CVDResult.thickness_nm,
-                CVDResult.measurement_timestamp,
-                CVDRun.cvd_recipe_id,
-                CVDRun.instrument_id,
-            )
-            base_query = base_query.join(CVDRun, CVDResult.cvd_run_id == CVDRun.id)
+    """Summarize results by recording time in UTC, separating films and provenance."""
+    from .cvd_overview import analytics
 
-        else:
-            raise HTTPException(status_code=400, detail=f"Unsupported metric: {request.metric}")
-
-        # Apply filters
-        filters = [CVDRun.org_id == request.org_id]
-
-        if request.cvd_recipe_id:
-            filters.append(CVDRun.cvd_recipe_id == request.cvd_recipe_id)
-        if request.instrument_id:
-            filters.append(CVDRun.instrument_id == request.instrument_id)
-
-        filters.append(CVDResult.measurement_timestamp >= request.start_date)
-        filters.append(CVDResult.measurement_timestamp <= request.end_date)
-
-        base_query = base_query.where(and_(*filters))
-
-        # Execute query
-        result = db.execute(base_query)
-        rows = result.all()
-
-        # Process data
-        values = [row[0] for row in rows if row[0] is not None]
-
-        if not values:
-            return CVDAnalyticsResponse(
-                metric=request.metric,
-                aggregation=request.aggregation,
-                data=[],
-                summary={"total_count": 0},
-            )
-
-        # Calculate summary statistics
-        import numpy as np
-
-        summary = {
-            "total_count": len(values),
-            "mean": float(np.mean(values)),
-            "std": float(np.std(values)),
-            "min": float(np.min(values)),
-            "max": float(np.max(values)),
-        }
-
-        # Format data (simplified)
-        data = [
-            {
-                "timestamp": row[1].isoformat() if row[1] else None,
-                "value": float(row[0]) if row[0] else None,
-            }
-            for row in rows
-            if row[0] is not None
-        ]
-
-        return CVDAnalyticsResponse(
-            metric=request.metric,
-            aggregation=request.aggregation,
-            data=data[:1000],  # Limit response size
-            summary=summary,
-        )
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception(f"Error getting analytics: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-# ============================================================================
-# Health Check
-# ============================================================================
+    return analytics(request, db, current_user.organization_id)
 
 
 # ============================================================================
@@ -1184,7 +1167,16 @@ def list_instruments(
         .order_by(Instrument.name)
         .all()
     )
-    return [{"id": str(r.id), "name": r.name, "vendor": r.vendor, "model": r.model} for r in rows]
+    return [
+        {
+            "id": str(r.id),
+            "name": r.name,
+            "vendor": r.vendor,
+            "model": r.model,
+            "status": instrument_status(r.status),
+        }
+        for r in rows
+    ]
 
 
 @router.get("/health")
@@ -1202,7 +1194,6 @@ def health_check():
 # ============================================================================
 
 
-_ACTIVE_RUN_STATES = (RunStatusModel.RUNNING, RunStatusModel.QUEUED, RunStatusModel.PAUSED)
 _TOOL_STATE_FROM_RUN = {
     RunStatusModel.RUNNING: "PROCESSING",
     RunStatusModel.QUEUED: "QUEUED",
@@ -1216,13 +1207,22 @@ def get_tool_status(
     db: Session = Depends(get_tenant_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Current state of a CVD tool, derived from its runs in the DB.
+    """Registered status and run state for an instrument owned by this organization.
 
-    A tool is busy (PROCESSING / QUEUED / PAUSED) when it has a run in one
-    of those states; otherwise IDLE. `current_run_id` and progress come from
-    the active run; when idle we surface the most recent run for context.
-    Replaces the previous hardcoded `state: "IDLE"` placeholder.
+    Only an online instrument with no active run can appear idle.
     """
+    from services.shared.db.models import Instrument
+
+    tool = (
+        db.query(Instrument)
+        .filter(
+            Instrument.id == tool_id, Instrument.organization_id == current_user.organization_id
+        )
+        .first()
+    )
+    if tool is None:
+        raise HTTPException(status_code=404, detail="Instrument not found")
+    registered = instrument_status(tool.status)
     active = (
         db.query(CVDRun)
         .filter(
@@ -1236,6 +1236,7 @@ def get_tool_status(
     if active is not None:
         return {
             "tool_id": str(tool_id),
+            "instrument_status": registered,
             "state": _TOOL_STATE_FROM_RUN.get(active.status, "BUSY"),
             "current_run_id": str(active.id),
             "run_status": active.status.value,
@@ -1253,7 +1254,8 @@ def get_tool_status(
     )
     return {
         "tool_id": str(tool_id),
-        "state": "IDLE",
+        "instrument_status": registered,
+        "state": inactive_tool_state(registered),
         "current_run_id": None,
         "last_run_id": str(last.id) if last else None,
         "last_run_status": last.status.value if last else None,

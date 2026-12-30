@@ -1,28 +1,23 @@
 "use client";
 
-/**
- * CVD Runs List Page
- *
- * Features:
- * - List of all CVD runs with status
- * - Filter by status, recipe, tool, date range
- * - Real-time status updates
- * - Quick metrics preview
- */
-
-import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Fragment, useState } from "react";
+import Link from "next/link";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Search,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -31,280 +26,302 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AdhesionBadge } from "@/components/cvd/metrics/AdhesionChip";
+import { cvdApi } from "@/lib/api/cvd";
+import { RunDetailMeasurements } from "@/components/cvd/RunDetailMeasurements";
 import {
-  Play,
-  Pause,
-  CheckCircle,
-  XCircle,
-  Clock,
-  AlertCircle,
-  Search,
-  Filter,
-  TrendingUp,
-  TrendingDown,
-} from "lucide-react";
-import Link from "next/link";
-import { Progress } from "@/components/ui/progress";
+  RunAccess,
+  ReadFailure,
+  SaveRecord,
+  Status,
+  checkRun,
+  quantity,
+  runStates,
+  timeLabel,
+  useRegisteredTools,
+  type Scope,
+} from "@/components/cvd/RunDetailShared";
 
-interface Run {
-  id: string;
-  run_id: string;
-  recipe_name: string;
-  tool: string;
-  status: "running" | "completed" | "failed" | "pending" | "cancelled";
-  progress?: number;
-  started_at: string;
-  completed_at?: string;
-  current_thickness_nm?: number;
-  target_thickness_nm: number;
-  current_stress_mpa?: number;
-  adhesion_score?: number;
-  alerts_count?: number;
+const pageSize = 25;
+export default function CVDRunsPage() {
+  return <RunAccess>{(scope) => <History scope={scope} />}</RunAccess>;
 }
 
-export default function CVDRunsPage() {
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // Fetch runs list
-  const { data: runs, isLoading } = useQuery({
-    queryKey: ["cvd-runs", statusFilter],
+function History({ scope }: { scope: Scope }) {
+  const client = useQueryClient();
+  const [page, setPage] = useState(0);
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [expanded, expand] = useState("");
+  const tools = useRegisteredTools(scope);
+  const query = useQuery({
+    queryKey: [...scope.key, "runs", status, page],
     queryFn: async () => {
-      const params = new URLSearchParams();
-      if (statusFilter !== "all") params.set("status", statusFilter);
-
-      const response = await fetch(`/api/v1/cvd/runs?${params}`);
-      if (!response.ok) throw new Error("Failed to fetch runs");
-      return response.json();
+      const rows = await cvdApi.getRuns({
+        ...(status ? { status } : {}),
+        skip: page * pageSize,
+        limit: pageSize + 1,
+        sort_by: "created_at",
+        sort_desc: true,
+      });
+      if (!Array.isArray(rows)) throw Error("Invalid run list");
+      return rows.map((row) => checkRun(row, scope.org));
     },
-    refetchInterval: 5000, // Refresh every 5s for real-time updates
+    retry: false,
+    refetchInterval: (q) =>
+      page === 0 && q.state.status !== "error" ? 5000 : false,
   });
-
-  // `runs || [ …4 fabricated runs… ]` meant an empty or failed query
-  // rendered invented runs — with refetchInterval labelled "real-time"
-  // updates (audit 2026-09-15, finding H2). Undefined data is now an
-  // empty list, and the page shows its empty state.
-  const runList: Run[] = runs ?? [];
-
-  // Filter runs
-  const filteredRuns = runList.filter(run => {
-    const matchesStatus = statusFilter === "all" || run.status === statusFilter;
-    const matchesSearch = searchQuery === "" ||
-      run.run_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      run.recipe_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      run.tool.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
-
-  // Status badge configuration
-  const getStatusBadge = (status: Run["status"]) => {
-    const configs = {
-      running: { variant: "default" as const, icon: Play, className: "bg-blue-100 text-blue-800" },
-      completed: { variant: "default" as const, icon: CheckCircle, className: "bg-green-100 text-green-800" },
-      failed: { variant: "destructive" as const, icon: XCircle, className: "bg-red-100 text-red-800" },
-      pending: { variant: "secondary" as const, icon: Clock, className: "bg-gray-100 text-gray-800" },
-      cancelled: { variant: "secondary" as const, icon: Pause, className: "bg-gray-100 text-gray-800" },
-    };
-
-    const config = configs[status];
-    const Icon = config.icon;
-
-    return (
-      <Badge variant={config.variant} className={config.className}>
-        <Icon className="h-3 w-3 mr-1" />
-        {status.charAt(0).toUpperCase() + status.slice(1)}
-      </Badge>
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
-      </div>
-    );
+  const rows = query.isError ? [] : (query.data ?? []).slice(0, pageSize);
+  const instruments = tools.isError ? undefined : tools.data;
+  const text = search.trim().toLowerCase();
+  const filtered = rows.filter(
+    (r) =>
+      !text ||
+      [
+        r.id,
+        r.run_number,
+        r.lot_id,
+        r.recipe?.name,
+        r.cvd_recipe_id,
+        r.instrument_id,
+        instruments?.get(r.instrument_id),
+        r.process_mode?.name,
+        r.recipe?.film_target,
+        ...r.wafer_ids,
+      ].some((v) => v?.toLowerCase().includes(text)),
+  );
+  function navigate(p: number) {
+    expand("");
+    setPage(p);
+  }
+  function refresh() {
+    void query.refetch();
+    void tools.refetch();
+    if (expanded)
+      void client.invalidateQueries({
+        queryKey: [...scope.key, "run-results", expanded],
+      });
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <>
+      <Link
+        href="/cvd"
+        className="inline-flex items-center gap-2 text-sm text-blue-700 hover:underline"
+      >
+        <ArrowLeft size={15} />
+        CVD overview
+      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">CVD Runs</h1>
-          <p className="text-muted-foreground mt-1">
-            Monitor and review all deposition runs
+          <h1 className="text-3xl font-bold">CVD runs</h1>
+          <p className="mt-1 text-muted-foreground">
+            Review run status, recorded conditions and film measurements.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={refresh}
+            disabled={query.isFetching}
+          >
+            <RefreshCw size={15} className="mr-2" />
+            Refresh
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/cvd/workspace">Open workspace</Link>
+          </Button>
+        </div>
       </div>
-
-      {/* Filters */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search by run ID, recipe, or tool..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
+      <Card className="min-w-0">
+        <CardHeader>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]">
+            <label className="grid gap-2 text-sm font-medium">
+              Filter this page
+              <span className="relative">
+                <Search
+                  className="absolute left-3 top-3 h-4 w-4 text-gray-500"
+                  aria-hidden="true"
                 />
-              </div>
+                <input
+                  type="search"
+                  className="min-h-10 w-full rounded-md border bg-white py-2 pl-9 pr-2 font-normal"
+                  placeholder="Run, recipe, tool, lot or wafer"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    expand("");
+                  }}
+                />
+              </span>
+            </label>
+            <label className="grid gap-2 text-sm font-medium">
+              Run status
+              <select
+                className="min-h-10 rounded-md border bg-white px-3 font-normal"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  navigate(0);
+                }}
+              >
+                <option value="">All statuses</option>
+                {runStates.map((s) => (
+                  <option key={s} value={s}>
+                    {s[0].toUpperCase() + s.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle>
+                Page {page + 1}
+                {query.isSuccess
+                  ? " · " + filtered.length + " of " + rows.length + " shown"
+                  : ""}
+              </CardTitle>
+              <CardDescription>
+                Newest first.{" "}
+                {page === 0
+                  ? "This page refreshes every five seconds."
+                  : "Use Refresh to check for updates."}
+              </CardDescription>
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-48">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="running">Running</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="failed">Failed</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-              </SelectContent>
-            </Select>
+            {!!filtered.length && (
+              <SaveRecord name={"cvd-runs-page-" + (page + 1)} data={filtered}>
+                Export shown runs
+              </SaveRecord>
+            )}
+          </div>
+          {tools.isError && (
+            <p role="alert" className="text-sm text-amber-800">
+              Instrument names could not be loaded. Tool IDs remain available.
+            </p>
+          )}
+          {query.isPending ? (
+            <p role="status">Loading runs…</p>
+          ) : query.isError ? (
+            <ReadFailure title="Runs could not be loaded." retry={refresh} />
+          ) : !filtered.length ? (
+            <p
+              role="status"
+              className="rounded border p-6 text-center text-sm text-muted-foreground"
+            >
+              {rows.length
+                ? "No run on this page matches the search."
+                : page
+                  ? "No further runs on this page."
+                  : status
+                    ? "No runs with this status."
+                    : "No runs have been recorded."}
+            </p>
+          ) : (
+            <Table aria-label="CVD runs">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Run</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Results</TableHead>
+                  <TableHead>Recipe</TableHead>
+                  <TableHead>Tool</TableHead>
+                  <TableHead>Lot</TableHead>
+                  <TableHead>Wafers</TableHead>
+                  <TableHead>Started</TableHead>
+                  <TableHead>Duration</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((r) => {
+                  const selected = expanded === r.id;
+                  const label = r.run_number || r.id;
+                  return (
+                    <Fragment key={r.id}>
+                      <TableRow>
+                        <TableCell className="min-w-32">
+                          <Link
+                            href={"/cvd/runs/" + r.id}
+                            className="font-medium text-blue-700 underline [overflow-wrap:anywhere]"
+                          >
+                            {label}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <Status state={r.status} />
+                        </TableCell>
+                        <TableCell>
+                          <button
+                            type="button"
+                            aria-expanded={selected}
+                            aria-label={
+                              (selected ? "Hide" : "Show") +
+                              " measurements for " +
+                              label
+                            }
+                            onClick={() => expand(selected ? "" : r.id)}
+                            className="font-medium text-blue-700 underline"
+                          >
+                            {selected ? "Hide" : "Inspect"}
+                          </button>
+                        </TableCell>
+                        <TableCell className="min-w-32 [overflow-wrap:anywhere]">
+                          {r.recipe?.name || r.cvd_recipe_id}
+                        </TableCell>
+                        <TableCell className="min-w-32 [overflow-wrap:anywhere]">
+                          {instruments?.get(r.instrument_id) || r.instrument_id}
+                        </TableCell>
+                        <TableCell className="max-w-40 [overflow-wrap:anywhere]">
+                          {r.lot_id || "—"}
+                        </TableCell>
+                        <TableCell>{r.wafer_ids.length}</TableCell>
+                        <TableCell className="min-w-32">
+                          {timeLabel(r.start_time)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {quantity(r.duration_seconds, " s")}
+                        </TableCell>
+                      </TableRow>
+                      {selected && (
+                        <TableRow>
+                          <TableCell colSpan={9}>
+                            <RunDetailMeasurements run={r} scope={scope} />
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!page || query.isPending}
+              onClick={() => navigate(page - 1)}
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!query.isSuccess || query.data.length <= pageSize}
+              onClick={() => navigate(page + 1)}
+            >
+              Next
+              <ChevronRight size={16} />
+            </Button>
           </div>
         </CardContent>
       </Card>
-
-      {/* Runs Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Runs ({filteredRuns.length})</CardTitle>
-          <CardDescription>
-            Real-time status and metrics for all runs
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Run ID</TableHead>
-                <TableHead>Recipe</TableHead>
-                <TableHead>Tool</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Progress</TableHead>
-                <TableHead>Thickness</TableHead>
-                <TableHead>Stress</TableHead>
-                <TableHead>Adhesion</TableHead>
-                <TableHead>Started</TableHead>
-                <TableHead>Alerts</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredRuns.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
-                    No runs to show.
-                  </TableCell>
-                </TableRow>
-              )}
-              {filteredRuns.map((run) => {
-                const thicknessDeviation = run.current_thickness_nm
-                  ? ((run.current_thickness_nm - run.target_thickness_nm) / run.target_thickness_nm) * 100
-                  : 0;
-
-                const isThicknessOnTarget = Math.abs(thicknessDeviation) <= 5;
-
-                return (
-                  <TableRow key={run.id} className="cursor-pointer hover:bg-muted/50">
-                    <TableCell className="font-mono text-xs">
-                      <Link href={`/cvd/runs/${run.id}`} className="hover:underline">
-                        {run.run_id}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{run.recipe_name}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{run.tool}</Badge>
-                    </TableCell>
-                    <TableCell>{getStatusBadge(run.status)}</TableCell>
-                    <TableCell>
-                      {run.status === "running" ? (
-                        <div className="space-y-1">
-                          <Progress value={run.progress ?? 0} className="w-20" />
-                          <div className="text-xs text-muted-foreground">{run.progress}%</div>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          {run.progress === 100 ? "Complete" : `${run.progress}%`}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {run.current_thickness_nm !== undefined ? (
-                        <div className="text-sm">
-                          <div className="flex items-center gap-1">
-                            <span className="font-medium">{run.current_thickness_nm.toFixed(1)} nm</span>
-                            {isThicknessOnTarget ? (
-                              <TrendingUp className="h-3 w-3 text-green-600" />
-                            ) : (
-                              <TrendingDown className="h-3 w-3 text-orange-600" />
-                            )}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            Target: {run.target_thickness_nm} nm
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {run.current_stress_mpa !== undefined ? (
-                        <div className="text-sm">
-                          <span className={
-                            Math.abs(run.current_stress_mpa) > 400
-                              ? "text-red-600 font-medium"
-                              : "font-medium"
-                          }>
-                            {run.current_stress_mpa.toFixed(0)} MPa
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {run.adhesion_score !== undefined ? (
-                        <AdhesionBadge score={run.adhesion_score} />
-                      ) : (
-                        <span className="text-sm text-muted-foreground">Pending</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {new Date(run.started_at).toLocaleString()}
-                      {run.completed_at && (
-                        <div className="text-[10px]">
-                          Duration: {Math.round((new Date(run.completed_at).getTime() - new Date(run.started_at).getTime()) / 60000)} min
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {run.alerts_count && run.alerts_count > 0 ? (
-                        <Badge variant="destructive" className="text-xs">
-                          <AlertCircle className="h-3 w-3 mr-1" />
-                          {run.alerts_count}
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/cvd/runs/${run.id}`}>View Details</Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
+    </>
   );
 }

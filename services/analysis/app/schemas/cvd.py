@@ -4,10 +4,10 @@ Comprehensive API validation schemas for all CVD variants
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 from enum import Enum
 
 # ============================================================================
@@ -135,6 +135,12 @@ class CVDProcessModeSchema(CVDProcessModeBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
 
+    @field_validator("capabilities", mode="before")
+    @classmethod
+    def empty_capabilities(cls, value):
+        # The registry permits NULL for modes without a capability description.
+        return {} if value is None else value
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -231,25 +237,28 @@ class CVDRecipeBase(BaseModel):
     tags: List[str] = Field(default_factory=list, description="Recipe tags for searching")
     version: int = Field(default=1, description="Recipe version number")
 
-    @field_validator("recipe_steps")
-    @classmethod
-    def validate_steps(cls, v: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Validate recipe steps are sequential"""
-        if not v:
-            raise ValueError("Recipe must have at least one step")
-
-        step_numbers = [step.get("step", 0) for step in v]
-        if step_numbers != sorted(step_numbers):
-            raise ValueError("Recipe steps must be in sequential order")
-
-        return v
-
 
 class CVDRecipeCreate(CVDRecipeBase):
     """Schema for creating a CVD Recipe"""
 
     process_mode_id: UUID
-    org_id: UUID
+    # Both targets are non-null in storage. Never infer a process target.
+    uniformity_target_pct: float = Field(..., gt=0, le=100)
+    # Accepted from legacy clients. The authenticated organization takes precedence.
+    org_id: Optional[UUID] = None
+
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    @field_validator("recipe_steps")
+    @classmethod
+    def validate_steps(cls, value: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        if not value:
+            raise ValueError("Recipe must have at least one step")
+        for i, step in enumerate(value, start=1):
+            order = step.get("step")
+            if type(order) is not int or order != i:
+                raise ValueError("Number the steps consecutively from 1")
+        return value
 
 
 class CVDRecipeUpdate(BaseModel):
@@ -273,16 +282,54 @@ class CVDRecipeSchema(CVDRecipeBase):
     """Schema for CVD Recipe response"""
 
     id: UUID
+    status: Optional[str] = None
+    is_active: bool = False
+    process_mode_name: Optional[str] = None
     process_mode_id: UUID
     org_id: UUID
     created_at: datetime
     updated_at: Optional[datetime] = None
     created_by_id: UUID
+    approved_by_id: Optional[UUID] = None
+    approval_date: Optional[datetime] = None
+    approval_rationale: Optional[str] = None
+    approved_revision: Optional[str] = None
 
     # Optional nested process mode
     process_mode: Optional[CVDProcessModeSchema] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CVDRecipeReview(BaseModel):
+    """Exact server snapshot shown to an independent simulation reviewer."""
+
+    recipe: CVDRecipeSchema
+    review_revision: str
+
+
+class CVDRecipeApproval(BaseModel):
+    """The authenticated reviewer can confirm only the specific draft they viewed."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    review_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    rationale: str = Field(min_length=1, max_length=2000)
+    confirm_simulation_only: StrictBool
+
+    @field_validator("confirm_simulation_only")
+    @classmethod
+    def confirmed(cls, value):
+        if value is not True:
+            raise ValueError("Confirm that approval is for simulation only")
+        return value
+
+    @field_validator("rationale")
+    @classmethod
+    def readable_rationale(cls, value):
+        if "\x00" in value or not any(c.isprintable() and not c.isspace() for c in value):
+            raise ValueError("Provide a review rationale")
+        return value
 
 
 # ============================================================================
@@ -319,15 +366,13 @@ class CVDRunCreate(CVDRunBase):
 
 
 class CVDRunUpdate(BaseModel):
-    """Schema for updating a CVD Run"""
+    """Editable observations only. The worker owns state and lifecycle timestamps."""
 
-    status: Optional[RunStatus] = None
     actual_temperature_c: Optional[float] = None
-    actual_pressure_pa: Optional[float] = None
-    actual_time_s: Optional[float] = None
-    start_time: Optional[datetime] = None
-    end_time: Optional[datetime] = None
+    actual_pressure_pa: Optional[float] = Field(None, ge=0)
+    actual_time_s: Optional[float] = Field(None, ge=0)
     notes: Optional[str] = None
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class CVDRunSchema(CVDRunBase):
@@ -339,6 +384,10 @@ class CVDRunSchema(CVDRunBase):
     instrument_id: UUID
     org_id: UUID
     status: RunStatus
+    run_number: Optional[str] = Field(None, max_length=100)
+    job_progress: Optional[float] = None
+    error_code: Optional[str] = None
+    error_message: Optional[str] = None
     start_time: Optional[datetime]
     end_time: Optional[datetime]
     duration_seconds: Optional[float]
@@ -366,6 +415,7 @@ class CVDTelemetryCreate(BaseModel):
     used the real columns — only these HTTP surfaces drifted.
     """
 
+    model_config = ConfigDict(allow_inf_nan=False)
     cvd_run_id: UUID
     ts: datetime
 
@@ -406,7 +456,7 @@ class CVDTelemetryBulkCreate(BaseModel):
     """Schema for bulk telemetry insert"""
 
     run_id: UUID
-    data_points: List[CVDTelemetryCreate] = Field(..., min_length=1)
+    data_points: List[CVDTelemetryCreate] = Field(..., min_length=1, max_length=10000)
 
     @field_validator("data_points")
     @classmethod
@@ -427,7 +477,9 @@ class CVDTelemetryBulkCreate(BaseModel):
 class CVDResultBase(BaseModel):
     """Base schema for CVD Result"""
 
-    wafer_id: str = Field(..., max_length=100)
+    film_material: Optional[str] = Field(None, min_length=1, max_length=100, pattern=r"\S")
+    wafer_id: Optional[str] = Field(None, max_length=100)
+    measurement_timestamp: Optional[datetime] = None
 
     # Metrology results
     thickness_nm: Optional[float] = Field(None, gt=0)
@@ -452,6 +504,8 @@ class CVDResultBase(BaseModel):
     # Additional metrology
     refractive_index: Optional[float] = None
     stress_mpa: Optional[float] = None
+    adhesion_score: Optional[float] = Field(None, ge=0, le=100)
+    adhesion_test_method: Optional[str] = Field(None, max_length=100)
     composition: Optional[Dict[str, float]] = Field(
         None, description="Film composition (e.g., {'Si': 0.57, 'N': 0.43})"
     )
@@ -469,7 +523,29 @@ class CVDResultCreate(CVDResultBase):
     """Schema for creating a CVD Result"""
 
     run_id: UUID
-    measurement_timestamp: datetime
+    source: Literal["submitted"] = "submitted"
+
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def require_observation(self):
+        measured = (
+            self.thickness_nm,
+            self.thickness_std_nm,
+            self.uniformity_pct,
+            self.stress_mpa,
+            self.refractive_index,
+            self.adhesion_score,
+            self.pass_fail,
+            self.defect_count,
+        )
+        if (
+            all(value is None for value in measured)
+            and not self.composition
+            and not self.thickness_map
+        ):
+            raise ValueError("A submitted result needs at least one observation")
+        return self
 
 
 class CVDResultUpdate(BaseModel):
@@ -491,9 +567,14 @@ class CVDResultSchema(CVDResultBase):
 
     id: UUID
     run_id: UUID
-    measurement_timestamp: datetime
+    film_material: str
+    source: Literal["submitted", "simulated", "unspecified"]
+    # Stored results include zero thickness and observations outside the
+    # submission limits. Return those values without clamping or discarding them.
+    thickness_nm: Optional[float] = None
+    uniformity_pct: Optional[float] = None
     created_at: datetime
-    updated_at: datetime
+    updated_at: Optional[datetime] = None
 
     # Optional nested run
     run: Optional[CVDRunSchema] = None
@@ -507,38 +588,27 @@ class CVDResultSchema(CVDResultBase):
 
 
 class CVDSPCSeriesBase(BaseModel):
-    """Base schema for SPC Series"""
+    """Individual observations. This schema has no stored subgroup/chart configuration."""
 
-    metric_name: str = Field(
-        ..., max_length=100, description="Metric being tracked (e.g., 'thickness', 'uniformity')"
-    )
-    chart_type: str = Field(
-        ..., max_length=50, description="Control chart type (e.g., 'xbar', 'ewma', 'cusum')"
-    )
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    metric_name: str = Field(..., min_length=1, max_length=100)
+    chart_type: Literal["individual"] = "individual"
+    ucl: Optional[float] = None
+    lcl: Optional[float] = None
+    center_line: Optional[float] = None
+    usl: Optional[float] = None
+    lsl: Optional[float] = None
+    process_mode_id: Optional[UUID] = None
+    instrument_id: Optional[UUID] = None
 
-    # Control limits
-    ucl: float = Field(..., description="Upper Control Limit")
-    lcl: float = Field(..., description="Lower Control Limit")
-    center_line: float = Field(..., description="Center line (target or mean)")
-
-    usl: Optional[float] = Field(None, description="Upper Specification Limit")
-    lsl: Optional[float] = Field(None, description="Lower Specification Limit")
-
-    # Chart parameters
-    subgroup_size: int = Field(default=1, ge=1)
-    lambda_ewma: Optional[float] = Field(None, ge=0, le=1, description="EWMA smoothing parameter")
-    k_cusum: Optional[float] = Field(None, gt=0, description="CUSUM reference value")
-
-    # Status
-    is_active: bool = True
+    model_config = ConfigDict(allow_inf_nan=False)
 
 
 class CVDSPCSeriesCreate(CVDSPCSeriesBase):
-    """Schema for creating an SPC Series"""
+    """Unsupported options fail validation instead of being silently discarded."""
 
-    cvd_recipe_id: Optional[UUID] = None
-    process_mode_id: Optional[UUID] = None
-    org_id: UUID
+    org_id: Optional[UUID] = None
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class CVDSPCSeriesUpdate(BaseModel):
@@ -556,20 +626,20 @@ class CVDSPCSeriesSchema(CVDSPCSeriesBase):
     """Schema for SPC Series response"""
 
     id: UUID
-    cvd_recipe_id: Optional[UUID]
-    process_mode_id: Optional[UUID]
     org_id: UUID
+    point_count: int
+    violation_count: int
+    cp: Optional[float] = None
+    cpk: Optional[float] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
-
-    model_config = ConfigDict(from_attributes=True)
 
 
 class CVDSPCPointBase(BaseModel):
     """Base schema for SPC Point"""
 
     value: float
-    subgroup_id: Optional[str] = Field(None, max_length=100)
+    subgroup_id: None = None
 
     # Violations
     out_of_control: bool = False
@@ -584,6 +654,15 @@ class CVDSPCPointCreate(CVDSPCPointBase):
     series_id: UUID
     run_id: Optional[UUID] = None
     timestamp: datetime
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def check_rule_flags(self):
+        if any(not rule.strip() for rule in self.violation_rules):
+            raise ValueError("Violation names cannot be blank")
+        if self.violation_rules and not self.out_of_control:
+            raise ValueError("A rule violation requires an out-of-control flag")
+        return self
 
 
 class CVDSPCPointSchema(CVDSPCPointBase):
@@ -593,7 +672,7 @@ class CVDSPCPointSchema(CVDSPCPointBase):
     series_id: UUID
     run_id: Optional[UUID]
     timestamp: datetime
-    created_at: datetime
+    created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -621,7 +700,9 @@ class CVDRunQuery(BaseModel):
     limit: int = Field(default=100, ge=1, le=1000)
 
     # Sorting
-    sort_by: str = Field(default="created_at", description="Field to sort by")
+    sort_by: Literal[
+        "created_at", "id", "status", "start_time", "end_time", "duration_seconds", "run_number"
+    ] = "created_at"
     sort_desc: bool = Field(default=True, description="Sort descending")
 
 
@@ -633,8 +714,8 @@ class CVDAnalyticsRequest(BaseModel):
         default="mean", description="Aggregation function (mean, median, std, min, max)"
     )
 
-    # Filters
-    org_id: UUID
+    # Organization always comes from the authenticated user.
+    org_id: Optional[UUID] = None
     process_mode_id: Optional[UUID] = None
     cvd_recipe_id: Optional[UUID] = None
     instrument_id: Optional[UUID] = None
@@ -789,16 +870,26 @@ class CVDBatchRunCreate(BaseModel):
     instrument_id: UUID
     # Ignored server-side — org comes from the token (backward-compat field).
     org_id: Optional[UUID] = None
-    lot_id: str
+    lot_id: str = Field(..., min_length=1, max_length=100)
     wafer_ids: List[str] = Field(
         ..., min_length=1, max_length=25, description="List of wafer IDs (max 25)"
     )
     operator_id: Optional[UUID] = None
 
+    @field_validator("lot_id")
+    @classmethod
+    def require_lot(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Enter a lot ID")
+        return v.strip()
+
     @field_validator("wafer_ids")
     @classmethod
     def validate_unique_wafers(cls, v: List[str]) -> List[str]:
         """Ensure wafer IDs are unique"""
+        v = [x.strip() for x in v]
+        if any(not x or len(x) > 100 for x in v):
+            raise ValueError("Wafer IDs must have 1 to 100 characters")
         if len(v) != len(set(v)):
             raise ValueError("Wafer IDs must be unique")
         return v
@@ -826,8 +917,8 @@ class CVDExportRequest(BaseModel):
     )
     format: str = Field(default="csv", description="Export format (csv, json, parquet)")
 
-    # Filters
-    org_id: UUID
+    # Organization always comes from the authenticated user.
+    org_id: Optional[UUID] = None
     start_date: datetime
     end_date: datetime
 

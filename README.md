@@ -11,6 +11,8 @@ not contain this branch. For the current research findings, use the
 [December review](docs/SPECTRA-Research-Report.md) and the
 [walkthrough](research/README.md#materials-research). The [optional Kubernetes
 monitoring overlays](k8s/monitoring/README.md) require separate operator setup.
+The [CVD and SPC guide](docs/CVD-Data-Review.md) describes simulation review,
+record provenance, alert interpretation and the isolated integration tests.
 
 ## Semiconductor research studio
 

@@ -25,14 +25,12 @@ import {
   Plus,
   Trash2,
   Save,
-  Copy,
   AlertCircle,
   Thermometer,
   Gauge,
   Wind,
   Zap,
   Clock,
-  Target,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,7 +62,8 @@ interface PlasmaSettings {
   matching_mode?: string;
 }
 
-interface RecipeData {
+export interface RecipeData {
+  film_target: string;
   name: string;
   description: string;
   process_mode_id: string;
@@ -93,21 +92,31 @@ interface RecipeData {
 
 interface RecipeEditorProps {
   initialRecipe?: Partial<RecipeData>;
+  copy?: boolean;
   processModeId: string;
   hasPlasma: boolean;
-  onSave: (recipe: RecipeData) => void;
+  onSave: (recipe: RecipeData) => Promise<void>;
   onCancel: () => void;
+}
+
+function numericInput(value?: number) {
+  return Number.isFinite(value) ? value : "";
+}
+function optionalNumber(input: HTMLInputElement) {
+  return input.value === "" ? undefined : input.valueAsNumber;
 }
 
 export default function RecipeEditor({
   initialRecipe,
+  copy,
   processModeId,
   hasPlasma,
   onSave,
   onCancel,
 }: RecipeEditorProps) {
-  const [recipe, setRecipe] = useState<RecipeData>({
+  const [recipe, setRecipe] = useState<Omit<RecipeData, "process_time_s">>({
     name: initialRecipe?.name || "",
+    film_target: initialRecipe?.film_target || "",
     description: initialRecipe?.description || "",
     process_mode_id: processModeId,
     temperature_profile: initialRecipe?.temperature_profile || {
@@ -132,13 +141,17 @@ export default function RecipeEditor({
       { step: 4, name: "Deposition", duration_s: 600, action: "deposit" },
       { step: 5, name: "Cooldown", duration_s: 300, action: "cool" },
     ],
-    process_time_s: initialRecipe?.process_time_s || 1380,
     target_thickness_nm: initialRecipe?.target_thickness_nm,
     target_uniformity_pct: initialRecipe?.target_uniformity_pct,
     tags: initialRecipe?.tags || [],
-    version: initialRecipe?.version || "1.0",
+    version: initialRecipe?.version || "1",
   });
 
+  const totalTime = recipe.recipe_steps.reduce(
+    (sum, step) => sum + step.duration_s,
+    0,
+  );
+  const [saving, setSaving] = useState(false);
   const [newTag, setNewTag] = useState("");
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
@@ -158,7 +171,11 @@ export default function RecipeEditor({
   };
 
   // Update temperature zone
-  const updateTemperatureZone = (index: number, field: string, value: number) => {
+  const updateTemperatureZone = (
+    index: number,
+    field: string,
+    value: number,
+  ) => {
     const zones = [...recipe.temperature_profile.zones];
     zones[index] = { ...zones[index], [field]: value };
 
@@ -170,7 +187,9 @@ export default function RecipeEditor({
 
   // Remove temperature zone
   const removeTemperatureZone = (index: number) => {
-    const zones = recipe.temperature_profile.zones.filter((_, i) => i !== index);
+    const zones = recipe.temperature_profile.zones.filter(
+      (_, i) => i !== index,
+    );
     zones.forEach((zone, i) => {
       zone.zone = i + 1;
     });
@@ -197,7 +216,11 @@ export default function RecipeEditor({
   };
 
   // Update gas flow
-  const updateGasFlow = (index: number, field: string, value: string | number) => {
+  const updateGasFlow = (
+    index: number,
+    field: string,
+    value: string | number,
+  ) => {
     const gases = [...recipe.gas_flows.gases];
     gases[index] = { ...gases[index], [field]: value };
 
@@ -228,19 +251,18 @@ export default function RecipeEditor({
     });
 
     setRecipe({ ...recipe, recipe_steps: steps });
-    updateTotalTime(steps);
   };
 
   // Update recipe step
-  const updateRecipeStep = (index: number, field: string, value: string | number) => {
+  const updateRecipeStep = (
+    index: number,
+    field: string,
+    value: string | number,
+  ) => {
     const steps = [...recipe.recipe_steps];
     steps[index] = { ...steps[index], [field]: value };
 
     setRecipe({ ...recipe, recipe_steps: steps });
-
-    if (field === "duration_s") {
-      updateTotalTime(steps);
-    }
   };
 
   // Remove recipe step
@@ -251,13 +273,6 @@ export default function RecipeEditor({
     });
 
     setRecipe({ ...recipe, recipe_steps: steps });
-    updateTotalTime(steps);
-  };
-
-  // Update total process time
-  const updateTotalTime = (steps: RecipeStep[]) => {
-    const total = steps.reduce((sum, step) => sum + step.duration_s, 0);
-    setRecipe((prev) => ({ ...prev, process_time_s: total }));
   };
 
   // Add tag
@@ -277,10 +292,35 @@ export default function RecipeEditor({
   const validateRecipe = (): boolean => {
     const errors: string[] = [];
 
-    if (!recipe.name.trim()) {
-      errors.push("Recipe name is required");
+    if (!recipe.name.trim() || recipe.name.trim().length > 200) {
+      errors.push("Enter a recipe name of up to 200 characters");
     }
 
+    if (!recipe.film_target.trim() || recipe.film_target.trim().length > 100) {
+      errors.push("Enter a film target of up to 100 characters");
+    }
+    if (
+      !Number.isSafeInteger(Number(recipe.version)) ||
+      Number(recipe.version) < 1
+    ) {
+      errors.push("Use a positive whole version number");
+    }
+    if (!(
+      recipe.target_thickness_nm &&
+      recipe.target_thickness_nm > 0 &&
+      Number.isFinite(recipe.target_thickness_nm)
+    )) {
+      errors.push("Enter a positive target thickness");
+    }
+    if (!(
+      recipe.target_uniformity_pct &&
+      recipe.target_uniformity_pct > 0 &&
+      recipe.target_uniformity_pct <= 100
+    )) {
+      errors.push(
+        "Enter a uniformity target above zero and at most 100 percent",
+      );
+    }
     if (recipe.temperature_profile.zones.length === 0) {
       errors.push("At least one temperature zone is required");
     }
@@ -293,8 +333,55 @@ export default function RecipeEditor({
       errors.push("At least one recipe step is required");
     }
 
-    if (recipe.process_time_s <= 0) {
-      errors.push("Process time must be greater than zero");
+    // JSON.stringify would silently turn NaN from an empty number field
+    // into null. These nested profile objects are opaque JSON in storage.
+    if (
+      !Number.isFinite(totalTime) ||
+      totalTime <= 0 ||
+      recipe.recipe_steps.some(
+        (step) => !Number.isFinite(step.duration_s) || step.duration_s < 0,
+      )
+    ) {
+      errors.push(
+        "Enter a nonnegative duration for every step and a positive total process time.",
+      );
+    }
+    if (
+      !Number.isFinite(recipe.temperature_profile.soak_time_s) ||
+      recipe.temperature_profile.zones.some(
+        (z) =>
+          !Number.isFinite(z.setpoint_c) ||
+          !Number.isFinite(z.ramp_rate_c_per_min),
+      )
+    ) {
+      errors.push("Enter numeric setpoints, ramp rates and soak time.");
+    }
+    const pressure = recipe.pressure_profile;
+    if (
+      ![
+        pressure.base_pressure_pa,
+        pressure.process_pressure_pa,
+        pressure.throttle_valve_position_pct,
+      ].every(Number.isFinite)
+    ) {
+      errors.push(
+        "Enter numeric base pressure, process pressure and throttle valve position.",
+      );
+    }
+    if (
+      !Number.isFinite(recipe.gas_flows.carrier_flow_sccm) ||
+      recipe.gas_flows.gases.some((g) => !Number.isFinite(g.flow_sccm))
+    ) {
+      errors.push("Enter numeric flow rates for each gas and the carrier.");
+    }
+    const plasma = recipe.plasma_settings;
+    if (
+      plasma &&
+      [plasma.bias_voltage_v, plasma.rf_power_w, plasma.frequency_mhz].some(
+        (n) => n != null && !Number.isFinite(n),
+      )
+    ) {
+      errors.push("Enter numeric plasma settings or leave those fields blank.");
     }
 
     setValidationErrors(errors);
@@ -302,32 +389,42 @@ export default function RecipeEditor({
   };
 
   // Handle save
-  const handleSave = () => {
-    if (validateRecipe()) {
-      onSave(recipe);
-      toast.success("Recipe saved successfully");
-    } else {
-      toast.error("Please fix validation errors");
+  const handleSave = async () => {
+    if (saving || !validateRecipe()) return;
+    setSaving(true);
+    try {
+      await onSave({ ...recipe, process_time_s: totalTime });
+      toast.success("Draft saved");
+    } catch {
+      setValidationErrors([
+        "Could not save this draft. Check field values and your access, then retry.",
+      ]);
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-slate-900 [--muted-foreground:71,85,105]">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">
-            {initialRecipe ? "Edit Recipe" : "Create New Recipe"}
+            {copy
+              ? "Copy as Draft"
+              : initialRecipe
+                ? "Edit Draft"
+                : "Create New Draft"}
           </h2>
           <p className="text-sm text-muted-foreground">
             Configure CVD process parameters and steps
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleSave}>
+          <Button onClick={handleSave} disabled={saving}>
             <Save className="mr-2 h-4 w-4" />
             Save Recipe
           </Button>
@@ -336,7 +433,7 @@ export default function RecipeEditor({
 
       {/* Validation Errors */}
       {validationErrors.length > 0 && (
-        <Card className="border-red-500">
+        <Card role="alert" className="border-red-500">
           <CardHeader>
             <CardTitle className="flex items-center text-red-600">
               <AlertCircle className="mr-2 h-4 w-4" />
@@ -366,6 +463,7 @@ export default function RecipeEditor({
               <Label htmlFor="name">Recipe Name *</Label>
               <Input
                 id="name"
+                maxLength={200}
                 value={recipe.name}
                 onChange={(e) => setRecipe({ ...recipe, name: e.target.value })}
                 placeholder="e.g., LPCVD Si Baseline"
@@ -376,18 +474,35 @@ export default function RecipeEditor({
               <Input
                 id="version"
                 value={recipe.version}
-                onChange={(e) => setRecipe({ ...recipe, version: e.target.value })}
-                placeholder="1.0"
+                onChange={(e) =>
+                  setRecipe({ ...recipe, version: e.target.value })
+                }
+                type="number"
+                min={1}
+                step={1}
               />
             </div>
           </div>
 
           <div className="space-y-2">
+            <Label htmlFor="film-target">Film target *</Label>
+            <Input
+              id="film-target"
+              maxLength={100}
+              value={recipe.film_target}
+              onChange={(e) =>
+                setRecipe({ ...recipe, film_target: e.target.value })
+              }
+            />
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="description">Description</Label>
             <Textarea
               id="description"
               value={recipe.description}
-              onChange={(e) => setRecipe({ ...recipe, description: e.target.value })}
+              onChange={(e) =>
+                setRecipe({ ...recipe, description: e.target.value })
+              }
               placeholder="Describe the recipe purpose and key parameters..."
               rows={3}
             />
@@ -395,30 +510,30 @@ export default function RecipeEditor({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="target-thickness">Target Thickness (nm)</Label>
+              <Label htmlFor="target-thickness">Target Thickness (nm) *</Label>
               <Input
                 id="target-thickness"
                 type="number"
-                value={recipe.target_thickness_nm || ""}
+                value={numericInput(recipe.target_thickness_nm)}
                 onChange={(e) =>
                   setRecipe({
                     ...recipe,
-                    target_thickness_nm: parseFloat(e.target.value) || undefined,
+                    target_thickness_nm: optionalNumber(e.currentTarget),
                   })
                 }
                 placeholder="100"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="target-uniformity">Target Uniformity (%)</Label>
+              <Label htmlFor="target-uniformity">Target Uniformity (%) *</Label>
               <Input
                 id="target-uniformity"
                 type="number"
-                value={recipe.target_uniformity_pct || ""}
+                value={numericInput(recipe.target_uniformity_pct)}
                 onChange={(e) =>
                   setRecipe({
                     ...recipe,
-                    target_uniformity_pct: parseFloat(e.target.value) || undefined,
+                    target_uniformity_pct: optionalNumber(e.currentTarget),
                   })
                 }
                 placeholder="5"
@@ -427,15 +542,16 @@ export default function RecipeEditor({
           </div>
 
           <div className="space-y-2">
-            <Label>Tags</Label>
+            <Label htmlFor="recipe-tag">Tags</Label>
             <div className="flex gap-2">
               <Input
+                id="recipe-tag"
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
                 onKeyPress={(e) => e.key === "Enter" && addTag()}
                 placeholder="Add tag..."
               />
-              <Button onClick={addTag} size="sm">
+              <Button onClick={addTag} aria-label="Add tag" size="sm">
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
@@ -444,6 +560,7 @@ export default function RecipeEditor({
                 <Badge key={tag} variant="secondary">
                   {tag}
                   <button
+                    aria-label={"Remove tag " + tag}
                     onClick={() => removeTag(tag)}
                     className="ml-2 hover:text-destructive"
                   >
@@ -458,7 +575,7 @@ export default function RecipeEditor({
 
       {/* Process Parameters */}
       <Tabs defaultValue="temperature" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
           <TabsTrigger value="temperature">
             <Thermometer className="mr-2 h-4 w-4" />
             Temperature
@@ -487,7 +604,7 @@ export default function RecipeEditor({
         <TabsContent value="temperature">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap gap-3 items-center justify-between">
                 <CardTitle>Temperature Profile</CardTitle>
                 <Button onClick={addTemperatureZone} size="sm">
                   <Plus className="mr-2 h-4 w-4" />
@@ -499,37 +616,49 @@ export default function RecipeEditor({
               {recipe.temperature_profile.zones.map((zone, index) => (
                 <div
                   key={index}
-                  className="flex items-center gap-4 p-4 border rounded-lg"
+                  className="flex flex-wrap items-center gap-2 sm:gap-4 p-3 sm:p-4 border rounded-lg"
                 >
-                  <div className="flex-1 grid grid-cols-3 gap-4">
+                  <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <Label>Zone {zone.zone}</Label>
-                      <Input value={`Zone ${zone.zone}`} disabled />
+                      <Label htmlFor={"recipe-zone-" + index}>
+                        Zone {zone.zone}
+                      </Label>
+                      <Input
+                        id={"recipe-zone-" + index}
+                        value={`Zone ${zone.zone}`}
+                        disabled
+                      />
                     </div>
                     <div className="space-y-2">
-                      <Label>Setpoint (°C)</Label>
+                      <Label htmlFor={"recipe-setpoint-c-" + index}>
+                        Setpoint (°C)
+                      </Label>
                       <Input
+                        id={"recipe-setpoint-c-" + index}
                         type="number"
-                        value={zone.setpoint_c}
+                        value={numericInput(zone.setpoint_c)}
                         onChange={(e) =>
                           updateTemperatureZone(
                             index,
                             "setpoint_c",
-                            parseFloat(e.target.value)
+                            e.currentTarget.valueAsNumber,
                           )
                         }
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Ramp Rate (°C/min)</Label>
+                      <Label htmlFor={"recipe-ramp-rate-c-min-" + index}>
+                        Ramp Rate (°C/min)
+                      </Label>
                       <Input
+                        id={"recipe-ramp-rate-c-min-" + index}
                         type="number"
-                        value={zone.ramp_rate_c_per_min}
+                        value={numericInput(zone.ramp_rate_c_per_min)}
                         onChange={(e) =>
                           updateTemperatureZone(
                             index,
                             "ramp_rate_c_per_min",
-                            parseFloat(e.target.value)
+                            e.currentTarget.valueAsNumber,
                           )
                         }
                       />
@@ -538,6 +667,7 @@ export default function RecipeEditor({
                   <Button
                     variant="ghost"
                     size="icon"
+                    aria-label={"Remove temperature zone " + (index + 1)}
                     onClick={() => removeTemperatureZone(index)}
                     disabled={recipe.temperature_profile.zones.length === 1}
                   >
@@ -549,16 +679,19 @@ export default function RecipeEditor({
               <Separator />
 
               <div className="space-y-2">
-                <Label>Soak Time (seconds)</Label>
+                <Label htmlFor="recipe-soak-time-seconds">
+                  Soak Time (seconds)
+                </Label>
                 <Input
+                  id="recipe-soak-time-seconds"
                   type="number"
-                  value={recipe.temperature_profile.soak_time_s}
+                  value={numericInput(recipe.temperature_profile.soak_time_s)}
                   onChange={(e) =>
                     setRecipe({
                       ...recipe,
                       temperature_profile: {
                         ...recipe.temperature_profile,
-                        soak_time_s: parseFloat(e.target.value),
+                        soak_time_s: e.currentTarget.valueAsNumber,
                       },
                     })
                   }
@@ -575,50 +708,66 @@ export default function RecipeEditor({
               <CardTitle>Pressure Profile</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label>Base Pressure (Pa)</Label>
+                  <Label htmlFor="recipe-base-pressure-pa">
+                    Base Pressure (Pa)
+                  </Label>
                   <Input
+                    id="recipe-base-pressure-pa"
                     type="number"
-                    value={recipe.pressure_profile.base_pressure_pa}
+                    value={numericInput(
+                      recipe.pressure_profile.base_pressure_pa,
+                    )}
                     onChange={(e) =>
                       setRecipe({
                         ...recipe,
                         pressure_profile: {
                           ...recipe.pressure_profile,
-                          base_pressure_pa: parseFloat(e.target.value),
+                          base_pressure_pa: e.currentTarget.valueAsNumber,
                         },
                       })
                     }
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Process Pressure (Pa)</Label>
+                  <Label htmlFor="recipe-process-pressure-pa">
+                    Process Pressure (Pa)
+                  </Label>
                   <Input
+                    id="recipe-process-pressure-pa"
                     type="number"
-                    value={recipe.pressure_profile.process_pressure_pa}
+                    value={numericInput(
+                      recipe.pressure_profile.process_pressure_pa,
+                    )}
                     onChange={(e) =>
                       setRecipe({
                         ...recipe,
                         pressure_profile: {
                           ...recipe.pressure_profile,
-                          process_pressure_pa: parseFloat(e.target.value),
+                          process_pressure_pa: e.currentTarget.valueAsNumber,
                         },
                       })
                     }
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Throttle Valve (%)</Label>
+                  <Label htmlFor="recipe-throttle-valve">
+                    Throttle Valve (%)
+                  </Label>
                   <Input
+                    id="recipe-throttle-valve"
                     type="number"
-                    value={recipe.pressure_profile.throttle_valve_position_pct}
+                    value={numericInput(
+                      recipe.pressure_profile.throttle_valve_position_pct,
+                    )}
                     onChange={(e) =>
                       setRecipe({
                         ...recipe,
                         pressure_profile: {
                           ...recipe.pressure_profile,
-                          throttle_valve_position_pct: parseFloat(e.target.value),
+                          throttle_valve_position_pct:
+                            e.currentTarget.valueAsNumber,
                         },
                       })
                     }
@@ -633,7 +782,7 @@ export default function RecipeEditor({
         <TabsContent value="gas">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap gap-3 items-center justify-between">
                 <CardTitle>Gas Flows</CardTitle>
                 <Button onClick={addGasFlow} size="sm">
                   <Plus className="mr-2 h-4 w-4" />
@@ -645,16 +794,18 @@ export default function RecipeEditor({
               {recipe.gas_flows.gases.map((gas, index) => (
                 <div
                   key={index}
-                  className="flex items-center gap-4 p-4 border rounded-lg"
+                  className="flex flex-wrap items-center gap-2 sm:gap-4 p-3 sm:p-4 border rounded-lg"
                 >
-                  <div className="flex-1 grid grid-cols-3 gap-4">
+                  <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <Label>Gas Name</Label>
+                      <Label htmlFor={"recipe-gas-" + index}>Gas Name</Label>
                       <Select
                         value={gas.name}
-                        onValueChange={(value) => updateGasFlow(index, "name", value)}
+                        onValueChange={(value) =>
+                          updateGasFlow(index, "name", value)
+                        }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id={"recipe-gas-" + index}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -662,33 +813,46 @@ export default function RecipeEditor({
                           <SelectItem value="NH3">NH3 (Ammonia)</SelectItem>
                           <SelectItem value="N2">N2 (Nitrogen)</SelectItem>
                           <SelectItem value="O2">O2 (Oxygen)</SelectItem>
-                          <SelectItem value="N2O">N2O (Nitrous Oxide)</SelectItem>
+                          <SelectItem value="N2O">
+                            N2O (Nitrous Oxide)
+                          </SelectItem>
                           <SelectItem value="Ar">Ar (Argon)</SelectItem>
                           <SelectItem value="H2">H2 (Hydrogen)</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label>Flow Rate (sccm)</Label>
+                      <Label htmlFor={"recipe-flow-rate-sccm-" + index}>
+                        Flow Rate (sccm)
+                      </Label>
                       <Input
+                        id={"recipe-flow-rate-sccm-" + index}
                         type="number"
-                        value={gas.flow_sccm}
+                        value={numericInput(gas.flow_sccm)}
                         onChange={(e) =>
-                          updateGasFlow(index, "flow_sccm", parseFloat(e.target.value))
+                          updateGasFlow(
+                            index,
+                            "flow_sccm",
+                            e.currentTarget.valueAsNumber,
+                          )
                         }
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>MFC ID</Label>
+                      <Label htmlFor={"recipe-mfc-id-" + index}>MFC ID</Label>
                       <Input
+                        id={"recipe-mfc-id-" + index}
                         value={gas.mfc_id}
-                        onChange={(e) => updateGasFlow(index, "mfc_id", e.target.value)}
+                        onChange={(e) =>
+                          updateGasFlow(index, "mfc_id", e.target.value)
+                        }
                       />
                     </div>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
+                    aria-label={"Remove gas flow " + (index + 1)}
                     onClick={() => removeGasFlow(index)}
                     disabled={recipe.gas_flows.gases.length === 1}
                   >
@@ -701,7 +865,7 @@ export default function RecipeEditor({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Carrier Gas</Label>
+                  <Label htmlFor="recipe-carrier">Carrier Gas</Label>
                   <Select
                     value={recipe.gas_flows.carrier_gas}
                     onValueChange={(value) =>
@@ -711,7 +875,7 @@ export default function RecipeEditor({
                       })
                     }
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="recipe-carrier">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -722,16 +886,19 @@ export default function RecipeEditor({
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Carrier Flow (sccm)</Label>
+                  <Label htmlFor="recipe-carrier-flow-sccm">
+                    Carrier Flow (sccm)
+                  </Label>
                   <Input
+                    id="recipe-carrier-flow-sccm"
                     type="number"
-                    value={recipe.gas_flows.carrier_flow_sccm}
+                    value={numericInput(recipe.gas_flows.carrier_flow_sccm)}
                     onChange={(e) =>
                       setRecipe({
                         ...recipe,
                         gas_flows: {
                           ...recipe.gas_flows,
-                          carrier_flow_sccm: parseFloat(e.target.value),
+                          carrier_flow_sccm: e.currentTarget.valueAsNumber,
                         },
                       })
                     }
@@ -752,55 +919,64 @@ export default function RecipeEditor({
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>RF Power (W)</Label>
+                    <Label htmlFor="recipe-rf-power-w">RF Power (W)</Label>
                     <Input
+                      id="recipe-rf-power-w"
                       type="number"
-                      value={recipe.plasma_settings?.rf_power_w || ""}
+                      value={numericInput(recipe.plasma_settings?.rf_power_w)}
                       onChange={(e) =>
                         setRecipe({
                           ...recipe,
                           plasma_settings: {
                             ...recipe.plasma_settings,
-                            rf_power_w: parseFloat(e.target.value) || undefined,
+                            rf_power_w: optionalNumber(e.currentTarget),
                           },
                         })
                       }
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Frequency (MHz)</Label>
+                    <Label htmlFor="recipe-frequency-mhz">
+                      Frequency (MHz)
+                    </Label>
                     <Input
+                      id="recipe-frequency-mhz"
                       type="number"
-                      value={recipe.plasma_settings?.frequency_mhz || ""}
+                      value={numericInput(
+                        recipe.plasma_settings?.frequency_mhz,
+                      )}
                       onChange={(e) =>
                         setRecipe({
                           ...recipe,
                           plasma_settings: {
                             ...recipe.plasma_settings,
-                            frequency_mhz: parseFloat(e.target.value) || undefined,
+                            frequency_mhz: optionalNumber(e.currentTarget),
                           },
                         })
                       }
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>DC Bias (V)</Label>
+                    <Label htmlFor="recipe-dc-bias-v">DC Bias (V)</Label>
                     <Input
+                      id="recipe-dc-bias-v"
                       type="number"
-                      value={recipe.plasma_settings?.bias_voltage_v || ""}
+                      value={numericInput(
+                        recipe.plasma_settings?.bias_voltage_v,
+                      )}
                       onChange={(e) =>
                         setRecipe({
                           ...recipe,
                           plasma_settings: {
                             ...recipe.plasma_settings,
-                            bias_voltage_v: parseFloat(e.target.value) || undefined,
+                            bias_voltage_v: optionalNumber(e.currentTarget),
                           },
                         })
                       }
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Matching Mode</Label>
+                    <Label htmlFor="recipe-matching">Matching Mode</Label>
                     <Select
                       value={recipe.plasma_settings?.matching_mode || "auto"}
                       onValueChange={(value) =>
@@ -813,7 +989,7 @@ export default function RecipeEditor({
                         })
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="recipe-matching">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -832,12 +1008,13 @@ export default function RecipeEditor({
         <TabsContent value="steps">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap gap-3 items-center justify-between">
                 <div>
                   <CardTitle>Recipe Steps</CardTitle>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Total Process Time: {Math.round(recipe.process_time_s / 60)} minutes (
-                    {recipe.process_time_s}s)
+                    {Number.isFinite(totalTime)
+                      ? "Total process time " + totalTime + " s"
+                      : "Enter a duration for each step."}
                   </p>
                 </div>
                 <Button onClick={addRecipeStep} size="sm">
@@ -850,33 +1027,40 @@ export default function RecipeEditor({
               {recipe.recipe_steps.map((step, index) => (
                 <div
                   key={index}
-                  className="flex items-center gap-4 p-4 border rounded-lg"
+                  className="flex flex-wrap items-center gap-2 sm:gap-4 p-3 sm:p-4 border rounded-lg"
                 >
                   <div className="flex-shrink-0 w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center font-bold">
                     {step.step}
                   </div>
-                  <div className="flex-1 grid grid-cols-3 gap-4">
+                  <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <Label>Step Name</Label>
+                      <Label htmlFor={"recipe-step-name-" + index}>
+                        Step Name
+                      </Label>
                       <Input
+                        id={"recipe-step-name-" + index}
                         value={step.name}
-                        onChange={(e) => updateRecipeStep(index, "name", e.target.value)}
+                        onChange={(e) =>
+                          updateRecipeStep(index, "name", e.target.value)
+                        }
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label>Action</Label>
+                      <Label htmlFor={"recipe-action-" + index}>Action</Label>
                       <Select
                         value={step.action}
                         onValueChange={(value) =>
                           updateRecipeStep(index, "action", value)
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id={"recipe-action-" + index}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="evacuate">Evacuate</SelectItem>
-                          <SelectItem value="ramp_temperature">Ramp Temperature</SelectItem>
+                          <SelectItem value="ramp_temperature">
+                            Ramp Temperature
+                          </SelectItem>
                           <SelectItem value="stabilize">Stabilize</SelectItem>
                           <SelectItem value="deposit">Deposit</SelectItem>
                           <SelectItem value="cool">Cool</SelectItem>
@@ -885,15 +1069,18 @@ export default function RecipeEditor({
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label>Duration (s)</Label>
+                      <Label htmlFor={"recipe-duration-s-" + index}>
+                        Duration (s)
+                      </Label>
                       <Input
+                        id={"recipe-duration-s-" + index}
                         type="number"
-                        value={step.duration_s}
+                        value={numericInput(step.duration_s)}
                         onChange={(e) =>
                           updateRecipeStep(
                             index,
                             "duration_s",
-                            parseFloat(e.target.value)
+                            e.currentTarget.valueAsNumber,
                           )
                         }
                       />
@@ -902,6 +1089,7 @@ export default function RecipeEditor({
                   <Button
                     variant="ghost"
                     size="icon"
+                    aria-label={"Remove step " + (index + 1)}
                     onClick={() => removeRecipeStep(index)}
                     disabled={recipe.recipe_steps.length === 1}
                   >

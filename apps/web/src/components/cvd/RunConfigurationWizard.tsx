@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useAuthStore } from "@/stores";
+import { getAccessToken } from "@/lib/api-client";
 import {
   Card,
   CardContent,
@@ -12,14 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -34,12 +29,13 @@ import {
   Layers,
   Play,
 } from "lucide-react";
-import { cvdApi, CVDRecipe, CVDProcessMode } from "@/lib/api/cvd";
+import { cvdApi, type CVDRecipe, type CVDToolStatus } from "@/lib/api/cvd";
 
 interface RunConfigurationWizardProps {
   organizationId: string;
   onRunCreated?: (runIds: string[]) => void;
   onCancel?: () => void;
+  onSubmittingChange?: (pending: boolean) => void;
 }
 
 interface WaferEntry {
@@ -47,12 +43,65 @@ interface WaferEntry {
   slotNumber: number;
 }
 
-interface ToolInfo {
-  id: string;
-  name: string;
-  state: string;
-  current_run_id?: string;
-  message: string;
+function canSelect(status: CVDToolStatus | undefined, toolId: string) {
+  return (
+    !!toolId &&
+    status?.tool_id === toolId &&
+    status.instrument_status === "online" &&
+    status.state === "IDLE" &&
+    status.current_run_id === null
+  );
+}
+
+// Both CVD launch dialogs use the same final checks. A genuinely new session
+// or changed approval requires a new review, even if this tab still has old data.
+export function useLaunchSession(organizationId: string) {
+  const userId = useAuthStore((s) => s.user?.id);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return () => {
+    const { user, tokens, isAuthenticated } = useAuthStore.getState();
+    return (
+      mounted.current &&
+      isAuthenticated &&
+      !!user &&
+      user.id === userId &&
+      user.organization_id === organizationId &&
+      ["admin", "pi", "engineer"].includes(user.role) &&
+      !!tokens?.access_token &&
+      tokens.access_token === getAccessToken()
+    );
+  };
+}
+
+export async function recheckSelection(
+  recipe: CVDRecipe,
+  toolId: string,
+  organizationId: string,
+  current: () => boolean,
+) {
+  if (!current()) throw Error("Your session changed. Reopen this form.");
+  const fresh = await cvdApi.getRecipe(recipe.id).catch(() => undefined);
+  if (!current()) throw Error("Your session changed. Reopen this form.");
+  if (
+    !fresh ||
+    fresh.id !== recipe.id ||
+    fresh.org_id !== organizationId ||
+    fresh.status !== "approved" ||
+    fresh.version !== recipe.version ||
+    fresh.process_mode_id !== recipe.process_mode_id ||
+    fresh.updated_at !== recipe.updated_at
+  ) {
+    return "recipe";
+  }
+  const status = await cvdApi.getToolStatus(toolId).catch(() => undefined);
+  if (!current()) throw Error("Your session changed. Reopen this form.");
+  return canSelect(status, toolId) ? null : "tool";
 }
 
 const WIZARD_STEPS = [
@@ -66,116 +115,74 @@ export default function RunConfigurationWizard({
   organizationId,
   onRunCreated,
   onCancel,
+  onSubmittingChange,
 }: RunConfigurationWizardProps) {
+  const current = useLaunchSession(organizationId);
+  const userId = useAuthStore((s) => s.user?.id);
+  const pending = useRef(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Step 1: Recipe Selection
-  const [recipes, setRecipes] = useState<CVDRecipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<CVDRecipe | null>(null);
   const [recipeFilter, setRecipeFilter] = useState("");
 
   // Step 2: Tool Selection
-  const [tools, setTools] = useState<ToolInfo[]>([]);
   const [selectedToolId, setSelectedToolId] = useState<string>("");
-  const [toolStatus, setToolStatus] = useState<{
-    [key: string]: { state: string; message: string };
-  }>({});
 
   // Step 3: Wafer Configuration
   const [lotId, setLotId] = useState("");
   const [wafers, setWafers] = useState<WaferEntry[]>([
     { id: "", slotNumber: 1 },
   ]);
-  const [operatorId, setOperatorId] = useState("");
 
-  // Step 4: Review
-  const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Load recipes on mount
-  useEffect(() => {
-    loadRecipes();
-  }, [organizationId]);
+  const recipeQuery = useInfiniteQuery({
+    queryKey: ["cvd", organizationId, "approved-recipes", userId],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      cvdApi.getRecipes({ is_active: true, skip: pageParam, limit: 101 }),
+    getNextPageParam: (rows, _pages, skip) =>
+      rows.length > 100 ? skip + 100 : undefined,
+    enabled: !!organizationId,
+    retry: false,
+  });
+  const recipes = recipeQuery.isError
+    ? []
+    : (
+        recipeQuery.data?.pages.flatMap((rows) => rows.slice(0, 100)) ?? []
+      ).filter((r) => r.status === "approved" && r.org_id === organizationId);
+  const isLoading = recipeQuery.isLoading;
 
-  // Load tools when recipe is selected
-  useEffect(() => {
-    if (selectedRecipe) {
-      loadAvailableTools();
-    }
-  }, [selectedRecipe]);
-
-  const loadRecipes = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const data = await cvdApi.getRecipes({
-        org_id: organizationId,
-      });
-      setRecipes(data);
-    } catch (err: any) {
-      setError(`Failed to load recipes: ${err.message}`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loadAvailableTools = async () => {
-    // In a real implementation, this would call an API to get tools
-    // compatible with the selected process mode
-    // For now, we'll create mock tools
-    const mockTools: ToolInfo[] = [
-      {
-        id: "tool-001",
-        name: "CVD Chamber A1",
-        state: "IDLE",
-        message: "Ready for operation",
-      },
-      {
-        id: "tool-002",
-        name: "CVD Chamber A2",
-        state: "IDLE",
-        message: "Ready for operation",
-      },
-      {
-        id: "tool-003",
-        name: "CVD Chamber B1",
-        state: "RUNNING",
-        current_run_id: "run-123",
-        message: "Processing run #123",
-      },
-    ];
-
-    setTools(mockTools);
-
-    // Load status for each tool
-    const statusMap: { [key: string]: { state: string; message: string } } = {};
-    for (const tool of mockTools) {
-      try {
-        const status = await cvdApi.getToolStatus(tool.id);
-        statusMap[tool.id] = {
-          state: status.state,
-          message: status.message,
-        };
-      } catch (err) {
-        // Use mock data if API fails
-        statusMap[tool.id] = {
-          state: tool.state,
-          message: tool.message,
-        };
-      }
-    }
-    setToolStatus(statusMap);
-  };
+  const inventory = useQuery({
+    queryKey: ["cvd", organizationId, "inventory", userId, selectedRecipe?.id],
+    enabled: !!organizationId && !!selectedRecipe && currentStep >= 2,
+    retry: 1,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const tools = await cvdApi.getInstruments();
+      return Promise.all(
+        tools.map(async (tool) => {
+          if (tool.status !== "online") return { ...tool, check: undefined };
+          const check = await cvdApi
+            .getToolStatus(tool.id)
+            .catch(() => undefined);
+          return { ...tool, check };
+        }),
+      );
+    },
+  });
+  const tools = inventory.isError ? [] : (inventory.data ?? []);
+  const selected = tools.find((t) => t.id === selectedToolId);
 
   const filteredRecipes = recipes.filter((recipe) => {
     if (!recipeFilter) return true;
     return (
       recipe.name.toLowerCase().includes(recipeFilter.toLowerCase()) ||
       recipe.description?.toLowerCase().includes(recipeFilter.toLowerCase()) ||
-      recipe.tags.some((tag) =>
-        tag.toLowerCase().includes(recipeFilter.toLowerCase())
+      recipe.tags?.some((tag) =>
+        tag.toLowerCase().includes(recipeFilter.toLowerCase()),
       )
     );
   });
@@ -201,23 +208,32 @@ export default function RunConfigurationWizard({
   };
 
   const canProceedToStep2 = () => {
-    return selectedRecipe !== null;
+    return (
+      !!selectedRecipe &&
+      recipes.some(
+        (r) => r.id === selectedRecipe.id && r.org_id === organizationId,
+      )
+    );
   };
 
   const canProceedToStep3 = () => {
-    return selectedToolId !== "";
+    return canProceedToStep2() && canSelect(selected?.check, selectedToolId);
   };
 
   const canProceedToStep4 = () => {
     return (
+      canProceedToStep3() &&
       lotId.trim() !== "" &&
+      lotId.trim().length <= 100 &&
+      wafers.length <= 25 &&
+      new Set(wafers.map((w) => w.id.trim())).size === wafers.length &&
       wafers.length > 0 &&
       wafers.every((w) => w.id.trim() !== "")
     );
   };
 
   const canSubmit = () => {
-    return canProceedToStep4() && selectedRecipe && selectedToolId;
+    return canProceedToStep4() && !inventory.isFetching && !isSubmitting;
   };
 
   const handleNext = () => {
@@ -235,31 +251,63 @@ export default function RunConfigurationWizard({
   };
 
   const handleSubmit = async () => {
-    if (!selectedRecipe || !selectedToolId) return;
+    if (!selectedRecipe || !canSubmit() || pending.current) return;
+    pending.current = true;
+    onSubmittingChange?.(true);
 
     setIsSubmitting(true);
     setError(null);
 
     try {
-      const waferIds = wafers.map((w) => w.id);
+      const changed = await recheckSelection(
+        selectedRecipe,
+        selectedToolId,
+        organizationId,
+        current,
+      );
+      if (!current()) throw Error("Your session changed. Reopen this form.");
+      if (changed === "recipe") {
+        setSelectedRecipe(null);
+        setSelectedToolId("");
+        setCurrentStep(1);
+        setError(
+          "Could not confirm the approved recipe version. Review the recipe again.",
+        );
+        void recipeQuery.refetch();
+        return;
+      }
+      if (changed === "tool") {
+        setSelectedToolId("");
+        setCurrentStep(2);
+        setError(
+          "Could not confirm an idle instrument. Check its status again.",
+        );
+        void inventory.refetch();
+        return;
+      }
+      const waferIds = wafers.map((w) => w.id.trim());
 
       const response = await cvdApi.createBatchRuns({
         cvd_recipe_id: selectedRecipe.id,
         process_mode_id: selectedRecipe.process_mode_id,
         instrument_id: selectedToolId,
         org_id: organizationId,
-        lot_id: lotId,
+        lot_id: lotId.trim(),
         wafer_ids: waferIds,
-        operator_id: operatorId || undefined,
       });
 
-      // Success!
-      if (onRunCreated) {
+      if (current() && onRunCreated) {
         onRunCreated(response.run_ids);
       }
-    } catch (err: any) {
-      setError(`Failed to create runs: ${err.message}`);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not submit the runs. Check run history before trying again.",
+      );
     } finally {
+      pending.current = false;
+      onSubmittingChange?.(false);
       setIsSubmitting(false);
     }
   };
@@ -270,7 +318,7 @@ export default function RunConfigurationWizard({
         <Label htmlFor="recipe-filter">Search Recipes</Label>
         <Input
           id="recipe-filter"
-          placeholder="Filter by name, description, or tags..."
+          placeholder="Filter loaded recipes by name, description or tags"
           value={recipeFilter}
           onChange={(e) => setRecipeFilter(e.target.value)}
         />
@@ -285,19 +333,33 @@ export default function RunConfigurationWizard({
           <Alert>
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
-              No recipes found. Try adjusting your search.
+              {recipeQuery.isError
+                ? "Approved recipes are unavailable."
+                : "No matching approved recipes among those loaded."}
             </AlertDescription>
           </Alert>
         ) : (
           filteredRecipes.map((recipe) => (
             <Card
               key={recipe.id}
+              role="button"
+              tabIndex={0}
+              aria-pressed={selectedRecipe?.id === recipe.id}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }}
               className={`cursor-pointer transition-colors ${
                 selectedRecipe?.id === recipe.id
                   ? "border-blue-500 bg-blue-50"
                   : "hover:bg-gray-50"
               }`}
-              onClick={() => setSelectedRecipe(recipe)}
+              onClick={() => {
+                setSelectedRecipe(recipe);
+                setSelectedToolId("");
+              }}
             >
               <CardHeader className="p-4">
                 <div className="flex items-start justify-between">
@@ -314,30 +376,18 @@ export default function RunConfigurationWizard({
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1 mt-2">
-                  {recipe.tags.map((tag) => (
+                  {recipe.tags?.map((tag) => (
                     <Badge key={tag} variant="secondary" className="text-xs">
                       {tag}
                     </Badge>
                   ))}
-                  {recipe.is_baseline && (
-                    <Badge variant="outline" className="text-xs">
-                      Baseline
-                    </Badge>
-                  )}
-                  {recipe.is_golden && (
-                    <Badge variant="outline" className="text-xs bg-yellow-50">
-                      Golden
-                    </Badge>
-                  )}
                 </div>
-                <div className="grid grid-cols-2 gap-2 mt-2 text-xs text-gray-600">
-                  <div>Process Time: {recipe.process_time_s}s</div>
-                  <div>Runs: {recipe.run_count}</div>
-                  {recipe.target_thickness_nm && (
-                    <div>Target: {recipe.target_thickness_nm}nm</div>
-                  )}
-                  {recipe.target_uniformity_pct && (
-                    <div>Uniformity: {recipe.target_uniformity_pct}%</div>
+                <div className="flex flex-wrap gap-3 mt-2 text-xs text-muted-foreground">
+                  <span>Film {recipe.film_target}</span>
+                  <span>Version {recipe.version}</span>
+                  <span>Target {recipe.thickness_target_nm} nm</span>
+                  {recipe.uniformity_target_pct != null && (
+                    <span>Uniformity {recipe.uniformity_target_pct}%</span>
                   )}
                 </div>
               </CardHeader>
@@ -345,6 +395,26 @@ export default function RunConfigurationWizard({
           ))
         )}
       </div>
+      {recipeQuery.isError ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void recipeQuery.refetch()}
+        >
+          Retry recipes
+        </Button>
+      ) : (
+        recipeQuery.hasNextPage && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={recipeQuery.isFetching}
+            onClick={() => void recipeQuery.fetchNextPage()}
+          >
+            Load more approved recipes
+          </Button>
+        )
+      )}
     </div>
   );
 
@@ -353,68 +423,57 @@ export default function RunConfigurationWizard({
       <Alert>
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>
-          Select a tool that is compatible with the selected recipe and
-          currently available.
+          These are registered instruments. Idle means no active CVD run in the
+          database. Confirm recipe compatibility and physical readiness
+          separately.
         </AlertDescription>
       </Alert>
-
+      <Button
+        variant="outline"
+        type="button"
+        disabled={inventory.isFetching}
+        onClick={() => void inventory.refetch()}
+      >
+        Refresh status
+      </Button>
       <div className="space-y-2">
         {tools.map((tool) => {
-          const status = toolStatus[tool.id];
-          const isAvailable = status?.state === "IDLE";
-
+          const isAvailable = canSelect(tool.check, tool.id);
           return (
-            <Card
+            <button
+              type="button"
               key={tool.id}
-              className={`cursor-pointer transition-colors ${
-                selectedToolId === tool.id
-                  ? "border-blue-500 bg-blue-50"
-                  : isAvailable
-                  ? "hover:bg-gray-50"
-                  : "opacity-50 cursor-not-allowed"
-              }`}
-              onClick={() => {
-                if (isAvailable) {
-                  setSelectedToolId(tool.id);
-                }
-              }}
+              disabled={!isAvailable}
+              aria-pressed={isAvailable && selectedToolId === tool.id}
+              className="w-full rounded-lg border p-4 text-left disabled:opacity-70 aria-pressed:border-primary flex items-center justify-between gap-2"
+              onClick={() => setSelectedToolId(tool.id)}
             >
-              <CardHeader className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-base">{tool.name}</CardTitle>
-                    <CardDescription className="text-sm mt-1">
-                      {status?.message || tool.message}
-                    </CardDescription>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={isAvailable ? "default" : "secondary"}
-                      className={
-                        isAvailable ? "bg-green-500" : "bg-yellow-500"
-                      }
-                    >
-                      {status?.state || tool.state}
-                    </Badge>
-                    {selectedToolId === tool.id && (
-                      <CheckCircle className="h-5 w-5 text-blue-500" />
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-            </Card>
+              <span>
+                <strong>{tool.name}</strong>
+                <br />
+                <span className="text-xs text-muted-foreground">
+                  {[tool.vendor, tool.model, tool.id]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+              <span>
+                {tool.status === "online"
+                  ? tool.check?.state || "UNAVAILABLE"
+                  : tool.status?.toUpperCase() || "UNKNOWN"}
+              </span>
+            </button>
           );
         })}
       </div>
-
-      {tools.filter((t) => toolStatus[t.id]?.state === "IDLE").length === 0 && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            No tools are currently available. Please wait for a tool to become
-            idle or contact your administrator.
-          </AlertDescription>
-        </Alert>
+      {inventory.isLoading ? (
+        <p role="status">Checking registered instruments…</p>
+      ) : inventory.isError ? (
+        <p role="alert">Instrument registry unavailable.</p>
+      ) : (
+        !tools.some((t) => canSelect(t.check, t.id)) && (
+          <p>No registered instrument has a confirmed idle status.</p>
+        )
       )}
     </div>
   );
@@ -425,6 +484,7 @@ export default function RunConfigurationWizard({
         <Label htmlFor="lot-id">Lot ID *</Label>
         <Input
           id="lot-id"
+          maxLength={100}
           placeholder="Enter lot identifier (e.g., LOT-2024-001)"
           value={lotId}
           onChange={(e) => setLotId(e.target.value)}
@@ -432,23 +492,19 @@ export default function RunConfigurationWizard({
         />
       </div>
 
-      <div>
-        <Label htmlFor="operator-id">Operator ID (Optional)</Label>
-        <Input
-          id="operator-id"
-          placeholder="Enter operator identifier"
-          value={operatorId}
-          onChange={(e) => setOperatorId(e.target.value)}
-        />
-      </div>
+      <p>
+        Use up to 25 distinct wafer IDs. Your signed-in account will be recorded
+        as the operator.
+      </p>
 
       <div className="border-t pt-4">
         <div className="flex items-center justify-between mb-2">
-          <Label>Wafer IDs *</Label>
+          <span className="text-sm font-medium">Wafer IDs *</span>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            disabled={wafers.length >= 25}
             onClick={addWafer}
           >
             Add Wafer
@@ -460,6 +516,7 @@ export default function RunConfigurationWizard({
             <div key={index} className="flex items-center gap-2">
               <div className="w-16">
                 <Input
+                  aria-label="Slot"
                   value={`Slot ${wafer.slotNumber}`}
                   disabled
                   className="text-xs text-center"
@@ -467,6 +524,7 @@ export default function RunConfigurationWizard({
               </div>
               <div className="flex-1">
                 <Input
+                  aria-label={"Wafer ID for slot " + wafer.slotNumber}
                   placeholder={`Wafer ID (e.g., W${(index + 1)
                     .toString()
                     .padStart(3, "0")})`}
@@ -492,9 +550,7 @@ export default function RunConfigurationWizard({
         {wafers.length === 0 && (
           <Alert>
             <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              At least one wafer is required.
-            </AlertDescription>
+            <AlertDescription>At least one wafer is required.</AlertDescription>
           </Alert>
         )}
       </div>
@@ -524,8 +580,8 @@ export default function RunConfigurationWizard({
             </div>
           )}
           <div>
-            <strong>Process Time:</strong> {selectedRecipe?.process_time_s}s (
-            {Math.round((selectedRecipe?.process_time_s || 0) / 60)} minutes)
+            <strong>Film target</strong> {selectedRecipe?.film_target} ·{" "}
+            {selectedRecipe?.thickness_target_nm} nm
           </div>
         </CardContent>
       </Card>
@@ -541,8 +597,8 @@ export default function RunConfigurationWizard({
           </div>
           <div>
             <strong>Status:</strong>{" "}
-            <Badge className="bg-green-500">
-              {toolStatus[selectedToolId]?.state || "IDLE"}
+            <Badge variant="outline">
+              {selected?.check?.state || "UNAVAILABLE"}
             </Badge>
           </div>
         </CardContent>
@@ -556,11 +612,6 @@ export default function RunConfigurationWizard({
           <div>
             <strong>Lot ID:</strong> {lotId}
           </div>
-          {operatorId && (
-            <div>
-              <strong>Operator:</strong> {operatorId}
-            </div>
-          )}
           <div>
             <strong>Wafer Count:</strong> {wafers.length}
           </div>
@@ -576,17 +627,6 @@ export default function RunConfigurationWizard({
           </div>
         </CardContent>
       </Card>
-
-      <div>
-        <Label htmlFor="run-notes">Notes (Optional)</Label>
-        <Textarea
-          id="run-notes"
-          placeholder="Add any notes or special instructions for this run..."
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={3}
-        />
-      </div>
 
       <Alert variant="default" className="bg-blue-50">
         <AlertCircle className="h-4 w-4" />
@@ -610,7 +650,7 @@ export default function RunConfigurationWizard({
       <CardContent>
         {/* Progress Indicator */}
         <div className="mb-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-1 overflow-x-auto">
             {WIZARD_STEPS.map((step, index) => {
               const Icon = step.icon;
               const isCompleted = currentStep > step.id;
@@ -624,8 +664,8 @@ export default function RunConfigurationWizard({
                         isCompleted
                           ? "bg-green-500 text-white"
                           : isCurrent
-                          ? "bg-blue-500 text-white"
-                          : "bg-gray-200 text-gray-500"
+                            ? "bg-blue-500 text-white"
+                            : "bg-gray-200 text-gray-500"
                       }`}
                     >
                       {isCompleted ? (
@@ -659,6 +699,12 @@ export default function RunConfigurationWizard({
           </Alert>
         )}
 
+        {currentStep > 2 && !canProceedToStep3() && (
+          <p role="alert">
+            Status changed or is unavailable. Return to tool selection to check
+            again.
+          </p>
+        )}
         {/* Step Content */}
         <div className="min-h-[400px]">
           {currentStep === 1 && renderStep1()}

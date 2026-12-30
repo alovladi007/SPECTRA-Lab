@@ -20,6 +20,7 @@ const API_BASE_URL = isBrowser
 // ============================================================================
 
 export interface CVDProcessMode {
+  name: string;
   id: string;
   org_id: string;
   pressure_mode: string;
@@ -33,7 +34,7 @@ export interface CVDProcessMode {
   capabilities: Record<string, any>;
   materials: string[];
   instrument_id?: string;
-  is_active: boolean;
+  is_active?: boolean;
   created_at: string;
   updated_at: string;
   created_by: string;
@@ -47,23 +48,35 @@ export interface CVDRecipe {
   org_id: string;
   temperature_profile: Record<string, any>;
   gas_flows: Record<string, any>;
-  pressure_profile: Record<string, any>;
+  pressure_setpoints: Record<string, any>;
   plasma_settings?: Record<string, any>;
   recipe_steps: Record<string, any>[];
-  process_time_s: number;
-  target_thickness_nm?: number;
-  target_uniformity_pct?: number;
+  film_target: string;
+  thickness_target_nm: number;
+  uniformity_target_pct: number;
   tags: string[];
-  version: string;
-  is_baseline: boolean;
-  is_golden: boolean;
-  is_active: boolean;
-  run_count: number;
-  last_run_at?: string;
+  version: number;
+  status: string;
+  is_active?: boolean;
   created_at: string;
-  updated_at: string;
-  created_by: string;
+  updated_at?: string | null;
+  created_by_id: string;
+  approved_by_id?: string | null;
+  approval_date?: string | null;
+  approval_rationale?: string | null;
+  approved_revision?: string | null;
   process_mode?: CVDProcessMode;
+}
+
+export interface CVDRecipeReview {
+  recipe: CVDRecipe;
+  review_revision: string;
+}
+
+export interface CVDRecipeApproval {
+  review_revision: string;
+  rationale: string;
+  confirm_simulation_only: true;
 }
 
 export interface CVDRun {
@@ -109,54 +122,91 @@ export interface CVDTelemetry {
 export interface CVDResult {
   id: string;
   run_id: string;
-  wafer_id: string;
-  thickness_nm?: number;
-  thickness_std_nm?: number;
-  uniformity_pct?: number;
-  thickness_map?: Record<string, any>;
-  refractive_index?: number;
-  stress_mpa?: number;
-  composition?: Record<string, number>;
-  pass_fail?: boolean;
-  defect_count?: number;
-  vm_predicted_thickness_nm?: number;
-  vm_confidence?: number;
-  measurement_timestamp: string;
+  wafer_id: string | null;
+  film_material: string;
+  source: "submitted" | "simulated" | "unspecified";
+  adhesion_score?: number | null;
+  adhesion_test_method?: string | null;
+  thickness_nm?: number | null;
+  thickness_std_nm?: number | null;
+  uniformity_pct?: number | null;
+  thickness_map?: Record<string, unknown> | null;
+  refractive_index?: number | null;
+  stress_mpa?: number | null;
+  composition?: Record<string, number> | null;
+  pass_fail?: boolean | null;
+  defect_count?: number | null;
+  vm_predicted_thickness_nm?: number | null;
+  vm_confidence?: number | null;
+  measurement_timestamp: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at?: string | null;
   run?: CVDRun;
+}
+
+export interface CVDOverviewRow {
+  run_id: string;
+  status: string;
+  created_at: string;
+  instrument_id: string;
+  cvd_recipe_id: string;
+  recipe: string | null;
+  result_id: string | null;
+  recorded_at: string | null;
+  film_material: string | null;
+  source: CVDResult["source"] | null;
+  thickness: number | null;
+  stress: number | null;
+  adhesion: number | null;
+  uniformity: number | null;
+}
+
+export interface CVDInstrument {
+  id: string;
+  name: string;
+  vendor?: string | null;
+  model?: string | null;
+  status: string;
+}
+
+export interface CVDToolStatus {
+  tool_id: string;
+  state: string;
+  instrument_status: string;
+  current_run_id?: string | null;
+  message?: string;
 }
 
 export interface SPCSeries {
   id: string;
-  cvd_recipe_id?: string;
-  process_mode_id?: string;
+  name: string;
+  process_mode_id: string | null;
+  instrument_id: string | null;
   org_id: string;
   metric_name: string;
-  chart_type: string;
-  ucl: number;
-  lcl: number;
-  center_line: number;
-  usl?: number;
-  lsl?: number;
-  subgroup_size: number;
-  lambda_ewma?: number;
-  k_cusum?: number;
-  is_active: boolean;
+  chart_type: "individual";
+  ucl: number | null;
+  lcl: number | null;
+  center_line: number | null;
+  usl: number | null;
+  lsl: number | null;
+  point_count: number;
+  violation_count: number;
+  cp: number | null;
+  cpk: number | null;
   created_at: string;
-  updated_at: string;
+  updated_at: string | null;
 }
 
 export interface SPCPoint {
   id: string;
   series_id: string;
-  run_id?: string;
+  run_id?: string | null;
   timestamp: string;
   value: number;
-  subgroup_id?: string;
   out_of_control: boolean;
   violation_rules: string[];
-  created_at: string;
+  created_at?: string | null;
 }
 
 // Query parameters
@@ -209,12 +259,13 @@ class CVDAPIClient {
 
   private async request<T>(
     endpoint: string,
-    options?: RequestInit
+    options?: RequestInit,
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`;
 
     const token = isBrowser ? getAccessToken() : "";
     const response = await fetch(url, {
+      cache: "no-store",
       ...options,
       headers: {
         "Content-Type": "application/json",
@@ -225,7 +276,11 @@ class CVDAPIClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.detail || `HTTP ${response.status}: ${response.statusText}`);
+      throw new Error(
+        typeof error?.detail === "string"
+          ? error.detail
+          : `HTTP ${response.status}: ${response.statusText}`,
+      );
     }
 
     return response.json();
@@ -237,10 +292,10 @@ class CVDAPIClient {
 
   async getProcessModes(params?: ProcessModeQuery): Promise<CVDProcessMode[]> {
     const queryString = new URLSearchParams(
-      params as Record<string, string>
+      params as Record<string, string>,
     ).toString();
     return this.request<CVDProcessMode[]>(
-      `/cvd/process-modes${queryString ? `?${queryString}` : ""}`
+      `/cvd/process-modes${queryString ? `?${queryString}` : ""}`,
     );
   }
 
@@ -248,7 +303,9 @@ class CVDAPIClient {
     return this.request<CVDProcessMode>(`/cvd/process-modes/${id}`);
   }
 
-  async createProcessMode(data: Partial<CVDProcessMode>): Promise<CVDProcessMode> {
+  async createProcessMode(
+    data: Partial<CVDProcessMode>,
+  ): Promise<CVDProcessMode> {
     return this.request<CVDProcessMode>("/cvd/process-modes", {
       method: "POST",
       body: JSON.stringify(data),
@@ -257,7 +314,7 @@ class CVDAPIClient {
 
   async updateProcessMode(
     id: string,
-    data: Partial<CVDProcessMode>
+    data: Partial<CVDProcessMode>,
   ): Promise<CVDProcessMode> {
     return this.request<CVDProcessMode>(`/cvd/process-modes/${id}`, {
       method: "PATCH",
@@ -271,15 +328,35 @@ class CVDAPIClient {
 
   async getRecipes(params?: RecipeQuery): Promise<CVDRecipe[]> {
     const queryString = new URLSearchParams(
-      params as Record<string, string>
+      params as Record<string, string>,
     ).toString();
     return this.request<CVDRecipe[]>(
-      `/cvd/recipes${queryString ? `?${queryString}` : ""}`
+      `/cvd/recipes${queryString ? `?${queryString}` : ""}`,
     );
   }
 
   async getRecipe(id: string): Promise<CVDRecipe> {
     return this.request<CVDRecipe>(`/cvd/recipes/${id}`);
+  }
+
+  async getRecipeReview(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<CVDRecipeReview> {
+    return this.request<CVDRecipeReview>(
+      `/cvd/recipes/${encodeURIComponent(id)}/review`,
+      { signal },
+    );
+  }
+
+  async approveRecipe(
+    id: string,
+    decision: CVDRecipeApproval,
+  ): Promise<CVDRecipe> {
+    return this.request<CVDRecipe>(
+      `/cvd/recipes/${encodeURIComponent(id)}/approve`,
+      { method: "POST", body: JSON.stringify(decision) },
+    );
   }
 
   async createRecipe(data: Partial<CVDRecipe>): Promise<CVDRecipe> {
@@ -302,15 +379,15 @@ class CVDAPIClient {
 
   async getRuns(params?: RunQuery): Promise<CVDRun[]> {
     const queryString = new URLSearchParams(
-      params as Record<string, string>
+      params as Record<string, string>,
     ).toString();
     return this.request<CVDRun[]>(
-      `/cvd/runs${queryString ? `?${queryString}` : ""}`
+      `/cvd/runs${queryString ? `?${queryString}` : ""}`,
     );
   }
 
   async getRun(id: string): Promise<CVDRun> {
-    return this.request<CVDRun>(`/cvd/runs/${id}`);
+    return this.request<CVDRun>(`/cvd/runs/${encodeURIComponent(id)}`);
   }
 
   async createRun(data: Partial<CVDRun>): Promise<CVDRun> {
@@ -320,7 +397,18 @@ class CVDAPIClient {
     });
   }
 
-  async updateRun(id: string, data: Partial<CVDRun>): Promise<CVDRun> {
+  async updateRun(
+    id: string,
+    data: Partial<
+      Pick<
+        CVDRun,
+        | "notes"
+        | "actual_temperature_c"
+        | "actual_pressure_pa"
+        | "actual_time_s"
+      >
+    >,
+  ): Promise<CVDRun> {
     return this.request<CVDRun>(`/cvd/runs/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
@@ -358,13 +446,13 @@ class CVDAPIClient {
       end_time?: string;
       skip?: number;
       limit?: number;
-    }
+    },
   ): Promise<CVDTelemetry[]> {
     const queryString = new URLSearchParams(
-      params as Record<string, string>
+      params as Record<string, string>,
     ).toString();
     return this.request<CVDTelemetry[]>(
-      `/cvd/telemetry/run/${runId}${queryString ? `?${queryString}` : ""}`
+      `/cvd/telemetry/run/${runId}${queryString ? `?${queryString}` : ""}`,
     );
   }
 
@@ -385,18 +473,38 @@ class CVDAPIClient {
     });
   }
 
-  // WebSocket for real-time telemetry
+  // Direct analysis endpoint or WS-aware ingress. The Next HTTP proxy does not upgrade.
   connectTelemetryStream(runId: string): WebSocket {
-    const wsURL = this.baseURL.replace("http", "ws");
-    return new WebSocket(`${wsURL}/cvd/ws/telemetry/${runId}`);
+    const token = getAccessToken();
+    if (!token) throw Error("Sign in to read telemetry.");
+    const base = process.env.NEXT_PUBLIC_ANALYSIS_WS_URL || this.baseURL;
+    const url = new URL(
+      `${base.replace(/\/$/, "")}/cvd/ws/telemetry/${encodeURIComponent(runId)}`,
+      window.location.origin,
+    );
+    url.protocol = ["https:", "wss:"].includes(url.protocol) ? "wss:" : "ws:";
+    return new WebSocket(url.toString(), [
+      "spectra.telemetry.v1",
+      `bearer.${token}`,
+    ]);
   }
 
   // ========================================================================
   // Results
   // ========================================================================
 
+  async getOverview(): Promise<CVDOverviewRow[]> {
+    return this.request<CVDOverviewRow[]>("/cvd/overview");
+  }
+
+  async getResult(id: string): Promise<CVDResult> {
+    return this.request<CVDResult>(`/cvd/results/${encodeURIComponent(id)}`);
+  }
+
   async getResultsForRun(runId: string): Promise<CVDResult[]> {
-    return this.request<CVDResult[]>(`/cvd/results/run/${runId}`);
+    return this.request<CVDResult[]>(
+      `/cvd/results/run/${encodeURIComponent(runId)}`,
+    );
   }
 
   async createResult(data: Partial<CVDResult>): Promise<CVDResult> {
@@ -412,16 +520,15 @@ class CVDAPIClient {
 
   async getSPCSeries(params?: {
     org_id?: string;
+    process_mode_id?: string;
     cvd_recipe_id?: string;
     metric_name?: string;
-    is_active?: boolean;
   }): Promise<SPCSeries[]> {
-    const queryString = new URLSearchParams(
-      params as Record<string, string>
-    ).toString();
-    return this.request<SPCSeries[]>(
-      `/cvd/spc/series${queryString ? `?${queryString}` : ""}`
-    );
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params ?? {})) {
+      if (value && key !== "org_id") query.set(key, value);
+    }
+    return this.request<SPCSeries[]>(`/cvd/spc/series?${query}`);
   }
 
   async createSPCSeries(data: Partial<SPCSeries>): Promise<SPCSeries> {
@@ -433,10 +540,14 @@ class CVDAPIClient {
 
   async getSPCPoints(
     seriesId: string,
-    limit?: number
+    limit?: number,
+    recipeId?: string,
   ): Promise<SPCPoint[]> {
+    const query = new URLSearchParams();
+    if (limit != null) query.set("limit", String(limit));
+    if (recipeId) query.set("cvd_recipe_id", recipeId);
     return this.request<SPCPoint[]>(
-      `/cvd/spc/points/${seriesId}${limit ? `?limit=${limit}` : ""}`
+      `/cvd/spc/points/${encodeURIComponent(seriesId)}?${query}`,
     );
   }
 
@@ -490,13 +601,12 @@ class CVDAPIClient {
   // Tool Status
   // ========================================================================
 
-  async getToolStatus(toolId: string): Promise<{
-    tool_id: string;
-    state: string;
-    current_run_id?: string;
-    message: string;
-  }> {
-    return this.request(`/cvd/tools/${toolId}/status`);
+  async getInstruments(): Promise<CVDInstrument[]> {
+    return this.request("/cvd/instruments");
+  }
+
+  async getToolStatus(toolId: string): Promise<CVDToolStatus> {
+    return this.request(`/cvd/tools/${encodeURIComponent(toolId)}/status`);
   }
 }
 
@@ -508,14 +618,14 @@ export { CVDAPIClient };
 
 // Aggregate stats consumed by the CVD MES dashboard card.
 export interface CVDDashboard {
-  active_process_modes: number;
+  process_modes: number;
   total_recipes: number;
   total_runs: number;
-  baseline_recipes: number;
-  golden_recipes: number;
+  draft_recipes: number;
+  approved_recipes: number;
   queued_runs: number;
   running_runs: number;
   completed_runs: number;
   failed_runs: number;
-  completion_rate: number;
+  completion_rate: number | null;
 }

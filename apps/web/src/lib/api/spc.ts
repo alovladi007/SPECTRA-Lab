@@ -1,51 +1,34 @@
 /**
- * SPC (Statistical Process Control) API Client
- * Centralized SPC monitoring across all manufacturing processes
+ * The analysis and process-control services own different SPC records.
+ * Both resolve the organization from the signed-in user's access token.
  */
-
 import { getAccessToken } from '@/lib/api-client'
+import { useAuthStore } from '@/stores/useAuthStore'
 
-// Proxy-relative. This client targets the ANALYSIS unified-SPC service
-// (diffusion/cvd/oxidation process-capability — services/analysis/app/routers/
-// spc.py). It is routed via the dedicated `/api/v1/analysis-spc/*` rewrite →
-// :8001, NOT `/api/v1/spc/*` (which the proxy sends to the SEPARATE
-// process_control SPC + alerts service on :8003, used by SPCMonitoring.tsx).
-// Two distinct SPC subsystems; this disambiguates them and stops the old
-// absolute-:8001 base from tripping CORS.
-const API_BASE_URL = ''
-
-const authInit = (): RequestInit => ({
-  headers: { Authorization: `Bearer ${getAccessToken()}` },
-})
-
-// Enums
 export type ProcessType = 'diffusion' | 'cvd' | 'oxidation' | 'ion' | 'rtp'
-export type ChartType = 'XBAR_R' | 'I_MR' | 'P' | 'C' | 'EWMA' | 'CUSUM'
-export type ControlStatus = 'IN_CONTROL' | 'OUT_OF_CONTROL' | 'WARNING'
+export type ControlStatus = 'IN_CONTROL' | 'OUT_OF_CONTROL' | 'WARNING' | 'NO_DATA'
 
-//  SPC Series interfaces
 export interface UnifiedSPCSeries {
   id: string
   org_id: string
   name: string
   parameter: string
   process_type: ProcessType
-  chart_type: ChartType
+  chart_type: string | null
   control_status: ControlStatus
-  ucl?: number
-  lcl?: number
-  target?: number
-  usl?: number
-  lsl?: number
-  mean?: number
-  std_dev?: number
-  cp?: number
-  cpk?: number
+  ucl: number | null
+  lcl: number | null
+  target: number | null
+  usl: number | null
+  lsl: number | null
+  mean: number | null
+  std_dev: number | null
+  cp: number | null
+  cpk: number | null
   sample_count: number
   violation_count: number
   created_at: string
-  updated_at?: string
-  is_active: boolean
+  updated_at: string | null
 }
 
 export interface UnifiedSPCPoint {
@@ -54,9 +37,9 @@ export interface UnifiedSPCPoint {
   value: number
   ts: string
   process_type: ProcessType
-  violates_rule?: boolean
-  rule_violations?: string[]
-  run_id?: string
+  violates_rule: boolean | null
+  rule_violations: string[] | null
+  run_id: string | null
 }
 
 export interface SPCViolationSummary {
@@ -64,169 +47,181 @@ export interface SPCViolationSummary {
   series_name: string
   parameter: string
   process_type: ProcessType
-  chart_type: ChartType
   violation_count: number
-  latest_violation_time?: string
+  latest_violation_time: string | null
   control_status: ControlStatus
 }
 
 export interface SPCDashboardResponse {
   total_series: number
-  series_by_process: Record<ProcessType, number>
+  by_process: Record<ProcessType, number>
   in_control_count: number
   out_of_control_count: number
   warning_count: number
+  no_data_count: number
+  total_violations: number
   recent_violations: SPCViolationSummary[]
   top_violating_parameters: {
     parameter: string
-    process_types: ProcessType[]
     total_violations: number
     series_count: number
   }[]
-  process_capability_summary: {
-    avg_cpk?: number
-    min_cpk?: number
-    max_cpk?: number
-    capable_series_count: number
+  capability_summary: {
+    series_count: number
+    average_cpk: number | null
+    min_cpk: number | null
+    max_cpk: number | null
+    capable_count: number
+    marginal_count: number
+    incapable_count: number
   }
 }
 
 export interface SPCParameterInfo {
   parameter: string
-  process_types: ProcessType[]
-  series_count: number
-  total_samples: number
+  processes: ProcessType[]
+  total_series: number
 }
 
-class SPCAPI {
-  private baseUrl: string
+type Page = { skip?: number; limit?: number }
+type DateRange = { start_date?: string; end_date?: string }
+type Query = Record<string, string | number | boolean | undefined>
 
-  constructor(baseUrl: string = API_BASE_URL) {
-    this.baseUrl = baseUrl
+const sessionChanged = 'Your session changed. Refresh SPC to load the current account.'
+
+function spcSession() {
+  const auth = useAuthStore.getState()
+  const token = auth.tokens?.access_token
+  if (!auth.isAuthenticated || auth.loading || !auth.user || !token) {
+    throw new Error('Sign in to view SPC data.')
   }
+  // A storage event may still be queued. Never send the next account's
+  // bearer token for a request originating from the previous account's UI.
+  if (getAccessToken() !== token) {
+    auth._hydrate()
+    throw new Error(sessionChanged)
+  }
+  const { organization_id, id, role } = auth.user
+  return { token, scope: [organization_id, id, role].join('/') }
+}
 
-  // Get all SPC series across processes
-  async getSeries(params?: {
-    org_id?: string
+async function request<T>(
+  path: string,
+  params: Query,
+  signal?: AbortSignal,
+  method: 'GET' | 'POST' = 'GET',
+): Promise<T> {
+  const { token, scope } = spcSession()
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) query.set(key, String(value))
+  }
+  const response = await fetch(path + (query.size ? '?' + query : ''), {
+    method,
+    cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + token },
+    signal,
+  })
+  if (!response.ok) {
+    if (response.status === 401) throw new Error('Your session expired. Sign in again.')
+    if (response.status === 403) throw new Error('Your account does not have permission for this action.')
+    throw new Error('SPC request failed (HTTP ' + response.status + ').')
+  }
+  const data = await response.json()
+  // Silent token renewal may keep the same account. A change of user,
+  // organization or role invalidates responses already in flight.
+  if (spcSession().scope !== scope) throw new Error(sessionChanged)
+  return data
+}
+
+const analysis = '/api/v1/analysis-spc'
+export const spcApi = {
+  getSeries(params: Page & {
     process_type?: ProcessType
     status?: ControlStatus
     parameter?: string
-    skip?: number
-    limit?: number
-  }): Promise<UnifiedSPCSeries[]> {
-    const queryParams = new URLSearchParams()
-    if (params?.org_id) queryParams.append('org_id', params.org_id)
-    if (params?.process_type) queryParams.append('process_type', params.process_type)
-    if (params?.status) queryParams.append('status', params.status)
-    if (params?.parameter) queryParams.append('parameter', params.parameter)
-    if (params?.skip !== undefined) queryParams.append('skip', params.skip.toString())
-    if (params?.limit) queryParams.append('limit', params.limit.toString())
+  } = {}, signal?: AbortSignal) {
+    return request<UnifiedSPCSeries[]>(analysis + '/series', params, signal)
+  },
 
-    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/series?${queryParams}`, authInit())
-    if (!response.ok) {
-      throw new Error(`Failed to fetch SPC series: ${response.statusText}`)
-    }
-    return response.json()
-  }
-
-  // Get SPC points for a specific series
-  async getSeriesPoints(
-    seriesId: string,
-    params?: {
-      limit?: number
-      skip?: number
-      start_date?: string
-      end_date?: string
-    }
-  ): Promise<UnifiedSPCPoint[]> {
-    const queryParams = new URLSearchParams()
-    if (params?.limit) queryParams.append('limit', params.limit.toString())
-    if (params?.skip !== undefined) queryParams.append('skip', params.skip.toString())
-    if (params?.start_date) queryParams.append('start_date', params.start_date)
-    if (params?.end_date) queryParams.append('end_date', params.end_date)
-
-    const response = await fetch(
-      `${this.baseUrl}/api/v1/analysis-spc/series/${seriesId}/points?${queryParams}`,
-      authInit()
+  getSeriesPoints(seriesId: string, params: Page & DateRange = {}, signal?: AbortSignal) {
+    return request<UnifiedSPCPoint[]>(
+      analysis + '/series/' + encodeURIComponent(seriesId) + '/points', params, signal,
     )
-    if (!response.ok) {
-      throw new Error(`Failed to fetch SPC points: ${response.statusText}`)
-    }
-    return response.json()
-  }
+  },
 
-  // Get SPC violations
-  async getViolations(params?: {
-    org_id?: string
-    start_date?: string
-    end_date?: string
+  getViolations(params: Page & DateRange & {
     process_type?: ProcessType
     min_violations?: number
-    limit?: number
-  }): Promise<SPCViolationSummary[]> {
-    const queryParams = new URLSearchParams()
-    if (params?.org_id) queryParams.append('org_id', params.org_id)
-    if (params?.start_date) queryParams.append('start_date', params.start_date)
-    if (params?.end_date) queryParams.append('end_date', params.end_date)
-    if (params?.process_type) queryParams.append('process_type', params.process_type)
-    if (params?.min_violations !== undefined) queryParams.append('min_violations', params.min_violations.toString())
-    if (params?.limit) queryParams.append('limit', params.limit.toString())
+  } = {}, signal?: AbortSignal) {
+    return request<SPCViolationSummary[]>(analysis + '/violations', params, signal)
+  },
 
-    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/violations?${queryParams}`, authInit())
-    if (!response.ok) {
-      throw new Error(`Failed to fetch SPC violations: ${response.statusText}`)
-    }
-    return response.json()
-  }
+  getDashboard(signal?: AbortSignal) {
+    return request<SPCDashboardResponse>(analysis + '/dashboard', {}, signal)
+  },
 
-  // Get SPC dashboard summary
-  async getDashboard(orgId: string): Promise<SPCDashboardResponse> {
-    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/dashboard?org_id=${orgId}`, authInit())
-    if (!response.ok) {
-      throw new Error(`Failed to fetch SPC dashboard: ${response.statusText}`)
-    }
-    return response.json()
-  }
-
-  // Get list of tracked parameters
-  async getParameters(params?: {
-    org_id?: string
-    process_type?: ProcessType
-  }): Promise<SPCParameterInfo[]> {
-    const queryParams = new URLSearchParams()
-    if (params?.org_id) queryParams.append('org_id', params.org_id)
-    if (params?.process_type) queryParams.append('process_type', params.process_type)
-
-    const response = await fetch(`${this.baseUrl}/api/v1/analysis-spc/parameters?${queryParams}`, authInit())
-    if (!response.ok) {
-      throw new Error(`Failed to fetch SPC parameters: ${response.statusText}`)
-    }
-    return response.json()
-  }
-
-  // Helper methods
-  getSeriesByStatus(series: UnifiedSPCSeries[]) {
-    return {
-      inControl: series.filter(s => s.control_status === 'IN_CONTROL'),
-      outOfControl: series.filter(s => s.control_status === 'OUT_OF_CONTROL'),
-      warning: series.filter(s => s.control_status === 'WARNING'),
-    }
-  }
-
-  getSeriesByProcess(series: UnifiedSPCSeries[]) {
-    return series.reduce((acc, s) => {
-      if (!acc[s.process_type]) {
-        acc[s.process_type] = []
-      }
-      acc[s.process_type].push(s)
-      return acc
-    }, {} as Record<ProcessType, UnifiedSPCSeries[]>)
-  }
-
-  getCapableSeries(series: UnifiedSPCSeries[], minCpk: number = 1.33) {
-    return series.filter(s => s.cpk !== undefined && s.cpk >= minCpk)
-  }
+  getParameters(params: { process_type?: ProcessType } = {}, signal?: AbortSignal) {
+    return request<SPCParameterInfo[]>(analysis + '/parameters', params, signal)
+  },
 }
 
-export const spcApi = new SPCAPI()
+export interface ProcessSPCSeries {
+  id: string
+  organization_id: string
+  name: string
+  metric: string
+  chart_type: string | null
+  path: string
+  subgroup_size: number | null
+  ctrl_lcl: number | null
+  ctrl_ucl: number | null
+  spec_lcl: number | null
+  spec_ucl: number | null
+}
+
+export interface ProcessSPCPoint {
+  id: string
+  series_id: string
+  ts: string
+  value: number | null
+  moving_range: number | null
+  subgroup: string | null
+  violations: { rules?: string[] }
+}
+
+export interface ProcessSPCAlert {
+  id: string
+  series_id: string
+  point_id: string
+  rule: string
+  severity: string
+  summary: string
+  acknowledged: boolean
+  opened_at: string
+  acknowledged_at: string | null
+}
+
+const control = '/api/v1/spc'
+export const processSpcApi = {
+  getSeries(params: Page, signal: AbortSignal) {
+    return request<ProcessSPCSeries[]>(control + '/series', params, signal)
+  },
+  getPoints(seriesId: string, params: Page, signal: AbortSignal) {
+    return request<ProcessSPCPoint[]>(
+      control + '/series/' + encodeURIComponent(seriesId) + '/points', params, signal,
+    )
+  },
+  getAlerts(params: Page, signal: AbortSignal) {
+    return request<ProcessSPCAlert[]>(
+      control + '/alerts', { ...params, acknowledged: false }, signal,
+    )
+  },
+  acknowledge(alertId: string) {
+    return request<ProcessSPCAlert>(
+      control + '/alerts/' + encodeURIComponent(alertId) + '/acknowledge', {}, undefined, 'POST',
+    )
+  },
+}
+
 export default spcApi

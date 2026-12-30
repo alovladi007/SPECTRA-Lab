@@ -1,491 +1,273 @@
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+'use client'
+
+import React, { useCallback, useEffect, useState } from 'react'
+import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { useAuth, useAuthStore } from '@/stores'
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-  ResponsiveContainer, ReferenceLine, Dot
-} from 'recharts';
-import { AlertTriangle, TrendingUp, CheckCircle, XCircle, Bell } from 'lucide-react';
+  processSpcApi, type ProcessSPCSeries, type ProcessSPCPoint,
+} from '@/lib/api/spc'
+import { formatSPC, SPCPager, SPCTrend, useSPCRead } from '@/components/charts/SPCTrend'
 
-interface SPCPoint {
-  id: number;
-  timestamp: string;
-  value: number;
-  moving_range?: number;
-  ewma_value?: number;
-  violations?: string[];
+const SERIES_PAGE = 40
+const HISTORY_PAGE = 100
+const ALERT_PAGE = 25
+const panel = 'min-w-0 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-5'
+
+type ValidPoint = ProcessSPCPoint & { value: number }
+
+function WindowStats({ points, series }: { points: ValidPoint[]; series: ProcessSPCSeries }) {
+  if (!points.length) return null
+
+  const count = points.length
+  const mean = points.reduce((sum, p) => sum + p.value, 0) / count
+  const deviation = count > 1
+    ? Math.sqrt(points.reduce((sum, p) => sum + (p.value - mean) ** 2, 0) / (count - 1))
+    : null
+  const low = series.spec_lcl
+  const high = series.spec_ucl
+  const evaluated = points.filter(p => Array.isArray(p.violations?.rules))
+  const flagged = evaluated.filter(p => p.violations.rules?.length).length
+  const validSpecs = low != null && high != null && high > low
+  const cp = validSpecs && deviation && deviation > 0 ? (high - low) / (6 * deviation) : null
+  const cpk = validSpecs && deviation && deviation > 0
+    ? Math.min(high - mean, mean - low) / (3 * deviation)
+    : null
+  const values = [
+    ['Mean', formatSPC(mean, 5)],
+    ['Sample deviation', formatSPC(deviation, 5)],
+    ['Pp estimate', formatSPC(cp)],
+    ['Ppk estimate', formatSPC(cpk)],
+    ['Flagged / evaluated', evaluated.length ? flagged + ' / ' + evaluated.length : '—'],
+  ]
+  return (
+    <section className="space-y-3 border-t pt-4" aria-label="Displayed measurement statistics">
+      <h3 className="font-semibold">Statistics for the displayed measurements</h3>
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {values.map(([name, value]) => (
+          <div key={name}>
+            <dt className="text-xs text-gray-600">{name}</dt>
+            <dd className="font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs leading-relaxed text-gray-600">
+        Pp and Ppk use the overall sample deviation on this page. They require two ordered specification
+        limits and nonzero spread. Only measurements with a recorded rule check count as evaluated.
+      </p>
+    </section>
+  )
 }
 
-interface SPCSeries {
-  id: number;
-  name: string;
-  parameter: string;
-  chart_type: string;
-  control_limits: {
-    UCL: number;
-    CL: number;
-    LCL: number;
-  };
-  spec_limits?: {
-    USL: number;
-    LSL: number;
-  };
+function History({ series, revision }: { series: ProcessSPCSeries; revision: number }) {
+  const [page, setPage] = useState(0)
+  const read = useCallback((signal: AbortSignal) => processSpcApi.getPoints(
+    series.id, { skip: page * HISTORY_PAGE, limit: HISTORY_PAGE + 1 }, signal,
+  ), [series.id, page])
+  const history = useSPCRead(read, revision, page ? 0 : 5000)
+  const rows = history.value?.slice(0, HISTORY_PAGE) ?? []
+  const points = rows.filter((row): row is ValidPoint => Number.isFinite(row.value))
+  const excluded = rows.length - points.length
+  // The rule engine uses the midpoint of the two configured control limits.
+  const individual = series.chart_type === 'I-MR' && series.subgroup_size === 1
+  const center = individual && series.ctrl_lcl != null && series.ctrl_ucl != null && series.ctrl_ucl > series.ctrl_lcl
+    ? series.ctrl_lcl / 2 + series.ctrl_ucl / 2
+    : null
+  return (
+    <section className={panel + ' space-y-4'} aria-label="Measurement history">
+      <div>
+        <h2 className="break-words text-lg font-semibold">{series.name}</h2>
+        <p className="break-words text-sm text-gray-600">
+          {[series.path, series.metric, series.chart_type].filter(Boolean).join(' · ')}
+        </p>
+        <p className="mt-1 text-xs text-gray-500">
+          {page ? 'Historical page. Return to the first page for automatic updates.' :
+            'Latest measurements refresh every five seconds.'}
+          {center != null && ' Center is the midpoint of the control limits.'}
+        </p>
+      </div>
+      {!individual && (
+        <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+          Showing individual readings. Automatic control limits and rule checks require
+          an I-MR series with subgroup size one. Review any historical flags separately.
+        </p>
+      )}
+      {history.loading ? (
+        <p role="status" className="text-sm text-gray-500">Loading measurements…</p>
+      ) : history.error ? (
+        <p role="alert" className="text-sm text-red-700">Measurement history unavailable. {history.error}</p>
+      ) : (
+        <>
+          {excluded > 0 && (
+            <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+              {excluded} of {rows.length} readings on this page have missing or invalid values.
+              The chart and statistics exclude those readings.
+            </p>
+          )}
+          {(!rows.length || points.length > 0) && (
+            <SPCTrend
+              points={points.map(p => ({
+                ...p, flagged: !!p.violations?.rules?.length, rules: p.violations?.rules, group: p.subgroup,
+              }))}
+              parameter={series.metric}
+              ucl={center == null ? null : series.ctrl_ucl} lcl={center == null ? null : series.ctrl_lcl} center={center}
+              usl={series.spec_ucl} lsl={series.spec_lcl}
+            />
+          )}
+          <WindowStats points={points} series={series} />
+        </>
+      )}
+      <SPCPager label="measurements" page={page} onPage={setPage}
+        disabled={history.loading} hasNext={(history.value?.length ?? 0) > HISTORY_PAGE} />
+    </section>
+  )
 }
 
-interface SPCAlert {
-  id: number;
-  series_id: number;
-  alert_type: string;
-  severity: string;
-  rule_violated: string;
-  description: string;
-  acknowledged: boolean;
-  created_at: string;
-}
+function AlertList({ series, revision, canAcknowledge }: {
+  series: ProcessSPCSeries[]
+  revision: number
+  canAcknowledge: boolean
+}) {
+  const [page, setPage] = useState(0)
+  const [pending, setPending] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+  const [failure, setFailure] = useState('')
+  const [updates, setUpdates] = useState(0)
+  const read = useCallback((signal: AbortSignal) => processSpcApi.getAlerts(
+    { skip: page * ALERT_PAGE, limit: ALERT_PAGE + 1 }, signal,
+  ), [page])
+  const alerts = useSPCRead(read, revision + updates, 10000)
 
-export const SPCMonitoring: React.FC = () => {
-  const [selectedSeries, setSelectedSeries] = useState<number | null>(null);
-  const [timeRange, setTimeRange] = useState('1h');
-  const [series, setSeries] = useState<SPCSeries[]>([]);
-  const [points, setPoints] = useState<SPCPoint[]>([]);
-  const [alerts, setAlerts] = useState<SPCAlert[]>([]);
-
-  // Fetch SPC series
-  useEffect(() => {
-    fetch('/api/v1/spc/series')
-      .then(res => res.json())
-      .then(data => setSeries(data.series || []))
-      .catch(err => console.error('Failed to load series:', err));
-  }, []);
-
-  // Fetch SPC points for selected series
-  useEffect(() => {
-    if (!selectedSeries) return;
-
-    const loadPoints = () => {
-      fetch(`/api/v1/spc/points/${selectedSeries}?limit=100`)
-        .then(res => res.json())
-        .then(data => setPoints(data.points || []))
-        .catch(err => console.error('Failed to load points:', err));
-    };
-
-    loadPoints();
-    const interval = setInterval(loadPoints, 5000); // Auto-refresh every 5 seconds
-
-    return () => clearInterval(interval);
-  }, [selectedSeries]);
-
-  // Fetch SPC alerts
-  useEffect(() => {
-    const loadAlerts = () => {
-      fetch('/api/v1/spc/alerts?acknowledged=false&limit=50')
-        .then(res => res.json())
-        .then(data => setAlerts(data.alerts || []))
-        .catch(err => console.error('Failed to load alerts:', err));
-    };
-
-    loadAlerts();
-    const interval = setInterval(loadAlerts, 10000); // Auto-refresh every 10 seconds
-
-    return () => clearInterval(interval);
-  }, []);
-
-  // Acknowledge alert
-  const handleAcknowledgeAlert = async (alertId: number) => {
+  async function acknowledge(id: string) {
+    if (!canAcknowledge || pending) return
+    setPending(id)
+    setFailure('')
+    setMessage('')
     try {
-      await fetch(`/api/v1/spc/alerts/${alertId}/acknowledge`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resolution_notes: 'Acknowledged' }),
-      });
-      // Refresh alerts list
-      const res = await fetch('/api/v1/spc/alerts?acknowledged=false&limit=50');
-      const data = await res.json();
-      setAlerts(data.alerts || []);
-    } catch (err) {
-      console.error('Failed to acknowledge alert:', err);
+      const response = await processSpcApi.acknowledge(id)
+      if (!response.acknowledged || response.id !== id) throw new Error('Acknowledgment was not confirmed.')
+      setMessage('Alert acknowledged.')
+      setUpdates(value => value + 1)
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Could not acknowledge the alert.')
+    } finally {
+      setPending(null)
     }
-  };
-
-  const currentSeries = series?.find((s: SPCSeries) => s.id === selectedSeries);
-
-  // Calculate statistics
-  const calculateStats = (data: SPCPoint[]) => {
-    if (!data || data.length === 0) return null;
-
-    const values = data.map(p => p.value);
-    const mean = values.reduce((a, b) => a + b, 0) / values.length;
-    const std = Math.sqrt(
-      values.reduce((sq, n) => sq + Math.pow(n - mean, 2), 0) / values.length
-    );
-
-    // Check for violations
-    // Capture limits once — TS can't narrow optional members across the
-    // filter closures, and a series without limits should count nothing.
-    const cl = currentSeries?.control_limits;
-    const spec = currentSeries?.spec_limits;
-    const violations = {
-      beyond3Sigma:
-        cl?.UCL !== undefined && cl?.LCL !== undefined
-          ? values.filter(v => v > cl.UCL! || v < cl.LCL!).length
-          : 0,
-      beyond2Sigma:
-        cl?.CL !== undefined
-          ? values.filter(v => v > cl.CL! + 2 * std || v < cl.CL! - 2 * std).length
-          : 0,
-      outOfSpec: spec
-        ? values.filter(v => v > spec.USL || v < spec.LSL).length
-        : 0,
-    };
-
-    return { mean, std, violations, count: values.length };
-  };
-
-  const stats = calculateStats(points || []);
-
-  // Process capability
-  const calculateCpk = () => {
-    if (!stats || !currentSeries?.spec_limits) return null;
-
-    const { USL, LSL } = currentSeries.spec_limits;
-    const { mean, std } = stats;
-
-    const Cpu = (USL - mean) / (3 * std);
-    const Cpl = (mean - LSL) / (3 * std);
-    const Cpk = Math.min(Cpu, Cpl);
-
-    return { Cpk, Cpu, Cpl };
-  };
-
-  const capability = calculateCpk();
+  }
 
   return (
-    <div className="p-8 space-y-6">
-      {/* Header */}
+    <section className={panel + ' space-y-3'} aria-label="Unacknowledged alerts">
       <div>
-        <h2 className="text-3xl font-bold">SPC Monitoring</h2>
-        <p className="text-muted-foreground">Statistical Process Control and alerts</p>
+        <h2 className="text-lg font-semibold">Unacknowledged alerts</h2>
+        <p className="text-xs text-gray-500">All series in your organization. Refreshes every ten seconds.</p>
       </div>
-
-      <Tabs defaultValue="charts" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="charts">Control Charts</TabsTrigger>
-          <TabsTrigger value="alerts">Alerts</TabsTrigger>
-          <TabsTrigger value="analysis">Analysis</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="charts" className="space-y-4">
-          {/* Series Selection */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Select Parameter</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Select
-                value={selectedSeries?.toString()}
-                onValueChange={(value) => setSelectedSeries(Number(value))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a parameter to monitor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {series?.map((s: SPCSeries) => (
-                    <SelectItem key={s.id} value={s.id.toString()}>
-                      {s.name} - {s.parameter}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </CardContent>
-          </Card>
-
-          {/* Control Chart */}
-          {currentSeries && points && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{currentSeries.name}</CardTitle>
-                <CardDescription>
-                  {currentSeries.chart_type} Chart - {currentSeries.parameter}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="h-96">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={points}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis
-                        dataKey="timestamp"
-                        tickFormatter={(value) => new Date(value).toLocaleTimeString()}
-                      />
-                      <YAxis />
-                      <Tooltip
-                        labelFormatter={(value) => new Date(value).toLocaleString()}
-                      />
-                      <Legend />
-
-                      {/* Control Limits */}
-                      <ReferenceLine
-                        y={currentSeries.control_limits.UCL}
-                        label="UCL"
-                        stroke="red"
-                        strokeDasharray="5 5"
-                      />
-                      <ReferenceLine
-                        y={(currentSeries.control_limits.CL ?? 0)}
-                        label="CL"
-                        stroke="green"
-                        strokeDasharray="5 5"
-                      />
-                      <ReferenceLine
-                        y={currentSeries.control_limits.LCL}
-                        label="LCL"
-                        stroke="red"
-                        strokeDasharray="5 5"
-                      />
-
-                      {/* Spec Limits */}
-                      {currentSeries.spec_limits && (
-                        <>
-                          <ReferenceLine
-                            y={currentSeries.spec_limits.USL}
-                            label="USL"
-                            stroke="orange"
-                            strokeDasharray="3 3"
-                          />
-                          <ReferenceLine
-                            y={currentSeries.spec_limits.LSL}
-                            label="LSL"
-                            stroke="orange"
-                            strokeDasharray="3 3"
-                          />
-                        </>
-                      )}
-
-                      {/* Data Line */}
-                      <Line
-                        type="monotone"
-                        dataKey="value"
-                        stroke="#8884d8"
-                        name="Value"
-                        dot={(props: any) => {
-                          const { cx, cy, payload } = props;
-                          const hasViolation = payload.violations && payload.violations.length > 0;
-                          return (
-                            <Dot
-                              cx={cx}
-                              cy={cy}
-                              r={hasViolation ? 5 : 3}
-                              fill={hasViolation ? "red" : "#8884d8"}
-                            />
-                          );
-                        }}
-                      />
-
-                      {/* EWMA Line if available */}
-                      {points[0]?.ewma_value !== undefined && (
-                        <Line
-                          type="monotone"
-                          dataKey="ewma_value"
-                          stroke="#82ca9d"
-                          name="EWMA"
-                          dot={false}
-                        />
-                      )}
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-
-                {/* Statistics */}
-                <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Mean</p>
-                    <p className="text-xl font-bold">{stats?.mean.toFixed(3)}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Std Dev</p>
-                    <p className="text-xl font-bold">{stats?.std.toFixed(3)}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Points</p>
-                    <p className="text-xl font-bold">{stats?.count}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Violations</p>
-                    <p className="text-xl font-bold text-red-500">
-                      {stats?.violations.beyond3Sigma || 0}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Process Capability */}
-                {capability && (
-                  <div className="mt-4 p-4 bg-secondary rounded-lg">
-                    <h4 className="font-medium mb-2">Process Capability</h4>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Cpk</p>
-                        <p className={`text-lg font-bold ${
-                          capability.Cpk >= 1.33 ? 'text-green-500' : 
-                          capability.Cpk >= 1.0 ? 'text-yellow-500' : 'text-red-500'
-                        }`}>
-                          {capability.Cpk.toFixed(2)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-sm text-muted-foreground">Cpu</p>
-                        <p className="text-lg font-bold">{capability.Cpu.toFixed(2)}</p>
-                      </div>
-                      <div>
-                        <p className="text-sm text-muted-foreground">Cpl</p>
-                        <p className="text-lg font-bold">{capability.Cpl.toFixed(2)}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
-
-        <TabsContent value="alerts" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Active Alerts</CardTitle>
-              <CardDescription>Unacknowledged SPC violations</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {alerts && alerts.length > 0 ? (
-                  alerts.map((alert: SPCAlert) => (
-                    <div
-                      key={alert.id}
-                      className="flex items-center justify-between p-3 border rounded-lg"
-                    >
-                      <div className="flex items-start gap-3">
-                        <AlertTriangle className={`w-5 h-5 mt-0.5 ${
-                          alert.severity === 'critical' ? 'text-red-500' : 'text-yellow-500'
-                        }`} />
-                        <div>
-                          <p className="font-medium">{alert.rule_violated}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {alert.description}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {new Date(alert.created_at).toLocaleString()}
-                          </p>
-                        </div>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleAcknowledgeAlert(alert.id)}
-                      >
-                        Acknowledge
-                      </Button>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <CheckCircle className="w-12 h-12 mx-auto mb-2" />
-                    <p>No active alerts</p>
-                  </div>
-                )}
+      {message && <p role="status" className="text-sm text-green-800">{message}</p>}
+      {failure && <p role="alert" className="text-sm text-red-700">{failure}</p>}
+      {alerts.loading ? (
+        <p role="status" className="text-sm text-gray-500">Loading alerts…</p>
+      ) : alerts.error ? (
+        <p role="alert" className="text-sm text-red-700">Alert feed unavailable. {alerts.error}</p>
+      ) : !alerts.value?.length ? (
+        <p className="text-sm text-gray-600">{page ? 'No more alerts on this page.' : 'No unacknowledged alerts.'}</p>
+      ) : (
+        <ul className="divide-y">
+          {alerts.value.slice(0, ALERT_PAGE).map(alert => (
+            <li key={alert.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0 flex-1 basis-60 break-words">
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  <AlertTriangle aria-hidden="true" className={'h-4 w-4 ' +
+                    (alert.severity === 'critical' ? 'text-red-700' : 'text-amber-700')} />
+                  {alert.severity} · {alert.rule}
+                </p>
+                <p className="py-1 text-sm">{alert.summary}</p>
+                <p className="text-xs text-gray-600">
+                  {series.find(s => s.id === alert.series_id)?.name ?? alert.series_id}
+                  {' · '}{new Date(alert.opened_at).toLocaleString()}
+                </p>
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="analysis" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Statistical Analysis</CardTitle>
-              <CardDescription>Detailed process statistics and trends</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {stats && (
-                <div className="space-y-6">
-                  {/* Distribution Analysis */}
-                  <div>
-                    <h4 className="font-medium mb-3">Distribution Analysis</h4>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="p-3 bg-secondary rounded">
-                        <p className="text-sm text-muted-foreground">Normality</p>
-                        <p className="text-lg font-bold">
-                          {/* Simplified normality check */}
-                          {Math.abs(stats.mean - (currentSeries?.control_limits.CL ?? stats.mean)) < stats.std * 0.5 
-                            ? 'Normal' : 'Check Required'}
-                        </p>
-                      </div>
-                      <div className="p-3 bg-secondary rounded">
-                        <p className="text-sm text-muted-foreground">Stability</p>
-                        <p className="text-lg font-bold">
-                          {stats.violations.beyond3Sigma === 0 ? 'Stable' : 'Unstable'}
-                        </p>
-                      </div>
-                      <div className="p-3 bg-secondary rounded">
-                        <p className="text-sm text-muted-foreground">Trend</p>
-                        <p className="text-lg font-bold">
-                          <TrendingUp className="inline w-4 h-4 mr-1" />
-                          Monitoring
-                        </p>
-                      </div>
-                      <div className="p-3 bg-secondary rounded">
-                        <p className="text-sm text-muted-foreground">Performance</p>
-                        <p className="text-lg font-bold">
-                          {capability && capability.Cpk >= 1.33 ? 'Capable' : 'Review'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Rule Violations Summary */}
-                  <div>
-                    <h4 className="font-medium mb-3">Western Electric Rules</h4>
-                    <div className="space-y-2">
-                      <div className="flex justify-between p-2 bg-secondary rounded">
-                        <span className="text-sm">1 point beyond 3σ</span>
-                        <Badge variant={stats.violations.beyond3Sigma > 0 ? "destructive" : "default"}>
-                          {stats.violations.beyond3Sigma}
-                        </Badge>
-                      </div>
-                      <div className="flex justify-between p-2 bg-secondary rounded">
-                        <span className="text-sm">Points beyond 2σ</span>
-                        <Badge variant={stats.violations.beyond2Sigma > 2 ? "destructive" : "default"}>
-                          {stats.violations.beyond2Sigma}
-                        </Badge>
-                      </div>
-                      <div className="flex justify-between p-2 bg-secondary rounded">
-                        <span className="text-sm">Out of specification</span>
-                        <Badge variant={stats.violations.outOfSpec > 0 ? "destructive" : "default"}>
-                          {stats.violations.outOfSpec}
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Recommendations */}
-                  <Alert>
-                    <Bell className="h-4 w-4" />
-                    <AlertDescription>
-                      {capability && capability.Cpk < 1.0 
-                        ? 'Process capability is below target. Consider process optimization.'
-                        : capability && capability.Cpk < 1.33
-                        ? 'Process is marginally capable. Monitor closely.'
-                        : 'Process is performing well. Continue monitoring.'}
-                    </AlertDescription>
-                  </Alert>
-                </div>
+              {canAcknowledge && (
+                <button type="button" className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+                  disabled={pending != null} onClick={() => acknowledge(alert.id)}>
+                  {pending === alert.id ? 'Acknowledging…' : 'Acknowledge'}
+                </button>
               )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-};
+            </li>
+          ))}
+        </ul>
+      )}
+      <SPCPager label="alerts" page={page} onPage={setPage}
+        disabled={alerts.loading} hasNext={(alerts.value?.length ?? 0) > ALERT_PAGE} />
+    </section>
+  )
+}
 
-export default SPCMonitoring;
+function Monitor({ canAcknowledge }: { canAcknowledge: boolean }) {
+  const [revision, setRevision] = useState(0)
+  const [page, setPage] = useState(0)
+  const [choice, setChoice] = useState('')
+  const read = useCallback((signal: AbortSignal) => processSpcApi.getSeries(
+    { skip: page * SERIES_PAGE, limit: SERIES_PAGE + 1 }, signal,
+  ), [page])
+  const series = useSPCRead(read, revision)
+  const rows = series.value?.slice(0, SERIES_PAGE) ?? []
+  const selected = rows.find(row => row.id === choice) ?? rows[0]
+
+  return (
+    <main className="min-h-screen bg-gray-50 p-3 text-gray-900 sm:p-6">
+      <div className="mx-auto max-w-6xl space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">SPC Monitoring</h1>
+            <p className="text-sm text-gray-600">Process-control measurements and alerts</p>
+          </div>
+          <button type="button" onClick={() => setRevision(value => value + 1)}
+            className="flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-sm text-white hover:bg-blue-800">
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />Refresh
+          </button>
+        </header>
+        <section className={panel + ' space-y-2'} aria-label="Series selection">
+          {series.loading ? (
+            <p role="status" className="text-sm text-gray-500">Loading series…</p>
+          ) : series.error ? (
+            <p role="alert" className="text-sm text-red-700">Series unavailable. {series.error}</p>
+          ) : selected ? (
+            <label className="grid gap-2 text-sm font-medium">Control series
+              <select className="min-w-0 max-w-full rounded-md border border-gray-300 bg-white p-2"
+                value={selected.id} onChange={event => setChoice(event.target.value)}>
+                {rows.map(row => <option key={row.id} value={row.id}>{row.name} · {row.metric}</option>)}
+              </select>
+            </label>
+          ) : (
+            <p className="text-sm text-gray-600">{page ? 'No series on this page.' : 'No process-control series yet.'}</p>
+          )}
+          <SPCPager label="series" page={page} onPage={n => { setPage(n); setChoice('') }}
+            disabled={series.loading} hasNext={(series.value?.length ?? 0) > SERIES_PAGE} />
+        </section>
+        {selected && <History key={selected.id} series={selected} revision={revision} />}
+        <AlertList series={rows} revision={revision} canAcknowledge={canAcknowledge} />
+      </div>
+    </main>
+  )
+}
+
+export function SPCMonitoring() {
+  const { user } = useAuth()
+  useEffect(() => {
+    // Re-key the entire monitor when a different tab switches accounts.
+    // Unmounting the old view cancels its poll timers and pending reads.
+    const sync = () => useAuthStore.getState()._hydrate()
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === 'auth_tokens' || event.key === 'auth_user') sync()
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', sync)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', sync)
+    }
+  }, [])
+  if (!user) return null
+  const canAcknowledge = ['admin', 'pi', 'engineer'].includes(user.role)
+  return <Monitor key={[user.organization_id, user.id, user.role].join('/')} canAcknowledge={canAcknowledge} />
+}
+
+export default SPCMonitoring

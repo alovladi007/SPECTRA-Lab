@@ -37,6 +37,7 @@ from app.api import runs_router, calibrations_router, results_router
 
 # Import CVD router
 from app.routers.cvd import router as cvd_router
+from app.routers.cvd_overview import router as cvd_overview_router
 
 # Import Diffusion router (+ un-gated health probe router)
 from app.routers.diffusion import health_router as diffusion_health_router
@@ -230,6 +231,7 @@ app.include_router(structural_health_router)
 
 # Register CVD router (already has /api/v1/cvd prefix)
 app.include_router(cvd_router)
+app.include_router(cvd_overview_router)
 
 # Register Diffusion router (already has /api/v1/diffusion prefix). The
 # un-gated health router keeps GET /api/v1/diffusion/health public while
