@@ -963,8 +963,10 @@ export const BJTCharacterization = () => {
 };
 
 // Export all components
-export default {
+const electricalComponents = {
   MOSFETCharacterization,
   CVProfiling,
   BJTCharacterization
 };
+
+export default electricalComponents;

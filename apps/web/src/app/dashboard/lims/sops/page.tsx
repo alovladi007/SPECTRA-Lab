@@ -364,10 +364,10 @@ export default function SOPsPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="sops-title" className="text-sm font-medium text-gray-700 mb-1 block">
                 Title *
               </label>
-              <Input
+              <Input id="sops-title"
                 value={newSOP.title}
                 onChange={(e) => setNewSOP({ ...newSOP, title: e.target.value })}
                 placeholder="e.g., Chemical Storage Procedure"
@@ -375,14 +375,14 @@ export default function SOPsPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="sops-hazard" className="text-sm font-medium text-gray-700 mb-1 block">
                 Hazard Level *
               </label>
               <Select
                 value={newSOP.category}
                 onValueChange={(value) => setNewSOP({ ...newSOP, category: value })}
               >
-                <SelectTrigger>
+                <SelectTrigger id="sops-hazard">
                   <SelectValue placeholder="Select hazard level" />
                 </SelectTrigger>
                 <SelectContent>
@@ -394,10 +394,10 @@ export default function SOPsPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="sops-description" className="text-sm font-medium text-gray-700 mb-1 block">
                 Description *
               </label>
-              <Textarea
+              <Textarea id="sops-description"
                 value={newSOP.description}
                 onChange={(e) => setNewSOP({ ...newSOP, description: e.target.value })}
                 placeholder="Describe the purpose and scope of this SOP..."
@@ -406,10 +406,10 @@ export default function SOPsPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="sops-tags" className="text-sm font-medium text-gray-700 mb-1 block">
                 Tags
               </label>
-              <Input
+              <Input id="sops-tags"
                 value={newSOP.tags}
                 onChange={(e) => setNewSOP({ ...newSOP, tags: e.target.value })}
                 placeholder="e.g., safety, chemicals, storage (comma-separated)"

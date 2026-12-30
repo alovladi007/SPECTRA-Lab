@@ -360,10 +360,10 @@ export default function ELNPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="eln-title" className="text-sm font-medium text-gray-700 mb-1 block">
                 Title *
               </label>
-              <Input
+              <Input id="eln-title"
                 value={newEntry.title}
                 onChange={(e) => setNewEntry({ ...newEntry, title: e.target.value })}
                 placeholder="e.g., Silicon Wafer Characterization"
@@ -371,14 +371,14 @@ export default function ELNPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="eln-type" className="text-sm font-medium text-gray-700 mb-1 block">
                 Entry Type *
               </label>
               <Select
                 value={newEntry.type}
                 onValueChange={(value: any) => setNewEntry({ ...newEntry, type: value })}
               >
-                <SelectTrigger>
+                <SelectTrigger id="eln-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -391,10 +391,10 @@ export default function ELNPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="eln-tags" className="text-sm font-medium text-gray-700 mb-1 block">
                 Tags
               </label>
-              <Input
+              <Input id="eln-tags"
                 value={newEntry.tags}
                 onChange={(e) => setNewEntry({ ...newEntry, tags: e.target.value })}
                 placeholder="e.g., characterization, electrical, wafer (comma-separated)"
@@ -402,10 +402,10 @@ export default function ELNPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="eln-content" className="text-sm font-medium text-gray-700 mb-1 block">
                 Content *
               </label>
-              <Textarea
+              <Textarea id="eln-content"
                 value={newEntry.content}
                 onChange={(e) => setNewEntry({ ...newEntry, content: e.target.value })}
                 placeholder="Document your experiment, protocol, or observations in detail..."

@@ -91,6 +91,7 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
   const [expandedLots, setExpandedLots] = useState<Set<string>>(new Set())
 
   // Filters
+  const filterId = React.useId()
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [processTypeFilter, setProcessTypeFilter] = useState<string>(filterProcessType || 'all')
   const [dateRangeFilter, setDateRangeFilter] = useState<string>('all')
@@ -271,9 +272,9 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
           {/* Filters */}
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Status</label>
+              <label htmlFor={`${filterId}-status`} className="text-xs text-muted-foreground mb-1 block">Status</label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger>
+                <SelectTrigger id={`${filterId}-status`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -286,9 +287,9 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
             </div>
 
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Process Type</label>
+              <label htmlFor={`${filterId}-process-type`} className="text-xs text-muted-foreground mb-1 block">Process Type</label>
               <Select value={processTypeFilter} onValueChange={setProcessTypeFilter}>
-                <SelectTrigger>
+                <SelectTrigger id={`${filterId}-process-type`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -302,9 +303,9 @@ export const WaferLotExplorer: React.FC<WaferLotExplorerProps> = ({
             </div>
 
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Date Range</label>
+              <label htmlFor={`${filterId}-date-range`} className="text-xs text-muted-foreground mb-1 block">Date Range</label>
               <Select value={dateRangeFilter} onValueChange={setDateRangeFilter}>
-                <SelectTrigger>
+                <SelectTrigger id={`${filterId}-date-range`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

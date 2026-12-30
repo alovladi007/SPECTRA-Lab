@@ -9,7 +9,7 @@
  * @date 2024
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   LineChart, Line, ScatterChart, Scatter, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -863,7 +863,7 @@ export default function MLMonitoringDashboard() {
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
 
   // Fetch anomalies from API
-  const fetchAnomalies = async () => {
+  const fetchAnomalies = useCallback(async () => {
     setIsLoadingAnomalies(true);
     try {
       const response = await fetch(`${API_BASE_URL}/monitoring/anomaly-detection/detect`, {
@@ -887,10 +887,10 @@ export default function MLMonitoringDashboard() {
     } finally {
       setIsLoadingAnomalies(false);
     }
-  };
+  }, []);
 
   // Transform drift API response to component format
-  const transformDriftData = (apiData: any) => {
+  const transformDriftData = useCallback((apiData: any) => {
     const transformedFeatureDrifts: any = {};
 
     if (apiData.feature_drifts.psi) {
@@ -918,10 +918,10 @@ export default function MLMonitoringDashboard() {
       ...apiData,
       feature_drifts: transformedFeatureDrifts
     };
-  };
+  }, []);
 
   // Fetch drift reports from API
-  const fetchDriftReports = async () => {
+  const fetchDriftReports = useCallback(async () => {
     setIsLoadingDrift(true);
     try {
       const response = await fetch(`${API_BASE_URL}/monitoring/drift/detect`, {
@@ -948,10 +948,10 @@ export default function MLMonitoringDashboard() {
     } finally {
       setIsLoadingDrift(false);
     }
-  };
+  }, [transformDriftData]);
 
   // Fetch forecast from API
-  const fetchForecast = async () => {
+  const fetchForecast = useCallback(async () => {
     setIsLoadingForecast(true);
     try {
       const response = await fetch(`${API_BASE_URL}/monitoring/forecast/generate`, {
@@ -977,22 +977,22 @@ export default function MLMonitoringDashboard() {
     } finally {
       setIsLoadingForecast(false);
     }
-  };
+  }, []);
 
   // Load all data
-  const loadAllData = async () => {
+  const loadAllData = useCallback(async () => {
     await Promise.all([
       fetchAnomalies(),
       fetchDriftReports(),
       fetchForecast()
     ]);
     setLastUpdate(new Date());
-  };
+  }, [fetchAnomalies, fetchDriftReports, fetchForecast]);
 
   // Load data on mount
   useEffect(() => {
-    loadAllData();
-  }, []);
+    void loadAllData();
+  }, [loadAllData]);
 
   // Handler functions
   const handleResolveAnomaly = async (id: number) => {

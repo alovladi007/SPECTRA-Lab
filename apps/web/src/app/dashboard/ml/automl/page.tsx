@@ -237,49 +237,46 @@ export default function AutoMLPage() {
               <div className="space-y-4">
                 <h3 className="text-sm font-semibold">Pipeline Stages</h3>
                 <div className="space-y-3">
-                  <label className="flex items-center space-x-3">
-                    <input
+                  <label htmlFor="automl-selection" className="flex items-center space-x-3">
+                    <input id="automl-selection"
                       type="checkbox"
                       checked={pipeline.runModelSelection}
                       onChange={(e) => setPipeline({ ...pipeline, runModelSelection: e.target.checked })}
                       className="h-4 w-4 rounded border-gray-300"
                     />
-                    <div>
-                      <div className="font-medium">Model Selection</div>
-                      <div className="text-sm text-muted-foreground">
+                    <span className="font-medium">Model Selection
+                      <span className="block text-sm font-normal text-muted-foreground">
                         Automatically evaluate 9+ ML algorithms
-                      </div>
-                    </div>
+                      </span>
+                    </span>
                   </label>
 
-                  <label className="flex items-center space-x-3">
-                    <input
+                  <label htmlFor="automl-tuning" className="flex items-center space-x-3">
+                    <input id="automl-tuning"
                       type="checkbox"
                       checked={pipeline.runHyperparameterTuning}
                       onChange={(e) => setPipeline({ ...pipeline, runHyperparameterTuning: e.target.checked })}
                       className="h-4 w-4 rounded border-gray-300"
                     />
-                    <div>
-                      <div className="font-medium">Hyperparameter Tuning</div>
-                      <div className="text-sm text-muted-foreground">
+                    <span className="font-medium">Hyperparameter Tuning
+                      <span className="block text-sm font-normal text-muted-foreground">
                         Bayesian optimization with Optuna
-                      </div>
-                    </div>
+                      </span>
+                    </span>
                   </label>
 
-                  <label className="flex items-center space-x-3">
-                    <input
+                  <label htmlFor="automl-search" className="flex items-center space-x-3">
+                    <input id="automl-search"
                       type="checkbox"
                       checked={pipeline.runNAS}
                       onChange={(e) => setPipeline({ ...pipeline, runNAS: e.target.checked })}
                       className="h-4 w-4 rounded border-gray-300"
                     />
-                    <div>
-                      <div className="font-medium">Neural Architecture Search</div>
-                      <div className="text-sm text-muted-foreground">
+                    <span className="font-medium">Neural Architecture Search
+                      <span className="block text-sm font-normal text-muted-foreground">
                         Evolutionary architecture design (GPU recommended)
-                      </div>
-                    </div>
+                      </span>
+                    </span>
                   </label>
                 </div>
               </div>
@@ -287,8 +284,8 @@ export default function AutoMLPage() {
               {/* Data Configuration */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Data Type</label>
-                  <select
+                  <label htmlFor="automl-data" className="text-sm font-medium">Data Type</label>
+                  <select id="automl-data"
                     value={pipeline.dataType}
                     onChange={(e) => setPipeline({ ...pipeline, dataType: e.target.value })}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -300,8 +297,8 @@ export default function AutoMLPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Optimization Metric</label>
-                  <select
+                  <label htmlFor="automl-metric" className="text-sm font-medium">Optimization Metric</label>
+                  <select id="automl-metric"
                     value={pipeline.metric}
                     onChange={(e) => setPipeline({ ...pipeline, metric: e.target.value })}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -320,10 +317,10 @@ export default function AutoMLPage() {
                 
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <label className="font-medium">Optimization Trials</label>
+                    <label htmlFor="automl-trials" className="font-medium">Optimization Trials</label>
                     <span className="text-muted-foreground">{pipeline.nTrials}</span>
                   </div>
-                  <input
+                  <input id="automl-trials"
                     type="range"
                     min="10"
                     max="200"
@@ -340,10 +337,10 @@ export default function AutoMLPage() {
 
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <label className="font-medium">Cross-Validation Folds</label>
+                    <label htmlFor="automl-folds" className="font-medium">Cross-Validation Folds</label>
                     <span className="text-muted-foreground">{pipeline.cvFolds}</span>
                   </div>
-                  <input
+                  <input id="automl-folds"
                     type="range"
                     min="3"
                     max="10"
@@ -358,8 +355,8 @@ export default function AutoMLPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Compute Device</label>
-                  <select
+                  <label htmlFor="automl-device" className="text-sm font-medium">Compute Device</label>
+                  <select id="automl-device"
                     value={pipeline.device}
                     onChange={(e) => setPipeline({ ...pipeline, device: e.target.value })}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"

@@ -122,6 +122,7 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
   onTrainModel,
   models
 }) => {
+  const trainingId = React.useId();
   const [modelType, setModelType] = useState('virtual_metrology');
   const [algorithm, setAlgorithm] = useState('random_forest');
   const [trainingData, setTrainingData] = useState<File | null>(null);
@@ -197,10 +198,10 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
           </div>
           <div className="p-6 space-y-6">
             {/* Model Type */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+            <fieldset>
+              <legend className="block text-sm font-medium text-gray-700 mb-2">
                 Model Type
-              </label>
+              </legend>
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { value: 'virtual_metrology', label: 'Virtual Metrology', icon: Target },
@@ -210,6 +211,7 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
                 ].map(type => (
                   <button
                     key={type.value}
+                    aria-pressed={modelType === type.value}
                     onClick={() => setModelType(type.value)}
                     className={`p-4 border-2 rounded-lg transition-all ${
                       modelType === type.value
@@ -224,14 +226,15 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
                   </button>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {/* Algorithm Selection */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor={`${trainingId}-algorithm`} className="block text-sm font-medium text-gray-700 mb-2">
                 Algorithm
               </label>
               <select
+                id={`${trainingId}-algorithm`}
                 value={algorithm}
                 onChange={(e) => setAlgorithm(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -254,18 +257,18 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
 
             {/* Data Upload */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor={`${trainingId}-data`} className="block text-sm font-medium text-gray-700 mb-2">
                 Training Data
               </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors cursor-pointer">
+              <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors cursor-pointer focus-within:ring-2 focus-within:ring-blue-500">
                 <input
                   type="file"
                   accept=".csv,.json"
                   onChange={(e) => setTrainingData(e.target.files?.[0] || null)}
-                  className="hidden"
-                  id="training-data-upload"
+                  className="sr-only"
+                  id={`${trainingId}-data`}
                 />
-                <label htmlFor="training-data-upload" className="cursor-pointer">
+                <label htmlFor={`${trainingId}-data`} className="cursor-pointer">
                   <Upload className="mx-auto mb-2 text-gray-400" size={32} />
                   <p className="text-sm font-medium text-gray-700">
                     {trainingData ? trainingData.name : 'Click to upload or drag and drop'}
@@ -278,10 +281,11 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
             {/* Target Column */}
             {modelType === 'virtual_metrology' && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor={`${trainingId}-target`} className="block text-sm font-medium text-gray-700 mb-2">
                   Target Column
                 </label>
                 <input
+                  id={`${trainingId}-target`}
                   type="text"
                   value={targetColumn}
                   onChange={(e) => setTargetColumn(e.target.value)}
@@ -299,10 +303,11 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
               <div className="p-4 space-y-4 border-t border-gray-200">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label htmlFor={`${trainingId}-test-split`} className="block text-xs font-medium text-gray-700 mb-1">
                       Test Split
                     </label>
                     <input
+                      id={`${trainingId}-test-split`}
                       type="number"
                       defaultValue={20}
                       min={10}
@@ -311,10 +316,11 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label htmlFor={`${trainingId}-cv-folds`} className="block text-xs font-medium text-gray-700 mb-1">
                       CV Folds
                     </label>
                     <input
+                      id={`${trainingId}-cv-folds`}
                       type="number"
                       defaultValue={5}
                       min={2}
@@ -323,20 +329,22 @@ export const ModelTrainingDashboard: React.FC<ModelTrainingDashboardProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label htmlFor={`${trainingId}-random-state`} className="block text-xs font-medium text-gray-700 mb-1">
                       Random State
                     </label>
                     <input
+                      id={`${trainingId}-random-state`}
                       type="number"
                       defaultValue={42}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                    <label htmlFor={`${trainingId}-estimators`} className="block text-xs font-medium text-gray-700 mb-1">
                       N Estimators
                     </label>
                     <input
+                      id={`${trainingId}-estimators`}
                       type="number"
                       defaultValue={100}
                       min={10}

@@ -172,14 +172,14 @@ export default function ReportsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-sm font-medium text-gray-700 mb-1 block">
+                  <label htmlFor="reports-format" className="text-sm font-medium text-gray-700 mb-1 block">
                     Format
                   </label>
                   <Select
                     value={format}
                     onValueChange={(value) => setFormat(value as 'pdf' | 'csv')}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="reports-format">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -193,11 +193,11 @@ export default function ReportsPage() {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-gray-700 mb-1 block">
+                  <label htmlFor="reports-from" className="text-sm font-medium text-gray-700 mb-1 block">
                     Date From{' '}
                     <span className="text-gray-400 font-normal">(optional)</span>
                   </label>
-                  <Input
+                  <Input id="reports-from"
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
@@ -205,11 +205,11 @@ export default function ReportsPage() {
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-gray-700 mb-1 block">
+                  <label htmlFor="reports-to" className="text-sm font-medium text-gray-700 mb-1 block">
                     Date To{' '}
                     <span className="text-gray-400 font-normal">(optional)</span>
                   </label>
-                  <Input
+                  <Input id="reports-to"
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}

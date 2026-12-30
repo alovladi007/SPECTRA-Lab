@@ -277,8 +277,8 @@ export default function ExplainabilityPage() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Model</label>
-              <select
+              <label htmlFor="explainability-model" className="text-sm font-medium">Model</label>
+              <select id="explainability-model"
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -489,8 +489,8 @@ export default function ExplainabilityPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Select Feature</label>
-                <select
+                <label htmlFor="explainability-feature" className="text-sm font-medium">Select Feature</label>
+                <select id="explainability-feature"
                   value={selectedFeature}
                   onChange={(e) => setSelectedFeature(e.target.value)}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"

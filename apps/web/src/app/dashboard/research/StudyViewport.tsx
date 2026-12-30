@@ -90,6 +90,9 @@ export function StudyTable({
         ref={box}
         role="region"
         aria-label={name}
+        // Keyboard users need a tab stop for native horizontal scrolling.
+        // The named region remains a region so the table keeps its semantics.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={wide ? 0 : undefined}
       >
         {children}

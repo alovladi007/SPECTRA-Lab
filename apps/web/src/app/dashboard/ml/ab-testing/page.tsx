@@ -346,8 +346,8 @@ export default function ABTestingPage() {
               {/* Basic Info */}
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Experiment Name</label>
-                  <input
+                  <label htmlFor="ab-testing-name" className="text-sm font-medium">Experiment Name</label>
+                  <input id="ab-testing-name"
                     type="text"
                     value={newExperiment.name}
                     onChange={(e) => setNewExperiment({ ...newExperiment, name: e.target.value })}
@@ -357,8 +357,8 @@ export default function ABTestingPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Description</label>
-                  <textarea
+                  <label htmlFor="ab-testing-description" className="text-sm font-medium">Description</label>
+                  <textarea id="ab-testing-description"
                     value={newExperiment.description}
                     onChange={(e) => setNewExperiment({ ...newExperiment, description: e.target.value })}
                     placeholder="Brief description of the experiment goals..."
@@ -420,8 +420,8 @@ export default function ABTestingPage() {
               {/* Settings */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Optimization Metric</label>
-                  <select
+                  <label htmlFor="ab-testing-metric" className="text-sm font-medium">Optimization Metric</label>
+                  <select id="ab-testing-metric"
                     value={newExperiment.metric}
                     onChange={(e) => setNewExperiment({ ...newExperiment, metric: e.target.value })}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -434,8 +434,8 @@ export default function ABTestingPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Allocation Strategy</label>
-                  <select
+                  <label htmlFor="ab-testing-strategy" className="text-sm font-medium">Allocation Strategy</label>
+                  <select id="ab-testing-strategy"
                     value={newExperiment.strategy}
                     onChange={(e) => setNewExperiment({ ...newExperiment, strategy: e.target.value })}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"

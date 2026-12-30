@@ -334,14 +334,14 @@ export default function CustodyPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="custody-sample" className="text-sm font-medium text-gray-700 mb-1 block">
                 Sample *
               </label>
               <Select
                 value={newTransfer.sample_id}
                 onValueChange={(value) => setNewTransfer({ ...newTransfer, sample_id: value })}
               >
-                <SelectTrigger>
+                <SelectTrigger id="custody-sample">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -356,20 +356,20 @@ export default function CustodyPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-medium text-gray-700 mb-1 block">
+                <label htmlFor="custody-to" className="text-sm font-medium text-gray-700 mb-1 block">
                   To (custodian) *
                 </label>
-                <Input
+                <Input id="custody-to"
                   value={newTransfer.to_user}
                   onChange={(e) => setNewTransfer({ ...newTransfer, to_user: e.target.value })}
                   placeholder="e.g., Dr. Johnson"
                 />
               </div>
               <div>
-                <label className="text-sm font-medium text-gray-700 mb-1 block">
+                <label htmlFor="custody-from" className="text-sm font-medium text-gray-700 mb-1 block">
                   From
                 </label>
-                <Input
+                <Input id="custody-from"
                   value={newTransfer.from_user}
                   onChange={(e) => setNewTransfer({ ...newTransfer, from_user: e.target.value })}
                   placeholder="e.g., Dr. Smith"
@@ -378,10 +378,10 @@ export default function CustodyPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="custody-location" className="text-sm font-medium text-gray-700 mb-1 block">
                 Location
               </label>
-              <Input
+              <Input id="custody-location"
                 value={newTransfer.location}
                 onChange={(e) => setNewTransfer({ ...newTransfer, location: e.target.value })}
                 placeholder="e.g., Testing-Lab1"
@@ -389,10 +389,10 @@ export default function CustodyPage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">
+              <label htmlFor="custody-note" className="text-sm font-medium text-gray-700 mb-1 block">
                 Note
               </label>
-              <Textarea
+              <Textarea id="custody-note"
                 value={newTransfer.note}
                 onChange={(e) => setNewTransfer({ ...newTransfer, note: e.target.value })}
                 placeholder="Any additional details about this transfer"
