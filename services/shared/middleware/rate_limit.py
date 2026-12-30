@@ -37,6 +37,7 @@ from fastapi.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from services.shared.config import is_production
 
 # Default global limit. Configurable via env so prod can tighten it.
 GLOBAL_RATE_LIMIT = os.getenv("RATE_LIMIT_GLOBAL", "1000/minute")
@@ -61,13 +62,34 @@ def _key_func(request: Request) -> str:
     return f"ip:{get_remote_address(request)}"
 
 
-# Global limiter instance. All services share configuration; the
-# decorators below tag specific endpoints.
-limiter = Limiter(
-    key_func=_key_func,
-    default_limits=[GLOBAL_RATE_LIMIT],
-    headers_enabled=True,  # adds X-RateLimit-* response headers
-)
+def build_limiter() -> Limiter:
+    """Share quotas across replicas when configured, without printing the Redis URL.
+
+    Development and tests use process-local storage unless opted in. Avoid
+    an automatic local fallback for a selected Redis deployment because it
+    silently multiplies per-user quotas by the number of active replicas.
+    """
+    url = os.getenv("REDIS_URL", "").strip()
+    default = "redis" if is_production() and url else "memory"
+    store = os.getenv("SPECTRA_RATE_LIMIT_STORE", default).strip().lower()
+    if store not in {"memory", "redis"}:
+        raise RuntimeError("SPECTRA_RATE_LIMIT_STORE must be memory or redis")
+    if store == "redis" and not url.startswith(("redis://", "rediss://")):
+        raise RuntimeError("Shared rate limits require a Redis REDIS_URL")
+    return Limiter(
+        key_func=_key_func,
+        default_limits=[GLOBAL_RATE_LIMIT],
+        headers_enabled=True,
+        storage_uri=url if store == "redis" else "memory://",
+        storage_options=(
+            {"socket_timeout": 2.0, "socket_connect_timeout": 2.0} if store == "redis" else {}
+        ),
+        key_prefix="spectra:rate",
+        in_memory_fallback_enabled=False,
+    )
+
+
+limiter = build_limiter()
 
 
 # Convenience decorators for each tier. Use them on specific endpoints:

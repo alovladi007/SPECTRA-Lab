@@ -12,6 +12,7 @@ Provides:
 from typing import Generator, Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from starlette.requests import HTTPConnection
 from sqlalchemy.orm import Session
 from jose import JWTError
 import logging
@@ -65,6 +66,7 @@ def get_db() -> Generator[Session, None, None]:
 def get_current_user_optional(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: Session = Depends(get_db),
+    request: HTTPConnection = None,
 ) -> Optional[User]:
     """
     Extract current user from JWT token (optional).
@@ -114,11 +116,15 @@ def get_current_user_optional(
         user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
     if user is not None:
         set_session_tenant(db, str(user.organization_id))
+        if request is not None:
+            request.state.user_id = str(user.id)
     return user
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+    request: HTTPConnection = None,
 ) -> User:
     """
     Extract current user from JWT token (required).
@@ -208,6 +214,8 @@ def get_current_user(
     audit_ctx = AuditContext(user_id=user.id, organization_id=user.organization_id)
     set_audit_context(audit_ctx)
     db.info["audit_context"] = audit_ctx
+    if request is not None:
+        request.state.user_id = str(user.id)
 
     return user
 
