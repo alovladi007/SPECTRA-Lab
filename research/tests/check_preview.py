@@ -35,8 +35,17 @@ def release_inputs(files):
     return wanted
 
 
-def check(path, *, release=False):
+PUBLICATION = RELEASE.with_name("studio_release.json")
+
+
+def check(path, *, release=False, published=False):
     html = path.read_bytes()
+    if published:
+        # The atlas alone cannot detect stale UI code or changed styles.
+        record = json.loads(PUBLICATION.read_bytes())
+        if len(html) != record["bytes"] or hashlib.sha256(html).hexdigest() != record["sha256"]:
+            raise ValueError("Published HTML size or SHA-256 differs")
+        release = True
     blocks = re.findall(
         rb'<script type="application/octet-stream" id="atlas-([^"]+)">([^<]+)</script>', html
     )
@@ -47,6 +56,10 @@ def check(path, *, release=False):
         raise ValueError("Missing or repeated data block")
     compact = b"LZMA-JS 2.3.2" in html
     size, count = len(html), len(blocks)
+    if published:
+        if record["blocks"] != count or record["compression"] != ("lzma" if compact else "gzip"):
+            raise ValueError("Published block count or compression differs")
+        print("Matched the complete published HTML", record["sha256"])
     del html
     source_hashes = {}
     for key, encoded in blocks:
@@ -121,5 +134,8 @@ if __name__ == "__main__":
     p.add_argument(
         "--release", action="store_true", help="Require the exact published source files"
     )
+    p.add_argument(
+        "--published", action="store_true", help="Also verify the complete distributed HTML file"
+    )
     args = p.parse_args()
-    check(args.file, release=args.release)
+    check(args.file, release=args.release, published=args.published)

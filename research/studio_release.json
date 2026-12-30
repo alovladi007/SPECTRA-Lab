@@ -1,0 +1,12 @@
+{
+  "filename": "SPECTRA-Materials-Studio.html",
+  "sha256": "77e6b6ed69e9873426a75972f94721b3f31e81161084ac8e4ad300db1e05dcf1",
+  "bytes": 15971966,
+  "blocks": 62,
+  "compression": "gzip",
+  "python": "3.12.16",
+  "zlib": "1.4",
+  "esbuild": "0.28.2",
+  "node": "24.24.0",
+  "web_lock_sha256": "da9a65d4a8773244fc51c28ef55f95859143bcea6e4cb8632af21f67618faccf"
+}

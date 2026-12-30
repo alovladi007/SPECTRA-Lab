@@ -32,6 +32,18 @@ python -m research.tests.check_preview SPECTRA-Materials-Studio.html --release
 python -m research.tests.test_navigation_browser /path/to/chromium SPECTRA-Materials-Studio.html
 ```
 
+To compare the complete December 30 HTML file, including JavaScript,
+styles and notices, run the following from the same release checkout.
+
+```sh
+python -m research.tests.check_preview SPECTRA-Materials-Studio.html --published
+```
+
+The [publication receipt](studio_release.json) records its exact byte count,
+SHA-256 and tool versions. The full-file check also checks all embedded
+data. For a custom build with another bundler version, use `--release`
+alone to verify the input datasets and decoded values.
+
 ## Restore the database, models and offline Studio
 
 The [complete archive](https://github.com/alovladi007/SPECTRA-Lab/tree/artifacts/semiconductor-discovery/artifacts) lives in this repository. From the code branch, run `python -m research.restore_assets` for all files, or select `database`, `model`, `small`, `indexes` or `studio`. On the complete archive branch, add `--offline` to restore from the checked-out parts. Use `python -m research.restore_assets --check` to verify a complete installation. The default output directory is `data-local`. The two base directories are `base-medium` and `base-small`. For the reproduction commands below you can use `root="$PWD/data-local"` and point the inference commands at the restored base directories.
@@ -153,9 +165,9 @@ export ALEXANDRIA_HOST_FILE="$PWD/data-local/pbe/alexandria.sqlite"
 docker compose -f docker-compose.yml -f research/compose.index.yml up -d --build
 ```
 
-The signed-in Studio enables the full-index collection after the service opens SQLite read-only, checks the projection columns, matches the ordered metadata for all 58 source shards and counts 5,777,914 rows. A missing configuration keeps portable mode available. An invalid mount returns HTTP 503 on the status check and Studio displays a notice. The service caches successful checks by file identity and timestamps. This is a coverage check. Use `python -m research.verify --db PATH` for the full release integrity and row projection checks.
+The signed-in Studio enables the full-index collection after the service matches the database SHA-256, opens SQLite read-only, checks the projection columns, matches the ordered metadata for all 58 source shards and counts 5,777,914 rows. A missing configuration keeps portable mode available. An invalid mount returns HTTP 503 on the status check and Studio displays a notice. The service caches successful checks by file identity and timestamps. Use `python -m research.verify --db PATH` to recheck release integrity and row projections separately.
 
-Mounted screen, record and family responses carry the archive filename, SHA-256, shard and zero-based ordinal from the mounted index. Missing source metadata, malformed digests or out-of-range positions return HTTP 503 so a partial family cannot be mistaken for a complete one. The service checks metadata consistency. Run the release verifier to check the actual database. Full-index exports retain each row’s source fields and avoid attributing a locally mounted index to the portable manifest.
+Mounted screen, record and family responses carry the archive filename, SHA-256, shard and zero-based ordinal from the mounted index. Missing source metadata, malformed digests or out-of-range positions return HTTP 503 so a partial family cannot be mistaken for a complete one. Full-index exports retain each row’s source fields and avoid attributing a locally mounted index to the portable manifest.
 
 To test the authenticated service without starting Next.js, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite` in the analysis environment. It uses a temporary local viewer, checks anonymous and refresh-token rejection, and reconciles two result pages and sampled families to the repository source manifest.
 

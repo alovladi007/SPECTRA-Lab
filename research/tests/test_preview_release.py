@@ -45,6 +45,22 @@ class ReleaseInputs(TestCase):
             page.write_text(data + table)
             with patch.object(preview, "ATLAS", atlas), patch.object(preview, "RELEASE", manifest):
                 preview.check(page, release=True)
+                publication = Path(tmp) / "publication.json"
+                public_page = page.read_bytes()
+                receipt = dict(
+                    bytes=len(public_page),
+                    blocks=2,
+                    compression="gzip",
+                    sha256=hashlib.sha256(public_page).hexdigest(),
+                )
+                publication.write_text(json.dumps(receipt))
+                with patch.object(preview, "PUBLICATION", publication):
+                    preview.check(page, published=True)
+                    page.write_bytes(public_page + b"<style>main{display:none}</style>")
+                    preview.check(page, release=True)
+                    with self.assertRaisesRegex(ValueError, "Published HTML"):
+                        preview.check(page, published=True)
+                    page.write_bytes(public_page)
                 population.write_bytes(original + b" ")
                 preview.check(page)
                 with self.assertRaisesRegex(ValueError, "SHA-256"):

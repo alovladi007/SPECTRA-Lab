@@ -21,5 +21,9 @@ def record_digest(db: sqlite3.Connection) -> str:
 
 
 def database_digest(path: Path) -> str:
+    # Keep the signed-in release check available on Python 3.10 as well.
+    digest = hashlib.sha256()
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
