@@ -10,7 +10,7 @@ import {
   search,
   searchPacket,
   substitutions,
-  testRoster,
+  verifyDiscovery,
 } from '../../apps/web/src/app/dashboard/research/discoveryModel.ts'
 
 const atlas = JSON.parse(
@@ -23,7 +23,18 @@ const atlas = JSON.parse(
 )
 const close = (x, y) =>
   assert(Math.abs(x - y) < 1e-10, x + ' differs from ' + y)
-const roster = testRoster(atlas)
+// Verify the same parsed release even if a loader changes key order.
+const source = Object.fromEntries(
+  Object.entries(structuredClone(atlas)).reverse(),
+)
+source.general.network.parameters = Object.fromEntries(
+  Object.entries(source.general.network.parameters).reverse(),
+)
+const pending = verifyDiscovery(source)
+source.general.center += 0.25
+const { data: checked, roster } = await pending
+assert.deepEqual(checked, atlas)
+assert.notEqual(checked, source)
 assert.equal(roster.length, 2530)
 const systems = new Map()
 for (const row of roster) {
@@ -82,9 +93,45 @@ for (const formula of [
 ]) {
   assert.throws(() => predictFormula(atlas, formula), undefined, formula)
 }
-const altered = structuredClone(atlas)
-altered.networks[0].parameters.bias[0] += 0.005
-assert.throws(() => testRoster(altered))
+const yb = atlas.elements.indexOf('Yb')
+assert.ok(yb >= 0)
+assert.ok(roster.every((row) => row.species.every((s) => s.index !== yb)))
+for (const change of [
+  (copy) => {
+    copy.networks[0].parameters.bias[0] += 0.005
+  },
+  (copy) => {
+    copy.networks[0].parameters.embedding[yb][0] += 0.5
+  },
+  (copy) => {
+    copy.general.network.parameters.embedding[yb][0] += 1e-9
+  },
+  (copy) => {
+    copy.center += 1e-9
+  },
+  (copy) => {
+    copy.general.center += 0.25
+  },
+  (copy) => {
+    copy.general.support[yb][1] += 1e-9
+  },
+  (copy) => {
+    copy.ridge.weights[yb] += 1e-9
+  },
+  (copy) => {
+    copy.test[0][2] += 1e-9
+  },
+  (copy) => {
+    copy.elements.reverse()
+  },
+  (copy) => {
+    delete copy.general
+  },
+]) {
+  const altered = structuredClone(atlas)
+  change(altered)
+  await assert.rejects(verifyDiscovery(altered), /release fingerprint mismatch/)
+}
 for (const opts of [
   { level: 99 },
   { budget: 0 },

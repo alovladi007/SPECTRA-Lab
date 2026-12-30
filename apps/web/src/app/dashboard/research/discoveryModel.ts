@@ -196,7 +196,44 @@ export function predictFormula(data: DiscoveryAtlas, formula: string) {
 }
 export type Prediction = ReturnType<typeof predictFormula>
 
-export function testRoster(data: DiscoveryAtlas) {
+// The held-out roster has no Yb and exercises only the screened ensemble.
+// Pin the entire release, including both centers, every embedding and support
+// bound, the ridge baseline and the observations used to evaluate rankings.
+export const discoveryReleaseSHA256 =
+  '5c4ed9ec0687dfcbb50d89d70222fb7e47b5421e0a01178ed2d41e054ede4c9c'
+
+export async function verifyDiscovery(source: DiscoveryAtlas) {
+  // API and offline loaders may change object key order. Preserve array order
+  // and use standard JSON.stringify number formatting in every JS runtime.
+  const serialized = JSON.stringify(source, (_key, value: unknown) => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value))
+      return value
+    const record = value as Record<string, unknown>
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, record[key]]),
+    )
+  })
+  const crypto = globalThis.crypto?.subtle
+  if (!crypto)
+    throw Error('Web Crypto is required to verify the Discovery release.')
+  const digest = await crypto.digest(
+    'SHA-256',
+    new TextEncoder().encode(serialized),
+  )
+  const hex = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+  if (hex !== discoveryReleaseSHA256)
+    throw Error('Discovery release fingerprint mismatch.')
+  // Use only the snapshot that was hashed, even if the caller has since
+  // changed the source object while waiting for the digest.
+  const data: DiscoveryAtlas = JSON.parse(serialized)
+  return { data, roster: checkedRoster(data) }
+}
+
+function checkedRoster(data: DiscoveryAtlas) {
   const keys = new Set<string>()
   if (
     data.schema !== 'spectra.discovery.v1' ||
@@ -216,7 +253,7 @@ export function testRoster(data: DiscoveryAtlas) {
     return { ...estimate, id, formation, shard, ordinal, n }
   })
 }
-export type Candidate = ReturnType<typeof testRoster>[number]
+export type Candidate = ReturnType<typeof checkedRoster>[number]
 
 function signedOrder(a: string, b: string) {
   return a === b ? 0 : a < b ? -1 : 1

@@ -1,11 +1,15 @@
 """Independent rank, tie, calibration and resume tests using deterministic test vectors."""
 
-from itertools import combinations
+import csv
+from io import StringIO
+from itertools import combinations, count, islice
 
 import numpy as np
 import pytest
 from sklearn.metrics import average_precision_score
+from research.lm_transfer import HEADER, checkpoint
 from research.lm_transfer_report import Ranking, fit, intervals, parse, select, summarize
+from research.screening_data import fold
 
 
 def test_exhaustive_tie_policy():
@@ -58,3 +62,90 @@ def test_incomplete_result(tmp_path):
         select(path, 2048)
     with pytest.raises(ValueError, match="Wrong score columns"):
         parse(path.read_bytes())
+
+
+@pytest.fixture(scope="module")
+def sample():
+    rows = []
+    for group, part, size in ((1, "calibration", 2048), (0, "test", 8192)):
+        ids = (i for i in count() if fold(f"system-{i}") == group)
+        for i in islice(ids, size):
+            rows.append((f"id{i}", f"system-{i}", 1, i, "AB", 14, i % 2, part))
+    return rows
+
+
+def synthetic_csv(rows):
+    stream = StringIO()
+    writer = csv.writer(stream, lineterminator="\n")
+    writer.writerow(HEADER)
+    writer.writerows((*row, 1.5, -0.25, 0.125) for row in rows)
+    return stream.getvalue().encode()
+
+
+@pytest.mark.parametrize("initial", [None, 0, 16, 32])
+def test_checkpoint_byte_identical_resume(tmp_path, sample, initial):
+    rows = sample[:32]
+    path = tmp_path / "synthetic.csv"
+    if initial is not None:
+        path.write_bytes(synthetic_csv(rows[:initial]))
+    with path.open("a+", encoding="utf8", newline="") as stream:
+        done, writer = checkpoint(stream, rows)
+        assert done == (initial or 0)
+        writer.writerows((*row, 1.5, -0.25, 0.125) for row in rows[done:])
+    assert path.read_bytes() == synthetic_csv(rows)
+
+
+def test_failed_resume_never_appends(tmp_path, sample):
+    path = tmp_path / "synthetic.csv"
+    rows = sample[:16]
+    complete = synthetic_csv(rows)
+    for broken in (
+        complete[:-2],  # Final number is still a valid float after truncation.
+        complete.replace(b"target", b"wrong", 1),
+        complete.replace(rows[0][0].encode(), b"wrong", 1),
+        complete.replace(b",calibration,", b",test,", 1),
+        complete.replace(b",1.5,", b',"1.5,', 1),
+        complete.replace(b"1.5", b"NaN", 1),
+        complete.replace(b"1.5", b"-inf", 1),
+        complete.replace(b",0.125", b"", 1),
+        synthetic_csv(rows[:15]),
+        synthetic_csv(sample[:17]),
+    ):
+        path.write_bytes(broken)
+        with path.open("a+", encoding="utf8", newline="") as stream:
+            with pytest.raises(ValueError):
+                checkpoint(stream, rows)
+        assert path.read_bytes() == broken
+
+
+@pytest.mark.parametrize(
+    ("completed", "largest"),
+    [(2048, 2048), (4095, 2048), (4096, 4096), (8191, 4096), (8192, 8192)],
+)
+def test_largest_complete_tier_only(tmp_path, sample, completed, largest):
+    path = tmp_path / "synthetic.csv"
+    raw = synthetic_csv(sample[: 2048 + completed])
+    path.write_bytes(raw)
+    expected = synthetic_csv(sample[: 2048 + largest])
+    assert select(path) == select(path, largest) == expected
+    assert len(parse(expected)[0]) == 2048 + largest
+    for other in {2048, 4096, 8192} - {largest}:
+        with pytest.raises(ValueError, match="Largest complete"):
+            select(path, other)
+    assert path.read_bytes() == raw
+
+
+def test_incomplete_or_excess_rows(tmp_path, sample):
+    path = tmp_path / "synthetic.csv"
+    lowest = synthetic_csv(sample[:4096])
+    path.write_bytes(lowest[:-2])
+    with pytest.raises(ValueError, match="Incomplete"):
+        select(path)
+    with pytest.raises(ValueError, match="Incomplete"):
+        parse(lowest[:-2])
+    # The interrupted final line cannot promote this snapshot to the 4,096 tier.
+    path.write_bytes(synthetic_csv(sample[:6144])[:-2])
+    assert select(path) == lowest
+    path.write_bytes(synthetic_csv(sample + sample[:1]))
+    with pytest.raises(ValueError, match="Unexpected rows"):
+        select(path)

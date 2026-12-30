@@ -8,6 +8,7 @@ import gzip
 import hashlib
 from importlib.metadata import version
 from io import StringIO
+from itertools import islice
 import json
 from pathlib import Path
 
@@ -31,19 +32,32 @@ BOOTSTRAPS = 2000
 SEED = 914227
 
 
-def select(path, n):
-    if n not in TIERS:
+def select(path, n=None):
+    """Freeze the largest complete tier. An explicit count is only an assertion."""
+    if n is not None and n not in TIERS:
         raise ValueError("Unregistered test count")
-    count = SIZES["calibration"] + n + 1
+    limit = 1 + sum(SIZES.values())
     with path.open("rb") as f:
-        lines = [f.readline() for _ in range(count)]
-    if not all(line.endswith(b"\n") for line in lines):
+        lines = list(islice(f, limit + 1))
+    if len(lines) > limit:
+        raise ValueError("Unexpected rows beyond the frozen cohort")
+    # An interrupted final line is never counted, even when the last token
+    # happens to be a valid number. Keep the chosen prefix byte-for-byte.
+    if lines and not lines[-1].endswith(b"\n"):
+        lines.pop()
+    prefix = 1 + SIZES["calibration"]
+    largest = max((size for size in TIERS if prefix + size <= len(lines)), default=None)
+    if largest is None:
         raise ValueError("Incomplete score checkpoint")
-    return b"".join(lines)
+    if n is not None and n != largest:
+        raise ValueError(f"Largest complete test count is {largest}")
+    return b"".join(lines[: prefix + largest])
 
 
 def parse(raw, database=None):
-    r = csv.reader(StringIO(raw.decode("utf8"), newline=""))
+    if not raw.endswith(b"\n"):
+        raise ValueError("Incomplete score checkpoint")
+    r = csv.reader(StringIO(raw.decode("utf8"), newline=""), strict=True)
     if next(r, None) != HEADER:
         raise ValueError("Wrong score columns")
     labels, scores = [], []
@@ -52,7 +66,7 @@ def parse(raw, database=None):
     if database is not None:
         _, sample = cohort(database)
     for i, row in enumerate(r):
-        if len(row) != len(HEADER) or i >= sum(SIZES.values()):
+        if r.line_num != i + 2 or len(row) != len(HEADER) or i >= sum(SIZES.values()):
             raise ValueError("Invalid score rows")
         mid, system, shard, pos, formula, sg, y, part = row[:8]
         calibration = i < SIZES["calibration"]
@@ -245,8 +259,8 @@ def report(raw, db):
 
 def run(args):
     if args.stage:
-        if not args.database or not args.test_count:
-            raise ValueError("Supply the source database and test count before publishing")
+        if not args.database:
+            raise ValueError("Supply the source database before publishing")
         raw = select(args.stage, args.test_count)
         result = report(raw, args.database)
         SCORES.parent.mkdir(parents=True, exist_ok=True)
@@ -272,5 +286,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, help="Rebuild the full deterministic system split")
     parser.add_argument("--stage", type=Path, help="Write a frozen evaluation from this checkpoint")
-    parser.add_argument("--test-count", type=int, choices=TIERS)
+    parser.add_argument(
+        "--test-count", type=int, choices=TIERS, help="Expect this largest complete test tier"
+    )
     run(parser.parse_args())

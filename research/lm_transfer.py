@@ -34,6 +34,7 @@ HEADER = [
     "ngram",
 ]
 SIZES = {"calibration": 2048, "test": 8192}
+BATCH = 16
 
 
 def cohort(dbfile):
@@ -53,7 +54,7 @@ def cohort(dbfile):
             raise ValueError("Adapter changed")
     (train, _, _), sha = split_and_digest(dbfile.parent, meta["train_rows"], 2048)
     if sha != meta["data_sha256"]:
-        raise ValueError("Training records changed")
+        raise ValueError("Development shard projection changed")
     selected = defaultdict(list)
     # Only new chemical systems beyond the development shard. Rank once per
     # system to avoid over-counting enumerated stoichiometries and polymorphs.
@@ -103,6 +104,39 @@ def cohort(dbfile):
     return train, rows
 
 
+def checkpoint(stream, rows):
+    """Validate the existing prefix and prepare its append-only CSV writer."""
+    stream.seek(0)
+    writer = csv.writer(stream, lineterminator="\n")
+    done = 0
+    for line_number, line in enumerate(stream, start=1):
+        # A truncated number can still parse as a finite float. Appending directly
+        # after it would also concatenate the next system ID with that number.
+        if not line.endswith("\n"):
+            raise ValueError("Unterminated checkpoint row. Restore the last complete batch first.")
+        try:
+            item = next(csv.reader([line], strict=True))
+        except csv.Error as exc:
+            raise ValueError(f"Invalid checkpoint CSV on line {line_number}") from exc
+        if line_number == 1:
+            if item != HEADER:
+                raise ValueError("Bad checkpoint header")
+            continue
+        if (
+            done >= len(rows)
+            or len(item) != len(HEADER)
+            or item[:8] != list(map(str, rows[done]))
+            or not np.isfinite(list(map(float, item[8:]))).all()
+        ):
+            raise ValueError(f"Resume file differs from frozen sample on line {line_number}")
+        done += 1
+    if done % BATCH:
+        raise ValueError("Interrupted batch. Restore the last complete batch first.")
+    if stream.tell() == 0:
+        writer.writerow(HEADER)
+    return done, writer
+
+
 def score(root, path, threads):
     import torch
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -120,28 +154,10 @@ def score(root, path, threads):
     model = Probe(base, MODEL)
     print("Verified model, adapter, training cohort and held-out split", flush=True)
     start = time.monotonic()
-    done = 0
-    if path.exists():
-        with path.open(newline="") as stream:
-            reader = csv.reader(stream)
-            if next(reader) != HEADER:
-                raise ValueError("Bad checkpoint header")
-            for index, item in enumerate(reader):
-                if (
-                    item[:8] != list(map(str, rows[index]))
-                    or len(item) != len(HEADER)
-                    or not np.isfinite(list(map(float, item[8:]))).all()
-                ):
-                    raise ValueError("Resume file differs from frozen sample")
-                done += 1
-        if done % 16:
-            raise ValueError("Interrupted batch. Restore the last complete batch first.")
-    with path.open("a" if done else "x", newline="") as stream:
-        writer = csv.writer(stream, lineterminator="\n")
-        if not done:
-            writer.writerow(HEADER)
-        for offset in range(done, len(rows), 16):
-            batch = rows[offset : offset + 16]
+    with path.open("a+", encoding="utf8", newline="") as stream:
+        done, writer = checkpoint(stream, rows)
+        for offset in range(done, len(rows), BATCH):
+            batch = rows[offset : offset + BATCH]
             text = [prompt(r[4], r[5]) for r in batch]
             linear = control.decision_function(vectorizer.transform(text))
             with model.model.disable_adapter():

@@ -134,6 +134,29 @@ class Discovery(unittest.TestCase):
             self.assertEqual(scored[chosen[3].key], "noPass")
             self.assertEqual(scored[chosen[4].key], "selected")
 
+    def test_model_export_exact(self):
+        release = read_json(MODEL.read_bytes())
+        replay(release, self.data)
+        yb = release["elements"].index("Yb")
+        self.assertFalse(any("Yb" in row[0] for row in release["test"]))
+        for path, reason in (
+            (("networks", 0, "parameters", "embedding", yb, 0), "Screened network fingerprint"),
+            (("general", "network", "parameters", "embedding", yb, 0), "Broad network fingerprint"),
+            (("center",), "Model package differs"),
+            (("general", "center"), "Model package differs"),
+            (("general", "support", yb, 1), "Model package differs"),
+            (("ridge", "weights", yb), "Model package differs"),
+            (("test", 0, 2), "Model package differs"),
+        ):
+            with self.subTest(field=path):
+                altered = copy.deepcopy(release)
+                target = altered
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] += 1e-9
+                with self.assertRaisesRegex(ValueError, reason):
+                    replay(altered, self.data)
+
     def test_exports(self):
         node = shutil.which("node")
         if not node or tuple(

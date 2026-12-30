@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Export, Range, Stat, fmt, pct, save } from './common'
 import { StudyTable, useStudyWidth } from './StudyViewport'
 import {
@@ -9,7 +9,8 @@ import {
   search,
   searchPacket,
   substitutions,
-  testRoster,
+  verifyDiscovery,
+  discoveryReleaseSHA256,
   type Candidate,
   type DiscoveryAtlas,
   type Search,
@@ -1063,6 +1064,9 @@ function Validation({
           {data.networks.map((m) => m.seed).join(', ')} respectively.
         </p>
         <p>
+          Verified release SHA-256 <code>{discoveryReleaseSHA256}</code>
+        </p>
+        <p>
           Screened ensemble SHA-256 <code>{data.modelSHA256}</code>
         </p>
         {data.general && (
@@ -1075,7 +1079,43 @@ function Validation({
   )
 }
 
+type CheckedStudy = Awaited<ReturnType<typeof verifyDiscovery>>
+
 export function Discovery({ data }: { data: DiscoveryAtlas }) {
+  const [check, report] = useState<{
+    source: DiscoveryAtlas
+    study: CheckedStudy | null
+  }>()
+  useEffect(() => {
+    let live = true
+    void verifyDiscovery(data).then(
+      (study) => {
+        if (live) report({ source: data, study })
+      },
+      () => {
+        if (live) report({ source: data, study: null })
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [data])
+  if (!check || check.source !== data)
+    return (
+      <p role="status">Checking Discovery models and held-out predictions…</p>
+    )
+  if (!check.study)
+    return (
+      <p role="alert" className="sp-warning">
+        {globalThis.crypto?.subtle
+          ? 'Discovery verification failed. Reload the released atlas before using its predictions.'
+          : 'This browser needs Web Crypto to check Discovery. Use HTTPS, localhost or the offline Studio.'}
+      </p>
+    )
+  return <DiscoveryStudy {...check.study} />
+}
+
+function DiscoveryStudy({ data, roster }: CheckedStudy) {
   const [view, show] = useState<View>('Find candidates')
   const [settings, change] = useState<Search>(defaults)
   const [formula, update] = useState('Ga2O3')
@@ -1084,20 +1124,6 @@ export function Discovery({ data }: { data: DiscoveryAtlas }) {
   const [ranking, setRanking] = useState<'graph' | 'general'>(
     data.general ? 'general' : 'graph',
   )
-  const roster = useMemo(() => {
-    try {
-      return testRoster(data)
-    } catch {
-      return null
-    }
-  }, [data])
-  if (!roster)
-    return (
-      <p role="alert" className="sp-warning">
-        Model replay failed. Reload the verified discovery atlas before using
-        its predictions.
-      </p>
-    )
   return (
     <>
       <div className="sp-heading">

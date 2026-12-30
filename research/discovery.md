@@ -90,6 +90,8 @@ python -m research.discovery --train --output /tmp/screened-graph.json
 python -m research.discovery --train --general --database "$db" --output /tmp/discovery.json
 ```
 
-The browser checks recompute every test prediction within 10⁻¹⁰ eV/atom. The export replay checks report fields and reorders candidates independently in Python. New optimization runs can vary with processor and numerical libraries. Use the [frozen model](../services/analysis/app/research/atlas/discovery.json) to reproduce the shipped scores.
+Before inference the browser uses Web Crypto to check the complete release against the SHA-256 pinned in [discoveryModel.ts](../apps/web/src/app/dashboard/research/discoveryModel.ts). It hashes UTF-8 `JSON.stringify` output with object keys sorted recursively and array order preserved. This covers all four networks and both training means, every element embedding including Yb, support ranges, the ridge baseline and evaluation data. No formula in the screened test roster contains Yb. The browser then recomputes all 2,530 screened test predictions within 10⁻¹⁰ eV/atom. Update the pinned digest after reviewing any change to the release.
+
+The Python replay requires the screened ensemble and broad model fingerprints and all parsed values in a full model export to match the published package exactly. It independently ranks candidates and applies numerical tolerances to recomputed results. New optimization runs can vary with processor and numerical libraries. Use the [frozen model](../services/analysis/app/research/atlas/discovery.json) to reproduce the shipped scores.
 
 Data adapted from the Alexandria Materials Database, PBE 2025.07.02, [Cavignac et al.](https://doi.org/10.1088/2515-7639/ae6620), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). SPECTRA grouped and screened the records, fitted predictors, computed uncertainty and evaluated transfer.

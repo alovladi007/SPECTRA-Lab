@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from research.alexandria import signature
-from research.discovery import MODEL, Record, deserialize, encode, predict, verify
+from research.discovery import MODEL, Record, deserialize, encode, fingerprint, predict, verify
 from research.replay_numeric import check, compare, read_json
 
 
@@ -252,6 +252,18 @@ def replay(packet, data):
         elif packet["schema"] == "spectra.discovery-grid.v1":
             expected = replay_grid(data)
         elif packet["schema"] == data["schema"]:
+            # Published weights, centering and support are copied verbatim in
+            # this export. Numerical replay tolerances only apply to derived values.
+            check(
+                fingerprint(packet["networks"]) == data["modelSHA256"],
+                "Screened network fingerprint mismatch",
+            )
+            if "general" in data:
+                check(
+                    fingerprint([packet["general"]["network"]]) == data["general"]["modelSHA256"],
+                    "Broad network fingerprint mismatch",
+                )
+            check(packet == read_json(MODEL.read_bytes()), "Model package differs from release")
             expected = data
         else:
             raise ValueError("Unknown discovery schema")
