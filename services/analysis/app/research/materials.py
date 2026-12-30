@@ -15,11 +15,14 @@ from pathlib import Path
 import re
 import sqlite3
 import time
+from threading import Lock
 from typing import Literal
 import zlib
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .shard import database_digest, record_digest
 
 router = APIRouter(prefix="/materials")
 Source = Literal["pbe", "bulk", "2d", "mp", "oqmd"]
@@ -78,11 +81,11 @@ def catalog():
     return json.loads((ATLAS / "materials.json").read_bytes())["sources"]
 
 
-def connect(path):
+def connect(path, limit=8):
     db = sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True, timeout=1)
     db.execute("PRAGMA trusted_schema=OFF")
     db.execute("PRAGMA query_only=ON")
-    stop = time.monotonic() + 8
+    stop = time.monotonic() + limit
     db.set_progress_handler(lambda: int(time.monotonic() > stop), 10000)
     return db
 
@@ -105,15 +108,27 @@ def validate(key, path, stamp):
         from .router import check_mount
 
         check_mount(path, stamp)
+        with closing(connect(path)) as db:
+            db.execute(selection(key) + " LIMIT 0")
+        if database_digest(path) != expected["database_sha256"]:
+            raise ValueError("Unexpected Alexandria database content")
         return
-    with closing(connect(path)) as db:
+    with closing(connect(path, limit=240)) as db:
         rows = db.execute("SELECT data FROM manifest LIMIT 2").fetchall()
-        if len(rows) != 1 or json.loads(rows[0][0]) != expected:
+        manifest = {k: v for k, v in expected.items() if k != "records_sha256"}
+        if len(rows) != 1 or json.loads(rows[0][0]) != manifest:
             raise ValueError("Unexpected release metadata")
         db.execute(f"SELECT {COLUMNS},cell_digest,method FROM material LIMIT 0")
+        db.execute("SELECT ordinal,cell FROM geometry LIMIT 0")
         for table in ("material", "geometry"):
             if db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] != expected["rows"]:
                 raise ValueError("Incomplete index")
+        if record_digest(db) != expected["records_sha256"]:
+            raise ValueError("Altered material projection")
+
+
+# Avoid simultaneous first requests repeating the same complete scan.
+_VERIFICATION_LOCKS = {key: Lock() for key in KEYS}
 
 
 def verified_path(key):
@@ -125,7 +140,8 @@ def verified_path(key):
             raise ValueError("Missing file or symbolic link")
         path = path.resolve()
         st = path.stat()
-        validate(key, path, (st.st_dev, st.st_ino, st.st_size, st.st_ctime_ns, st.st_mtime_ns))
+        with _VERIFICATION_LOCKS[key]:
+            validate(key, path, (st.st_dev, st.st_ino, st.st_size, st.st_ctime_ns, st.st_mtime_ns))
         return path
     except (sqlite3.Error, OSError, ValueError, TypeError, KeyError) as exc:
         raise HTTPException(503, "Material index unavailable or inconsistent") from exc
@@ -213,6 +229,11 @@ def search(body: Search):
     if body.max_hull is not None:
         terms.append("hull>=0")
     sql = selection(body.source)
+    if body.source == "pbe" and not body.formula and not body.identifier:
+        # The frozen database's statistics favor scanning the energy index and
+        # sorting millions of IDs even for page 1. Stream in primary-key order
+        # and stop after limit+1 matches. Only this exact release is accepted.
+        sql += " INDEXED BY sqlite_autoindex_material_1"
     if terms:
         sql += " WHERE " + " AND ".join(terms)
     # Native source identifiers settle ties. Compare formation energies only

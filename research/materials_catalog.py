@@ -12,6 +12,7 @@ from research.alexandria import MANIFEST, digest
 from research.materials_lake import INPUTS, pack
 from research.sources import ATLAS
 from services.analysis.app.research.materials import composition, selection
+from services.analysis.app.research.shard import record_digest
 
 SYSTEMS = [
     "Ga-N",
@@ -128,6 +129,9 @@ def summary(db, key):
             doi="10.1088/2515-7639/ae6620",
             url="https://alexandria.icams.rub.de/data/pbe/2025.07.02/",
             sha256=pop["manifest_sha256"],
+            database_sha256=json.loads((MANIFEST.parent / "release.json").read_bytes())[
+                "database_sha256"
+            ],
             rows=pop["rows"],
             raw=pop["rows"],
             compositions=pop["composition_count"],
@@ -138,7 +142,7 @@ def summary(db, key):
     report = json.loads(row[0])
     if report["sha256"] != INPUTS[key][1] or report["source"] != key:
         raise ValueError("Wrong shard")
-    return report
+    return {**report, "records_sha256": record_digest(db)}
 
 
 def build(root):

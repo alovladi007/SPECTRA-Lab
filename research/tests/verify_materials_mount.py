@@ -36,5 +36,17 @@ def check(client, root):
                 assert len(cell["cell"]["species"]) == row["sites"]
                 assert cell["cell_digest"] == row["cell_digest"]
                 assert cell["ordinal"] == row["ordinal"]
+    # An unbounded-composition energy filter must page without materializing
+    # the entire PBE eligibility set or duplicating the boundary result.
+    pages = []
+    for offset in (0, 40):
+        query = dict(source="pbe", gap_min=0.5, max_hull=0.1, limit=40, offset=offset)
+        response = client.post(endpoint + "/search", json=query)
+        assert response.status_code == 200, response.text[:160]
+        result = response.json()
+        assert result["more"] and len(result["rows"]) == 40
+        pages.extend(result["rows"])
+    assert all(r["gap"] >= 0.5 and 0 <= r["hull"] <= 0.1 for r in pages)
+    assert [r["id"] for r in pages] == sorted({r["id"] for r in pages})
     assert checked == len(sample["rows"])
     print(f"Verified {checked} portable records across {len(sources)} mounted releases", flush=True)

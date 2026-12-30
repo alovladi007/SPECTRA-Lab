@@ -38,6 +38,7 @@ def mounted(tmp_path, monkeypatch):
     ]
     with closing(sqlite3.connect(path)) as db:
         summary = populate(db, "bulk", rows)
+        summary["records_sha256"] = materials.record_digest(db)
     monkeypatch.setenv("SPECTRA_MATERIALS_DIR", str(tmp_path))
     monkeypatch.delenv("SPECTRA_ALEXANDRIA_DB", raising=False)
     monkeypatch.setattr(materials, "catalog", lambda: {"bulk": summary})
@@ -92,3 +93,25 @@ def test_filters_paging_and_cells(mounted):
         db.commit()
     assert client.get(ROOT + "/mounts").json()["bulk"] == "invalid"
     assert search(formula="Si").status_code == 503
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "UPDATE material SET gap=1.1 WHERE ordinal=1",
+        "UPDATE material SET formation=0.2 WHERE ordinal=1",
+        "UPDATE material SET cell_digest=lower(hex(zeroblob(32))) WHERE ordinal=0",
+        "ALTER TABLE geometry RENAME COLUMN cell TO payload",
+    ],
+)
+def test_changed_content_rejected_even_with_expected_counts_and_manifest(mounted, query):
+    client, path = mounted
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    assert client.get(ROOT + "/mounts").json()["bulk"] == "ready"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute(query)
+        db.commit()
+    assert client.get(ROOT + "/mounts").json()["bulk"] == "invalid"
+    assert (
+        client.post(ROOT + "/search", json={"source": "bulk", "formula": "Si"}).status_code == 503
+    )
