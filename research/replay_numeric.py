@@ -1,11 +1,34 @@
 """Strict field and numeric comparisons for exported Studio measurements."""
 
+import json
 import math
 
 
 def check(ok, reason):
     if not ok:
         raise ValueError(reason)
+
+
+def unique_fields(pairs):
+    result = dict(pairs)
+    check(len(pairs) == len(result), "Duplicate JSON field")
+    return result
+
+
+def read_json(raw):
+    """Keep ambiguous fields out of Studio reports and receipts."""
+
+    def finite(text):
+        value = float(text)
+        check(math.isfinite(value), "Expected a finite number")
+        return value
+
+    try:
+        return json.loads(
+            raw, object_pairs_hook=unique_fields, parse_float=finite, parse_constant=finite
+        )
+    except RecursionError as exc:
+        raise ValueError("JSON nesting is too deep") from exc
 
 
 def numeric(v):

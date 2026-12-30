@@ -8,6 +8,7 @@ import subprocess
 import unittest
 
 from research.replay_wafer_plan import verify
+from research.replay_wafer_geometry import replay_geometry
 
 GENERATE = """
 import {createHash} from 'node:crypto'
@@ -15,6 +16,7 @@ import * as engine from './wafer.ts'
 import {fixedAudit,lockAudit,confirmWafers,serializePlan} from './waferAudit.ts'
 import {plans,budgets} from './waferStudy.ts'
 const out=[]
+const maps=[]
 for(const [i,seed] of [413,701391,2026,317,8197].entries()){
   const radius=i%2?100:150
   const make=s=>engine.benchmark(s).map(r=>({...r,x:r.x*radius/150,y:r.y*radius/150}))
@@ -26,9 +28,11 @@ for(const [i,seed] of [413,701391,2026,317,8197].entries()){
   const batch=confirmWafers(protocol,[make(414),make(415)],engine)
   const planSha256=createHash('sha256').update(text).digest('hex')
   const terms=engine.terms.slice(0,protocol.frozen.x.length)
+  const {training,reserved,order}=protocol
+  maps.push({planSha256,...engine.planGeometry(training,reserved,radius,order)})
   out.push([text,{reference,terms,...batch,planSha256,units:JSON.parse(text).units}])
 }
-console.log(JSON.stringify(out))
+console.log(JSON.stringify([out,maps]))
 """
 
 
@@ -40,12 +44,29 @@ class PlanReplay(unittest.TestCase):
             map(int, subprocess.check_output([node, "--version"], text=True)[1:].split(".")[:2])
         ) < (22, 18):
             raise unittest.SkipTest("Use Node 22.18 or newer")
-        cls.samples = json.loads(
+        cls.samples, cls.geometry = json.loads(
             subprocess.check_output(
                 [node, "--input-type=module", "--experimental-strip-types", "-e", GENERATE],
                 cwd=Path(__file__).resolve().parents[2] / "apps/web/src/app/dashboard/research",
             )
         )
+
+    def test_prediction_noise(self):
+        for (text, report), diagnostics in zip(self.samples, self.geometry, strict=True):
+            n = report["protocol"]["budget"]
+            with self.subTest(n=n):
+                self.assertEqual(replay_geometry(text.encode(), diagnostics), (n, 42))
+        raw = self.samples[0][0].encode()
+        for path in [("full", "pooled"), ("sites", 1, "factor"), ("omissions", 5, "after", "peak")]:
+            changed = deepcopy(self.geometry[0])
+            target = changed
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] += 0.05
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                replay_geometry(raw, changed)
+        with self.assertRaisesRegex(ValueError, "planSha256"):
+            replay_geometry(raw, self.geometry[1])
 
     def test_linked_replay(self):
         for text, report in self.samples:

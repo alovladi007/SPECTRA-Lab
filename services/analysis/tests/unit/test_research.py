@@ -246,3 +246,57 @@ def test_status_rejects_unreadable_or_partial_release(client, tmp_path, monkeypa
     with sqlite3.connect(path) as db:
         db.execute("UPDATE source SET sha256=? WHERE shard=0", ("0" * 64,))
     assert client.get(url).status_code == 503
+
+
+def test_screen_boolean_bounds(client):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    for key in (
+        "gap_min",
+        "gap_max",
+        "max_hull",
+        "direct_margin",
+        "space_group",
+        "limit",
+        "offset",
+    ):
+        for value in (True, False):
+            response = client.post("/api/v1/research/screen", json={key: value})
+            assert response.status_code == 422
+            assert response.json()["detail"][0]["loc"][-1] == key
+
+
+@pytest.mark.parametrize(
+    ("change", "single_status"),
+    [
+        ("UPDATE material SET ordinal=0 WHERE id='b'", 200),
+        ("UPDATE material SET formation=1e999 WHERE id='b'", 503),
+        ("UPDATE material SET formation='unknown' WHERE id='b'", 503),
+        ("UPDATE material SET shard=-1 WHERE id='b'", 503),
+    ],
+)
+def test_ambiguous_or_invalid_calculations(client, tmp_path, monkeypatch, change, single_status):
+    client.app.dependency_overrides[get_current_user] = lambda: object()
+    path = tmp_path / "damaged.sqlite"
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE source(shard INTEGER PRIMARY KEY,file,sha256,rows);
+            CREATE TABLE material(id,formula,composition,system,sg,gap,direct,hull,formation,shard,ordinal);
+            INSERT INTO material VALUES('a','Si','Si1','Si',227,1.2,1.2,0.,NULL,0,0);
+            INSERT INTO material VALUES('b','Si','Si1','Si',227,1.3,1.3,0.,-1,0,1);
+        """)
+        db.executemany(
+            "INSERT INTO source VALUES(?,?,?,?)",
+            [(0, "one", "a" * 64, 2), (-1, "bad", "b" * 64, 2)],
+        )
+    monkeypatch.setenv("SPECTRA_ALEXANDRIA_DB", str(path))
+    root = "/api/v1/research"
+    initial = client.post(root + "/screen", json={})
+    assert initial.status_code == 200
+    assert initial.json()["rows"][0]["formation"] is None
+    with sqlite3.connect(path) as db:
+        db.execute(change)
+    assert client.get(root + "/record/a").status_code == 200
+    assert client.get(root + "/record/b").status_code == single_status
+    for response in (client.post(root + "/screen", json={}), client.get(root + "/record/a/family")):
+        assert response.status_code == 503
+        assert "rows" not in response.json()

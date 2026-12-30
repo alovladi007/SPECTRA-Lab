@@ -135,6 +135,8 @@ For a browser check, install Playwright for Python and the web dependencies. App
 
 To include the Next.js GET and POST handlers in the loopback test, append `--proxy` alongside the two browser options. With the locked web dependencies installed, Node constructs NextRequest objects and forwards browser calls through the repository API route to the authenticated research router. This checks request bodies, authorization and downloads independently of the full dashboard shell.
 
+For a separate run comparing shared downloads, append `--compare-preview SPECTRA.html` to the browser command with a trusted local preview built from the same checkout. This option runs the full shared workflow in place of the focused browser studies. It verifies all atlas blocks, opens the file and the loopback dashboard in separate browser sessions, then compares action labels, filenames, sizes and SHA-256 digests in order. Full-index pages, the mounted family export and a service-only SKY130 example are checked separately. The harness uses temporary local viewer credentials. Only the loopback origin receives those credentials.
+
 For native execution set `SPECTRA_ALEXANDRIA_DB` to the absolute SQLite path before starting the analysis service. Keep the file immutable while the service runs. The manifest pins the exact distributed file. SQLite builds with different library versions can produce bytewise different databases. Check rebuilt indexes against source hashes, row counts and reference queries in a separate checkout. Stop services before replacing an index.
 
 | Method | Research path | Purpose |
@@ -169,6 +171,10 @@ python -m pytest -q -o addopts='' services/analysis/tests/unit research/tests
 python research/tests/smoke_studio.py SPECTRA-Studio.html --browser "$(command -v chromium)" --db data-local/pbe/alexandria.sqlite
 ```
 
+Add `--replay-reports` to the smoke test to independently recompute 35 numerical downloads with NumPy and Pillow. After closing the browser, the test checks the captured bytes for paired and on-hull pages, cohorts, companion tables and cutoff studies. It also verifies the wafer audit, split comparisons, geometry and confirmations against the actual downloaded plans. It checks the SEM sweep, calibration and local-image report against the original bitmaps. Temporary local copies are removed after replay. The mounted-only pages are covered by the separate full-index tests.
+
+The preview check below uses `--release` to verify the set of atlas inputs and each source SHA-256 in `research/release.json` before comparing decoded data. The browser download comparison enables this check automatically. For an intentionally modified local dataset, run `check_preview` without that flag to compare the build with the local files. These checks cover the data only. Use a trusted Studio build when running the browser tests.
+
 For the smaller portable build, append `--compact` to the preview command. This preserves the same data and controls. Python uses LZMA for each block and embeds the bundled MIT-licensed decoder only in this file. The default preview continues to use native gzip streams. Run `python -m research.tests.check_preview SPECTRA-Studio.html` to compare every block to the source release. Compact verification runs both Python and Node decoders. The production dashboard keeps using the authenticated service.
 
 Omit `--db` for the offline browser test alone. Omit `--browser` to use Playwright's installed Chromium. For a test with real PostgreSQL, LIMS, analysis and simulated process control, add `--stack` to the browser command. Install each service's dependencies and provide PostgreSQL tools or pgserver 0.1.4. Run as a non-root user. The reference browser environment paired Playwright 1.53 with Chromium 138. Add `--live-only` to skip the standalone test. The live test requires no existing production credentials. It checks anonymous and refresh-token rejection, reads an authenticated source record, exercises the portal and invokes pagination. Use `--record` on the verifier only when deliberately establishing a newly reviewed release. Rehashing modified files is not validation.
@@ -182,7 +188,7 @@ build=$(mktemp -d)
 npm install --prefix "$build/tools" --no-audit --no-fund --save-exact esbuild@0.25.12
 python -m research.preview "$build/SPECTRA-Studio.html" --compact \
   --esbuild "$build/tools/node_modules/.bin/esbuild"
-python -m research.tests.check_preview "$build/SPECTRA-Studio.html"
+python -m research.tests.check_preview "$build/SPECTRA-Studio.html" --release
 python -m research.restore_assets studio --check --output "$build"
 ```
 
@@ -220,6 +226,8 @@ From the repository root with Node.js 22.18 or later, run the following command.
 ```bash
 node research/tests/replay_wafer.mjs data-local/overlay data-local/overlay-seeds
 ```
+
+The launcher runs the original calculation in a temporary directory. It checks the study against the release manifest, the historical engine against the published engine hash, and the driver against the original checkpoint producer hash. The two byte-exact snapshots in `research/tests/wafer_release/` are replay fixtures. Keep both unchanged. Studio continues to use the current numerical module. Existing checkpoints from the original driver can be resumed without rewriting them. The test for this command also generates a fresh 128-seed block of 3,456 fits and checks reuse after an interrupted run.
 
 The first directory holds original trial batches. The verifier compares each available batch with the release and regenerates only missing batches. It never writes the original trials or the atlas. For each missing combination of model order, robust fit and simulated field, it checkpoints paired RMS and peak errors for all 27 designs every 128 seeds in the second directory. Restart the same command to resume. Each block binds the study metadata, code hashes, fit settings, starting offset and values to a checksum. Use a new seed directory after changing the driver.
 
@@ -267,6 +275,23 @@ The numerical jobs use deterministic seeds where applicable. Basis libraries, CP
 In **Crystal screen**, open **How the filters affected this collection**. The counts follow the order in the table. Each calculation leaves the cohort only on its first failed criterion. A different filter order can change those intermediate counts. The composition count uses the reduced composition field, so several calculations can count as one composition.
 
 **Export all matches** includes every result in the selected bundled collection, even beyond the current page. It also supports empty selections. **Export page** includes up to 30 rows and records a zero-based page number, offset and a flag for additional results. The mounted index retains its existing authenticated page limits. The full database menu does not expose a bulk export. Each mounted row carries its source archive and checksum.
+
+**Reopen and verify a saved screen** accepts a Studio page, complete cohort or sensitivity JSON up to 24 MiB. For the paired and on-hull collections, Studio reruns the filters on the embedded records. It checks the manifest identifier, units, first-exclusion counts, ordered results and any saved one-step sensitivity analysis before applying the settings. Empty cohorts reopen too. A complete export opens on the first page. A page export returns to its original position.
+
+For a full-index page, open the file in a signed-in session with the index mounted. Studio sends the validated scalar filters, limit and offset to the existing screen endpoint. It compares the returned records, including archive names and hashes, before replacing the current view. A changed file or an unavailable release leaves the current selection intact. Run `node research/tests/test_screen_archive.mjs` for regression checks. Use the Python verifier below to check the pinned database file itself.
+
+**All matches CSV** saves one row per matching calculation for a bundled collection in the same order as **Export all matches**. An empty result still includes a header. For the full index use **Page CSV** with **Export page**. Those two downloads share the same page limits. Keep the JSON for the filters, licensing, source information and any sensitivity analysis.
+
+The CSV includes the zero-based shard and ordinal. Bundled rows repeat the manifest identifier. Mounted rows use the archive filename and SHA-256. Blank numeric fields indicate missing values. The paired CSV also contains the JARVIS identifier, OptB88vdW and mBJ gaps, prior and current reported hull fields, reconstructed hull energy, geometry class, volume ratio and a JSON array of mixture components. As in the release audit, the reported hull fields are interpreted as eV/atom. Different databases and releases can use different reference phases.
+
+Python replay enforces the Studio slider increments of 50 meV for band gaps, 5 meV for the direct margin and 5 meV/atom for the hull cutoff. It checks both source labels when either is present. Minimal numerical test inputs without either label remain supported. The file readers reject duplicate JSON keys and non-finite numbers, including in local cohort receipts and saved sensitivity results.
+
+Check both files together. The verifier recomputes the JSON selection before comparing CSV headers, ordered values, missing data and source positions. It accepts equivalent decimal formatting. Byte identity of a reformatted CSV is a separate question.
+
+```bash
+python -m research.replay_screen SPECTRA-screen-cohort.json --csv SPECTRA-screen-cohort.csv
+python -m research.replay_screen SPECTRA-screen.json --csv SPECTRA-screen.csv --db data-local/pbe/alexandria.sqlite
+```
 
 The default close-geometry comparison starts with 4,646 pairs. After geometry, three-gap bounds, both hull checks and the direct gap margin, 537 calculations remain across 527 reduced compositions. The on-hull screen starts with 58,546 PBE calculations and retains 22,435 across 22,425 compositions at the default bounds. Run `node research/tests/test_crystal_selection.mjs` to reproduce selection checks.
 
@@ -316,6 +341,10 @@ The export includes earlier and later matches, even beyond the interactive offse
 - `receipt.json` records the original page hash, database and catalog hashes, filters, units, row count, distinct composition count, counts by shard, missing formation energies and the complete CSV hash. Keep the receipt with both the input and output. Verification checks the saved bytes, repeats the full query and compares the regenerated receipt. A matching receipt establishes reproducibility against the local release, without proving authorship or the time of collection.
 
 At Studio defaults (0.5–3 eV, direct gap margin 0.05 eV, maximum hull energy 0.05 eV/atom, no element or space group filter), the released index yields 115,590 calculations across 92,208 compositions and all 58 shards. One formation energy is missing. The filters here allow positive hull energies. The bundled on-hull collection requires zero.
+
+The frozen population summary records 115,560 for `direct_window`. Its original subtraction test excluded 30 of the 59 calculations whose gap difference is exactly 0.0500 eV in the reported decimals. The binary subtraction error at these 30 records ranges from 4.16 × 10⁻¹⁷ to 2.64 × 10⁻¹⁶ eV. Current Studio queries, cohort exports and future catalog builds include the boundary with a 10⁻¹⁰ eV comparison tolerance. The archived payload is unchanged.
+
+The mounted `--parity` check reproduces this count with decimal arithmetic and queries all 30 affected IDs through the signed-in route at 45 and 50 meV. It also checks the uniqueness and projected fields of each of the 4,646 PBE matches to the bundled crosswalk. The geometry labels comprise 3,789 close, 646 relaxed and 211 unresolved pairs. These checks use the released JARVIS labels. Repeating structure matching requires the original structures and the separate geometry workflow.
 
 Run `python -m unittest research.tests.test_screen_cohort` for fast checks. To verify a second page from an authenticated test viewer, run `PYTHONPATH=.:services/analysis python research/tests/check_mounted_studio.py data-local/pbe/alexandria.sqlite --cohort`. The test checks all 21,329,467 CSV bytes against the regression digest, verifies the output again and tests corruption beyond the anchor page.
 
@@ -410,6 +439,10 @@ The frozen score applies the reference coefficients to the later wafer. The refi
 
 The confirmation JSON includes the fitted coefficients, settings, required measurements and signed residuals. File names and unused measurements are excluded. Changing the reference, model, split or selected budget clears the batch. Export before switching tabs. The standalone archive in the asset manifest is a frozen release. Rebuild from this branch to use the new controls.
 
+For two or more later wafers, **Compare residuals at the same marks across wafers** ranks the ten largest errors for either the frozen or refitted model. Each mean vector averages the signed x and y errors at one reserved position. Variation is the root mean square distance from that mean vector, with the number of later wafers as the denominator. At each position, squared total RMS equals squared mean vector length plus squared variation. The same identity holds when pooling all positions with equal weight.
+
+The confirmation JSON includes every reserved location for both models under `siteResiduals`. Its value is null for one wafer. Replay checks the table against newly fitted residuals and accepts earlier reports without this field. Run `node research/tests/test_wafer_residuals.mjs` for translation, localization and alignment checks. A consistent offset in this batch can arise from the wafer, tool, alignment or model. Attribution needs separate measurements.
+
 Run `node research/tests/test_wafer_confirmation.mjs` to check known translations, reserved-site perturbations, row permutations, duplicate rejection, 200 and 300 mm wafers and the batch limit.
 
 To recompute the exported fits and audit errors with a second solver, run `python -m research.replay_wafer_confirmation SPECTRA-wafer-confirmation.json` with NumPy installed. The independent implementation uses least squares on the weighted matrix, verifies the reference and each later fit, checks sector labels and reproduces signed residuals, summary metrics and limit decisions. Numeric comparisons use absolute and relative tolerances of 1e-8. Limit decisions and ties use the checked exported scores. The verifier treats the chosen locations as inputs. It cannot reconstruct unused sites, authenticate a file or prove that the split was chosen before later measurements. Run `python -m unittest research.tests.test_confirmation_replay` for cross-language parity and corruption tests.
@@ -417,6 +450,44 @@ To recompute the exported fits and audit errors with a second solver, run `pytho
 The [later-wafer simulation study](wafer_confirmation.md) compares the three fixed designs with a fourth rule that chooses the lowest reference RMS. Across four scenarios with 36 fit marks, the reference winner repeated on 32.7% to 33.7% of later wafers. The report includes [all 48 summaries](wafer_confirmation.csv), paired Monte Carlo errors, independent scoring tests and rerun commands.
 
 The [five-split follow-up](wafer_split_study.md) uses 1,024 new seed pairs in each of the same four scenarios. It compares choosing a common strategy across the five splits with selecting a separate reference winner on each split and using D-optimal throughout. The [paired results](wafer_split_study.csv) include split agreement, out-of-sample error and uncertainty calculated across wafer pairs.
+
+#### Precision of a locked sampling plan
+
+Open **How much does each fit mark affect precision?** after locking a plan. The calculation uses the fit and reserved positions only. For a fit matrix X = QR and reserved polynomial basis vector z, solve Rᵀv = z. The prediction noise factor is the Euclidean length of v. Independent errors with standard deviation σ per measured component contribute a standard deviation of σ times that factor to the corresponding prediction. The RMS factor pools the variances across reserved marks before taking a square root. A separate factorization after removing each fit mark shows which omissions would hurt that precision most. A failed coverage check has no numerical score. Every required measurement is still mandatory for confirmation.
+
+This is an equal-weight baseline even when robust fitting is enabled. It excludes correlation, spatial bias, model mismatch and noise at the reserved positions. These sources can substantially change measured residuals. **Export plan geometry** saves all reserved factors and every omission with the locked plan fingerprint. Verify the report with both files and NumPy.
+
+```bash
+python -m research.replay_wafer_geometry SPECTRA-wafer-plan.json SPECTRA-wafer-geometry.json
+node research/tests/test_plan_geometry.mjs
+OPENBLAS_NUM_THREADS=1 python -m research.check_wafer_geometry
+```
+
+The last command checks 405 simulated plans from five splits, three polynomial orders, nine budgets and three strategies on the 213-mark reference. It independently reconstructs the plans and the minimum-norm weights for 22,770 single-mark omissions. All retained spatial coverage on this grid. The table counts the lowest RMS factor among the three plans at fixed order, split and budget. Ties within 10⁻⁹ are counted separately. The split layouts overlap.
+
+| Design condition | D-optimal | Space filling | Alternating | Ties |
+| --- | ---: | ---: | ---: | ---: |
+| Complete | 118 | 7 | 10 | 0 |
+| Worst single omission per design | 113 | 7 | 15 | 0 |
+
+A low prediction noise factor does not guarantee small errors on a physical wafer. Use the reserved measurements and later wafers to evaluate the locked plan.
+
+#### Check the precision calculation on independent simulated audit marks
+
+Run `node research/tests/test_wafer_precision.mjs` to repeat 24,576 ordinary cubic fits from the released study. Each design uses 36 of 213 measured marks and predicts both components at the 208 shifted noiseless locations. The test reproduces the published mean RMS, worst RMS and worst seed for every row below. It also squares each wafer's vector RMS before averaging. Squaring the published mean RMS would give a different statistic.
+
+For each measured component, a unit perturbation at one fit mark gives its influence on every prediction. With independent component errors, sum the squared influences times the corresponding variances and average across prediction locations. Include both components. For a uniform standard deviation of 0.28 nm, this reduces to twice the variance times the squared RMS prediction factor. For the edge-noise trial the component standard deviation at normalized radius r is 0.28 × (1 + 3r⁴) nm. Each row uses 4,096 seeds. The discrepancy column divides the observed minus predicted mean squared error by its Monte Carlo standard error across seeds.
+
+| Field | Plan | Predicted nm² | Observed nm² | Discrepancy in standard errors |
+| --- | --- | ---: | ---: | ---: |
+| Smooth | D-optimal | 0.036682 | 0.036979 | 1.256 |
+| Smooth | Space filling | 0.036391 | 0.036198 | −1.005 |
+| Smooth | Alternating | 0.034984 | 0.034951 | −0.160 |
+| Edge noise | D-optimal | 0.198051 | 0.199289 | 1.156 |
+| Edge noise | Space filling | 0.257700 | 0.257230 | −0.330 |
+| Edge noise | Alternating | 0.215186 | 0.214936 | −0.219 |
+
+The lowest observed mean squared error moves from alternating to D-optimal as the noise pattern changes. Studio's equal-variance diagnostic alone cannot predict that change. This comparison is limited to the simulated cubic fields and ordinary fits. Robust fitting, localized model errors and tool correlation require separate checks.
 
 ### Reproduce the main wafer analysis
 
@@ -589,6 +660,14 @@ Open **Does trimming change the conclusion?** in the four-frame test. Compare ea
 
 At 50 mJ/cm² all 12 classifications change when trimming 40 pixels from each end. At 70 mJ/cm² seven improvements disappear at 128 pixels. The counts describe 12 analyses of one image at each dose. They provide no estimate of between-image repeatability. The 50 mJ/cm² exposure is also the only vertical frame. Keep crop selection independent of the outcome when evaluating new images. Run `node research/tests/test_sem_sensitivity.mjs` to verify the counts and incomplete-case handling.
 
+#### Compare linewidth scales
+
+In the four-frame study, open **Does the calibration change the linewidth ordering?** to inspect bright lines from the original Bath bitmaps. Slide from 35% to 65% in steps of one percentage point. The scale-bar measurement uses the spacing of the outermost scale ticks. The second estimate assumes a 400 nm pitch and recomputes the pixel scale from the median observed period at each threshold. Change is the second estimate minus the first.
+
+The higher-dose image has narrower lines in all 62 paired settings at each step. Allowing each image its own threshold and scale gives 3,844 comparisons per pair. The smallest differences are 9.83 nm at 50 to 60 mJ/cm², 11.09 nm at 60 to 70 and 12.06 nm at 70 to 80. These are extrema on the tested grid. One frame per dose and the change in orientation prevent attribution to dose alone. The reported widths come from the archived curve. Agreement with a reported width cannot validate either calibration independently.
+
+**Export calibration comparison** saves every setting, the source identifiers and the range summaries. Run `python -m research.replay_sem_calibration SPECTRA-SEM-calibration.json` to check the source bitmaps, repeat all 248 width estimates and compare every independent pair in NumPy. Run `python -m unittest research.tests.test_sem_calibration` for the cross-language regression.
+
 #### Independent SEM replay
 
 Run from the repository root with NumPy. The first command verifies the checked-in sensitivity sweep. The other two commands check the corresponding JSON files from the SEM metrology panel.
@@ -599,6 +678,8 @@ python -m research.replay_sem SPECTRA-SEM-sweep.json
 python -m research.replay_sem SPECTRA-SEM.json
 python -m unittest research.tests.test_sem_replay
 ```
+
+The verifier checks the complete SEM atlas against the SHA-256 in `research/release.json` before using its dose table. It rejects conflicting local and archived source labels, unrecognized proof fields, thresholds between integer percentages and changes to the instrument-blur notice. The wafer, SEM and crystal file readers reject duplicate JSON fields and non-finite numbers. These checks establish consistency with the supplied data. They do not certify a physical scale or a tool calibration.
 
 The verifier reads the embedded grayscale bitmaps, checks each original byte digest against `sem_sources.json`, and independently locates the 11 scale-bar ticks. It reconstructs the line profiles, crossing coordinates, block tracking and separate least-squares edge trends. The curvature fit is scored by leaving one line out at a time. The 499 circular shifts use the same deterministic seed as the Studio, and the test is omitted for incomplete blocks. A report with fewer than 12 complete blocks or under 80% coverage must omit the fitted model and tracks. The raw sweep contains 48 combinations and 240 trim cases including zero trim.
 

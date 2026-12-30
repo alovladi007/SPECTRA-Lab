@@ -1,12 +1,12 @@
 """Reconstruct the Studio spatial audit and optionally link it to a confirmation."""
 
 import argparse
-import json
 import math
 from pathlib import Path
 
 import numpy as np
 
+from research.replay_numeric import read_json
 from research.replay_wafer_confirmation import (
     TERMS,
     UNITS,
@@ -153,10 +153,10 @@ if __name__ == "__main__":
     parser.add_argument("--confirmation", type=Path)
     args = parser.parse_args()
     try:
-        linked = json.loads(args.confirmation.read_bytes()) if args.confirmation else None
+        linked = read_json(args.confirmation.read_bytes()) if args.confirmation else None
         if args.confirmation:
             check(isinstance(linked, dict), "Invalid confirmation")
-        plans, held = verify(json.loads(args.audit.read_bytes()), linked)
+        plans, held = verify(read_json(args.audit.read_bytes()), linked)
     except (
         OSError,
         ValueError,

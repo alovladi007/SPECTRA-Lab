@@ -1,12 +1,12 @@
 """Recreate the five Studio holdouts, verify fits and check every comparison cell."""
 
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
 
 from research.replay_fixed_audit import STRATEGIES, verify
+from research.replay_numeric import read_json
 from research.replay_wafer_confirmation import TERMS, UNITS, check, compare
 
 SEEDS = [413, 701391, 2026, 317, 8197]
@@ -67,7 +67,7 @@ if __name__ == "__main__":
     parser.add_argument("export", type=Path)
     args = parser.parse_args()
     try:
-        fits, unique = replay(json.loads(args.export.read_bytes()))
+        fits, unique = replay(read_json(args.export.read_bytes()))
     except (
         OSError,
         ValueError,

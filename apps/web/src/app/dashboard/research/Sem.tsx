@@ -11,6 +11,7 @@ import {
 } from './semModel'
 import { Export, Range, Stat, Reference, pct, save } from './common'
 import type { AuditRow } from './semSensitivity'
+import { SemScaleReview } from './SemScaleReview'
 import { SemCropComparison } from './SemCropComparison'
 export interface SemAudit {
   rows: AuditRow[]
@@ -625,6 +626,7 @@ export function Sem({ data, audit }: { data: SemAtlas; audit: SemAudit }) {
           </table>
         </div>
         <SemCropComparison rows={audit.rows} />
+        <SemScaleReview data={data} />
         <p>
           Each frame was tested at three thresholds and four pooling lengths.
           The three horizontal frames share a predictable bend that weakens when

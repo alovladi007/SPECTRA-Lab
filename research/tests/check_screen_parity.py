@@ -4,10 +4,12 @@ Called by check_mounted_studio.py --parity. Keep the release DB immutable.
 """
 
 from contextlib import closing
+from typing import NamedTuple
 import json
 from pathlib import Path
 import sqlite3
 import subprocess
+from tempfile import TemporaryFile
 
 from research.alexandria import digest
 from research.replay_screen import FIELDS, equal, require
@@ -27,43 +29,47 @@ CASES = [
 ]
 
 
-def read_index(database):
+class Location(NamedTuple):
+    offset: int
+    order: tuple
+    composition: str
+
+
+def verify_index(database):
     meta = json.loads((Path(__file__).resolve().parents[1] / "asset_manifest.json").read_bytes())
     size, expected = meta["database"]["alexandria.sqlite"]
     require(database.stat().st_size == size and digest(database) == expected, "Different release")
-    # Independent sequential pass, retaining SQLite row identifiers only to check ties.
+
+
+def compare_records(stream, database):
+    # Force an independent sequential scan. Keep the projected rows on disk and
+    # retain only lookup offsets, API ordering keys and composition labels.
     sql = f"""SELECT rowid,{','.join(FIELDS)} FROM material NOT INDEXED
-              WHERE hull=0 AND gap>=0.1 AND direct>=gap ORDER BY rowid"""
+              WHERE hull=0 AND gap>=0.1 AND direct>=gap ORDER BY gap,id"""
+    index = {}
     with closing(
         sqlite3.connect(database.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
     ) as db:
-        return {
-            row[1]: (row[0], dict(zip(FIELDS, row[1:], strict=True))) for row in db.execute(sql)
-        }
+        for rowid, *values in db.execute(sql):
+            offset = stream.tell()
+            record = json.loads(stream.readline())
+            key = values[0]
+            require(key not in index, f"Repeated ID at {key}")
+            require(
+                equal(record, dict(zip(FIELDS, values, strict=True))),
+                f"Projection differs at {key}",
+            )
+            order = record["gap"], record["hull"], record["direct"], rowid
+            index[key] = Location(offset, order, record["composition"])
+    require(len(index) == 58546, "Portable release count differs")
+    return index
 
 
-def compare_records(records, index):
-    require(len(records) == len(index) == 58546, "Portable release count differs")
-    positions = {}
-    last = 0.1
-    for i, row in enumerate(records):
-        key = row["id"]
-        require(key in index and key not in positions, f"Unknown or repeated ID at {i}")
-        require(equal(row, index[key][1]), f"Projection differs at {key}")
-        require(row["gap"] >= last, f"Gap order differs at {key}")
-        last = row["gap"]
-        positions[key] = i
-    return positions
-
-
-def compare_pages(client, url, filters, ids, index, positions, verify_source):
-    require(all(positions[a] < positions[b] for a, b in zip(ids, ids[1:])), "Portable row order")
-
-    def order(key):
-        rowid, row = index[key]
-        return row["gap"], row["hull"], row["direct"], rowid
-
-    ordered = sorted(ids, key=order)
+def compare_pages(client, url, filters, ids, index, stream, verify_source):
+    require(
+        all(index[a].offset < index[b].offset for a, b in zip(ids, ids[1:])), "Portable row order"
+    )
+    ordered = sorted(ids, key=lambda key: index[key].order)
     # Advance the inclusive lower bound with each page and skip only records
     # tied with the preceding last gap. This keeps offsets under the API cap.
     offset = 0
@@ -86,7 +92,8 @@ def compare_pages(client, url, filters, ids, index, positions, verify_source):
         for row in rows:
             verify_source(row)
             projected = {k: row[k] for k in FIELDS}
-            require(equal(projected, index[row["id"]][1]), f"Page differs at {row['id']}")
+            stream.seek(index[row["id"]].offset)
+            require(equal(projected, json.loads(stream.readline())), f"Page differs at {row['id']}")
         start += len(rows)
         require(page["more"] is (start < len(ordered)), "Page continuation mismatch")
         if not page["more"]:
@@ -97,32 +104,42 @@ def compare_pages(client, url, filters, ids, index, positions, verify_source):
 
 
 def check(client, root, database, verify_source):
-    index = read_index(database)
+    from research.tests.check_crystal_release import check as check_release
+
+    verify_index(database)
+    check_release(client, root, database, verify_source)
     response = client.get(root + "/atlas/portable")
     require(response.is_success, "Authenticated atlas unavailable")
     queries = [BASE | opts for opts in CASES]
-    result = json.loads(
+    with TemporaryFile() as stream:
         subprocess.run(
-            ["node", str(Path(__file__).with_name("portable_screens.mjs"))],
-            input=json.dumps({"atlas": response.json(), "queries": queries}),
-            text=True,
-            capture_output=True,
+            [
+                "node",
+                "--max-old-space-size=128",
+                "--max-semi-space-size=3",
+                str(Path(__file__).with_name("portable_screens.mjs")),
+                json.dumps(queries),
+            ],
+            input=response.content,
+            stdout=stream,
             check=True,
             timeout=120,
-        ).stdout
-    )
-    positions = compare_records(result["records"], index)
-    screens = result["screens"]
-    require(len(screens[0]) == 58546 and len(screens[1]) == 22435, "Baseline screen differs")
-    require(
-        len({index[k][1]["composition"] for k in screens[1]}) == 22425, "Composition count differs"
-    )
-    require("agm003191273" in screens[7] and not screens[-1], "Missing boundary or empty case")
-    pages = 0
-    for query, ids in zip(queries, screens, strict=True):
-        pages += compare_pages(
-            client, root + "/screen", query, ids, index, positions, verify_source
         )
+        del response
+        stream.seek(0)
+        index = compare_records(stream, database)
+        screens = json.loads(stream.readline())
+        require(not stream.read(1), "Unexpected data after query results")
+        require(len(screens[0]) == 58546 and len(screens[1]) == 22435, "Baseline screen differs")
+        require(
+            len({index[k].composition for k in screens[1]}) == 22425, "Composition count differs"
+        )
+        require("agm003191273" in screens[7] and not screens[-1], "Missing boundary or empty case")
+        pages = 0
+        for query, ids in zip(queries, screens, strict=True):
+            pages += compare_pages(
+                client, root + "/screen", query, ids, index, stream, verify_source
+            )
     print(
         f"Matched {len(index):,} projected records across {len(queries)} screens and "
         f"{pages} authenticated pages"

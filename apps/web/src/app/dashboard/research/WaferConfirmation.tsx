@@ -13,6 +13,9 @@ import {
   serializePlan,
   type fixedAudit,
 } from './waferAudit'
+import { PlanDiagnostics } from './PlanDiagnostics'
+import { WaferSiteReview } from './WaferSiteReview'
+import { siteResiduals } from './waferResiduals'
 import { checksum } from './fileDigest'
 import { planNames } from './planComparison'
 import { plans } from './waferStudy'
@@ -51,28 +54,32 @@ export function WaferConfirmation({
     () => locked && serializePlan(source, rows, locked),
     [locked, rows, source],
   )
-  const [digest, setDigest] = useState<string>()
+  const [proof, setProof] = useState<{ text: string; digest?: string }>()
+  const digest = proof?.text === planText ? proof?.digest : undefined
+  const pending =
+    !!planText && !!globalThis.crypto?.subtle && proof?.text !== planText
   useEffect(() => {
     if (!planText || !globalThis.crypto?.subtle) return
     let active = true
     checksum(new TextEncoder().encode(planText).buffer)
       .then((value) => {
-        if (active) setDigest(value)
+        if (active) setProof({ text: planText, digest: value })
       })
       .catch(() => {
-        if (active) setDigest(undefined)
+        if (active) setProof({ text: planText })
       })
     return () => {
       active = false
     }
   }, [planText])
   const request = useRef(0)
+  const profile = useMemo(() => batch && siteResiduals(batch), [batch])
   const focus = batch?.results[selected - 1]
   function reset() {
     request.current++
     reading(false)
     lock(null)
-    setDigest(undefined)
+    setProof(undefined)
     show(null)
     warn('')
   }
@@ -80,8 +87,6 @@ export function WaferConfirmation({
     const token = ++request.current
     reading(true)
     warn('')
-    show(null)
-    inspect(1)
     try {
       const wafers: Mark[][] = []
       if (files) {
@@ -102,8 +107,10 @@ export function WaferConfirmation({
         ...confirmWafers(plan, wafers, { fit }),
         source: files ? 'Imported CSV batch' : 'Simulation · seeds 414–421',
       })
+      inspect(1)
     } catch (e) {
-      if (token === request.current) warn(errorText(e))
+      if (token === request.current)
+        warn(errorText(e) + (batch ? ' Previous confirmation retained.' : ''))
     } finally {
       if (token === request.current) reading(false)
     }
@@ -118,7 +125,7 @@ export function WaferConfirmation({
             original coefficients with a fresh fit at the selected marks.
           </p>
         </div>
-        {batch && (
+        {batch && !busy && !pending && (
           <Export
             label="Export confirmation"
             action={() =>
@@ -140,6 +147,7 @@ export function WaferConfirmation({
                     method:
                       'Exact x,y alignment. Each wafer lists training marks followed by reserved marks. Residual indices start at zero in these aligned rows. Residual = observed minus predicted. Change = refit RMS minus frozen RMS. Limit applies to refit RMS inclusive. Equal weight per wafer. Nearest-rank percentiles.',
                     ...batch,
+                    siteResiduals: profile,
                   },
                   null,
                   2,
@@ -208,6 +216,14 @@ export function WaferConfirmation({
             includes the entire reference wafer and the chosen fit, audit and
             limit settings. Reopen it under Distortion model.
           </p>
+          {pending && <p role="status">Computing the plan fingerprint…</p>}
+          {!pending && !digest && (
+            <p className="sp-note">
+              This browser could not compute the plan fingerprint. You can still
+              check the confirmation independently, but the export cannot be
+              linked to a specific plan file.
+            </p>
+          )}
           {digest && (
             <p className="sp-note" style={{ overflowWrap: 'anywhere' }}>
               Plan SHA-256 · <code>{digest}</code>
@@ -266,6 +282,7 @@ export function WaferConfirmation({
               Unlock and clear
             </button>
           </div>
+          <PlanDiagnostics plan={locked} digest={digest} />
           {busy && <p role="status">Aligning wafer positions…</p>}
         </>
       )}
@@ -331,6 +348,7 @@ export function WaferConfirmation({
               </tbody>
             </table>
           </StudyTable>
+          {profile && <WaferSiteReview profile={profile} />}
           <h4>Wafer {selected} · reserved marks</h4>
           <p>
             {focus.refit.n} scored · {focus.ignored} ignored · mean residual (

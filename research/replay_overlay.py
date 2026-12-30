@@ -1,16 +1,15 @@
 """Independently verify the main Studio wafer overlay analysis and equal-budget comparison."""
 
 import argparse
-import json
 import math
 from pathlib import Path
 
 import numpy as np
 
 from research.replay_fixed_audit import STRATEGIES, validate_design
-from research.replay_numeric import check, compare
+from research.replay_numeric import check, compare, read_json
 from research.replay_wafer_confirmation import TERMS, coefficients, fit, measurements, weighted_fit
-from research.replay_wafer_plan import simulation, unique_fields
+from research.replay_wafer_plan import simulation
 
 
 def describe(errors):
@@ -123,9 +122,7 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     args = parser.parse_args()
     try:
-        count, common = verify(
-            json.loads(args.report.read_bytes(), object_pairs_hook=unique_fields)
-        )
+        count, common = verify(read_json(args.report.read_bytes()))
     except (
         KeyError,
         TypeError,

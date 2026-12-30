@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -41,6 +43,16 @@ class BitmapChecks(unittest.TestCase):
         data["rows"][0]["trims"][1]["bowNm"] += 0.01
         with self.assertRaisesRegex(ValueError, "bowNm"):
             sweep(data)
+
+    def test_release_curve(self):
+        # A changed dose table must fail even if all four bitmaps are intact.
+        data = json.loads((ATLAS / "sem.json").read_bytes())
+        data["curve"][0][1] += 1
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "sem.json").write_text(json.dumps(data))
+            with patch("research.replay_sem.ATLAS", Path(folder)):
+                with self.assertRaisesRegex(ValueError, "Different SEM release"):
+                    sources()
 
     def test_missing_blocks(self):
         _, image, _ = sources()[0][60]
@@ -85,6 +97,27 @@ class SEMParity(unittest.TestCase):
                 n, blocks = replay(report)
                 self.assertGreaterEqual(n, 3)
                 self.assertGreaterEqual(blocks, 12)
+
+    def test_scope_and_limits(self):
+        original = self.examples[3]
+        self.assertEqual(original["threshold"], 0.43)
+        note = (
+            "Intensity crossings with unresolved instrument blur. No automatic correction applied."
+        )
+        self.assertEqual(replay(original), replay(original | {"limits": note}))
+        for patch in [
+            {"limits": "Instrument blur corrected"},
+            {"rows": []},
+            {"imageProof": {}},
+            {"calibration_nm": 0},
+        ]:
+            with self.subTest(change=patch), self.assertRaises(ValueError):
+                replay(original | patch)
+        audit = json.loads((ATLAS / "sem_audit.json").read_bytes())
+        with self.assertRaises(ValueError):
+            sweep(audit | {"limits": "Corrected"})
+        with self.assertRaises(ValueError):
+            replay(original | {"threshold": 0.43000000001})
 
     def test_corruption(self):
         for path in [

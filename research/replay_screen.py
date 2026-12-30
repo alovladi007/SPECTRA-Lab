@@ -2,6 +2,8 @@
 
 import argparse
 from contextlib import closing
+import csv
+from decimal import Decimal, InvalidOperation
 import gzip
 import json
 import math
@@ -10,6 +12,7 @@ import re
 import sqlite3
 
 from research.alexandria import digest
+from research.replay_numeric import read_json
 from research.sources import ATLAS
 
 PAIRS = "Paired calculations"
@@ -39,7 +42,56 @@ def equal(a, b):
     return type(a) is type(b) and a == b
 
 
+# Integer millielectronvolts keep the Studio grid exact for inclusive thresholds.
+STEPS = {"gap_min": 50, "gap_max": 50, "direct_margin": 5, "max_hull": 5}
+STUDIO_CREDIT = (
+    "Alexandria PBE 2025.07.02 · Cavignac et al., doi:10.1088/2515-7639/ae6620 · "
+    "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · SPECTRA projection and screening. "
+    "JARVIS-DFT doi:10.6084/m9.figshare.6815699.v11 where linked."
+)
+
+
+def metadata(data):
+    fields = {
+        "source",
+        "filters",
+        "geometryFilter",
+        "query",
+        "units",
+        "scope",
+        "page",
+        "offset",
+        "limit",
+        "more",
+        "rows",
+    }
+    mounted = data["source"] == MOUNTED
+    if not mounted:
+        fields.update(("manifest", "audit"))
+        if "sensitivity" in data:
+            fields.add("sensitivity")
+    # Minimal numerical inputs used by the release checks omit both labels.
+    # Validate the two together whenever either is supplied.
+    if "credit" in data or "provenance" in data:
+        fields.update(("credit", "provenance"))
+        source = (
+            "Each file and SHA-256 comes from the mounted source table. Shard and ordinal start at zero."
+            if mounted
+            else "Bundled Alexandria manifest SHA-256. Shard and ordinal start at zero."
+        )
+        require(data.get("credit") == STUDIO_CREDIT, "Different attribution")
+        require(data.get("provenance") == source, "Different provenance")
+    require(set(data) == fields, "Unexpected or missing screen fields")
+
+
+def slider_tick(field, value):
+    n = round(value * 1000)
+    require(n / 1000 == value and n % STEPS[field] == 0, f"Off-grid slider {field}")
+    return n
+
+
 def bounds(data):
+    metadata(data)
     require(
         type(data["offset"]) is int and isinstance(data["rows"], list), "Invalid offset or records"
     )
@@ -50,13 +102,20 @@ def bounds(data):
     )
     for key in ("gap_min", "gap_max", "direct_margin", "max_hull"):
         value = f[key]
-        require(type(value) in (int, float) and math.isfinite(value), "Invalid " + key)
+        require(type(value) in (int, float) and 0 <= value <= 10, "Invalid " + key)
+        slider_tick(key, value)
     require(0 <= f["gap_min"] <= f["gap_max"] <= 10, "Invalid gap window")
     require(0 <= f["direct_margin"] <= 1 and 0 <= f["max_hull"] <= 0.3, "Invalid margin")
     sg, element = f["space_group"], f["element"]
     require(sg is None or (type(sg) is int and 1 <= sg <= 230), "Invalid space group")
     require(
-        element is None or (isinstance(element, str) and 1 <= len(element) <= 2), "Invalid element"
+        element is None
+        or (
+            isinstance(element, str)
+            and 2 <= len(element.encode("utf-16-le")) <= 4
+            and element == element.strip()
+        ),
+        "Invalid element",
     )
     require(data["units"] == UNITS, "Inconsistent units")
     require(data["scope"] in ("cohort", "page"), "Unknown export scope")
@@ -77,7 +136,10 @@ def replay_portable(data, f):
     require(data["manifest"] == manifest, "Different Alexandria manifest")
     pairs = data["source"] == PAIRS
     q = data["query"]
-    require(isinstance(q, str) and q == q.strip().lower(), "Unnormalized search term")
+    require(
+        isinstance(q, str) and len(q.encode("utf-16-le")) <= 8192 and q == q.strip().lower(),
+        "Unnormalized search term",
+    )
     grade = data["geometryFilter"]
     if pairs:
         require(grade in ("all", "close", "loose", "unresolved"), "Unknown geometry class")
@@ -206,13 +268,92 @@ def replay(data, db=None):
     return len(expected)
 
 
+def check_table(data, path):
+    """Compare CSV fields with a replayed screen, including nulls, units and source order."""
+    fields = [
+        ("id", "id"),
+        ("formula", "formula"),
+        ("composition", "composition"),
+        ("sg", "sg"),
+        ("gap_eV", "gap"),
+        ("direct_eV", "direct"),
+        ("hull_eV_atom", "hull"),
+        ("shard", "shard"),
+        ("ordinal", "ordinal"),
+    ]
+    if data["source"] == PAIRS:
+        fields.extend(
+            [
+                ("jid", "jid"),
+                ("opt_eV", "opt"),
+                ("mbj_eV", "mbj"),
+                ("prior_eV_atom", "prior"),
+                ("current_eV_atom", "current"),
+                ("reconstructed_eV_atom", "reconstructed"),
+                ("geometry", "geometry"),
+                ("volume_ratio", "volume_ratio"),
+                ("mixture_json", "mixture"),
+            ]
+        )
+    else:
+        fields.extend([("system", "system"), ("formation_eV_atom", "formation")])
+    if data["source"] == MOUNTED:
+        fields.extend([("file", "file"), ("sha256", "sha256")])
+    else:
+        fields.append(("manifest_sha256", "manifest"))
+
+    def matches(value, expected):
+        if expected is None:
+            return value == ""
+        if isinstance(expected, str):
+            return value == expected
+        if isinstance(expected, list):
+            return equal(read_json(value), expected)
+        return bool(
+            re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", value)
+        ) and Decimal(value) == Decimal(str(expected))
+
+    with path.open("r", encoding="utf-8", newline="") as f:
+        rows = csv.reader(f, strict=True)
+        require(next(rows, None) == [name for name, _ in fields], "Unexpected CSV header")
+        for line, record in enumerate(data["rows"], 2):
+            cells = next(rows, None)
+            require(
+                cells is not None and len(cells) == len(fields),
+                f"Missing row or field at CSV line {line}",
+            )
+            for (name, key), value in zip(fields, cells, strict=True):
+                expected = data["manifest"] if key == "manifest" else record[key]
+                require(matches(value, expected), f"Different {name} at CSV line {line}")
+        require(next(rows, None) is None, "Extra CSV records")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path)
     parser.add_argument("--db", type=Path)
+    parser.add_argument("--csv", type=Path, help="Check a companion Studio table in the same order")
     args = parser.parse_args()
     try:
-        report = json.loads(args.export.read_bytes())
-        print("Verified", replay(report, args.db), "rows in", report["source"], report["scope"])
-    except (OSError, TypeError, ValueError, KeyError, sqlite3.Error) as exc:
+        report = read_json(args.export.read_bytes())
+        count = replay(report, args.db)
+        if args.csv:
+            check_table(report, args.csv)
+        print(
+            "Verified",
+            count,
+            "rows in",
+            report["source"],
+            report["scope"],
+            "and CSV" if args.csv else "",
+        )
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+        KeyError,
+        sqlite3.Error,
+        csv.Error,
+        InvalidOperation,
+    ) as exc:
         parser.error(str(exc))

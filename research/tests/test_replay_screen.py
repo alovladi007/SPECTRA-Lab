@@ -77,3 +77,41 @@ class ScreenReplay(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 replay(data | invalid)
+
+    def test_studio_grid_and_metadata(self):
+        data = example()
+        for change in (
+            {"filters": data["filters"] | {"gap_min": 0.001}},
+            {"filters": data["filters"] | {"max_hull": 0.0501}},
+            {"filters": data["filters"] | {"direct_margin": 0.004}},
+            {"credit": "unverified", "provenance": "new source"},
+            {"provenance": "unknown"},
+            {"source_revision": "unknown"},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                replay(data | change)
+        from research.replay_screen import STUDIO_CREDIT
+
+        provenance = "Bundled Alexandria manifest SHA-256. Shard and ordinal start at zero."
+        with_labels = data | dict(credit=STUDIO_CREDIT, provenance=provenance)
+        self.assertEqual(replay(with_labels), 1)
+        with self.assertRaisesRegex(ValueError, "provenance"):
+            replay(with_labels | dict(provenance="Other release"))
+        for query in ("a" * 4097, "🧪" * 2049):
+            with self.assertRaisesRegex(ValueError, "search term"):
+                replay(data | dict(query=query))
+
+    def test_ambiguous_files(self):
+        from research.replay_screen import read_json
+
+        for raw in (
+            b'{"source":"A","source":"B"}',
+            b'{"rows":[{"gap":1,"gap":2}]}',
+            b'{"gap":1e999}',
+            b'{"gap":NaN}',
+            b'{"gap":Infinity}',
+            b'{"filters":{"gap_min":0,"gap_\\u006din":1}}',
+        ):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                read_json(raw)
+        self.assertEqual(read_json(b'{"gap":1.5}'), {"gap": 1.5})

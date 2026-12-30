@@ -4,7 +4,7 @@ import csv
 from io import StringIO
 import unittest
 
-from research.check_sem_grid import ARCHIVE, encode, summary
+from research.check_sem_grid import ARCHIVE, encode, summary, verify
 
 
 def setting(percent, trim, score):
@@ -21,6 +21,10 @@ def setting(percent, trim, score):
 
 
 class Grid(unittest.TestCase):
+    def test_ambiguous_line(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON field"):
+            next(verify(iter(['{"dose":80,"dose":50}'])))
+
     def test_incomplete_pairs(self):
         inputs = [
             setting(35, 0, -0.2),

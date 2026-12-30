@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GENERATE = """
 import * as engine from './wafer.ts'
 import {fixedAudit,lockAudit,confirmWafers} from './waferAudit.ts'
+import {siteResiduals} from './waferResiduals.ts'
 import {plans} from './waferStudy.ts'
 const cases=[]
 for(const radius of [100,150])for(const order of [1,2,3])for(const robust of [false,true]){
@@ -21,7 +22,7 @@ for(const radius of [100,150])for(const order of [1,2,3])for(const robust of [fa
   const result=fixedAudit(rows,radius,order,robust,317,plans,[36],engine)
   const selected=lockAudit(rows,result,plans[order-1],36,1.5)
   const batch=confirmWafers(selected,[make(414),make(415).reverse()],engine)
-  cases.push({...batch,units:{positions:'mm',radius:'mm',vectors:'nm',coefficients:'nm',limit:'nm'},
+  cases.push({...batch,siteResiduals:siteResiduals(batch),units:{positions:'mm',radius:'mm',vectors:'nm',coefficients:'nm',limit:'nm'},
     terms:engine.terms.slice(0,selected.frozen.x.length)})
 }
 console.log(JSON.stringify(cases))
@@ -53,6 +54,11 @@ class ConfirmationReplay(unittest.TestCase):
             ):
                 self.assertEqual(replay(data), (2, 42))
 
+    def test_legacy_confirmation(self):
+        data = deepcopy(self.cases[0])
+        del data["siteResiduals"]
+        self.assertEqual(replay(data), (2, 42))
+
     def test_corruption(self):
         base = self.cases[-1]
         for path in [
@@ -63,6 +69,11 @@ class ConfirmationReplay(unittest.TestCase):
             ("results", 1, "transfer", "sectors", 2, "p95"),
             ("results", 0, "coeff", "y", 3),
             ("results", 1, "change"),
+            ("siteResiduals", "transfer", "sites", 4, "meanY"),
+            ("siteResiduals", "refit", "sites", 3, "variationRms"),
+            ("siteResiduals", "transfer", "meanVectorRms"),
+            ("siteResiduals", "refit", "totalRms"),
+            ("siteResiduals", "marks"),
             ("withinLimit",),
             ("meanChange",),
             ("worstWafer",),

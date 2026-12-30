@@ -22,7 +22,8 @@ const study = JSON.parse(
 const ui = 'apps/web/src/app/dashboard/research/'
 const hash = (file) =>
   createHash('sha256').update(readFileSync(file)).digest('hex')
-assert.equal(study.engine, hash(ui + 'wafer.ts'))
+// The report was generated with the frozen engine. Exercise today's design below.
+assert.equal(study.engine, hash('research/tests/wafer_release/wafer.ts'))
 assert.equal(study.generator, hash(ui + 'waferStudy.ts'))
 assert.equal(study.analysis, hash('research/overlay_study.mjs'))
 assert.equal(study.firstSeed, firstSeed)
