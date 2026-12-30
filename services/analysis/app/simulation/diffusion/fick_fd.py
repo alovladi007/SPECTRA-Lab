@@ -14,6 +14,7 @@ Session 3 - IMPLEMENTED
 from typing import Optional, Callable, Tuple, Union
 import numpy as np
 from numpy.typing import NDArray
+from scipy.linalg import solve_banded
 import warnings
 
 try:
@@ -112,7 +113,7 @@ class Fick1D:
             # Uniform grid
             self.n_points = int(self.x_max / self.dx) + 1
             self.x = np.linspace(0, self.x_max, self.n_points)
-            self.dx_array = np.full(self.n_points - 1, self.dx)
+            self.dx_array = np.diff(self.x)
         else:
             # Refined grid near surface
             dx_fine = self.dx / self.surface_refinement_factor
@@ -212,12 +213,21 @@ class Fick1D:
             raise ValueError("Number of steps must be positive")
 
         # Initialize concentration array
-        C = C0.copy()
+        C = np.array(C0, dtype=float, copy=True)
 
         # Store history if requested
         if return_history:
             C_history = np.zeros((steps + 1, self.n_points))
             C_history[0, :] = C.copy()
+
+        # Set the prescribed boundary at both ends of the first time
+        # interval. Applying it only at t + dt loses half a step of flux.
+        if bc[0] == "dirichlet" and surface_value is not None:
+            C[0] = surface_value
+        if bc[1] == "dirichlet":
+            if right_boundary_value is None:
+                right_boundary_value = C[-1]
+            C[-1] = right_boundary_value
 
         # Time stepping
         for step in range(steps):
@@ -231,7 +241,13 @@ class Fick1D:
             self._apply_boundary_conditions(a, b, c, d, bc, surface_value, right_boundary_value)
 
             # Solve tridiagonal system
-            C_new = self._thomas_algorithm(a, b, c, d)
+            # LAPACK solves the same three diagonals with pivoting. Keep
+            # the scalar Thomas implementation for independent comparison.
+            bands = np.zeros((3, self.n_points))
+            bands[0, 1:] = c[:-1]
+            bands[1] = b
+            bands[2, :-1] = a[1:]
+            C_new = solve_banded((1, 1), bands, d, overwrite_ab=True, overwrite_b=True)
 
             # Update concentration
             C = C_new
@@ -325,40 +341,15 @@ class Fick1D:
         d = np.zeros(n)  # Right-hand side
 
         # Diffusivity at cell interfaces (harmonic mean for better stability)
-        D_interface = np.zeros(n - 1)
-        for i in range(n - 1):
-            # Harmonic mean: better for discontinuous D
-            D_interface[i] = 2 * D[i] * D[i + 1] / (D[i] + D[i + 1])
-
-        # Interior points (i = 1, 2, ..., n-2)
-        for i in range(1, n - 1):
-            dx_left = dx_cm[i - 1]
-            dx_right = dx_cm[i]
-            dx_center = 0.5 * (dx_left + dx_right)
-
-            D_left = D_interface[i - 1]
-            D_right = D_interface[i]
-
-            # Coefficients for spatial derivatives
-            # ∂²C/∂x² ≈ (C[i+1] - C[i])/dx_right - (C[i] - C[i-1])/dx_left) / dx_center
-
-            alpha_left = D_left / (dx_left * dx_center)
-            alpha_right = D_right / (dx_right * dx_center)
-            alpha_center = -(alpha_left + alpha_right)
-
-            # Crank-Nicolson coefficients
-            # Left side: C^(n+1) - (dt/2) * L(C^(n+1))
-            a[i] = -0.5 * dt * alpha_left
-            b[i] = 1.0 - 0.5 * dt * alpha_center
-            c[i] = -0.5 * dt * alpha_right
-
-            # Right side: C^n + (dt/2) * L(C^n)
-            d[i] = (
-                C[i]
-                + 0.5 * dt * alpha_left * C[i - 1]
-                + 0.5 * dt * alpha_center * C[i]
-                + 0.5 * dt * alpha_right * C[i + 1]
-            )
+        D_interface = 2 * D[:-1] * D[1:] / (D[:-1] + D[1:])
+        dx_center = 0.5 * (dx_cm[:-1] + dx_cm[1:])
+        left = 0.5 * dt * D_interface[:-1] / (dx_cm[:-1] * dx_center)
+        right = 0.5 * dt * D_interface[1:] / (dx_cm[1:] * dx_center)
+        a[1:-1] = -left
+        b[1:-1] = 1 + left + right
+        c[1:-1] = -right
+        center = C[1:-1]
+        d[1:-1] = center + left * (C[:-2] - center) + right * (C[2:] - center)
 
         # Boundary points will be set by _apply_boundary_conditions
         return a, b, c, d

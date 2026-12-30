@@ -167,8 +167,8 @@ async def run_diffusion_simulation(
 
         # Use quick helper function for constant-source diffusion (default)
         if request.model in ["fick", "erfc"]:
-            # Create depth array
-            x = np.linspace(0, request.depth, request.grid_points)
+            # The API uses micrometres. The numerical kernels take nm.
+            x = np.linspace(0, request.depth * 1000.0, request.grid_points)
 
             # Convert time from minutes to seconds
             time_seconds = request.time * 60
@@ -193,9 +193,10 @@ async def run_diffusion_simulation(
                 NA0=1e15,  # Background doping
             )
 
-            # Calculate junction depth
+            # Compare introduced dopant with the opposing background. The
+            # total profile approaches that background only asymptotically.
             try:
-                xj = calc_junction_depth(C, x, 1e15, method="linear")
+                xj = calc_junction_depth(C - 1e15, x, 1e15, method="linear")
             except ValueError:
                 xj = None
 
@@ -207,8 +208,8 @@ async def run_diffusion_simulation(
             response = DiffusionResponse(
                 simulation_id=simulation_id,
                 status="completed",
-                profile=DiffusionProfile(depth=x.tolist(), concentration=C.tolist()),
-                junction_depth=float(xj) if xj is not None else None,
+                profile=DiffusionProfile(depth=(x / 1000).tolist(), concentration=C.tolist()),
+                junction_depth=float(xj / 1000) if xj is not None else None,
                 sheet_resistance=float(Rs),
                 metadata={
                     "model": "erfc (constant source)",
@@ -217,7 +218,8 @@ async def run_diffusion_simulation(
                     "dopant": request.dopant,
                     "D0": D0,
                     "Ea": Ea,
-                    "implementation": "Session 2 - Production Ready",
+                    "depth_unit": "µm",
+                    "background_cm3": 1e15,
                 },
             )
         else:
@@ -384,7 +386,7 @@ def _predict_for_calibration(model_type: str, dp: CalibrationDataPoint) -> float
             x=x, t=dp.time * 60.0, T=dp.temperature, D0=D0, Ea=Ea, Cs=Cs, NA0=N_bg
         )
         try:
-            return float(calc_junction_depth(C, x, N_bg))
+            return float(calc_junction_depth(C - N_bg, x, N_bg))
         except ValueError:
             # No junction within the modelled depth — treat as zero so the
             # fit still has a finite point rather than 500ing.

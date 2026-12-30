@@ -81,6 +81,37 @@ def diffusivity(
         return D_T
 
 
+def effective_diffusion_time(
+    T_profile: NDArray[np.float64],
+    time_points: NDArray[np.float64],
+    D0: float,
+    Ea: float,
+    T_ref: float,
+) -> float:
+    """Equivalent isothermal seconds at T_ref for sampled temperatures in °C.
+
+    Trapezoidal integration assumes a piecewise linear diffusivity between
+    samples. The Arrhenius prefactor cancels in D(T)/D(T_ref). Computing the
+    log ratio directly avoids dividing two underflowed diffusivities.
+    """
+    temperatures = np.asarray(T_profile, dtype=float)
+    seconds = np.asarray(time_points, dtype=float)
+    if temperatures.ndim != 1 or temperatures.size < 2 or seconds.shape != temperatures.shape:
+        raise ValueError("Provide matching temperature and time vectors with at least two samples")
+    if not np.all(np.isfinite(seconds)) or np.any(np.diff(seconds) <= 0):
+        raise ValueError("Sample times must be finite and strictly increasing")
+    if not np.all(np.isfinite([T_ref, D0, Ea])) or D0 <= 0 or Ea < 0:
+        raise ValueError("Expected finite parameters, positive D0 and nonnegative Ea")
+    if not np.all(np.isfinite(temperatures)) or np.any(temperatures <= -273.15) or T_ref <= -273.15:
+        raise ValueError("Temperatures must be finite and above absolute zero")
+    with np.errstate(over="raise", invalid="raise", under="ignore"):
+        try:
+            log_ratio = (Ea / k_B) * (1 / (T_ref + 273.15) - 1 / (temperatures + 273.15))
+            return float(trapezoid(np.exp(log_ratio), seconds))
+        except FloatingPointError as exc:
+            raise ValueError("Diffusion time exceeds the numeric range") from exc
+
+
 def constant_source_profile(
     x: NDArray[np.float64],
     t: float,
@@ -97,7 +128,7 @@ def constant_source_profile(
     Calculate concentration profile for constant-source diffusion.
 
     Uses the complementary error function solution:
-    N(x,t) = Cs * erfc(x / (2*sqrt(D*t))) + NA0
+    N(x,t) = (Cs - NA0) * erfc(x / (2*sqrt(D*t))) + NA0
 
     This solution applies when:
     - Surface concentration is held constant (e.g., dopant gas flow)
@@ -167,11 +198,11 @@ def constant_source_profile(
     sqrt_Dt = np.sqrt(D_eff * t)
 
     # Complementary error function solution
-    # N(x,t) = Cs * erfc(x / (2*sqrt(D*t))) + NA0
+    # N(x,t) = (Cs - NA0) * erfc(x / (2*sqrt(D*t))) + NA0
     argument = x_cm / (2 * sqrt_Dt)
 
     # Compute profile
-    C = Cs * erfc(argument) + NA0
+    C = (Cs - NA0) * erfc(argument) + NA0
 
     # Ensure physical constraints
     C = np.clip(C, NA0, Cs)
@@ -280,7 +311,7 @@ def junction_depth(
     concentration profile and background doping level.
 
     Args:
-        C_profile: Concentration profile (atoms/cm³)
+        C_profile: Introduced dopant only, excluding the background (atoms/cm³)
         x: Depth array (nm)
         N_background: Background concentration (atoms/cm³)
         method: Interpolation method
@@ -296,7 +327,7 @@ def junction_depth(
     Examples:
         >>> x = np.linspace(0, 1000, 1000)
         >>> C = constant_source_profile(x, 1800, 1000, 0.76, 3.46, 1e20, 1e15)
-        >>> xj = junction_depth(C, x, 1e15)
+        >>> xj = junction_depth(C - 1e15, x, 1e15)
         >>> print(f"Junction depth: {xj:.1f} nm")
 
     Status: IMPLEMENTED - Session 2
@@ -370,7 +401,7 @@ def sheet_resistance_estimate(
     - N(x) is active doping concentration
 
     Args:
-        C_profile: Concentration profile (atoms/cm³)
+        C_profile: Introduced dopant only, excluding the background (atoms/cm³)
         x: Depth array (nm)
         dopant_type: "n" or "p" type doping
         mobility_model: Mobility model ("constant" or "caughey_thomas")
@@ -518,6 +549,7 @@ def quick_profile_limited_source(
 
 __all__ = [
     "diffusivity",
+    "effective_diffusion_time",
     "constant_source_profile",
     "limited_source_profile",
     "junction_depth",

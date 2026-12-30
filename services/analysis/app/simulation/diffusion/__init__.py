@@ -10,6 +10,7 @@ Provides dopant diffusion simulation capabilities:
 
 from .erfc import (
     diffusivity,
+    effective_diffusion_time,
     constant_source_profile,
     limited_source_profile,
     junction_depth,
@@ -35,6 +36,7 @@ from .segregation import (
 __all__ = [
     # ERFC diffusion functions (Session 2)
     "diffusivity",
+    "effective_diffusion_time",
     "constant_source_profile",
     "limited_source_profile",
     "junction_depth",

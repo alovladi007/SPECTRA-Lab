@@ -48,19 +48,37 @@ overlapping releases. Source licensing and normalization details are in the
 
 ## Release checks
 
-Use the pinned web dependencies, the three service environments and the
-[research dependencies](../research/requirements.txt). Run Python suites
-in separate processes so the service packages called `app` do not share
-import state. The following commands assume the current checkout and restored
-local inputs. The integration runner uses loopback Redis and a temporary
-PostgreSQL cluster. Run it as a non-root user.
+The local regression command starts each service suite in a separate Python
+process. This prevents the three packages named `app` from sharing import
+state. Use Python 3.12 with the service test dependencies and the
+[research dependencies](../research/requirements.txt), Node 24, ngspice
+and esbuild on PATH. Install `moto[s3]` version 5 for the optional storage
+tests. The runner uses SQLite, local memory for quotas and simulation mode.
+It leaves the separate CI coverage gates in place.
 
 ```sh
-(cd apps/web && npm ci && npm run typecheck:ratchet && npm run build)
-python -m research.verify
-python -m research.lm_transfer_report
-python -m research.diamond_refine --check
-python -m pytest -q -o addopts='' research/tests
+(cd apps/web && npm ci)
+make verify-platform
+```
+
+To list the commands without executing them, run
+`python scripts/verify_platform.py --list`. For a focused repeat, use
+`python scripts/verify_platform.py --only shared analysis` or choose from
+`process_control`, `lims`, `research`, `node` and `web`. The web group
+checks that a dropped upstream connection can be retried once for a
+bodyless read. It also checks that writes and HTTP error responses are
+never replayed. The TypeScript check now requires zero diagnostics.
+
+The following integration checks assume restored local inputs and a copy
+of the distributed HTML in the checkout. Run as a non-root user. The
+tenancy check covers the three cases skipped under SQLite and seven
+manufacturing isolation checks under the application role. Both it and
+the browser checks create disposable PostgreSQL clusters on loopback.
+
+```sh
+(cd apps/web && npm run build)
+python -m research.tests.check_preview SPECTRA-Materials-Studio.html --published
+python -m research.tests.check_tenancy
 python -m research.tests.check_rate_storage --redis "$REDIS_SERVER"
 python -m research.tests.check_cvd_broker --redis "$REDIS_SERVER"
 SPECTRA_MATERIALS_DIR="$PWD/data-local/materials" \
@@ -86,6 +104,35 @@ downloads matched the authenticated edition byte for byte through 57 API
 paths. Separate replay checks recalculated 35 crystal, wafer and microscopy
 reports. Checks against the complete archive matched 58,546 projected
 records across nine screens and 425 authenticated pages.
+
+## Diffusion corrections and thermal limits
+
+The diffusion endpoint takes depth in micrometres. The solver takes
+nanometres. The endpoint now converts in both directions and compares
+the introduced dopant with the opposing background at the junction.
+Recalculate earlier diffusion results before reuse. The simulation
+checks include analytical profiles, Gaussian moments, nonuniform
+temperature sampling, grid convergence and prescribed boundary values.
+The constant-source endpoint uses the error-function solution for both
+accepted model names. The numerical Fick solver is tested separately.
+
+The extended simulator checks are separate from `make verify-platform`.
+All three accelerated ion implantation scenarios passed. The thermal
+stability and recipe stress tests passed, but thermal cycling reported
+**23.86% maximum overshoot** against a 10% limit. Its polling interval
+can exceed an accelerated dwell. A separate deterministic replay sampled
+every 0.1 simulated seconds for 50 seconds per transition, twice through
+four setpoints. The first heating step exceeded its target by **26.04%**.
+Repeating the replay yielded identical output. This is a software model
+result. It provides no evidence of physical equipment performance.
+
+```sh
+python -m research.tests.check_thermal_response --enforce
+```
+
+This command currently exits with an error. Keep the model out of
+equipment control. Revisit actuator lag, control response and sampling,
+then repeat the checks without relaxing the limit.
 
 ## Remaining work before broader use
 

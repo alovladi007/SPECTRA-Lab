@@ -15,14 +15,9 @@ import pytest
 import numpy as np
 from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from numpy.testing import assert_allclose
-import sys
-from pathlib import Path
 
-# Add module to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-
-from core.fick_fd import Fick1D, quick_solve_constant_D
-from core.erfc import diffusivity, constant_source_profile, junction_depth
+from app.simulation.diffusion.fick_fd import Fick1D, quick_solve_constant_D
+from app.simulation.diffusion.erfc import diffusivity, constant_source_profile, junction_depth
 
 # ============================================================================
 # Test Fixtures
@@ -418,8 +413,8 @@ class TestConcentrationDependentDiffusivity:
 
         # Enhanced diffusion should give deeper penetration
         # Calculate junction depths
-        xj1 = junction_depth(C1, x1, 1e15)
-        xj2 = junction_depth(C2, x2, 1e15)
+        xj1 = junction_depth(C1 - 1e15, x1, 1e15)
+        xj2 = junction_depth(C2 - 1e15, x2, 1e15)
 
         print(f"Constant D: xj={xj1:.1f} nm")
         print(f"Enhanced D: xj={xj2:.1f} nm")
@@ -534,7 +529,8 @@ class TestPhysicalBehavior:
 
         # Profile should be monotonically decreasing
         dC = np.diff(C_final)
-        assert np.all(dC <= 1e-5), "Profile not monotonically decreasing"
+        # At the 1e15 background, one double-precision spacing is 0.125.
+        assert np.all(dC <= 32 * np.spacing(C_final[:-1])), "Profile not monotonically decreasing"
 
     def test_diffusion_increases_with_time(self, standard_solver, boron_params):
         """Test that diffusion depth increases with time."""
@@ -555,7 +551,7 @@ class TestPhysicalBehavior:
             bc=("dirichlet", "neumann"),
             surface_value=Cs,
         )
-        xj_short = junction_depth(C_short, x, NA0)
+        xj_short = junction_depth(C_short - NA0, x, NA0)
 
         # Long time
         solver2 = Fick1D(x_max=standard_solver.x_max, dx=standard_solver.dx, refine_surface=False)
@@ -568,7 +564,7 @@ class TestPhysicalBehavior:
             bc=("dirichlet", "neumann"),
             surface_value=Cs,
         )
-        xj_long = junction_depth(C_long, x, NA0)
+        xj_long = junction_depth(C_long - NA0, x, NA0)
 
         print(f"Short time junction: {xj_short:.1f} nm")
         print(f"Long time junction: {xj_long:.1f} nm")
@@ -686,7 +682,7 @@ class TestIntegration:
         L2, Linf, rel = solver.validate_convergence(C_analytical, C)
 
         # 4. Analyze
-        xj = junction_depth(C, x, NA0)
+        xj = junction_depth(C - NA0, x, NA0)
 
         # 5. Verify
         assert rel < 0.1, "Solution differs significantly from analytical"

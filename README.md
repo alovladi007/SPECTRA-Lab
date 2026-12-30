@@ -14,6 +14,8 @@ findings, use the [scientific review](docs/SPECTRA-Research-Report.md) and the
 monitoring overlays](k8s/monitoring/README.md) require separate operator setup.
 The [CVD and SPC guide](docs/CVD-Data-Review.md) describes simulation review,
 record provenance, alert interpretation and the isolated integration tests.
+Run `make verify-platform` after installing the [test dependencies](docs/SPECTRA-Platform-Review.md#release-checks).
+Use `python scripts/verify_platform.py --list` to inspect the suite first.
 
 ## Semiconductor research studio
 

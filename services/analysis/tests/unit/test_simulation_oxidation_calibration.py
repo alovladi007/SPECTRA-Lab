@@ -148,3 +148,20 @@ def test_calibration_rejects_unknown_model_type(client: TestClient):
         },
     )
     assert r.status_code == 400
+
+
+def test_diffusion_depth_and_background_crossing(client: TestClient):
+    """Compare the µm response against a closed-form junction calculated in cm."""
+    import math
+    from scipy.special import erfcinv
+
+    params = {"temperature": 1000, "time": 30, "depth": 1.0, "grid_points": 1000}
+    result = client.post("/api/v1/simulation/diffusion", json=params)
+    assert result.status_code == 200, result.text
+    body = result.json()
+    D = 0.76 * math.exp(-3.46 / (8.617333e-5 * 1273.15))
+    x_um = 1e4 * 2 * math.sqrt(D * 1800) * erfcinv(1e15 / (1e20 - 1e15))
+    assert body["profile"]["depth"][-1] == 1.0
+    assert body["junction_depth"] == pytest.approx(x_um, rel=1e-4)
+    shallow = client.post("/api/v1/simulation/diffusion", json={**params, "depth": 0.05})
+    assert shallow.json()["junction_depth"] is None

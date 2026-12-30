@@ -14,13 +14,8 @@ import pytest
 import numpy as np
 from scipy.integrate import trapezoid  # np.trapz removed in numpy 2.0
 from numpy.testing import assert_allclose
-import sys
-from pathlib import Path
 
-# Add module to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-
-from core.erfc import (
+from app.simulation.diffusion.erfc import (
     diffusivity,
     constant_source_profile,
     limited_source_profile,
@@ -121,8 +116,9 @@ class TestDiffusivity:
         D_P = diffusivity(T, **phosphorus_params)
 
         assert D_B != D_P, "Different dopants should have different D"
-        # Phosphorus diffuses faster than boron
-        assert D_P > D_B, "Phosphorus should diffuse faster than boron"
+        # The ordering depends on T and the two fitted activation energies.
+        expected_ratio = (3.85 / 0.76) * np.exp(-0.20 / (8.617333e-5 * (T + 273.15)))
+        assert_allclose(D_P / D_B, expected_ratio, rtol=1e-10)
 
 
 # ============================================================================
@@ -293,21 +289,15 @@ class TestLimitedSourceProfile:
 
         # Take log of excess
         # For Gaussian: ln(C) = ln(C_peak) - x²/(4Dt)
-        # So ln(C) should be parabolic in x²
+        # Log excess is linear in squared depth. Check its slope and
+        # intercept over the resolvable part of the profile.
         x_cm = standard_grid * 1e-7
-
-        # Find where C_excess is significant
         idx = C_excess > NA0 * 0.01
-        if np.sum(idx) > 10:
-            log_C = np.log(C_excess[idx])
-            x_squared = x_cm[idx] ** 2
-
-            # Fit parabola
-            coeffs = np.polyfit(x_squared, log_C, 2)
-
-            # Linear term should be small (parabola in x², not x)
-            # Quadratic term should be negative
-            assert coeffs[0] < 0, "Gaussian should be concave in x²"
+        assert np.count_nonzero(idx) > 10
+        slope, intercept = np.polyfit(x_cm[idx] ** 2, np.log(C_excess[idx]), 1)
+        Dt = diffusivity(T, **boron_params) * t
+        assert_allclose(slope, -1 / (4 * Dt), rtol=1e-10)
+        assert_allclose(np.exp(intercept), Q / np.sqrt(np.pi * Dt), rtol=1e-10)
 
     def test_dose_conservation(self, boron_params):
         """Test total dose is conserved."""
@@ -354,9 +344,12 @@ class TestLimitedSourceProfile:
         C_short = limited_source_profile(standard_grid, t_short, T, **boron_params, Q=Q, NA0=NA0)
         C_long = limited_source_profile(standard_grid, t_long, T, **boron_params, Q=Q, NA0=NA0)
 
-        # At large depth, longer time should give higher concentration
-        deep_idx = len(standard_grid) * 3 // 4
-        assert C_long[deep_idx] > C_short[deep_idx], "Profile should spread deeper with time"
+        # The far tail rounds to the background. Check the whole excess
+        # profile via the half-Gaussian second moment, which equals 2Dt.
+        x_cm = standard_grid * 1e-7
+        for profile, duration in [(C_short, t_short), (C_long, t_long)]:
+            moment = trapezoid((profile - NA0) * x_cm**2, x_cm) / Q
+            assert_allclose(moment, 2 * diffusivity(T, **boron_params) * duration, rtol=1e-5)
 
 
 # ============================================================================
@@ -376,14 +369,14 @@ class TestJunctionDepth:
 
         C = constant_source_profile(standard_grid, t, T, **boron_params, Cs=Cs, NA0=NA0)
 
-        xj = junction_depth(C, standard_grid, NA0)
+        xj = junction_depth(C - NA0, standard_grid, NA0)
 
         # Junction should be within grid
         assert 0 < xj < standard_grid[-1], "Junction outside grid"
 
-        # Concentration at xj should be close to NA0
+        # Excess concentration at xj should be close to NA0
         idx_xj = np.argmin(np.abs(standard_grid - xj))
-        assert_allclose(C[idx_xj], NA0, rtol=0.1)
+        assert_allclose(C[idx_xj] - NA0, NA0, rtol=0.1)
 
     def test_deeper_junction_with_time(self, standard_grid, boron_params):
         """Test longer time gives deeper junction."""
@@ -397,10 +390,11 @@ class TestJunctionDepth:
         C_short = constant_source_profile(standard_grid, t_short, T, **boron_params, Cs=Cs, NA0=NA0)
         C_long = constant_source_profile(standard_grid, t_long, T, **boron_params, Cs=Cs, NA0=NA0)
 
-        xj_short = junction_depth(C_short, standard_grid, NA0)
-        xj_long = junction_depth(C_long, standard_grid, NA0)
+        xj_short = junction_depth(C_short - NA0, standard_grid, NA0)
+        xj_long = junction_depth(C_long - NA0, standard_grid, NA0)
 
-        assert xj_long > xj_short, "Longer time should give deeper junction"
+        # Compare the introduced dopant against the opposing background.
+        assert_allclose(xj_long / xj_short, np.sqrt(t_long / t_short), rtol=1e-3)
 
     def test_no_junction_error(self, standard_grid):
         """Test error when no junction exists."""
@@ -425,8 +419,8 @@ class TestJunctionDepth:
 
         C = constant_source_profile(standard_grid, t, T, **boron_params, Cs=Cs, NA0=NA0)
 
-        xj_linear = junction_depth(C, standard_grid, NA0, method="linear")
-        xj_log = junction_depth(C, standard_grid, NA0, method="log")
+        xj_linear = junction_depth(C - NA0, standard_grid, NA0, method="linear")
+        xj_log = junction_depth(C - NA0, standard_grid, NA0, method="log")
 
         # Should be within 10% of each other
         assert_allclose(xj_linear, xj_log, rtol=0.1)
@@ -644,7 +638,7 @@ class TestIntegration:
         C = constant_source_profile(standard_grid, t, T, **boron_params, Cs=Cs, NA0=NA0)
 
         # 2. Calculate junction depth
-        xj = junction_depth(C, standard_grid, NA0)
+        xj = junction_depth(C - NA0, standard_grid, NA0)
         assert 0 < xj < standard_grid[-1]
 
         # 3. Calculate sheet resistance
@@ -652,9 +646,9 @@ class TestIntegration:
         assert Rs > 0
 
         # 4. Verify consistency
-        # Concentration at xj should be NA0
+        # Excess concentration at xj should be NA0
         idx_xj = np.argmin(np.abs(standard_grid - xj))
-        assert_allclose(C[idx_xj], NA0, rtol=0.2)
+        assert_allclose(C[idx_xj] - NA0, NA0, rtol=0.2)
 
     def test_complete_workflow_limited_source(self, standard_grid, phosphorus_params):
         """Test complete workflow for limited source."""
@@ -672,7 +666,7 @@ class TestIntegration:
         assert_allclose(Q_calc, Q, rtol=0.05)
 
         # 3. Calculate junction depth
-        xj = junction_depth(C, standard_grid, NA0)
+        xj = junction_depth(C - NA0, standard_grid, NA0)
         assert 0 < xj < standard_grid[-1]
 
         # 4. Calculate sheet resistance
@@ -714,3 +708,12 @@ class TestPerformance:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=short"])
+
+
+def test_effective_time_nonuniform_samples_and_invalid_inputs(boron_params):
+    ratio = diffusivity(1050, **boron_params) / diffusivity(1000, **boron_params)
+    actual = effective_diffusion_time([1000, 1050, 1050], [2, 4, 7], **boron_params, T_ref=1000)
+    assert_allclose(actual, 1 + 4 * ratio, rtol=1e-12)
+    for temps, times in [([0, 5], [2, 2]), ([-274, 20], [0, 1]), ([10], [0, 1])]:
+        with pytest.raises(ValueError):
+            effective_diffusion_time(temps, times, **boron_params, T_ref=1000)

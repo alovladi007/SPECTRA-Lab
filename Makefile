@@ -178,7 +178,10 @@ init-db: db-up migrate seed-db ## Full DB bring-up: start, migrate, seed
 # Testing
 # ----------------------------------------------------------------------------
 
-.PHONY: test test-collect
+.PHONY: test test-collect verify-platform
+verify-platform: ## Run service and research checks in isolated Python processes
+	@python3 scripts/verify_platform.py
+
 test: ## Run the full pytest suite
 	@printf "$(BLUE)Running tests...$(NC)\n"
 	@python3 -m pytest
