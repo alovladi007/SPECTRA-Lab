@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Export, Range, Reference, save, Stat } from './common'
 import { StudyTable, useStudyWidth } from './StudyViewport'
+import { TcadComparison } from './TcadComparison'
 import {
   constants,
   defaults,
@@ -750,6 +751,7 @@ export function Tcad() {
           </div>
         </div>
       </div>
+      <TcadComparison study={study} stack={stack} index={index} />
       <Profile detail={detail} />
       <Checks detail={detail} study={study} stack={stack} />
     </>

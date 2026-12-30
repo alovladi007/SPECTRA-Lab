@@ -12,12 +12,22 @@ raising error on the original selection to 115.13. The broader model was
 developed after seeing the transfer failure. A separate prospective dataset
 is still needed. Neither model distinguishes polymorphs at fixed stoichiometry.
 
+**The simpler gap screen remains competitive.** The [frozen evaluation](../research/lm_transfer.md)
+used 2,048 calibration systems and 8,192 additional test systems absent
+from the development shard. A character model ranked 552 positives in
+the first 819 calculations. The SPECTRA language adapter averaged 513.04
+under random tie breaking. The combined model found 557. Its average
+precision of 0.6672 is close to the character model’s 0.6626. The paired
+95% interval for the improvement spans −0.39 to +1.34 percentage points.
+Use the inexpensive character model as a baseline for prospective checks.
+The label is a calculated PBE gap of at least 0.5 eV.
+
 | Evidence | Verified scope | Remaining limitation |
 | --- | --- | --- |
 | [Archive search](../research/materials.md) | 6,812,491 searchable calculations from five releases, 3,870 in the portable comparison | Archives overlap. Rows are calculations and cannot be counted as distinct materials. |
-| [Structure inspection](../research/structures.md) | Periodic positions, contacts, substitutions, vacancies, POSCAR interchange and 36 portable binary envelopes | Edited cells need relaxation. Temperature, pressure and kinetics can change the phase interpretation. |
+| [Structure inspection](../research/structures.md) | Periodic positions, contacts, substitutions, vacancies, POSCAR interchange and 36 portable binary envelopes plus eight ternary systems | Edited cells need relaxation. Temperature, pressure and kinetics can change the phase interpretation. |
 | [Quantum calculations](../research/quantum.md) | Silicon passed three successive mesh comparisons through 28³ at 400 eV. The fixed path gives 0.605593 eV. Cubic SiC passed the last grid and cutoff comparisons. | Diamond failed both checks. Its 12³ to 16³ sampled gap changed by 21.03 meV. The energy change alone would miss this. |
-| [Device simulation](../research/tcad.md) | Maximum 3.58 µV surface-potential error over 121 default MOS biases against the independent first integral | This measures numerical error within a classical equilibrium model. Device qualification requires measurements. |
+| [Device simulation](../research/tcad.md) | Maximum 3.58 µV surface-potential error over 121 default MOS biases against the independent first integral. Imported quasi-static C–V data can be compared at 300 K with separate sweeps. | This measures numerical error within a classical equilibrium model. Device qualification requires measurements. |
 | [Measured STEM](../research/microscopy.md) | Six calibrated HAADF-STEM fields from two alloys, with local frequency, contrast and OME-TIFF export | A bright region alone does not identify a phase or composition. |
 | [Evidence links](../research/knowledge_graph.md) | 39,501 nodes and 47,783 directed links, including calculation, publication, patent and measurement records | A title match is a search lead. Follow each edge's evidence before drawing a conclusion. |
 

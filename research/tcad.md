@@ -4,6 +4,49 @@ Open **MOS capacitor** in the research studio. Choose the bulk polarity, dopant 
 
 **Sweep CSV** saves 121 simulated points and their first-integral references. **Export MOS study** saves the inputs, constants, provenance, sweep, selected depth profile, convergence series and derivative checks in JSON. Both exports use SI electrical quantities per unit area. Densities labelled cm⁻³ and lengths labelled nm are explicit exceptions. In the display, 1 F/m² equals 1,000 fF/µm² and 1 C/m² equals 100 µC/cm².
 
+## Compare a local C–V table
+
+Under **Compare measured C–V**, choose a CSV or paste it in acquisition order. Confirm that the table represents quasi-static operation at 300 K. The browser takes these conditions from your declaration. High-frequency or other-temperature measurements require a different model. No measurements are bundled. The comparison runs in memory without uploading the table or writing it to browser storage. **Clear measurements** removes it from the panel.
+
+Use UTF-8 with a single unquoted header row, comma separators and one reading per line. A minimal header is `gate_V,cap_F_m2`. Use finite decimal numbers, optionally with a decimal point and a base-10 exponent. The limits are 512 KiB, 5,000 readings and 128 sweeps.
+
+| Column | Accepted headers | Meaning |
+| --- | --- | --- |
+| First | `gate_V`, `gate_mV` | Gate bias relative to the substrate, in V or mV |
+| Second, capacitance per area | `cap_F_m2`, `cap_fF_um2`, `cap_uF_cm2`, `cap_nF_cm2` | F/m², fF/µm², µF/cm² or nF/cm² |
+| Second, total capacitance | `cap_F`, `cap_nF`, `cap_pF`, `cap_fF` | F, nF, pF or fF. Enter a positive active gate area in µm². Dividing pF by µm² gives F/m² |
+| Optional third | `sweep` | Use `forward` for increasing voltage or `reverse` for decreasing voltage |
+
+Each contiguous labeled run must be monotone, allowing repeats. Without labels the direction of the voltage steps determines the sweep. At a reversal the first turning-point reading belongs to the incoming sweep. Any repeats at the turn begin the return sweep. Use explicit labels to resolve ambiguous turns or noisy voltage steps. The panel never sorts the readings or joins separate sweeps.
+
+The comparison interpolates the finite-volume capacitance linearly between adjacent simulated biases, spaced 25 mV apart. It uses the exact node value at a grid point. Out-of-range rows retain their input values with null estimates and residuals. The Boltzmann warning applies if either bracketing node reaches the threshold. Nonpositive readings are flagged and retained.
+
+Residuals are input minus simulated capacitance per area. The plot and table show individual residuals in fF/µm². For each sweep, first average the residuals at each distinct in-range voltage. Give each voltage equal weight in the signed mean, mean absolute error, root mean square error and maximum absolute error. This avoids giving repeated readings extra weight. Repeats with opposite errors can cancel, so inspect the individual rows. A sweep without overlap has no error statistics.
+
+**Export C–V comparison** creates a separate `spectra.mos-comparison.v1` JSON file containing the decoded CSV and local filename when applicable, conversion factors, declared conditions, all sweeps, interpolation brackets, row-level residuals, summary statistics and limitations. Treat this file as measurement data. Its `simulation` member is the original `spectra.mos-capacitor.v1` packet and can be extracted for independent replay. The comparison does not estimate uncertainties, fit parameters or validate a device.
+
+### Verify a comparison independently
+
+Run the following against the saved report and the original instrument
+file. Supply the independently known gate area in µm² for total capacitance.
+Omit the area for an already normalized input.
+
+```sh
+python -m research.tcad_compare comparison.json --csv original.csv --area-um2 10000
+```
+
+The verifier solves the electrostatics in Python, then reconstructs each
+sweep and every residual from the checked simulation grid and CSV. It
+checks the direction, repeated samples, out-of-range biases, interpolation
+brackets, warning flags, units and statistics. It reads only paths you
+supply. The filename embedded by the browser is metadata.
+
+Omit both options to verify the internal arithmetic without an original
+source. That mode cannot detect coordinated changes to the input table and
+results. The file comparison is exact after UTF-8 decoding and removal of
+an initial byte-order mark. Pasting into a browser can normalize line
+endings. Save the original export and acquisition settings separately.
+
 ## Physical scope
 
 The model assumes an ideal metal gate, charge-free SiO₂ and uniformly doped silicon at 300 K. The independent flat-band input represents the work-function offset. All dopants are ionized. Carriers follow a slow change of bias in thermal equilibrium. The model omits traps, oxide leakage, contact resistance, dopant-dependent band-gap narrowing, Fermi–Dirac corrections, confinement and frequency effects. It provides a numerical benchmark for ideal equilibrium electrostatics. It has no calibration against measured devices.
@@ -41,14 +84,18 @@ Bisection solves uₛ + D(uₛ)/β = g. Then C = Cₒₓ D′/(β + D′), with 
 
 ## Reproduce and verify
 
-Run these commands at the repository root. The Python replay uses the standard library. The TypeScript tests use Node 22.18 or later. Browser checks require Playwright, a Chromium executable and the local Studio preview.
+Run these commands at the repository root. The Python replay uses the standard library. The TypeScript tests use Node 22.18 or later. Browser checks require Playwright and a Chromium executable. The full study check uses the local Studio preview and the separate comparison check uses esbuild.
 
 ~~~sh
 python -m research.tcad simulated-mos-300K.json
 python -m unittest research.tests.test_tcad
 node research/tests/test_tcad.mjs
+node research/tests/test_tcad_compare.mjs
 python -m research.tests.test_tcad_browser /path/to/chromium /path/to/studio.html
+python -m research.tests.test_tcad_compare_browser /path/to/chromium /path/to/esbuild
 ~~~
+
+The comparison checks use arithmetic controls and the model’s own simulated sweep. The browser check bundles the MOS component alone with esbuild and the installed web dependencies. It runs offline at desktop and phone widths, checks file and paste input, repeats, reversals, area conversion, range changes and the separate export, then replays the embedded simulation. These are software checks without experimental results.
 
 The Python replay independently solves the full sweep, selected profile, mesh series and probe points in physical units. It eliminates from the bulk toward the gate, opposite to the browser’s direction. The comparison checks field names, discrete settings and numerical agreement, with explicit absolute tolerances for small flux differences. The tests also cover the linearized flat-band depth response, polarity reversal, mass action, finite-volume charge and derivative balance, endpoint settings, invalid inputs and changed exports.
 
