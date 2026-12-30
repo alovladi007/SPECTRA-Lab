@@ -6,10 +6,9 @@ import re
 import shutil
 import subprocess
 import unittest
-import warnings
 
 import numpy as np
-from scipy.optimize import OptimizeWarning, linprog
+from scipy.optimize import linprog
 
 from research.ternary import ATLAS, ENERGY_TOLERANCE, SYSTEMS, subsystems, surface
 
@@ -76,23 +75,17 @@ class Ternary(unittest.TestCase):
                 [[composition(row[0]).get(e, 0) for e in elements] for row in rows], dtype=float
             )
             target = np.array(case["target"])
-            with warnings.catch_warnings():
-                # SciPy forwards the single-thread limit to HiGHS.
-                warnings.filterwarnings(
-                    "ignore",
-                    message=r"Unrecognized options detected: .*threads.*",
-                    category=OptimizeWarning,
-                )
-                solution = linprog(
-                    [r[2] for r in rows],
-                    A_eq=x.T / x.sum(axis=1),
-                    b_eq=target / target.sum(),
-                    method="highs-ds",
-                    options={
-                        "threads": 1,
-                        "primal_feasibility_tolerance": 1e-10,
-                        "dual_feasibility_tolerance": 1e-10,
-                    },
-                )
+            # HiGHS shares a process-wide scheduler with the competition
+            # and hull checks. Use its existing thread count in the full suite.
+            solution = linprog(
+                [r[2] for r in rows],
+                A_eq=x.T / x.sum(axis=1),
+                b_eq=target / target.sum(),
+                method="highs-ds",
+                options={
+                    "primal_feasibility_tolerance": 1e-10,
+                    "dual_feasibility_tolerance": 1e-10,
+                },
+            )
             self.assertTrue(solution.success, solution.message)
             self.assertAlmostEqual(case["energy"], solution.fun, delta=ENERGY_TOLERANCE, msg=case)

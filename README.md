@@ -7,8 +7,9 @@ A semiconductor characterization and manufacturing-execution platform. Combines 
 ## Research and operations review · 30 December 2026
 
 The work here is on `research/polymorph-atlas`. The earlier release images do
-not contain this branch. For the current research findings, use the
-[December review](docs/SPECTRA-Research-Report.md) and the
+not contain this branch. See the [platform review](docs/SPECTRA-Platform-Review.md) for
+the verification results and remaining work. For the current research
+findings, use the [scientific review](docs/SPECTRA-Research-Report.md) and the
 [walkthrough](research/README.md#materials-research). The [optional Kubernetes
 monitoring overlays](k8s/monitoring/README.md) require separate operator setup.
 The [CVD and SPC guide](docs/CVD-Data-Review.md) describes simulation review,

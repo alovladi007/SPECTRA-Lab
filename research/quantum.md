@@ -73,6 +73,15 @@ At 8³ the cutoff increases from 400 to 500 to 600 eV. At 600 eV the mesh increa
 
 **Diamond fails the default mesh test.** The total energy barely changes while the sampled gap moves by more than 21 meV. The 500 to 600 eV cutoff step also exceeds the energy threshold at −5.659 meV/atom. Keep this spectrum as a sensitivity example. Cubic SiC passes both final comparisons, with no claim of experimental agreement.
 
+**Follow-up at 700 eV.** A separate [matched diamond study](diamond.md)
+repeats the calculation at denser sampling. At 24³ and 700 eV, the last
+mesh and cutoff refinements each satisfy the two original 5 meV criteria.
+The uniform grid gives a 4.1258954 eV gap and the matched path gives
+4.1236023 eV. The eighth band at Γ still shifts by −5.3034 meV relative to
+the valence maximum. The original Studio comparison and exported historical
+series remain unchanged. The follow-up spectra, checks and commands are
+available in the linked study.
+
 ## Vibrations and thermal response
 
 A 2 × 2 × 2 primitive supercell contains 16 atoms. GPAW computed forces for two opposite pairs of displacements, ±0.01 and ±0.02 Å, at 300 eV on a 2³ Γ-centered electronic grid. The atlas retains each raw force vector and total force drift. [Phonopy](https://phonopy.github.io/phonopy/phonopy-module.html) uses drift-corrected forces, space-group symmetry and two symmetrization passes to construct harmonic force constants. Frequencies are signed, with negative values denoting imaginary modes. The step sensitivity compares ordered frequencies, so an eigenvector crossing can change the mode represented by a rank.

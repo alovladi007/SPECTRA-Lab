@@ -2,6 +2,11 @@
 
 Open **Research studio → Materials search**. Search by integer formula, element, exact source identifier, space group, calculated gap in eV or reported energy above hull in eV/atom. Formula matching reduces the element counts by their greatest common divisor. Element order and repeated elements do not matter. Clear the formula to screen across compositions. A space group filter excludes records with missing symmetry. OQMD in this release has no space group field. Blank values denote missing results. A zero gap remains a numerical output of the calculation.
 
+For a deployment that requires every source at startup, see the
+[verified private configuration](../docs/deployment/RESEARCH_INDEXES.md).
+The complete indexes are mounted read-only. A source whose content differs
+from its pinned release is unavailable to queries.
+
 ## What the counts include
 
 | Source | Input rows | Searchable | Portable scope |
