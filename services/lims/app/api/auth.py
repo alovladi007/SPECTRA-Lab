@@ -20,12 +20,14 @@ found nothing. Login identity now == DB identity, by construction.
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Literal, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError
 from pydantic import BaseModel, Field
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from services.shared.auth.jwt import (
@@ -39,12 +41,12 @@ from services.shared.auth.lockout import (
     is_locked_out,
     record_failed_login,
 )
-from services.shared.auth.revocation import revoke_jti
+from services.shared.auth.revocation import is_jti_revoked, revoke_jti
 from services.shared.db.deps import get_current_user, get_db
 from services.shared.db.models import PasswordResetToken, User, UserSession
 from services.shared.mailer import app_base_url, send_email
 from services.shared.middleware.rate_limit import login_limit
-from services.shared.tenancy import with_admin_tenancy
+from services.shared.tenancy import set_session_tenant, with_admin_tenancy
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -53,6 +55,7 @@ MIN_PASSWORD_LEN = 12
 
 RESET_TOKEN_TTL = timedelta(minutes=30)
 INVITE_TOKEN_TTL = timedelta(days=7)
+PASSWORD_CHANGED_AT = "password_changed_at_unix"
 
 
 class RefreshRequest(BaseModel):
@@ -85,12 +88,13 @@ def _validate_new_password(pw: str) -> None:
         )
 
 
-def issue_password_token(db: Session, user: User, *, purpose: str = "reset") -> str:
-    """Create a single-use password token row and return the RAW token.
+def issue_password_token(
+    db: Session, user: User, *, purpose: Literal["reset", "invite", "email_change"] = "reset"
+) -> str:
+    """Issue a single-use link for password recovery, invitation or email confirmation.
 
-    Shared by forgot-password (purpose='reset') and the admin invite flow
-    (purpose='invite'). The raw token goes into the emailed link only —
-    the DB stores its SHA-256.
+    The raw token goes into the emailed link. The database stores its
+    SHA-256 digest and the purpose each endpoint must check.
     """
     raw = secrets.token_urlsafe(32)
     ttl = INVITE_TOKEN_TTL if purpose == "invite" else RESET_TOKEN_TTL
@@ -106,14 +110,86 @@ def issue_password_token(db: Session, user: User, *, purpose: str = "reset") -> 
     return raw
 
 
-def _record_session(db: Session, request: Request, user: User, pair: dict) -> None:
-    """Persist the human-facing session row for a freshly-minted pair.
+def _locked_active_user(db: Session, user_id: UUID, org_id: UUID) -> Optional[User]:
+    """Serialize credential changes, metadata writes and refreshes for one account."""
+    return (
+        db.query(User)
+        .filter(User.id == user_id, User.organization_id == org_id, User.is_active.is_(True))
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
 
-    Keyed by the refresh token's jti. Never raises — the ledger is a
-    convenience; the jti blacklist stays authoritative for validity.
+
+def _replace_password(db: Session, user: User, password: str) -> None:
+    """Commit the new password, refresh cutoff and session removal together.
+
+    The caller holds the user lock. The cutoff also covers older tokens
+    missing from the session ledger and survives revocation cache outages.
+    Existing access tokens keep their normal short lifetime.
+    """
+    user.password_hash = hash_password(password)
+    now = datetime.now(timezone.utc)
+    user.extra_metadata = {**(user.extra_metadata or {}), PASSWORD_CHANGED_AT: int(now.timestamp())}
+    removed = db.execute(
+        delete(UserSession)
+        .where(UserSession.user_id == user.id, UserSession.organization_id == user.organization_id)
+        .returning(UserSession.refresh_jti, UserSession.expires_at)
+    ).all()
+    db.commit()
+    # A failed transaction must leave previous sessions usable. Publish to
+    # the shared revocation store only after the database commit succeeds.
+    for jti, expiry in removed:
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        if expiry > now:
+            revoke_jti(jti, expiry.timestamp())
+
+
+def _refresh_allowed(db: Session, user: User, payload: dict) -> bool:
+    # A refresh can wait on the user lock after the initial JWT check.
+    jti = payload.get("jti")
+    if is_jti_revoked(jti):
+        return False
+    cutoff = (user.extra_metadata or {}).get(PASSWORD_CHANGED_AT)
+    if cutoff is None:
+        return True
+    issued = payload.get("iat")
+    if type(issued) is not int or type(cutoff) is not int or issued < cutoff:
+        return False
+    if issued > cutoff:
+        return True
+    # JWT times have one-second precision. A matching row can only have
+    # been recorded after the password transaction cleared the ledger.
+    return (
+        db.query(UserSession.id)
+        .filter(
+            UserSession.user_id == user.id,
+            UserSession.organization_id == user.organization_id,
+            UserSession.refresh_jti == jti,
+            UserSession.expires_at > datetime.now(timezone.utc),
+        )
+        .first()
+        is not None
+    )
+
+
+def _record_session(
+    db: Session, request: Request, user: User, pair: dict, *, previous_jti: Optional[str] = None
+) -> None:
+    """Keep the account lock until the new session and any rotation commit.
+
+    Ledger writes remain best effort. Without a row, a token from the
+    exact second of a password change is ambiguous and cannot refresh.
     """
     try:
         payload = decode_token(pair["refresh_token"])
+        if previous_jti:
+            db.query(UserSession).filter(
+                UserSession.user_id == user.id,
+                UserSession.organization_id == user.organization_id,
+                UserSession.refresh_jti == previous_jti,
+            ).delete()
         db.add(
             UserSession(
                 organization_id=user.organization_id,
@@ -156,7 +232,15 @@ def _authenticate(db: Session, email: str, password: str) -> Optional[User]:
     its ``sub`` lookup. On SQLite (tests) ``with_admin_tenancy`` is a no-op.
     """
     with with_admin_tenancy(db):
-        user = db.query(User).filter(User.email == email, User.is_active.is_(True)).first()
+        # A login using the old password must finish before the change
+        # removes its session, or re-check against the new password.
+        user = (
+            db.query(User)
+            .filter(User.email == email, User.is_active.is_(True))
+            .with_for_update()
+            .populate_existing()
+            .first()
+        )
     if user is None:
         return None
     # OIDC users have no password_hash and cannot use password login.
@@ -164,6 +248,7 @@ def _authenticate(db: Session, email: str, password: str) -> Optional[User]:
         return None
     if not verify_password(password, user.password_hash):
         return None
+    set_session_tenant(db, str(user.organization_id))
     return user
 
 
@@ -248,17 +333,19 @@ async def refresh(request: Request, body: RefreshRequest, db: Session = Depends(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user_id = payload.get("sub")
-    if not user_id:
+    try:
+        user_id = UUID(str(payload.get("sub")))
+        org_id = UUID(str(payload.get("org")))
+    except ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed refresh token"
-        )
+        ) from None
 
-    with with_admin_tenancy(db):
-        user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
-    if user is None:
+    set_session_tenant(db, str(org_id))
+    user = _locked_active_user(db, user_id, org_id)
+    if user is None or not _refresh_allowed(db, user, payload):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token"
         )
 
     pair = create_token_pair(
@@ -272,10 +359,7 @@ async def refresh(request: Request, body: RefreshRequest, db: Session = Depends(
     # stayed valid for its full 7-day window — a leaked one could mint
     # sessions long after the client had rotated past it.
     revoke_jti(payload.get("jti"), payload.get("exp"))
-    # Rotate the session ledger row alongside the jti.
-    with with_admin_tenancy(db):
-        _drop_session(db, payload.get("jti"))
-    _record_session(db, request, user, pair)
+    _record_session(db, request, user, pair, previous_jti=payload.get("jti"))
     return pair
 
 
@@ -364,41 +448,44 @@ async def reset_password(
 ):
     """Set a new password with a valid reset/invite token.
 
-    One generic 400 for unknown, expired, and already-used tokens — the
-    error must not reveal which. On success the token is consumed and the
-    user's password hash replaced; existing sessions stay valid until
-    their tokens expire (revocation is per-jti, and we don't know them).
+    Invalid links share one error. The token, password and prior refresh
+    sessions are updated together while holding the account and token locks.
     """
     _validate_new_password(body.new_password)
-    now = datetime.now(timezone.utc)
+    invalid = HTTPException(status_code=400, detail="Invalid or expired reset token")
     with with_admin_tenancy(db):
-        token = (
-            db.query(PasswordResetToken)
-            .filter(PasswordResetToken.token_hash == _hash_token(body.token))
+        match = (
+            db.query(PasswordResetToken, User)
+            .join(User, User.id == PasswordResetToken.user_id)
+            .filter(
+                PasswordResetToken.token_hash == _hash_token(body.token),
+                PasswordResetToken.purpose.in_(("reset", "invite")),
+                PasswordResetToken.used_at.is_(None),
+                PasswordResetToken.organization_id == User.organization_id,
+                User.is_active.is_(True),
+            )
+            .with_for_update()
+            .populate_existing()
             .first()
         )
-        expires_at = token.expires_at if token else None
-        if (
-            token is None
-            or token.used_at is not None
-            or (
-                expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at
-            )
-            < now
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid or expired reset token",
-            )
-        user = db.query(User).filter(User.id == token.user_id, User.is_active.is_(True)).first()
-        if user is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid or expired reset token",
-            )
-        user.password_hash = hash_password(body.new_password)
-        token.used_at = now
-        db.commit()
+    if match is None:
+        raise invalid
+    token, user = match
+    now = datetime.now(timezone.utc)
+    expiry = token.expires_at
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    # Invitations initialize a passwordless account. A reset requires an
+    # existing local password and cannot convert an SSO-only account.
+    if (
+        expiry <= now
+        or (token.purpose == "reset" and not user.password_hash)
+        or (token.purpose == "invite" and user.password_hash)
+    ):
+        raise invalid
+    set_session_tenant(db, str(user.organization_id))
+    token.used_at = now
+    _replace_password(db, user, body.new_password)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -412,6 +499,9 @@ async def change_password(
     new one. OIDC-only accounts (no password_hash) get an explicit 400 —
     their identity provider owns the password.
     """
+    current_user = _locked_active_user(db, current_user.id, current_user.organization_id)
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="User not found or inactive")
     if not current_user.password_hash:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -423,8 +513,7 @@ async def change_password(
             detail="Current password is incorrect",
         )
     _validate_new_password(body.new_password)
-    current_user.password_hash = hash_password(body.new_password)
-    db.commit()
+    _replace_password(db, current_user, body.new_password)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

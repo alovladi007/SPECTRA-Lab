@@ -2,8 +2,8 @@
 
 Sessions: the human-facing ledger written by login/refresh/logout in
 auth.py (UserSession rows keyed by refresh jti). Listing and per-session
-revocation live here; the jti blacklist stays authoritative for token
-validity.
+revocation live here. Refresh also checks the account's password change
+time in auth.py.
 
 Email change: password-verified, two-mail flow — the confirmation link
 goes to the NEW address (proving control) while the old address gets a
@@ -26,7 +26,7 @@ from services.shared.mailer import app_base_url, send_email
 from services.shared.middleware.rate_limit import login_limit
 from services.shared.tenancy import with_admin_tenancy
 
-from .auth import _hash_token, issue_password_token
+from .auth import _hash_token, _locked_active_user, issue_password_token
 
 router = APIRouter(prefix="/api/auth", tags=["Account"])
 
@@ -98,6 +98,11 @@ async def change_email(
 ):
     """Start an email change: verify the password, stash the pending
     address, and send a 30-minute confirmation link to the NEW address."""
+    # Both email endpoints merge account metadata. Reload it under the
+    # password-change lock so a concurrent write cannot erase the cutoff.
+    current_user = _locked_active_user(db, current_user.id, current_user.organization_id)
+    if current_user is None:
+        raise HTTPException(status_code=401, detail="User not found or inactive")
     if not current_user.password_hash:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -180,7 +185,7 @@ async def confirm_email(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or expired confirmation token",
             )
-        user = db.query(User).filter(User.id == token.user_id, User.is_active.is_(True)).first()
+        user = _locked_active_user(db, token.user_id, token.organization_id)
         pending = (user.extra_metadata or {}).get("pending_email") if user else None
         if user is None or not pending:
             raise HTTPException(
